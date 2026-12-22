@@ -1,5 +1,6 @@
 package com.trektalk.app.map
 
+import com.trektalk.shared.domain.maps.Tile
 import java.io.IOException
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -27,8 +28,17 @@ class StableTiles(private val clock: () -> Long = System::currentTimeMillis) : I
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val url = chain.request().url.toString()
-        if (url == STYLE_URL) return proceed(chain, url).change { it.replace("\"$PLANET\"", "\"$PLANET$STABLE\"") }
-        if (url == PLANET + STABLE) return proceed(chain, url).change { remember(it); it.replace(DATED, "$PLANET/{z}/{x}/{y}.pbf") }
+        if (url == STYLE_URL) {
+            return proceed(chain, url).change {
+                it.replace("\"$PLANET\"", "\"$PLANET$STABLE\"")
+            }
+        }
+        if (url == PLANET + STABLE) {
+            return proceed(chain, url).change {
+                remember(it)
+                it.replace(DATED, "$PLANET/{z}/{x}/{y}.pbf")
+            }
+        }
         val (z, x, y) = TILE.matchEntire(url)?.destructured ?: return chain.proceed(chain.request())
         val dated = template(chain).replace("{z}", z).replace("{x}", x).replace("{y}", y)
         val response = chain.proceed(chain.request().newBuilder().url(dated.toHttpUrl()).build())

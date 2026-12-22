@@ -6,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -21,28 +20,14 @@ import android.os.PowerManager
 import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
-import com.trektalk.app.TrekTalkApplication
-import com.trektalk.app.data.TrackPoint
-import com.trektalk.app.data.TrackingMode
-import com.trektalk.app.data.TrekDao
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.trektalk.design.R as DesignR
+import com.trektalk.shared.data.trek.TrekRecorder
+import com.trektalk.shared.domain.trek.TrackingMode
+import org.koin.android.ext.android.inject
 
-fun Location.toPoint(trekId: Long) = TrackPoint(
-    trekId = trekId,
-    time = time,
-    latitude = latitude,
-    longitude = longitude,
-    accuracy = if (hasAccuracy()) accuracy else null,
-    altitude = if (hasAltitude()) altitude else null,
-    speed = if (hasSpeed()) speed else null,
-    bearing = if (hasBearing()) bearing else null,
-)
-
-/** Records the trek, including while the screen is locked. Each point is saved as soon as it arrives. */
+/** Gives the phone's positions to [TrekRecorder], including while the screen is locked. */
 class TrackingService : Service(), LocationListener {
-    private lateinit var dao: TrekDao
+    private val recorder: TrekRecorder by inject()
     private lateinit var locationManager: LocationManager
     private lateinit var wakeLock: PowerManager.WakeLock
     private val thread = HandlerThread("tracking")
@@ -53,7 +38,6 @@ class TrackingService : Service(), LocationListener {
 
     override fun onCreate() {
         super.onCreate()
-        dao = (application as TrekTalkApplication).trekDao
         locationManager = getSystemService(LocationManager::class.java)
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TrekTalk:tracking")
@@ -66,7 +50,7 @@ class TrackingService : Service(), LocationListener {
             handler.post {
                 locationManager.removeUpdates(this)
                 trekId = null
-                dao.finish(System.currentTimeMillis(), interrupted = false)
+                recorder.finish()
                 stopSelf(startId) // Does nothing if a new trek was started meanwhile.
             }
             return START_NOT_STICKY
@@ -85,19 +69,18 @@ class TrackingService : Service(), LocationListener {
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java).cancel(INTERRUPTED_NOTIFICATION_ID)
-        if (!wakeLock.isHeld) @Suppress("WakelockTimeout") wakeLock.acquire()
-        mutableRunning.value = true
+        if (!wakeLock.isHeld) {
+            @Suppress("WakelockTimeout")
+            wakeLock.acquire()
+        }
+        recorder.setRecording(true)
         handler.post { startRecording(mode) }
         return START_STICKY
     }
 
     private fun startRecording(mode: TrackingMode?) {
         if (trekId != null) return
-        val trek = if (mode == null) {
-            dao.findUnfinished()
-        } else {
-            dao.resumeOrStart(System.currentTimeMillis(), mode)
-        }
+        val trek = recorder.begin(mode)
         if (trek == null ||
             checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
             LocationManager.GPS_PROVIDER !in locationManager.allProviders
@@ -106,7 +89,7 @@ class TrackingService : Service(), LocationListener {
             return
         }
         trekId = trek.id
-        mutableGpsOn.value = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        recorder.setGpsOn(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
         locationManager.requestLocationUpdates(
             LocationManager.GPS_PROVIDER,
             trek.mode.intervalMillis,
@@ -117,18 +100,16 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
-        val point = location.toPoint(trekId ?: return)
-        dao.insertPoint(point)
-        (application as TrekTalkApplication).squadMap.share(point)
+        recorder.add(location.toPoint(trekId ?: return))
     }
 
     // Android 10 crashes if these three are missing.
     override fun onProviderEnabled(provider: String) {
-        mutableGpsOn.value = true
+        recorder.setGpsOn(true)
     }
 
     override fun onProviderDisabled(provider: String) {
-        mutableGpsOn.value = false
+        recorder.setGpsOn(false)
     }
 
     @Deprecated("Never called on Android 10 and newer")
@@ -138,7 +119,7 @@ class TrackingService : Service(), LocationListener {
         locationManager.removeUpdates(this)
         thread.quitSafely()
         if (wakeLock.isHeld) wakeLock.release()
-        mutableRunning.value = false
+        recorder.setRecording(false)
         super.onDestroy()
     }
 
@@ -154,7 +135,7 @@ class TrackingService : Service(), LocationListener {
         getSystemService(NotificationManager::class.java).notify(
             INTERRUPTED_NOTIFICATION_ID,
             notificationBuilder()
-                .setContentTitle(getString(R.string.interrupted_title))
+                .setContentTitle(getString(DesignR.string.interrupted_title))
                 .setContentText(getString(R.string.interrupted_notification))
                 .setAutoCancel(true)
                 .build(),
@@ -181,24 +162,7 @@ class TrackingService : Service(), LocationListener {
         private const val CHANNEL_ID = "recording"
         private const val NOTIFICATION_ID = 1
         private const val INTERRUPTED_NOTIFICATION_ID = 2
-        private const val ACTION_FINISH = "com.trektalk.app.FINISH"
-        private const val EXTRA_MODE = "mode"
-
-        private val mutableRunning = MutableStateFlow(false)
-        val running: StateFlow<Boolean> = mutableRunning.asStateFlow()
-
-        private val mutableGpsOn = MutableStateFlow(true)
-        val gpsOn: StateFlow<Boolean> = mutableGpsOn.asStateFlow()
-
-        /** Starts a trek, or continues the unfinished one. Call only while the app is on screen. */
-        fun start(context: Context, mode: TrackingMode) {
-            context.startForegroundService(
-                Intent(context, TrackingService::class.java).putExtra(EXTRA_MODE, mode.name),
-            )
-        }
-
-        fun finish(context: Context) {
-            context.startService(Intent(context, TrackingService::class.java).setAction(ACTION_FINISH))
-        }
+        const val ACTION_FINISH = "com.trektalk.app.FINISH"
+        const val EXTRA_MODE = "mode"
     }
 }

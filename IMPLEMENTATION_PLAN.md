@@ -38,7 +38,7 @@ Update this list at the end of every step.
 - Six simulated phones through the real project for a minute, with positions and talk: 76 messages sent, all 380 expected copies received. Six people use about 15,000 messages an hour without talk, so the free 2 million last about 130 hours a month.
 - A simulated 6-hour trek of three phones with bad signal lost no point and no talk, and memory did not grow (`LongTrekTest`).
 - The release build works on a virtual phone: map, squad, voice, SOS, offline maps and export. Unencrypted traffic is refused (`NetworkTest`).
-- Repeat the live tests with `./gradlew :app:testDebugUnitTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 28 anonymous sign-ins, and Supabase allows 30 an hour.
+- Repeat the live tests with `./gradlew :shared:testAndroidHostTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 28 anonymous sign-ins, and Supabase allows 30 an hour.
 
 **Found in the whole-app review and fixed:** one wrong GPS point that claimed to be exact could add thousands of kilometres to a trek. Points that nobody could have reached at 250 km/h are now left out of the map line and the distance, unless five in a row agree. They stay saved and are in the GPX file.
 
@@ -54,7 +54,7 @@ Update this list at the end of every step.
 ### Working rules
 
 1. One Git branch per step. Name branches and commits after the feature, never a step number, and never credit Claude. Commit working states. When all automatic tests pass, push the finished phase and merge it into `main` (the owner approved this on 2026-12-22). Say clearly what is not yet tested on phones.
-2. Before writing code for a step, write a short plain-language spec in `specs/`, named like `specs/message-format.md`. It covers what the user sees, the rules, what happens when things go wrong, and how we will test it. Wait for the owner's approval before coding. This applies from Step 3; Step 2 was already written when the rule was added on 2026-12-22.
+2. Before writing code for a step, write a short plain-language spec in `specs/features/`, named like `specs/features/0002-message-format.md`. `specs/features/_TEMPLATE.md` is the pattern. It covers what the user sees, the rules, what happens when things go wrong, and how we will test it. Wait for the owner's approval before coding. This applies from Step 3; Step 2 was already written when the rule was added on 2026-12-22.
 3. A step is finished only when its "Done when" list passes. Give the owner an installable APK and a short test list, then wait for the results.
 4. Never claim something works on a phone unless the owner has tested it there. GPS, 4G, microphone, battery and Bluetooth cannot be checked on this PC.
 5. Never print, commit or ask for secret keys. Keys live in `local.properties`, which Git ignores.
@@ -80,15 +80,15 @@ Update this list at the end of every step.
 
 ## Starting point
 
-This folder has its own Git repository, with an empty app: three placeholder tabs (Trek, Squad, History).
+This folder has its own Git repository. `AGENTS.md` lists what is where.
 
 - **Old project:** all branches are on GitHub at `piyushx502/TrekTalk-Prototype` (checked 2026-12-22). Treat it as read-only. Never push to it.
-- **PC setup:** use Android Studio's Java at `C:\Program Files\Android\Android Studio\jbr`. The SDK is at `%LOCALAPPDATA%\Android\Sdk`, with `adb` in `platform-tools` and platforms up to Android 37. No emulator is set up, and Docker is not installed.
+- **PC setup:** use Android Studio's Java at `C:\Program Files\Android\Android Studio\jbr`. The SDK is at `%LOCALAPPDATA%\Android\Sdk`, with `adb` in `platform-tools` and platforms up to Android 37. The virtual phones are described under Status. Docker is not installed.
 
 ### Project setup
 
-- Kotlin, Jetpack Compose with Material 3, coroutines, Room, and a Gradle version catalog.
-- Modules: `:app` (phone) and `:shared` (pure Kotlin: messages, encryption, receiving rules). Add `:wear` in Step 10 and a radio module in Step 11, not before.
+- Kotlin, Jetpack Compose with Material 3, coroutines, Room, Koin, and a Gradle version catalog. `build-logic/` holds the settings that all modules share.
+- Modules: `:app` (starts everything, recording service, sound, alarm), `:core:design` (colours, map, common parts), `:shared` (Kotlin Multiplatform: rules, encryption, storage, network, screen states) and one for each feature: `:trek`, `:squad`, `:sos`, `:history`, `:maps`. See `specs/architecture/current.md`. Add `:wear` in Step 10 and a radio module in Step 11, not before.
 - Package `com.trektalk.app`, minSdk 29 (needed by the built-in Opus encoder), targetSdk as Google Play currently requires.
 - Choose versions that work together, checking `supabase-kt` 3.x first because it limits the Kotlin and Ktor versions. Pin them all.
 - **Pinned in Step 1:** AGP 9.3.3, Gradle 9.5.0, Kotlin 2.4.21 (matches `supabase-kt` 3.9.0) and Compose BOM 2026.09.00. Android Studio 2026.1.3 supports AGP only up to 9.3, and newer Compose needs API 37.1, which needs Android Studio 2026.1.4. Update Android Studio before raising these.
@@ -135,7 +135,7 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 ### Invites
 
-- An invite holds `roomId` (random UUID, lowercase with hyphens), `joinSecret` and `requestKey` (128 random bits each). It only lets someone ask to join. The creator or an admin must accept them (`specs/join-approval.md`).
+- An invite holds `roomId` (random UUID, lowercase with hyphens), `joinSecret` and `requestKey` (128 random bits each). It only lets someone ask to join. The creator or an admin must accept them (`specs/features/0004-join-approval.md`).
 - Share it as a QR code or `trektalk://join#r=...&j=...&k=...`. Supabase receives `roomId` and `joinSecret`, but never `requestKey` or a readable squad key.
 - Each phone has its own P-256 key pair for each squad. Its card (public key, `senderId`, name) is locked with `requestKey`, and the squad key is locked for each member's public key. `InviteLock` in `:shared` does both.
 - Removing someone makes a new squad key with a higher version. Live messages with an older key are accepted for 2 more minutes, stored ones as long as they are kept.
@@ -178,11 +178,11 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 - Use the stable `supabase-kt` 3.x line (`io.github.jan-tennert.supabase`). Version 4 was still alpha on 2026-12-22.
 - Add a transport interface with a `SupabaseTransport` behind it. Later, radio plugs into the same interface.
-- Use private channel `squad:<roomId>` with one event, `f`. `supabase-kt` 3.9.0 can send binary, so messages are sent as raw bytes. Stored messages are Base64 text.
+- Use private channel `squad:<roomId>` with event `f` for messages and event `c` when somebody changed who is in the squad. `supabase-kt` 3.9.0 can send binary, so messages are sent as raw bytes. Stored messages are Base64 text.
 - **Order when connecting:** sign in anonymously, join the squad, subscribe, fetch missed messages, then send `PRESENCE`. Teammates answer with their last position, keeping its original time.
 - Reconnect with increasing delays up to 16 seconds. Never collect the channel twice.
 - `supabase-kt` keeps reconnecting by itself until its client is closed, so `SupabaseTransport` uses one client for each connection.
-- **Missed messages:** Supabase Broadcast reaches only connected phones, and its replay feature did not support Kotlin when checked. Store `VOICE_CLIP`, `SOS` and `SOS_CLEAR` in `squad_messages`. After reconnecting, fetch rows since the last sync with a 1-minute overlap.
+- **Missed messages:** Supabase Broadcast reaches only connected phones, and its replay feature did not support Kotlin when checked. Store `VOICE_CLIP`, `SOS`, `SOS_ACK` and `SOS_CLEAR` in `squad_messages`. After reconnecting, fetch rows since the last sync with a 1-minute overlap.
 - Build the squad screen: create, join by QR or link, member list, leave.
 
 **Done when:** two phones on different networks join by QR and see each other. A non-member cannot read or send. A phone reconnects after airplane mode without duplicates.

@@ -1,0 +1,62 @@
+package com.trektalk.shared.domain.squad
+
+import com.trektalk.shared.domain.sos.SosAlert
+
+private const val FADE_SECONDS = 2 * 60L
+private const val GREY_SECONDS = 10 * 60L
+
+enum class MarkerLook { Fresh, Fading, Grey, Sos }
+
+/** Somebody on the map. [time] is when they were there, in Unix seconds. */
+data class Marker(
+    val senderId: Long,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val bearing: Float?,
+    val batteryPercent: Int?,
+    val time: Long,
+    val look: MarkerLook,
+)
+
+/** Someone who sent an SOS stays on the map even after they were removed from the squad. */
+fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAlert>, now: Long): List<Marker> {
+    val places = positions.associateBy { it.senderId }
+    val names = members.associate { it.senderId to it.name }
+    val inDanger = alerts.filter {
+        it.endedAt == null && it.latitude != null && it.longitude != null
+    }
+        .associateBy { it.senderId }
+    val others = (names.keys - inDanger.keys).mapNotNull { senderId ->
+        val place = places[senderId] ?: return@mapNotNull null
+        val age = now - place.time
+        val look = when {
+            age >= GREY_SECONDS -> MarkerLook.Grey
+            age >= FADE_SECONDS -> MarkerLook.Fading
+            else -> MarkerLook.Fresh
+        }
+        Marker(
+            senderId,
+            names.getValue(senderId),
+            place.latitude,
+            place.longitude,
+            place.bearing,
+            place.batteryPercent,
+            place.time,
+            look,
+        )
+    }
+    return others + inDanger.map { (senderId, alert) ->
+        val place = places[senderId]?.takeIf { it.time > (alert.positionTime ?: 0) }
+        Marker(
+            senderId,
+            names[senderId] ?: alert.name.orEmpty(),
+            place?.latitude ?: checkNotNull(alert.latitude),
+            place?.longitude ?: checkNotNull(alert.longitude),
+            place?.bearing,
+            place?.batteryPercent ?: alert.batteryPercent,
+            place?.time ?: alert.positionTime ?: alert.time,
+            MarkerLook.Sos,
+        )
+    }
+}

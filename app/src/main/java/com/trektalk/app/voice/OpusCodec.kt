@@ -3,8 +3,8 @@ package com.trektalk.app.voice
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaFormat
-import com.trektalk.shared.OPUS_PACKET_MILLIS
-import com.trektalk.shared.OpusPacket
+import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -63,7 +63,8 @@ class OpusDecoder : Closeable {
                 .put(1).put(1).putShort(0).putInt(RECORD_RATE).putShort(0).put(0)
             setByteBuffer("csd-0", head.flip() as ByteBuffer)
             for (name in listOf("csd-1", "csd-2")) {
-                setByteBuffer(name, ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(0).flip() as ByteBuffer)
+                val nothing = ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(0)
+                setByteBuffer(name, nothing.flip() as ByteBuffer)
             }
         }
         codec.configure(format, null, null, 0)
@@ -88,7 +89,10 @@ class OpusDecoder : Closeable {
 
 private fun MediaCodec.feed(bytes: ByteArray, timeMicros: Long) {
     val index = inputBuffer()
-    checkNotNull(getInputBuffer(index)).apply { clear(); put(bytes) }
+    checkNotNull(getInputBuffer(index)).apply {
+        clear()
+        put(bytes)
+    }
     queueInputBuffer(index, 0, bytes.size, timeMicros, 0)
 }
 

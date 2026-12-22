@@ -1,0 +1,90 @@
+package com.trektalk.shared.di
+
+import com.trektalk.shared.data.phone.AppVisibility
+import com.trektalk.shared.data.phone.PhoneStatus
+import com.trektalk.shared.data.sos.SosCenter
+import com.trektalk.shared.data.squad.SquadListeners
+import com.trektalk.shared.data.squad.SquadMap
+import com.trektalk.shared.data.squad.SquadRepository
+import com.trektalk.shared.data.squad.SquadStore
+import com.trektalk.shared.data.squad.WhereaboutsSource
+import com.trektalk.shared.data.squad.shouldConnect
+import com.trektalk.shared.data.trek.TrekRecorder
+import com.trektalk.shared.data.trek.TrekRepository
+import com.trektalk.shared.data.voice.Voice
+import com.trektalk.shared.network.SupabaseTransport
+import com.trektalk.shared.presentation.history.HistoryViewModel
+import com.trektalk.shared.presentation.history.TrekDetailsViewModel
+import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
+import com.trektalk.shared.presentation.sos.SosViewModel
+import com.trektalk.shared.presentation.squad.SquadViewModel
+import com.trektalk.shared.presentation.trek.TrekViewModel
+import com.trektalk.shared.presentation.voice.VoiceViewModel
+import com.trektalk.shared.storage.TrekDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+/** For work that waits for storage or the network. */
+val IO = named("io")
+
+/** For calculations. */
+val BACKGROUND = named("background")
+
+/**
+ * Everything the app is made of. The platform adds storage and the network client, and the app itself adds the
+ * microphone, the loudspeaker, the offline maps and what it knows about the phone.
+ */
+fun sharedModule(config: SharedConfig): Module = module {
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+    single { SquadStore(get(), get()) }
+    single { get<TrekDatabase>().trekDao() }
+
+    // These three need the squads, which need them. They ask for the squads only when something happens.
+    single { Voice(get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
+    single { SquadMap(get(), { getOrNull() }, get(), get<PhoneStatus>()::batteryPercent) }
+    single {
+        SosCenter(
+            get(),
+            { getOrNull() },
+            get<SquadStore>()::senderId,
+            get(),
+            get(IO),
+            get<TrekRepository>()::lastPosition,
+            get<PhoneStatus>()::batteryPercent,
+        )
+    }
+    single { TrekRecorder(get(), get()) }
+    single { TrekRepository(get(), get(), get(IO), get(BACKGROUND)) }
+    single { WhereaboutsSource(getOrNull(), get(), get(), get(IO)) }
+
+    if (config.hasServer) {
+        single { SupabaseTransport(config.serverUrl, config.serverKey, get(), get(IO)) }
+        single {
+            val server = get<SupabaseTransport>()
+            SquadRepository(
+                server, server, get(), get(), get(),
+                active = shouldConnect(
+                    get<AppVisibility>().isVisible,
+                    get<TrekRecorder>().isRecording,
+                    get<SosCenter>().own,
+                ),
+                io = get(IO),
+                batteryPercent = get<PhoneStatus>()::batteryPercent,
+                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>()),
+            )
+        }
+    }
+
+    viewModel { TrekViewModel(get(), get(), get(), get(), get()) }
+    viewModel { HistoryViewModel(get()) }
+    viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
+    viewModel { SquadViewModel(getOrNull(), get()) }
+    viewModel { VoiceViewModel(get()) }
+    viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get()) }
+    viewModel { OfflineMapsViewModel(get(), get()) }
+}
