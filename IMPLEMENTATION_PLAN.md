@@ -20,13 +20,13 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Finish Step 1. The project is built and its tests pass on branch `step-1-new-project`. Still needed: the owner opens the app on both phones, and answers whether to create a GitHub repository. Then ask before merging into `main`.
+**Next action:** Owner tests. Step 1 still needs the app opened, and all tabs tapped, on the second phone. Step 2 is written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged) and still needs the map checked and the 30-minute locked-screen walk on both phones. Also open: whether to create a GitHub repository. Ask before merging into `main`.
 
 ## Who does what
 
 - **Claude** writes all code and tests. The owner does not write code, so explain in plain language and give exact clicks or commands.
 - **The owner** tests on real phones, creates accounts, and approves decisions.
-- **Available now:** a Windows 11 PC and two phones on Android 10 or newer. Models are not known yet; ask when something depends on them.
+- **Available now:** a Windows 11 PC and two phones on Android 10 or newer. Phone 1 is a Xiaomi 22111317PI on Android 14; it connects over USB and accepts installs, but blocks simulated taps. The second phone's model is not known yet.
 - **Not available:** a server, a Wear OS watch, and LoRa boards. Do not design anything in Steps 1-9 that needs them.
 
 ### Working rules
@@ -46,6 +46,8 @@ Update this list at the end of every step.
 | Supabase, not our own server | The owner has no server |
 | Voice sent in half-second pieces | Fully live audio would use too many messages on Supabase's free plan |
 | MapLibre, not Google Maps | Maps must work without signal |
+| OpenFreeMap for map data (chosen by Claude on 2026-12-22; the owner can change it) | No account or key, commercial use allowed. Its terms allow offline downloads of up to 3,000 tiles and 50 MB each, with a unique User-Agent, and require the person integrating it to be 18 or older. MapTiler and the cheaper Thunderforest plans forbid area downloads; the free Stadia plan is non-commercial only. It has no contour lines |
+| GPS directly, not Google location services | Works without signal or Google services |
 | Meshtastic LoRa boards, not nRF24 with custom ESP32 firmware | Ready-made firmware, and radios pass messages on for each other |
 | No voice over radio | LoRa is too slow. Radio carries positions, SOS and short text |
 | Watch and radio last | The owner has no hardware for them, and wants radio at the end |
@@ -128,7 +130,7 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 ### Step 2: GPS tracking, map and history
 
-**Owner first:** create an account with a map provider whose terms allow offline downloads. Compare current options and free limits before recommending one.
+**Owner first:** nothing. OpenFreeMap needs no account (see Decisions).
 
 - Location and notification permissions, with clear explanations.
 - A foreground service of type `location` that records with the screen locked. Endurance mode (about 12 seconds, the default) and Performance mode (3 seconds).
