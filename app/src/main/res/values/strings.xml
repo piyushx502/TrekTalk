@@ -110,4 +110,21 @@
     <string name="problem_too_many_waiting">Too many people are waiting to join this squad. Ask the creator or an admin to answer them, then try again.</string>
     <string name="problem_already_answered">Someone else already did this, or the person has left.</string>
     <string name="problem_not_allowed">You are no longer allowed to do this. Your role in the squad has changed.</string>
+    <string name="hold_to_talk">Hold to talk</string>
+    <string name="channel_busy">Channel busy</string>
+    <string name="seconds_left">Talking, %1$d s left</string>
+    <string name="is_talking">%1$s is talking</string>
+    <string name="someone">Someone</string>
+    <string name="talk_waiting">Waiting for signal to send your talk</string>
+    <string name="talk_sent">Sent</string>
+    <string name="talk_not_sent">Not sent. There was no signal for too long.</string>
+    <string name="missed_talks">Missed messages</string>
+    <string name="new_talk">New</string>
+    <string name="talk_details">%1$s, %2$d s</string>
+    <string name="play">Play</string>
+    <string name="stop">Stop</string>
+    <string name="microphone_title">Talk to your squad</string>
+    <string name="microphone_text">TrekTalk needs the microphone. It is used only while you hold the button. What you say goes to your squad only.</string>
+    <string name="microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening works without it.</string>
+    <string name="microphone_failed">The microphone is not available. Another app may be using it.</string>
 </resources>

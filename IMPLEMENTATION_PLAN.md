@@ -11,14 +11,16 @@ Update this list at the end of every step.
 - [x] Step 1: New project (opened on both phones, 2026-12-22)
 - [ ] Step 2: GPS tracking, map and history
 - [ ] Step 3: Message format and encryption
-- [ ] Step 4: Supabase connection and invites
-- [ ] Step 5: Near-live voice
+- [ ] Step 4: Supabase connection and invites (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
+- [ ] Step 5: Near-live voice (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
 - [ ] Step 6: Squad map and SOS
 - [ ] Step 7: Offline maps and export
 - [ ] Step 8: Two-phone trek test
 - [ ] Step 9: Release (later)
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
+
+**Virtual phones:** the Android 37.1 Play image in the SDK runs with `emulator -gpu host -no-window` (software graphics crash on the map). Two of them plus Gradle use up this PC's memory, so run `./gradlew --stop` first. `app/src/androidTest` must run **only on a virtual phone**: build it with `assembleDebugAndroidTest`, then use `adb -s emulator-5580 install` and `am instrument`. Never use `connectedAndroidTest`, because it uninstalls the app and deletes the treks on a real phone.
 
 **Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. **Squads and invites (Step 4):** written on branch `squads-and-invites`, version 0.4.0, and working against the real Supabase project: public Realtime access is off. **Approval, admins and removing members** (`specs/join-approval.md`) are written, and all 3 live tests pass against the real project (2026-12-22). **Not yet run on a phone:** install 0.4.0 on both phones, check the new screens, then do the two-phone test in `specs/join-approval.md`. To repeat the live tests, run `./gradlew :app:testDebugUnitTest -PliveSupabase` and the two-phone test. Keep the phones on 0.3.0 until the walk is done. Branches, each building on the one before: `project-setup` (merged into `main`), `gps-tracking`, `message-encryption`, `squads-and-invites`. The private GitHub repository is `piyushx502/TrekTalk`. **Remaining phases:** the owner wants all of them finished, with decisions made by Claude and confirmed through the specs. All approved on 2026-12-22: `specs/near-live-voice.md`, `specs/squad-map-and-sos.md`, `specs/offline-maps-and-export.md` and `specs/trek-readiness-and-release.md`.
 

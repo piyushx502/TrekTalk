@@ -1,8 +1,10 @@
 package com.trektalk.app.squad
 
 import com.trektalk.app.data.Member
+import com.trektalk.app.data.MissedTalk
 import com.trektalk.app.data.Role
 import com.trektalk.app.data.TrekDatabase
+import com.trektalk.shared.Content
 import com.trektalk.shared.Invite
 import com.trektalk.shared.InviteLock
 import com.trektalk.shared.MemberCard
@@ -44,6 +46,7 @@ class SquadRepository(
     active: Flow<Boolean>,
     private val io: CoroutineContext,
     private val batteryPercent: () -> Int?,
+    private val listener: SquadListener,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private class Current(val squad: Squad, val session: SquadSession)
@@ -70,6 +73,10 @@ class SquadRepository(
     /** The other members. */
     val members: Flow<List<Member>> = current.flatMapLatest { current ->
         if (current == null) flowOf(emptyList()) else database.memberDao().observe(current.squad.roomId)
+    }
+
+    val missedTalks: Flow<List<MissedTalk>> = current.flatMapLatest { current ->
+        if (current == null) flowOf(emptyList()) else database.voiceDao().observeMissed(current.squad.roomId)
     }
 
     /** This phone's own request to join a squad, while it waits. */
@@ -168,6 +175,14 @@ class SquadRepository(
     suspend fun decline(request: JoinRequest) = inSquad { it.decline(request) }
     suspend fun remove(member: Member) = inSquad { it.remove(member.userId) }
     suspend fun setAdmin(member: Member, isAdmin: Boolean) = inSquad { it.setAdmin(member.userId, isAdmin) }
+
+    val roomId: String? get() = current.value?.squad?.roomId
+
+    suspend fun sendLive(content: Content): Boolean = current.value?.session?.sendLive(content) ?: false
+
+    /** [capturedAt] is in Unix seconds. Returns false if the phone cannot send in a squad yet. */
+    suspend fun queue(content: Content, capturedAt: Long): Boolean =
+        current.value?.session?.queue(content, capturedAt) ?: false
 
     private suspend fun inSquad(action: suspend (SquadSession) -> Unit): SquadProblem? =
         attempting { current.value?.session?.let { action(it) } }
@@ -270,6 +285,7 @@ class SquadRepository(
             store.forgetSquad()
             database.memberDao().deleteAll(squad.roomId)
             database.messageDao().clearOutbox(squad.roomId)
+            database.voiceDao().deleteAll(squad.roomId)
         }
     }
 
@@ -298,6 +314,6 @@ class SquadRepository(
     }
 
     private fun start(squad: Squad) = Current(
-        squad, SquadSession(squad, server, transport, database, store, io, batteryPercent, watching, now),
+        squad, SquadSession(squad, server, transport, database, store, io, batteryPercent, watching, listener, now),
     )
 }

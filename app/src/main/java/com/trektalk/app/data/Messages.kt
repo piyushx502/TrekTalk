@@ -45,6 +45,13 @@ interface MessageDao {
     @Query("UPDATE outbox SET message = :message WHERE id = :id")
     fun replaceInOutbox(id: Long, message: ByteArray)
 
+    @Query("SELECT COUNT(*) FROM outbox WHERE type = :type")
+    fun countInOutbox(type: Byte): Int
+
+    /** Returns how many were deleted. */
+    @Query("DELETE FROM outbox WHERE type = :type AND createdAt < :time")
+    fun dropFromOutbox(type: Byte, time: Long): Int
+
     @Query("DELETE FROM outbox WHERE id = :id")
     fun removeFromOutbox(id: Long)
 

@@ -58,6 +58,7 @@ private const val MESSAGE_EVENT = "f"
 private const val CHANGE_EVENT = "c"
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val UNIQUE_VIOLATION = "23505"
+private const val CHECK_VIOLATION = "23514"
 
 /** Leave [signInStorage] empty to keep the anonymous sign-in on the phone. */
 class SupabaseTransport(
@@ -280,6 +281,7 @@ class SupabaseTransport(
                 )
             } catch (e: RestException) {
                 val code = (e as? PostgrestRestException)?.code
+                if (code == CHECK_VIOLATION) throw MessageRefusedException()
                 if (code != UNIQUE_VIOLATION) throw e
             }
         }

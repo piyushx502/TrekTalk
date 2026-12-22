@@ -137,6 +137,11 @@ class SquadStore(context: Context, private val secrets: SecretBox) {
         get() = preferences.getStringSet("leaving", null).orEmpty().toSet()
         set(value) = preferences.edit(commit = true) { putStringSet("leaving", value) }
 
+    /** The last talk was never sent. Kept, so the user finds out even if Android closed the app meanwhile. */
+    var lastTalkFailed: Boolean
+        get() = preferences.getBoolean("lastTalkFailed", false)
+        set(value) = preferences.edit { putBoolean("lastTalkFailed", value) }
+
     /** The server's time of the newest stored message that was handled. */
     var syncedUntil: String?
         get() = preferences.getString("syncedUntil", null)

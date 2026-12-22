@@ -20,8 +20,9 @@ android {
         applicationId = "com.trektalk.app"
         minSdk = 29 // Built-in Opus encoder
         targetSdk = 36 // Google Play's requirement since 31 August 2026
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The address and the public key of the Supabase project. Empty until local.properties has them.
         for (name in listOf("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")) {
@@ -83,4 +84,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }

@@ -18,6 +18,9 @@ class TooManyRequestsException : Exception()
 /** The request was answered, or the person has left, before this. */
 class AlreadyAnsweredException : Exception()
 
+/** The server will never take this message, for example because it is too large. */
+class MessageRefusedException : Exception()
+
 /** Members or the key changed in the meantime. Get the new state and try again. */
 class SquadChangedException : Exception()
 

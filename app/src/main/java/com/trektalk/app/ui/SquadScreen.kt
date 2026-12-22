@@ -61,6 +61,7 @@ import com.trektalk.app.squad.LinkState
 import com.trektalk.app.squad.Notice
 import com.trektalk.app.squad.ONLINE_SECONDS
 import com.trektalk.shared.Invite
+import com.trektalk.shared.TalkId
 import kotlinx.coroutines.delay
 
 @Composable
@@ -313,6 +314,8 @@ private fun InSquad(viewModel: SquadViewModel, invite: Invite, waitingNumber: St
     val state by viewModel.state.collectAsStateWithLifecycle()
     val role by viewModel.role.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
+    val missed by viewModel.missed.collectAsStateWithLifecycle()
+    val playing by viewModel.voice.playing.collectAsStateWithLifecycle()
     val requests by viewModel.requests.collectAsStateWithLifecycle()
     var inviting by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
@@ -344,7 +347,22 @@ private fun InSquad(viewModel: SquadViewModel, invite: Invite, waitingNumber: St
                 members.isEmpty() -> item { Hint(R.string.nobody_yet) }
                 role == Role.Creator && members.none { it.role == Role.Admin } -> item { Hint(R.string.suggest_admin) }
             }
+            if (missed.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.missed_talks),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp),
+                    )
+                }
+            }
+            items(missed, key = { "${it.senderId} ${it.talkId}" }) { talk ->
+                val isPlaying = playing == TalkId(talk.senderId, talk.talkId)
+                MissedTalkRow(talk, isPlaying, onPlay = { viewModel.voice.playOrStop(talk) })
+                HorizontalDivider()
+            }
         }
+        VoicePanel(viewModel.voice, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { leaving = true }, enabled = !busy, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.leave_squad))

@@ -40,6 +40,13 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route
 
+    val microphoneFailed by squadViewModel.voice.microphoneFailed.collectAsStateWithLifecycle()
+    LaunchedEffect(microphoneFailed) {
+        if (microphoneFailed) {
+            squadViewModel.show(R.string.microphone_failed)
+            squadViewModel.voice.microphoneFailureSeen()
+        }
+    }
     val requests by squadViewModel.requests.collectAsStateWithLifecycle()
     val requestsText = stringResource(R.string.someone_waiting)
     val snackbar = remember { SnackbarHostState() }

@@ -1,0 +1,156 @@
+package com.trektalk.app.squad
+
+import android.app.Application
+import android.content.ContextWrapper
+import androidx.room.Room
+import com.trektalk.app.data.TrekDatabase
+import com.trektalk.app.voice.Loudspeaker
+import com.trektalk.app.voice.Microphone
+import com.trektalk.app.voice.Voice
+import com.trektalk.shared.Invite
+import com.trektalk.shared.OpusPacket
+import java.io.IOException
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Every packet is different, so a test can tell which ones were heard. */
+class FakeMicrophone(private val name: String) : Microphone {
+    var isBroken = false
+    var failAfter = Int.MAX_VALUE
+    val spoken = mutableListOf<OpusPacket>()
+
+    override fun record(keepGoing: () -> Boolean) = flow {
+        if (isBroken) throw IOException("in use")
+        var count = 0
+        while (keepGoing()) {
+            delay(20)
+            if (count++ >= failAfter) throw IOException("stopped")
+            emit(OpusPacket("$name ${spoken.size}".toByteArray()).also { spoken += it })
+        }
+    }
+}
+
+class FakeLoudspeaker : Loudspeaker {
+    var isInCall = false
+    val heard = mutableListOf<OpusPacket>()
+    var finished = 0
+
+    override suspend fun play(packets: List<OpusPacket>): Boolean {
+        if (isInCall) return false
+        heard += packets
+        delay(packets.size * 20L)
+        return true
+    }
+
+    override suspend fun finish() {
+        finished++
+    }
+}
+
+/** Gives a test several phones that share a pretend server and a pretend clock. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+abstract class PhonesTest {
+    private object PlainBox : SecretBox {
+        override fun lock(text: String) = "locked:" + text.reversed()
+        override fun unlock(locked: String) = locked.removePrefix("locked:").reversed()
+    }
+
+    private val start = 1_800_000_000L
+    private val databases = mutableListOf<TrekDatabase>()
+
+    @After
+    fun close() = databases.forEach { it.close() }
+
+    protected inner class Phone(private val scope: TestScope, server: FakeServer, private val name: String) {
+        val now = { start + scope.currentTime / 1000 }
+        val active = MutableStateFlow(true)
+        val server = server.Phone("user-$name")
+
+        // Every phone needs its own preferences.
+        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun getSharedPreferences(file: String, mode: Int) = super.getSharedPreferences("$name-$file", mode)
+        }
+        val store = SquadStore(context, PlainBox)
+        val database = Room.inMemoryDatabaseBuilder(context, TrekDatabase::class.java)
+            .allowMainThreadQueries().setQueryExecutor(Runnable::run).setTransactionExecutor(Runnable::run).build()
+            .also { databases += it }
+        private var app = CoroutineScope(scope.backgroundScope.coroutineContext + Job(scope.backgroundScope.coroutineContext.job))
+        val microphone = FakeMicrophone(name)
+        val loudspeaker = FakeLoudspeaker()
+        lateinit var voice: Voice
+        var squads = open().also { it.setName(name) }
+
+        private fun open(): SquadRepository {
+            voice = Voice(
+                microphone, loudspeaker, database, store, { squads }, app, EmptyCoroutineContext, now, { scope.currentTime },
+            )
+            return SquadRepository(
+            server, server, database, store, app, active, EmptyCoroutineContext, { 50 }, voice, now,
+        )
+        }
+
+        /** The app is closed by Android and opened again. */
+        fun restart() {
+            app.cancel()
+            scope.runCurrent()
+            app = CoroutineScope(scope.backgroundScope.coroutineContext + Job(scope.backgroundScope.coroutineContext.job))
+            squads = open()
+            scope.runCurrent()
+        }
+
+        suspend fun invite() = checkNotNull(squads.invite.first())
+        suspend fun members() = squads.members.first().associateBy { it.name }
+        suspend fun silence(name: String) = now() - checkNotNull(members().getValue(name).lastSeen)
+        suspend fun roles() = members().mapValues { it.value.role }
+        suspend fun ownRole() = squads.role.first()
+        suspend fun link() = squads.state.first()
+        suspend fun requests() = squads.requests.first()
+        fun key() = checkNotNull(store.load()).squadKeys.maxBy { it.key }.value
+    }
+
+    protected fun TestScope.server() = FakeServer { currentTime / 1000 }
+
+    protected suspend fun TestScope.creator(server: FakeServer): Phone {
+        val asha = Phone(this, server, "Asha")
+        assertNull(asha.squads.create())
+        runCurrent()
+        return asha
+    }
+
+    protected suspend fun TestScope.letIn(phone: Phone, by: Phone, invite: Invite) {
+        assertNull(phone.squads.ask(invite))
+        advanceTimeBy(31_000)
+        assertNull(by.squads.accept(by.requests().single()))
+        advanceTimeBy(31_000)
+        assertEquals(LinkState.Connected, phone.link())
+    }
+
+    protected suspend fun TestScope.squadOf(server: FakeServer, vararg names: String): List<Phone> {
+        val asha = creator(server)
+        return listOf(asha) + names.map { name ->
+            Phone(this, server, name).also { letIn(it, asha, asha.invite()) }
+        }
+    }
+
+}
