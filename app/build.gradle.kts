@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+}
+
+val localProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+        ?.let { load(it.reader()) }
 }
 
 android {
@@ -13,8 +20,13 @@ android {
         applicationId = "com.trektalk.app"
         minSdk = 29 // Built-in Opus encoder
         targetSdk = 36 // Google Play's requirement since 31 August 2026
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
+
+        // The address and the public key of the Supabase project. Empty until local.properties has them.
+        for (name in listOf("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")) {
+            buildConfigField("String", name, "\"${localProperties.getProperty(name).orEmpty().trim()}\"")
+        }
     }
 
     buildTypes {
@@ -32,10 +44,13 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        val live = providers.gradleProperty("liveSupabase").isPresent
+        unitTests.all { it.systemProperty("liveSupabase", live) }
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -57,8 +72,15 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.maplibre)
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.realtime)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.zxing.core)
+    implementation(libs.zxing.embedded)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

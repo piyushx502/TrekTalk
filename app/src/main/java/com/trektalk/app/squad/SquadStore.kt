@@ -1,0 +1,118 @@
+package com.trektalk.app.squad
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.core.content.edit
+import com.trektalk.shared.Invite
+import java.nio.ByteBuffer
+import java.security.GeneralSecurityException
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Locks text so that only this app on this phone can read it. */
+interface SecretBox {
+    fun lock(text: String): String
+
+    /** Null if the text cannot be unlocked any more. */
+    fun unlock(locked: String): String?
+}
+
+/** Uses a key that is kept by Android and never leaves the phone's key storage. */
+class KeystoreSecretBox : SecretBox {
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+            init(
+                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .build(),
+            )
+            generateKey()
+        }
+    }
+
+    override fun lock(text: String): String {
+        val cipher = Cipher.getInstance(ALGORITHM).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return Base64.getEncoder().encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()))
+    }
+
+    override fun unlock(locked: String): String? = try {
+        val bytes = Base64.getDecoder().decode(locked)
+        val cipher = Cipher.getInstance(ALGORITHM)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_BYTES))
+        String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))
+    } catch (_: GeneralSecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    private companion object {
+        const val ALIAS = "squad"
+        const val ALGORITHM = "AES/GCM/NoPadding"
+        const val IV_BYTES = 12
+    }
+}
+
+/** The squad this phone belongs to. The invite holds its secrets. */
+class Squad(val invite: Invite, val senderId: Long) {
+    val roomId: String get() = invite.roomId
+}
+
+/** Remembers the squad between app starts. */
+class SquadStore(context: Context, private val secrets: SecretBox) {
+    private val preferences = context.getSharedPreferences("squad", Context.MODE_PRIVATE)
+
+    var name: String
+        get() = preferences.getString("name", null).orEmpty()
+        set(value) = preferences.edit { putString("name", value) }
+
+    fun load(): Squad? =
+        preferences.getString("invite", null)?.let(secrets::unlock)?.let(Invite::find)?.let(::squadFor)
+
+    fun save(invite: Invite): Squad {
+        preferences.edit(commit = true) {
+            putString("invite", secrets.lock(invite.toLink()))
+            remove("syncedUntil")
+            putStringSet("leaving", leaving - invite.roomId)
+        }
+        return squadFor(invite)
+    }
+
+    /** Forgets the squad and its key, and remembers that the server still has to be told. */
+    fun leave(roomId: String) = preferences.edit(commit = true) {
+        remove("invite")
+        remove("syncedUntil")
+        putStringSet("leaving", leaving + roomId)
+    }
+
+    /** Squads this phone left without the server knowing yet. */
+    val leaving: Set<String> get() = preferences.getStringSet("leaving", null).orEmpty().toSet()
+
+    fun left(roomId: String) = preferences.edit(commit = true) { putStringSet("leaving", leaving - roomId) }
+
+    /** The server's time of the newest stored message that was handled. */
+    var syncedUntil: String?
+        get() = preferences.getString("syncedUntil", null)
+        set(value) = preferences.edit { putString("syncedUntil", value) }
+
+    /** The same phone gets the same ID when it joins a squad again, and unrelated IDs in different squads. */
+    private fun squadFor(invite: Invite): Squad {
+        val phone = preferences.getString("phone", null)?.let(Base64.getDecoder()::decode)
+            ?: ByteArray(16).also { bytes ->
+                SecureRandom().nextBytes(bytes)
+                preferences.edit(commit = true) { putString("phone", Base64.getEncoder().encodeToString(bytes)) }
+            }
+        val hash = MessageDigest.getInstance("SHA-256").digest(phone + invite.roomId.toByteArray())
+        return Squad(invite, ByteBuffer.wrap(hash).getLong())
+    }
+}
