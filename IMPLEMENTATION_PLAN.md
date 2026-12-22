@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Finish testing Step 2, written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged). On the Samsung the map, position, tabs and a 40-second standing-still recording work. Still needed: the map on the Xiaomi, and the 30-minute locked-screen walk on both phones. Also open: whether to create a GitHub repository. Ask before merging into `main`.
+**Next action:** Finish testing Step 2, written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged). On the Samsung the map, position, tabs and a 40-second standing-still recording work. Still needed: the map on the Xiaomi, and the 30-minute locked-screen walk on both phones. The Step 3 spec is in `specs/step-3-message-format.md` and waits for the owner's approval; do not write Step 3 code before that. Also open: whether to create a GitHub repository. Ask before merging into `main`.
 
 ## Who does what
 
