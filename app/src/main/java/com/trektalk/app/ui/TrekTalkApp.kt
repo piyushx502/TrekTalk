@@ -17,19 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.trektalk.app.Destination
-import com.trektalk.app.ui.theme.TrekTalkTheme
+import com.trektalk.app.R
 
 @Composable
 fun TrekTalkApp() {
     val navController = rememberNavController()
+    val viewModel: TrekViewModel = viewModel()
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route
 
@@ -38,7 +41,7 @@ fun TrekTalkApp() {
             NavigationBar {
                 Destination.entries.forEach { destination ->
                     NavigationBarItem(
-                        selected = currentRoute == destination.route,
+                        selected = currentRoute?.substringBefore("/") == destination.route,
                         onClick = {
                             navController.navigate(destination.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -61,15 +64,23 @@ fun TrekTalkApp() {
             startDestination = Destination.Start.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            Destination.entries.forEach { destination ->
-                composable(destination.route) { PlaceholderScreen(destination) }
+            composable(Destination.Trek.route) { TrekScreen(viewModel) }
+            composable(Destination.Squad.route) { SquadPlaceholder() }
+            composable(Destination.History.route) {
+                HistoryScreen(viewModel, onOpen = { navController.navigate("${Destination.History.route}/$it") })
+            }
+            composable(
+                "${Destination.History.route}/{trekId}",
+                arguments = listOf(navArgument("trekId") { type = NavType.LongType }),
+            ) { entry ->
+                TrekDetailsScreen(viewModel, checkNotNull(entry.arguments).getLong("trekId"))
             }
         }
     }
 }
 
 @Composable
-private fun PlaceholderScreen(destination: Destination) {
+private fun SquadPlaceholder() {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -77,9 +88,9 @@ private fun PlaceholderScreen(destination: Destination) {
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(destination.label), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.squad), style = MaterialTheme.typography.headlineMedium)
         Text(
-            stringResource(destination.placeholder),
+            stringResource(R.string.squad_placeholder),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -87,8 +98,3 @@ private fun PlaceholderScreen(destination: Destination) {
     }
 }
 
-@Preview
-@Composable
-private fun TrekTalkAppPreview() {
-    TrekTalkTheme { TrekTalkApp() }
-}
