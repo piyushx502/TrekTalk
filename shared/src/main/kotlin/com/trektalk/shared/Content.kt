@@ -55,8 +55,13 @@ sealed interface Content {
         override val type get() = MessageType.VoiceClip
     }
 
-    /** The position is null when the phone does not know where it is. */
-    data class Sos(val sosId: Long, val position: Location?, val reason: String) : Content {
+    /**
+     * The position is null when the phone does not know where it is. It may be the last known one, so
+     * [positionAgeSeconds] says how old it was when the message was made.
+     */
+    data class Sos(
+        val sosId: Long, val position: Location?, val reason: String, val positionAgeSeconds: Int = 0,
+    ) : Content {
         override val type get() = MessageType.Sos
     }
 

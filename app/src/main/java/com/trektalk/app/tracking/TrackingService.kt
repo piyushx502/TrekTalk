@@ -29,6 +29,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+fun Location.toPoint(trekId: Long) = TrackPoint(
+    trekId = trekId,
+    time = time,
+    latitude = latitude,
+    longitude = longitude,
+    accuracy = if (hasAccuracy()) accuracy else null,
+    altitude = if (hasAltitude()) altitude else null,
+    speed = if (hasSpeed()) speed else null,
+    bearing = if (hasBearing()) bearing else null,
+)
+
 /** Records the trek, including while the screen is locked. Each point is saved as soon as it arrives. */
 class TrackingService : Service(), LocationListener {
     private lateinit var dao: TrekDao
@@ -106,18 +117,9 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
-        dao.insertPoint(
-            TrackPoint(
-                trekId = trekId ?: return,
-                time = location.time,
-                latitude = location.latitude,
-                longitude = location.longitude,
-                accuracy = if (location.hasAccuracy()) location.accuracy else null,
-                altitude = if (location.hasAltitude()) location.altitude else null,
-                speed = if (location.hasSpeed()) location.speed else null,
-                bearing = if (location.hasBearing()) location.bearing else null,
-            ),
-        )
+        val point = location.toPoint(trekId ?: return)
+        dao.insertPoint(point)
+        (application as TrekTalkApplication).squadMap.share(point)
     }
 
     // Android 10 crashes if these three are missing.

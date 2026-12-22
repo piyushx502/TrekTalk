@@ -3,7 +3,9 @@ package com.trektalk.app.squad
 import android.app.Application
 import android.content.ContextWrapper
 import androidx.room.Room
+import com.trektalk.app.data.TrackPoint
 import com.trektalk.app.data.TrekDatabase
+import com.trektalk.app.sos.SosCenter
 import com.trektalk.app.voice.Loudspeaker
 import com.trektalk.app.voice.Microphone
 import com.trektalk.app.voice.Voice
@@ -99,15 +101,25 @@ abstract class PhonesTest {
         val microphone = FakeMicrophone(name)
         val loudspeaker = FakeLoudspeaker()
         lateinit var voice: Voice
+        lateinit var map: SquadMap
+        lateinit var sos: SosCenter
+
+        /** Where this phone thinks it is. */
+        var point: TrackPoint? = null
         var squads = open().also { it.setName(name) }
 
         private fun open(): SquadRepository {
             voice = Voice(
                 microphone, loudspeaker, database, store, { squads }, app, EmptyCoroutineContext, now, { scope.currentTime },
             )
+            map = SquadMap(database, { squads }, app, { 50 })
+            sos = SosCenter(
+                database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 }, now,
+            )
             return SquadRepository(
-            server, server, database, store, app, active, EmptyCoroutineContext, { 50 }, voice, now,
-        )
+                server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
+                SquadListeners(voice, map, sos), now,
+            )
         }
 
         /** The app is closed by Android and opened again. */
@@ -118,6 +130,9 @@ abstract class PhonesTest {
             squads = open()
             scope.runCurrent()
         }
+
+        fun at(latitude: Double, secondsAgo: Long = 0) =
+            TrackPoint(0, 0, (now() - secondsAgo) * 1000, latitude, 77.0, 5f, null, 1f, 90f)
 
         suspend fun invite() = checkNotNull(squads.invite.first())
         suspend fun members() = squads.members.first().associateBy { it.name }

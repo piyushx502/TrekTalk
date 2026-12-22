@@ -2,6 +2,7 @@ package com.trektalk.app.squad
 
 import com.trektalk.app.data.Member
 import com.trektalk.app.data.MissedTalk
+import com.trektalk.app.data.Position
 import com.trektalk.app.data.Role
 import com.trektalk.app.data.TrekDatabase
 import com.trektalk.shared.Content
@@ -77,6 +78,10 @@ class SquadRepository(
 
     val missedTalks: Flow<List<MissedTalk>> = current.flatMapLatest { current ->
         if (current == null) flowOf(emptyList()) else database.voiceDao().observeMissed(current.squad.roomId)
+    }
+
+    val positions: Flow<List<Position>> = current.flatMapLatest { current ->
+        if (current == null) flowOf(emptyList()) else database.positionDao().observe(current.squad.roomId)
     }
 
     /** This phone's own request to join a squad, while it waits. */
@@ -180,9 +185,9 @@ class SquadRepository(
 
     suspend fun sendLive(content: Content): Boolean = current.value?.session?.sendLive(content) ?: false
 
-    /** [capturedAt] is in Unix seconds. Returns false if the phone cannot send in a squad yet. */
-    suspend fun queue(content: Content, capturedAt: Long): Boolean =
-        current.value?.session?.queue(content, capturedAt) ?: false
+    /** [capturedAt] is in Unix seconds. Returns its ID, or null if the phone cannot send in a squad yet. */
+    suspend fun queue(content: Content, capturedAt: Long): Long? =
+        current.value?.session?.queue(content, capturedAt)
 
     private suspend fun inSquad(action: suspend (SquadSession) -> Unit): SquadProblem? =
         attempting { current.value?.session?.let { action(it) } }
@@ -286,6 +291,7 @@ class SquadRepository(
             database.memberDao().deleteAll(squad.roomId)
             database.messageDao().clearOutbox(squad.roomId)
             database.voiceDao().deleteAll(squad.roomId)
+            database.positionDao().deleteAll(squad.roomId)
         }
     }
 

@@ -39,6 +39,15 @@ interface MessageDao {
     @Query("SELECT * FROM outbox WHERE squadId = :squadId ORDER BY id")
     fun outbox(squadId: String): List<OutboxMessage>
 
+    /** Urgent are SOS messages: types 5 to 7. */
+    @Query(
+        "SELECT * FROM outbox WHERE squadId = :squadId AND (type BETWEEN 5 AND 7) = :urgent ORDER BY id LIMIT 1",
+    )
+    fun nextInOutbox(squadId: String, urgent: Boolean): OutboxMessage?
+
+    @Query("DELETE FROM outbox WHERE type = :type")
+    fun dropFromOutbox(type: Byte)
+
     @Query("DELETE FROM outbox WHERE squadId = :squadId")
     fun clearOutbox(squadId: String)
 

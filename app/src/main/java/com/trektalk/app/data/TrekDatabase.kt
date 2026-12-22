@@ -8,14 +8,19 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         Trek::class, TrackPoint::class, OutboxMessage::class, AcceptedMessage::class, Member::class,
-        VoiceMessage::class,
+        VoiceMessage::class, Position::class, OwnSos::class, SosAnswer::class, SosAlert::class,
     ],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class TrekDatabase : RoomDatabase() {
     abstract fun trekDao(): TrekDao
     abstract fun messageDao(): MessageDao
     abstract fun memberDao(): MemberDao
     abstract fun voiceDao(): VoiceDao
+    abstract fun positionDao(): PositionDao
+    abstract fun sosDao(): SosDao
 }

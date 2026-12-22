@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,11 +47,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.app.R
 import com.trektalk.app.data.TrackingMode
+import com.trektalk.app.squad.Marker
 import com.trektalk.app.tracking.TrackingService
+import com.trektalk.app.tracking.formatAway
+import com.trektalk.app.tracking.metersBetween
 import kotlinx.coroutines.delay
 
 @Composable
-fun TrekScreen(viewModel: TrekViewModel) {
+fun TrekScreen(viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooShort: () -> Unit) {
     val context = LocalContext.current
     val unfinished by viewModel.unfinished.collectAsStateWithLifecycle()
     val running by TrackingService.running.collectAsStateWithLifecycle()
@@ -61,6 +65,10 @@ fun TrekScreen(viewModel: TrekViewModel) {
     var denied by rememberSaveable { mutableStateOf(false) }
     var locationOff by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
+    val markers by sosViewModel.markers.collectAsStateWithLifecycle()
+    val focus by sosViewModel.focus.collectAsStateWithLifecycle()
+    val ownSos by sosViewModel.own.collectAsStateWithLifecycle()
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // The permission can also be changed in Android's settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = context.hasPreciseLocation() }
@@ -74,6 +82,7 @@ fun TrekScreen(viewModel: TrekViewModel) {
 
     if (!allowed) {
         PermissionExplanation(
+            sosButton = { SosButton(sosViewModel, onSosTooShort) },
             denied = denied,
             onAllow = { permissionRequest.launch(requiredPermissions()) },
             onSettings = {
@@ -103,13 +112,20 @@ fun TrekScreen(viewModel: TrekViewModel) {
                 points = current?.points.orEmpty(),
                 followPosition = true,
                 recenter = recenter,
+                members = markers,
+                onMember = { selected = it },
+                focus = focus,
                 modifier = Modifier.fillMaxSize(),
             )
             SmallFloatingActionButton(
-                onClick = { recenter++ },
+                onClick = { sosViewModel.focus.value = null; recenter++ },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_my_location), stringResource(R.string.my_location))
+            }
+            SosButton(sosViewModel, onSosTooShort, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 28.dp))
+            markers.find { it.senderId == selected }?.let {
+                MemberCard(it, sosViewModel, onClose = { selected = null }, Modifier.align(Alignment.TopCenter))
             }
         }
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,7 +141,10 @@ fun TrekScreen(viewModel: TrekViewModel) {
                         color = if (gpsOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     )
                     StatsRow(current.stats, elapsedSince(current.trek.startedAt))
-                    Button(onClick = { confirmFinish = true }, modifier = Modifier.fillMaxWidth()) {
+                    if (ownSos != null) Text(stringResource(R.string.finish_after_sos), style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = { confirmFinish = true }, enabled = ownSos == null, modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(stringResource(R.string.finish_trek))
                     }
                 }
@@ -206,7 +225,29 @@ fun TrekScreen(viewModel: TrekViewModel) {
 }
 
 @Composable
-private fun PermissionExplanation(denied: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
+private fun MemberCard(marker: Marker, viewModel: SosViewModel, onClose: () -> Unit, modifier: Modifier) {
+    val now by viewModel.now.collectAsStateWithLifecycle()
+    val position by viewModel.position.collectAsStateWithLifecycle()
+    Card(modifier.padding(12.dp).fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(marker.name, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.seen_ago, agoText(now - marker.time)))
+                position?.let {
+                    val meters = metersBetween(it.latitude, it.longitude, marker.latitude, marker.longitude)
+                    Text(stringResource(R.string.away_from_you, formatAway(meters)))
+                }
+                marker.batteryPercent?.let { Text(stringResource(R.string.battery, it)) }
+            }
+            TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
+        }
+    }
+}
+
+@Composable
+private fun PermissionExplanation(
+    sosButton: @Composable () -> Unit, denied: Boolean, onAllow: () -> Unit, onSettings: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -221,6 +262,7 @@ private fun PermissionExplanation(denied: Boolean, onAllow: () -> Unit, onSettin
                 Text(stringResource(R.string.open_settings))
             }
         }
+        sosButton()
     }
 }
 

@@ -20,8 +20,8 @@ android {
         applicationId = "com.trektalk.app"
         minSdk = 29 // Built-in Opus encoder
         targetSdk = 36 // Google Play's requirement since 31 August 2026
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The address and the public key of the Supabase project. Empty until local.properties has them.
@@ -87,3 +87,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
 }
+
+// The test classes do not depend on each other, so they can run at the same time.
+tasks.withType<Test>().configureEach { maxParallelForks = 3 }

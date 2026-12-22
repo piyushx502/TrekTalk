@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -15,6 +16,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.trektalk.app.data.TrackPoint
+import com.trektalk.app.squad.Marker
+import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -45,7 +48,7 @@ private const val MAX_FIT_ZOOM = 17.0
 
 /**
  * With [followPosition], shows the phone's own position and moves with it. Increase [recenter] to go back to it.
- * Without it, the map zooms to show the whole trail once.
+ * Without it, the map zooms to show the whole trail once. With [focus], the map shows that place instead.
  */
 @Composable
 fun TrackMap(
@@ -53,6 +56,9 @@ fun TrackMap(
     followPosition: Boolean,
     modifier: Modifier = Modifier,
     recenter: Int = 0,
+    members: List<Marker> = emptyList(),
+    onMember: (Long?) -> Unit = {},
+    focus: Place? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -63,6 +69,8 @@ fun TrackMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var fitted by remember { mutableStateOf(false) }
+    var markers by remember { mutableStateOf<MemberMarkers?>(null) }
+    val tapped by rememberUpdatedState(onMember)
 
     DisposableEffect(lifecycle, mapView) {
         var started = false
@@ -95,6 +103,13 @@ fun TrackMap(
                         lineJoin(Property.LINE_JOIN_ROUND),
                     ),
                 )
+                val readyMarkers = MemberMarkers(readyStyle, context.resources.displayMetrics.density)
+                readyMap.addOnMapClickListener { place ->
+                    val found = readyMarkers.find(readyMap, place)
+                    tapped(found)
+                    found != null
+                }
+                markers = readyMarkers
                 style = readyStyle
             }
             map = readyMap
@@ -121,9 +136,15 @@ fun TrackMap(
         }
     }
 
-    LaunchedEffect(map, style, followPosition, recenter) {
+    LaunchedEffect(markers, members) { markers?.show(members) }
+
+    LaunchedEffect(map, style, followPosition, recenter, focus) {
+        val readyMap = map ?: return@LaunchedEffect
         val readyStyle = style ?: return@LaunchedEffect
-        if (followPosition) map?.followPhone(context, readyStyle)
+        if (followPosition) readyMap.followPhone(context, readyStyle, moveCamera = focus == null)
+        if (focus != null) {
+            readyMap.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.latitude, focus.longitude), 15.0))
+        }
     }
 }
 
@@ -141,7 +162,7 @@ private fun MapLibreMap.showAll(points: List<TrackPoint>) {
 
 // The caller sets followPosition only after the location permission is granted.
 @SuppressLint("MissingPermission")
-private fun MapLibreMap.followPhone(context: android.content.Context, style: Style) {
+private suspend fun MapLibreMap.followPhone(context: android.content.Context, style: Style, moveCamera: Boolean) {
     if (!locationComponent.isLocationComponentActivated) {
         locationComponent.activateLocationComponent(
             LocationComponentActivationOptions.builder(context, style).build(),
@@ -149,5 +170,11 @@ private fun MapLibreMap.followPhone(context: android.content.Context, style: Sty
     }
     locationComponent.isLocationComponentEnabled = true
     locationComponent.renderMode = RenderMode.COMPASS
-    locationComponent.setCameraMode(CameraMode.TRACKING, 750L, 15.0, null, null, null)
+    if (moveCamera) {
+        // Without a position there is nothing to zoom to, and the map would stay zoomed out.
+        while (locationComponent.lastKnownLocation == null) delay(500)
+        locationComponent.setCameraMode(CameraMode.TRACKING, 750L, 15.0, null, null, null)
+    } else {
+        locationComponent.cameraMode = CameraMode.NONE
+    }
 }

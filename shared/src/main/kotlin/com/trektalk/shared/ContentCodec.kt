@@ -41,7 +41,10 @@ internal fun encodeContent(content: Content): ByteArray {
         is Content.Sos -> {
             out.writeLong(content.sosId)
             out.writeBoolean(content.position != null)
-            content.position?.let(out::writeLocation)
+            content.position?.let {
+                out.writeLocation(it)
+                out.writeInt(content.positionAgeSeconds.coerceAtLeast(0))
+            }
             out.writeText(content.reason, MAX_SOS_REASON_BYTES)
         }
         is Content.SosAck -> {
@@ -72,11 +75,13 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
             MessageType.VoiceChunk ->
                 Content.VoiceChunk(input.getLong(), input.readUnsignedShort(), input.readBoolean(), input.readPackets())
             MessageType.VoiceClip -> Content.VoiceClip(input.getLong(), input.readPackets())
-            MessageType.Sos -> Content.Sos(
-                sosId = input.getLong(),
-                position = if (input.readBoolean()) input.readLocation() else null,
-                reason = input.readText(MAX_SOS_REASON_BYTES),
-            )
+            MessageType.Sos -> {
+                val sosId = input.getLong()
+                val position = if (input.readBoolean()) input.readLocation() else null
+                val age = if (position != null) input.getInt() else 0
+                if (age < 0) throw MalformedContentException("Position age out of range")
+                Content.Sos(sosId, position, input.readText(MAX_SOS_REASON_BYTES), age)
+            }
             MessageType.SosAck -> Content.SosAck(input.getLong(), input.getLong())
             MessageType.SosClear -> Content.SosClear(input.getLong())
             MessageType.Text -> Content.Text(input.readText(MAX_TEXT_BYTES))
