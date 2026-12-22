@@ -79,7 +79,9 @@ class LiveTalks {
 
     /** Somebody is talking, or a talk still has to be played. */
     @Synchronized
-    fun isBusy(now: Long): Boolean = talks.any { it.playing || it.isArriving(now) || it.pieces.size > it.nextIndex }
+    fun isBusy(now: Long): Boolean = talks.any {
+        it.playing || it.isArriving(now) || it.pieces.size > it.nextIndex
+    }
 
     /** The talk is in memory, so its full recording does not have to be listed as missed yet. */
     @Synchronized

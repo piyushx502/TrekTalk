@@ -15,9 +15,10 @@ import android.os.Vibrator
 import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
-import com.trektalk.app.data.SosAlert
-import com.trektalk.app.ui.vibrate
+import com.trektalk.design.R as DesignR
+import com.trektalk.shared.domain.sos.SosAlert
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 /** Makes the noise and the notifications for the SOS of others. Call from the main thread. */
@@ -38,7 +39,9 @@ class SosRinger(private val context: Context) {
     private fun start() {
         // If one of these fails, the others must still work.
         @Suppress("DEPRECATION") // The replacement needs Android 13.
-        attempt { vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0), attributes) }
+        attempt {
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0), attributes)
+        }
         attempt {
             val loudest = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             val before = audio.getStreamVolume(AudioManager.STREAM_ALARM)
@@ -64,7 +67,7 @@ class SosRinger(private val context: Context) {
         var phase = 0.0
         val samples = ShortArray(rate) { i ->
             // One second: up from 900 to 2,100 Hz and down again, where phone loudspeakers are loudest.
-            val sweep = 1 - kotlin.math.abs(2.0 * i / rate - 1)
+            val sweep = 1 - abs(2.0 * i / rate - 1)
             phase += 2 * PI * (900 + 1_200 * sweep) / rate
             val fade = minOf(1.0, i / 200.0, (rate - 1 - i) / 200.0)
             (sin(phase) * fade * Short.MAX_VALUE * 0.95).toInt().toShort()
@@ -86,26 +89,35 @@ class SosRinger(private val context: Context) {
 
     /** One notification for each SOS that nobody has seen on this phone. */
     fun show(alerts: List<SosAlert>) {
-        val unseen = alerts.filter { !it.seen && it.endedAt == null }.associateBy { "${it.senderId} ${it.sosId}" }
+        val unseen = alerts.filter {
+            !it.seen && it.endedAt == null
+        }.associateBy { "${it.senderId} ${it.sosId}" }
         for (key in shown - unseen.keys) notifications.cancel(key, NOTIFICATION_ID)
-        for ((key, alert) in unseen) if (key !in shown) attempt { notifications.notify(key, NOTIFICATION_ID, notification(alert)) }
+        for ((key, alert) in unseen - shown) {
+            attempt {
+                notifications.notify(key, NOTIFICATION_ID, notification(alert))
+            }
+        }
         shown = unseen.keys
     }
 
     private fun notification(alert: SosAlert): Notification {
         notifications.createNotificationChannel(
-            // Without a sound of its own, because the siren already plays.
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.sos_channel), NotificationManager.IMPORTANCE_HIGH)
-                .apply { setSound(null, null) },
+            NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.sos_channel),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { setSound(null, null) }, // The siren already plays.
         )
         val openApp = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        val name = alert.name ?: context.getString(DesignR.string.someone)
         return Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_squad)
-            .setContentTitle(context.getString(R.string.needs_help, alert.name ?: context.getString(R.string.someone)))
+            .setContentTitle(context.getString(DesignR.string.needs_help, name))
             .setContentText(context.getString(R.string.tap_to_answer))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

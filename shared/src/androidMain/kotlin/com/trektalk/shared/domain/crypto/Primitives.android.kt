@@ -47,7 +47,9 @@ private fun aesGcm(mode: Int, key: ByteArray, iv: ByteArray, protectedData: Byte
     }
 
 internal actual fun createKeyPair(): KeyPairBytes {
-    val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
+    val pair = KeyPairGenerator.getInstance("EC").apply {
+        initialize(ECGenParameterSpec("secp256r1"))
+    }
         .generateKeyPair()
     return KeyPairBytes(pair.private.encoded, pair.public.encoded)
 }
@@ -72,3 +74,5 @@ internal actual fun sharedSecret(privateKey: ByteArray, publicKey: ByteArray): B
 
 private fun readPrivateKey(bytes: ByteArray) =
     KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(bytes))
+
+internal actual fun md5(input: ByteArray): ByteArray = MessageDigest.getInstance("MD5").digest(input)

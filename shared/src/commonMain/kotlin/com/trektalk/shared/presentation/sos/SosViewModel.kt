@@ -1,0 +1,145 @@
+package com.trektalk.shared.presentation.sos
+
+import androidx.lifecycle.ViewModel
+import com.trektalk.shared.data.phone.TrackingControl
+import com.trektalk.shared.data.sos.SosCenter
+import com.trektalk.shared.data.squad.SquadRepository
+import com.trektalk.shared.data.squad.SquadStore
+import com.trektalk.shared.data.squad.Whereabouts
+import com.trektalk.shared.data.squad.WhereaboutsSource
+import com.trektalk.shared.data.trek.TrekRecorder
+import com.trektalk.shared.domain.sos.OwnSos
+import com.trektalk.shared.domain.sos.SosAlert
+import com.trektalk.shared.domain.sos.SosAnswer
+import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.presentation.asState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** After this long without being sent, calling 112 becomes the main thing on the screen. */
+private const val CALL_INSTEAD_SECONDS = 30
+
+data class SosState(
+    /** This phone's own SOS while it is active. */
+    val own: OwnSos? = null,
+    val answers: List<SosAnswer> = emptyList(),
+    /** The SOS of others that still matter. */
+    val alerts: List<SosAlert> = emptyList(),
+    /** The squad this phone is in, or null. */
+    val roomId: String? = null,
+    val emergencyNumber: String = "",
+    /** The user went back to the app while this SOS goes on. */
+    val hiddenSosId: Long? = null,
+    /** The SOS of somebody else that the user is looking at. */
+    val opened: SosAlert? = null,
+    val whereabouts: Whereabouts,
+) {
+    private val now: Long get() = whereabouts.now
+
+    val isSent: Boolean get() = own?.sentRoomId != null && own.sentRoomId == roomId
+    val isOwnShown: Boolean get() = own != null && own.sosId != hiddenSosId
+
+    val shouldCallInstead: Boolean
+        get() = own != null && answers.isEmpty() && !isSent &&
+            (roomId == null || now - own.startedAt >= CALL_INSTEAD_SECONDS)
+
+    /** An SOS that nobody has seen on this phone comes before one that was opened again. */
+    val shownAlert: SosAlert?
+        get() = alerts.filter { !it.seen && it.endedAt == null }.minByOrNull { it.time }
+            ?: alerts.find { it.isSame(opened) }
+
+    /** What stays at the top of every tab. */
+    val reminders: List<SosAlert> get() = alerts.filter { it.seen || it.endedAt != null }
+
+    fun isOld(alert: SosAlert): Boolean = now >= alert.alarmUntil
+
+    /** An SOS that is still being sent stays, so that nobody forgets it. */
+    fun mayClose(alert: SosAlert): Boolean = alert.endedAt != null || isOld(alert)
+}
+
+/** The SOS of this phone and of others. */
+class SosViewModel(
+    private val sos: SosCenter,
+    squads: SquadRepository?,
+    private val store: SquadStore,
+    private val recorder: TrekRecorder,
+    private val control: TrackingControl,
+    whereabouts: WhereaboutsSource,
+) : ViewModel() {
+    private class Choices(val emergencyNumber: String, val hiddenSosId: Long?, val opened: SosAlert?)
+
+    private val choices = MutableStateFlow(Choices(store.emergencyNumber, null, null))
+    private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
+    private val roomId: Flow<String?> = squads?.invite?.map { it?.roomId } ?: flowOf(null)
+
+    private val alarms = combine(sos.own, sos.answers, sos.alerts, roomId, choices) {
+            own,
+            answers,
+            alerts,
+            roomId,
+            choices,
+        ->
+        SosState(
+            own,
+            answers,
+            alerts,
+            roomId,
+            choices.emergencyNumber,
+            choices.hiddenSosId,
+            choices.opened,
+            around.value,
+        )
+    }
+
+    val state: StateFlow<SosState> = combine(alarms, around) { state, around ->
+        state.copy(whereabouts = around)
+    }
+        .asState(
+            this,
+            SosState(
+                own = sos.own.value,
+                alerts = sos.alerts.value,
+                emergencyNumber = store.emergencyNumber,
+                whereabouts = around.value,
+            ),
+        )
+
+    fun start() = sos.start()
+    fun end() = sos.end()
+    fun seen(alert: SosAlert) {
+        sos.seen(alert)
+        open(alert)
+    }
+
+    fun close(alert: SosAlert) = sos.close(alert)
+
+    fun open(alert: SosAlert?) {
+        choices.value = choices.value.run { Choices(emergencyNumber, hiddenSosId, alert) }
+    }
+
+    fun hideOwn() {
+        choices.value = choices.value.run { Choices(emergencyNumber, sos.own.value?.sosId, opened) }
+    }
+
+    fun openOwn() {
+        choices.value = choices.value.run { Choices(emergencyNumber, null, opened) }
+    }
+
+    /**
+     * An SOS also records a trek, so that the phone keeps its position and its connection with the screen off.
+     * Needs the location permission.
+     */
+    fun record() {
+        if (!recorder.isRecording.value) control.start(TrackingMode.Endurance)
+    }
+
+    /** It never leaves this phone. */
+    fun setEmergencyNumber(number: String) {
+        store.emergencyNumber = number
+        choices.value = choices.value.run { Choices(number, hiddenSosId, opened) }
+    }
+}

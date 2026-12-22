@@ -1,0 +1,68 @@
+# Security and privacy
+
+What protects the squad, and the rules for changing it. **No independent expert has reviewed this yet.** Until that has happened, strangers should not rely on it.
+
+## Who can see what
+
+| | The squad | The server | Others with an invite |
+|---|---|---|---|
+| Names, positions, voice, SOS | Yes | No | No |
+| That a phone is in a squad, and its role | Yes | Yes | No |
+| Type, time and size of each message | Yes | Yes | No |
+| A person's internet address | No | Yes | No |
+| Your treks, emergency contact, downloaded areas | No | No | No |
+
+The map server, OpenFreeMap, sees the internet address and which parts of the map are loaded.
+
+## How it is locked
+
+| What | How |
+|---|---|
+| Messages | AES-GCM with a 128-bit key, made from the squad key with HKDF-SHA-256. Every message has its own random start value. The readable part at the front is protected against changes |
+| Names and public keys (cards) | AES-GCM with a key made from the invite's request key |
+| The squad key for each member | A fresh P-256 key for each handover, agreed with the member's public key, mixed with the request key |
+| The squad's keys and invite on the phone | A key in the Android Keystore that cannot leave the phone |
+| The connection | Encrypted. Unencrypted traffic is blocked in the app |
+
+`MessageCrypto` and `InviteLock` are the only places that lock or open anything for the squad. The calculations come from Android's own libraries.
+
+## Rules for the squad
+
+- The server enforces who may join, read, send, accept and remove. Hiding a button in the app is not protection.
+- When someone is removed, the squad gets a new key. Live messages with an older key are accepted for 2 more minutes.
+- A message counts once, and one older than 48 hours is refused.
+- The check number of four digits lets two people compare that a request is genuine.
+
+## Rules for every change
+
+1. Never send the server a readable squad key, request key, name, position or voice.
+2. Never write keys, invites, names, positions or phone numbers to the log. `Invite.toString()` hides its content for this reason.
+3. Never print, commit or ask for the values in `local.properties`. The app holds only the publishable key; the secret key of Supabase is not needed anywhere.
+4. Never invent encryption. Use what is there, and test it against published results.
+5. Never change a format without a test that messages, invites and keys from earlier versions still open.
+6. Database rules are tested against the real server, including what must be **refused**.
+7. A new permission needs a spec that says why. The app asks for it only when the user wants what needs it.
+8. If a change alters who sees what, also update the privacy page in the app, [the privacy policy](../../docs/privacy-policy.md) and this page.
+
+## On the phone
+
+- Android's backup and transfer to a new phone are off, so treks and keys stay where they are.
+- Treks, received talks, names of members and the emergency contact are in the app's private storage. Other apps cannot read it, but it has no extra lock. Only the squad's keys and invite have one.
+- An exported GPX file has the route, times and heights. It has no names and nothing about the squad or phone.
+- An invite link that opens the app is only an offer. The user must confirm it.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| Precise location | Recording, SOS, own place on the map. Only while in use; background location is not asked for |
+| Microphone | Only while the talk button is held |
+| Camera | Only to scan an invite |
+| Notifications | The recording notice and SOS |
+
+## Known limits
+
+- A member can pretend to be another member, because all share one key.
+- What a removed person already received stays with them.
+- Someone who watches the connection sees when messages are sent, their type and their size.
+- Someone with many anonymous users could fill the server's storage.

@@ -17,7 +17,9 @@ class InviteLockTest {
     private val card = MemberCard(ravi.publicKey, -5, "Ravi")
     private val squadKey = createSquadKey()
 
-    private fun ByteArray.changed(index: Int) = copyOf().also { it[index] = (it[index].toInt() xor 1).toByte() }
+    private fun ByteArray.changed(index: Int) = copyOf().also {
+        it[index] = (it[index].toInt() xor 1).toByte()
+    }
 
     @Test
     fun `a card can be read with the same invite only`() {

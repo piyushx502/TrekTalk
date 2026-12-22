@@ -1,0 +1,117 @@
+# How the app is built
+
+TrekTalk is one Android app made of eight modules. The server is a Supabase project; the app has no server program of its own. See [api-contract.md](api-contract.md) for how the two talk, and [target.md](target.md) for the rules this layout must keep.
+
+## Modules
+
+| Module | Package | Holds | May use |
+|---|---|---|---|
+| `:app` | `com.trektalk.app` | Start of the app, tabs and navigation, and everything that needs an Android service or device: recording, sound, SOS alarm, offline map downloads | All others |
+| `:core:design` | `com.trektalk.design` | Theme, map view, common parts and texts | No other module |
+| `:shared` | `com.trektalk.shared` | Rules, encryption, storage, network, screen states | No other module |
+| `:trek` | `com.trektalk.trek` | Trek tab, trek check, privacy page | `:core:design`, `:shared` |
+| `:squad` | `com.trektalk.squad` | Squad tab, invites, voice | `:core:design`, `:shared` |
+| `:sos` | `com.trektalk.sos` | SOS button, SOS screens, emergency contact | `:core:design`, `:shared` |
+| `:history` | `com.trektalk.history` | List of treks, trek details, export | `:core:design`, `:shared` |
+| `:maps` | `com.trektalk.maps` | Offline areas | `:core:design`, `:shared` |
+
+```mermaid
+graph TD
+    app[":app"] --> trek[":trek"] & squad[":squad"] & sos[":sos"] & history[":history"] & maps[":maps"]
+    trek & squad & sos & history & maps --> design[":core:design"]
+    trek & squad & sos & history & maps --> shared[":shared"]
+```
+
+`:app` also uses `:core:design` and `:shared` directly.
+
+Feature modules do not know each other. When one shows a part of another, `:app` hands it over. The SOS button on the Trek tab is an example: `:trek` only leaves a place for it.
+
+`build-logic/` holds the settings that all modules share: `trektalk.kmp.library` for `:shared`, `trektalk.android.compose` for `:core:design`, `trektalk.android.feature` for the features. Library versions are only in `gradle/libs.versions.toml`.
+
+## Inside `:shared`
+
+A Kotlin Multiplatform module with one target, Android. Nearly everything is in `commonMain`, which has no Android or Java types. `androidMain` holds what only Android can do.
+
+| Package | Holds | Main names |
+|---|---|---|
+| `domain` | The rules. No storage, no network | `Trek`, `trackStats`, `gpx`, `MessageReceiver`, `MessageCrypto`, `Invite`, `InviteLock`, `LiveTalks`, `TalkCutter`, `markers` |
+| `storage` | The database and small settings | `TrekDatabase`, `LocalSettings`, `SecretBox` |
+| `network` | The server and its errors | `SupabaseTransport`, `AppError` |
+| `data` | Brings rules, storage and network together | `TrekRepository`, `TrekRecorder`, `SquadRepository`, `SquadSession`, `SquadMap`, `Voice`, `SosCenter` |
+| `presentation` | One view model for each screen or part of it | `TrekViewModel`, `HistoryViewModel`, `TrekDetailsViewModel`, `SquadViewModel`, `VoiceViewModel`, `SosViewModel`, `OfflineMapsViewModel` |
+| `di` | Connects the parts with Koin | `sharedModule`, `androidSharedModule`, `SharedConfig` |
+
+`domain` uses none of the others. `presentation` uses `data` and `domain`, never the server directly.
+
+What the phone itself must do is described in `:shared` by interfaces and written in `:app`: `Microphone`, `Loudspeaker`, `OfflineMaps`, `PhoneStatus`, `AppVisibility` and `TrackingControl`.
+
+## Inside `:app`
+
+| Package | Holds |
+|---|---|
+| `tracking` | The recording service (`TrackingService`) |
+| `voice` | `PhoneMicrophone`, `PhoneLoudspeaker` and the Opus encoder of Android |
+| `sos` | `SosRinger`: the alarm and its notification |
+| `map` | Offline areas (`PhoneOfflineMaps`), and `StableTiles`, which keeps the addresses of map tiles the same after an update of the map |
+| `phone` | Battery, last known places, and whether the app is on screen |
+| `view` | The three tabs and the navigation between all screens |
+| `di` | Tells Koin about all of the above |
+
+## Inside a feature module
+
+- `view/screens`: a `…Route` connects a view model and Android's permission questions to a `…Screen`. The screen only gets values and functions.
+- `view/components`: parts of a screen.
+- `view/navigation`: the places that can be opened, and one function that adds them to the app.
+- `view/util`: small helpers.
+
+## How a screen works
+
+1. A view model offers one `state`. It holds everything the screen shows and never changes in place; a new one replaces it.
+2. The screen calls named functions, such as `start()` or `accept(request)`.
+3. Things that happen once, such as an error message, come through `effects`.
+
+## Recording a trek
+
+1. The user taps **Start trek**. `TrekViewModel` asks `TrackingControl`, and the recording service of `:app` starts with a notification.
+2. GPS gives a position every 3 or 12 seconds. `TrekRecorder` saves it at once and passes it to `SquadMap`.
+3. The map and the numbers watch the database, so they always show what is really saved.
+4. If Android stops the app, the trek stays unfinished in the database. The service or the user continues it.
+
+## Being in a squad
+
+`SquadRepository` knows the current squad. While the phone should be connected, it keeps one `SquadSession` running:
+
+1. Ask the server who is in the squad and which key is current.
+2. Open the live channel.
+3. Fetch stored messages since the last time, with one minute of overlap.
+4. Report name and battery, then again every 30 seconds.
+5. Send what waits in the outbox. SOS messages have their own way, so a long talk cannot hold them up.
+
+If the connection is lost, it tries again after 1, 2, 4, 8 and then every 16 seconds.
+
+The phone is connected while the app is on screen, while a trek is being recorded, or during its own SOS.
+
+**Receiving.** `MessageReceiver` checks a message, then hands it on exactly once. Remembering its number and saving its content happen in one database step, so closing the app in between loses nothing. `Voice`, `SquadMap` and `SosCenter` each take what concerns them.
+
+**Sending.** Positions, reports and pieces of voice go only to phones that are connected now. Whole talks and everything about an SOS go through the outbox, are stored on the server and are then sent live as well.
+
+## What is saved on the phone
+
+The database file is `treks.db`, version 5. Its tables, with the layout of every version, are in `shared/schemas/`.
+
+| Table | Holds |
+|---|---|
+| `treks`, `track_points` | The recorded treks |
+| `outbox` | Locked messages that wait to be stored on the server |
+| `accepted_messages` | Numbers of messages already handled, for 48 hours |
+| `members`, `positions` | The squad and where its members were last |
+| `voice_messages` | Received talks, for 24 hours |
+| `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |
+
+The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock. Downloaded maps are kept by the map library.
+
+The names of the database file and of the settings must never change. An update would otherwise start empty.
+
+## Without a server
+
+The server address comes from `local.properties` when the app is built. If it is missing, `SharedConfig.hasServer` is false. The Squad tab then says that squads are not set up, and everything else works.

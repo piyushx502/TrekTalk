@@ -28,7 +28,9 @@ class MessageReceiverTest {
     private val handled = mutableListOf<ReceivedMessage>()
     private val hello = Content.Text("hello")
 
-    private fun receive(message: ByteArray, at: Long = now) = receiver.receive(message, at) { handled += it }
+    private fun receive(message: ByteArray, at: Long = now) = receiver.receive(message, at) {
+        handled += it
+    }
 
     @Test
     fun `a genuine message is handled once, however often it arrives`() {
@@ -68,7 +70,9 @@ class MessageReceiverTest {
     @Test
     fun `random junk never stops the receiver`() {
         val random = Random(1)
-        repeat(20_000) { receive(random.nextBytes(random.nextInt(300)).also { if (it.isNotEmpty()) it[0] = 1 }) }
+        repeat(20_000) {
+            receive(random.nextBytes(random.nextInt(300)).also { if (it.isNotEmpty()) it[0] = 1 })
+        }
         assertTrue(handled.isEmpty())
         assertEquals(ReceiveResult.Accepted, receive(sender.seal(hello, now)))
     }
@@ -113,7 +117,9 @@ class MessageReceiverTest {
     @Test
     fun `a message is not used up if handling it fails`() {
         val message = sender.seal(hello, now)
-        assertFailsWith<IllegalStateException> { receiver.receive(message, now) { error("disk full") } }
+        assertFailsWith<IllegalStateException> {
+            receiver.receive(message, now) { error("disk full") }
+        }
         assertEquals(ReceiveResult.Accepted, receive(message))
     }
 }

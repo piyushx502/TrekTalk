@@ -1,0 +1,123 @@
+# How the app talks to the server
+
+The server is a Supabase project. Its side is in three files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all three files.
+
+> `storage-limits.sql` has been tested only on a local database and has not been run on the real project yet. The app works with and without it.
+
+## Signing in
+
+- Each phone signs in anonymously. There is no name, email or password.
+- The sign-in is renewed when it has less than 5 minutes left. If the server clearly refuses it, the phone signs in as a new anonymous user.
+- The app holds the project's address and its **publishable** key. Both are meant to be public. The secret key (`sb_secret_…`) must never be in the app, in Git or in a chat.
+- Supabase allows 30 new anonymous sign-ins an hour from one internet address.
+
+## What travels
+
+Everything marked **locked** is encrypted on the phone and unreadable for the server. In calls and tables it is Base64 text. How it is locked is in [security-privacy.md](../conventions/security-privacy.md).
+
+- **Card:** a member's public key, sender number and name, locked with the invite's request key. The server never gets the request key.
+- **Key:** the squad key, locked for one member's public key.
+- **Message:** see [spec 0002](../features/0002-message-format.md) and the table in the [plan](../../IMPLEMENTATION_PLAN.md).
+
+## Functions
+
+Changes to a squad go only through these functions. Only signed-in users can call them.
+
+| Function | Parameters | Who may | What it does |
+|---|---|---|---|
+| `create_squad` | `p_squad_id`, `p_join_secret`, `p_card`, `p_key` | Anyone | Makes a squad with the caller as creator |
+| `request_join` | `p_squad_id`, `p_join_secret`, `p_card` | Anyone with the invite | Asks to join. Replaces an earlier request, and gives up a place the caller still has |
+| `request_state` | `p_squad_id`, `p_join_secret` | Anyone with the invite | Answers `accepted`, `waiting` or `none` |
+| `leave_squad` | `p_squad_id` | Anyone | Gives up the place and takes back a request. If the creator leaves, the longest-serving admin takes over, or else the longest-serving member. The last one to leave deletes the squad and its messages |
+| `squad_state` | `p_squad_id` | Members | See below |
+| `accept_request` | `p_squad_id`, `p_request_id`, `p_key_version`, `p_key` | Creator, admins | Lets someone in and hands over their locked key |
+| `decline_request` | `p_squad_id`, `p_request_id` | Creator, admins | Deletes the request |
+| `remove_member` | `p_squad_id`, `p_user_id`, `p_key_version`, `p_keys` | Creator; admins only for ordinary members | Removes someone and saves a new key for everyone else. `p_keys` is `{"user id": "locked key", …}` |
+| `set_admin` | `p_squad_id`, `p_user_id`, `p_admin` | Creator | Makes someone an admin, or undoes it |
+
+`squad_state` answers:
+
+```json
+{
+  "me": "own user id",
+  "key_version": 1,
+  "key": "squad key, locked for this phone",
+  "members": [{ "user_id": "…", "role": "creator | admin | member", "card": "…" }],
+  "requests": [{ "id": "…", "card": "…" }]
+}
+```
+
+`requests` is always empty for ordinary members.
+
+`p_key_version` is the version the phone knew when it made the keys. If the squad has a newer one, the server answers `squad changed`. The phone then asks for the new state and tries again, up to three times.
+
+## Tables
+
+| Table | Columns | Access for phones |
+|---|---|---|
+| `squads` | `id`, `join_secret_hash`, `created_at`, `key_version` | None |
+| `squad_members` | `squad_id`, `user_id`, `joined_at`, `role`, `card`, `key_grant` | A phone can read its own rows |
+| `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
+| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent` | Members can read, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
+
+The server stores only a hash of the join secret.
+
+**Stored messages.** The app stores whole talks, SOS, answers to an SOS and the end of an SOS.
+
+- `id` follows from the content, so sending again after a lost answer cannot store a message twice. The app treats "already there" (error code `23505`) as success.
+- Reading goes in pages of 50, oldest first, from one minute before the last known time.
+- A message can have up to 100,000 characters. A longer one is refused for good (error code `23514`), and the app drops it.
+
+## Live channel
+
+One private channel for each squad: `squad:<squad id>`. Only members can listen and send.
+
+| Event | Content | Meaning |
+|---|---|---|
+| `f` | A locked message, as bytes | A position, a report, voice or SOS |
+| `c` | One byte without meaning | Somebody changed who is in the squad. Ask `squad_state` again |
+
+- Opening the channel may take up to 15 seconds; after that it counts as no connection.
+- Live messages reach only phones that are connected at that moment.
+- Phones also call `squad_state` by themselves: every 30 seconds, or every 5 seconds while the creator or an admin has the Squad tab open.
+
+## Errors
+
+| The server says | The app sees | What the user sees or what happens |
+|---|---|---|
+| `invalid squad or secret` | `NotFound` | The squad does not exist, or the invite is wrong |
+| `not a member` | `Forbidden.NotAMember` | You were removed |
+| `not allowed` | `Forbidden.NotAllowed` | Your role does not allow this |
+| `squad full` | `Conflict.SquadFull` | The squad has 12 phones |
+| `already answered` | `Conflict.AlreadyAnswered` | Somebody else was faster, or the person has left |
+| `squad changed` | `Conflict.SquadChanged` | The app tries again by itself |
+| `too many waiting` | `RateLimited.TooManyWaiting` | 10 people already wait |
+| `too many squads` | `RateLimited.TooManyRequests` | The app shows the text for too many new phones, because it does not tell the two apart |
+| `too many messages` | `RateLimited.TooManyMessages` | The message stays in the outbox and is tried again after a minute, or after 10 seconds for an SOS |
+| Code `23514` | `Validation` | The message can never be stored |
+| Status 401 | `Unauthorized` | No connection |
+| Status 429 | `RateLimited.TooManyRequests` | Too many new phones from this network |
+| Status 500 and above | `Server` | No connection |
+| No answer | `Offline` | No connection |
+| Anything else | `Unknown` | No connection |
+
+The texts in the first column are part of this contract. `SupabaseErrors.kt` is the only place in the app that knows them.
+
+## Limits
+
+| What | Limit | Where |
+|---|---|---|
+| Phones in a squad | 12 | `accept_request` |
+| Waiting requests in a squad | 10, for 24 hours | `request_join` |
+| Card, key | 400 characters each | Table rules |
+| Stored messages from one person | 60 an hour, and 300 an hour for SOS | `storage-limits.sql` |
+| Squads one person is creator of | 20 | `storage-limits.sql` |
+
+A message counts as SOS if its type is 5, 6 or 7 and it has at most 400 characters. Voice can therefore never use up what an SOS needs.
+
+## Deleting
+
+- Stored messages: once an hour, those older than 24 hours.
+- Requests: once an hour, those older than 24 hours.
+- Leaving deletes the member's row. The last one to leave deletes everything of the squad.
+- Anonymous users stay, without a name.

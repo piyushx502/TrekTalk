@@ -13,17 +13,18 @@ import kotlin.concurrent.atomics.fetchAndIncrement
  * [session] is random, new each time the app starts or the squad key changes.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class MessageSender(
-    private val crypto: MessageCrypto,
-    private val senderId: Long,
-    private val session: Int,
-) {
+class MessageSender(private val crypto: MessageCrypto, private val senderId: Long, private val session: Int) {
     private val nextSeq = AtomicInt(0)
 
     /** [capturedAt] is in Unix seconds: when the content was made, not when it is sent. */
     fun seal(content: Content, capturedAt: Long): ByteArray {
         val header = Header(
-            FORMAT_VERSION, content.type.code, senderId, session, nextSeq.fetchAndIncrement(), capturedAt,
+            FORMAT_VERSION,
+            content.type.code,
+            senderId,
+            session,
+            nextSeq.fetchAndIncrement(),
+            capturedAt,
         )
         return crypto.seal(header, encodeContent(content))
     }

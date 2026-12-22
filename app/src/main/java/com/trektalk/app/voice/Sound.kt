@@ -11,6 +11,8 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
+import com.trektalk.shared.data.voice.Loudspeaker
+import com.trektalk.shared.data.voice.Microphone
 import com.trektalk.shared.domain.message.OpusPacket
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -23,19 +25,6 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-
-/** Gives packets of speech until [record]'s condition says stop. Throws if the microphone is not available. */
-interface Microphone {
-    fun record(keepGoing: () -> Boolean): Flow<OpusPacket>
-}
-
-interface Loudspeaker {
-    /** Suspends while playing. Returns false if nothing may be played now, such as during a phone call. */
-    suspend fun play(packets: List<OpusPacket>): Boolean
-
-    /** Plays what is left, then lets music continue. Always call it after a talk. */
-    suspend fun finish()
-}
 
 private fun AudioManager.isInCall() = mode != AudioManager.MODE_NORMAL && mode != AudioManager.MODE_RINGTONE
 

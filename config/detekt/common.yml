@@ -1,0 +1,21 @@
+# For the code that knows nothing about the platform.
+style:
+  ForbiddenImport:
+    active: true
+    forbiddenImports:
+      - value: 'android.*'
+        reason: 'Belongs in androidMain.'
+      - value: 'androidx.compose.*'
+        reason: 'The shared code has no user interface.'
+      - value: 'androidx.core.*'
+        reason: 'Belongs in androidMain.'
+      - value: 'java.*'
+        reason: 'Belongs in androidMain.'
+      - value: 'javax.*'
+        reason: 'Belongs in androidMain.'
+      - value: 'org.koin.android.*'
+        reason: 'Belongs in androidMain.'
+
+# The formatting is checked together with everything else.
+ktlint:
+  active: false

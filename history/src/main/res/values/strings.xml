@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_empty">No treks yet. Start one on the Trek tab.</string>
+    <string name="export_gpx">Export GPX</string>
+</resources>
