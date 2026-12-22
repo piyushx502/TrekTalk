@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Owner tests on both phones: the 30-minute locked-screen walk (Step 2), the map on the Xiaomi (Step 2), and updating to 0.3.0 with old treks still in History (Step 3, see `specs/message-format.md`). Code: Step 2 is on branch `gps-tracking`, Step 3 on `message-encryption`; each branch builds on the one before, and neither is merged. The private GitHub repository is `piyushx502/TrekTalk`, with all four branches pushed. `project-setup` is merged into `main`. Ask before merging into `main`. Then write the Step 4 spec.
+**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Still needed:** a real 30-minute outdoor walk with both screens locked, and on the Samsung the update to 0.3.0 with its 40-second trek kept. Code: Step 2 is on branch `gps-tracking`, Step 3 on `message-encryption`; each builds on the one before, and neither is merged. The private GitHub repository is `piyushx502/TrekTalk`; `project-setup` is merged into `main`. Ask before merging. Then write the Step 4 spec.
 
 ## Who does what
 
