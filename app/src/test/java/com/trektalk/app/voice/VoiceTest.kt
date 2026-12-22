@@ -4,7 +4,7 @@ import com.trektalk.app.data.MissedTalk
 import com.trektalk.app.data.VoiceState
 import com.trektalk.app.squad.LinkState
 import com.trektalk.app.squad.PhonesTest
-import com.trektalk.shared.TalkId
+import com.trektalk.shared.domain.voice.TalkId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope

@@ -6,9 +6,9 @@ import com.trektalk.app.data.Position
 import com.trektalk.app.data.SosAlert
 import com.trektalk.app.data.TrackPoint
 import com.trektalk.app.data.TrekDatabase
-import com.trektalk.shared.Content
-import com.trektalk.shared.MessageType
-import com.trektalk.shared.ReceivedMessage
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.ReceivedMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch

@@ -15,9 +15,9 @@ import com.trektalk.app.squad.Notice
 import com.trektalk.app.squad.SquadProblem
 import com.trektalk.app.squad.SquadRepository
 import com.trektalk.app.voice.Voice
-import com.trektalk.shared.Invite
-import com.trektalk.shared.MAX_NAME_BYTES
-import com.trektalk.shared.MemberCard
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.crypto.MemberCard
+import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

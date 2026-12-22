@@ -3,8 +3,8 @@ package com.trektalk.app.voice
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaFormat
-import com.trektalk.shared.OPUS_PACKET_MILLIS
-import com.trektalk.shared.OpusPacket
+import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

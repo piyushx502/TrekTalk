@@ -7,9 +7,9 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import com.trektalk.shared.AcceptedMessages
-import com.trektalk.shared.MAX_AGE_SECONDS
-import com.trektalk.shared.MessageId
+import com.trektalk.shared.domain.message.AcceptedMessages
+import com.trektalk.shared.domain.message.MAX_AGE_SECONDS
+import com.trektalk.shared.domain.message.MessageId
 
 /** A locked message waiting to be sent. [createdAt] is in Unix seconds. */
 @Entity(tableName = "outbox", indices = [Index("squadId")])

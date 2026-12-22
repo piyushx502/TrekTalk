@@ -16,6 +16,7 @@ import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
 import com.trektalk.app.data.SosAlert
+import com.trektalk.app.ui.vibrate
 import kotlin.math.PI
 import kotlin.math.sin
 

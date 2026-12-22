@@ -49,6 +49,7 @@ import com.trektalk.app.map.AreaState
 import com.trektalk.app.map.Bounds
 import com.trektalk.app.map.MAX_AREA_BYTES
 import com.trektalk.app.map.MAX_AREA_TILES
+import com.trektalk.app.map.expectedBytes
 import com.trektalk.app.map.tileCount
 import java.io.IOException
 import java.util.Locale
