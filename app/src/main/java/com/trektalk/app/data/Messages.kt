@@ -42,6 +42,9 @@ interface MessageDao {
     @Query("DELETE FROM outbox WHERE squadId = :squadId")
     fun clearOutbox(squadId: String)
 
+    @Query("UPDATE outbox SET message = :message WHERE id = :id")
+    fun replaceInOutbox(id: Long, message: ByteArray)
+
     @Query("DELETE FROM outbox WHERE id = :id")
     fun removeFromOutbox(id: Long)
 

@@ -1,6 +1,6 @@
 # Spec: Approval, admins and removing members
 
-**Status:** partly approved on 2026-12-22. The owner approved asking to join, the squad key leaving the invite, the check number and the request limits, and decided that only the creator and admins may accept or remove people. The choices at the end are waiting for approval. This changes `specs/squads-and-invites.md`, where anyone with an invite joins at once and nobody can be removed.
+**Status:** approved by the owner on 2026-12-22, including the four choices at the end. This changes `specs/squads-and-invites.md`, where anyone with an invite joins at once and nobody can be removed.
 
 ## What this feature is for
 
@@ -99,7 +99,7 @@ Run one more block of database commands in the Supabase SQL Editor, as before. C
 - Notifications about requests. They are seen only inside the app.
 - Short codes to type instead of scanning or pasting.
 
-## Choices to approve
+## Choices approved with this spec
 
 1. **Only the creator chooses admins,** and only the creator can remove an admin.
 2. **Every member can share the invite,** because it only lets people ask.

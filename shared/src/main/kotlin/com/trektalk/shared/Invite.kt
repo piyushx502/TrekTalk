@@ -4,16 +4,19 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.UUID
 
-/** Whoever has an invite can join the squad and read its messages. The server must never receive [squadKey]. */
-class Invite(val roomId: String, val joinSecret: ByteArray, val squadKey: ByteArray) {
+/**
+ * Whoever has an invite can ask to join the squad. It does not contain the squad key.
+ * [requestKey] locks what members and people asking to join send each other. The server must never receive it.
+ */
+class Invite(val roomId: String, val joinSecret: ByteArray, val requestKey: ByteArray) {
     init {
-        require(ROOM_ID.matches(roomId) && joinSecret.size == SECRET_BYTES && squadKey.size == SECRET_BYTES)
+        require(ROOM_ID.matches(roomId) && joinSecret.size == SECRET_BYTES && requestKey.size == SECRET_BYTES)
     }
 
     /** The server receives the join secret as this text. */
     val joinSecretText: String get() = encode(joinSecret)
 
-    fun toLink(): String = "trektalk://join#r=$roomId&j=$joinSecretText&k=${encode(squadKey)}"
+    fun toLink(): String = "trektalk://join#r=$roomId&j=$joinSecretText&k=${encode(requestKey)}"
 
     override fun equals(other: Any?) = other is Invite && toLink() == other.toLink()
     override fun hashCode() = toLink().hashCode()
@@ -38,9 +41,9 @@ class Invite(val roomId: String, val joinSecret: ByteArray, val squadKey: ByteAr
 
         /** Finds an invite anywhere in the text, so a whole chat message can be pasted. Null if there is none. */
         fun find(text: String): Invite? {
-            val (roomId, _, joinSecret, squadKey) = LINK.find(text)?.destructured ?: return null
+            val (roomId, _, joinSecret, requestKey) = LINK.find(text)?.destructured ?: return null
             return try {
-                Invite(roomId, decode(joinSecret), decode(squadKey))
+                Invite(roomId, decode(joinSecret), decode(requestKey))
             } catch (_: IllegalArgumentException) {
                 null
             }

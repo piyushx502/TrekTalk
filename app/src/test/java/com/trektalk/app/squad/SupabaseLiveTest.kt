@@ -2,7 +2,12 @@ package com.trektalk.app.squad
 
 import android.app.Application
 import com.trektalk.app.BuildConfig
+import com.trektalk.app.data.Role
 import com.trektalk.shared.Invite
+import com.trektalk.shared.InviteLock
+import com.trektalk.shared.MemberCard
+import com.trektalk.shared.PhoneKeys
+import com.trektalk.shared.createSquadKey
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.MemorySessionManager
@@ -15,6 +20,7 @@ import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.engine.okhttp.OkHttp
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -27,6 +33,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -49,8 +56,55 @@ class SupabaseLiveTest {
         assertTrue("local.properties has no Supabase values", BuildConfig.SUPABASE_URL.isNotEmpty())
     }
 
-    private fun phone() =
-        SupabaseTransport(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY, MemorySessionManager())
+    /** A phone with the real server and its own keys, but without the app's own checks. */
+    private inner class Tester(val invite: Invite, name: String) {
+        val server = SupabaseTransport(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY, MemorySessionManager())
+        val keys = PhoneKeys.create()
+        val lock = InviteLock(invite)
+        val card = lock.sealCard(MemberCard(keys.publicKey, 1, name))
+        val room = invite.roomId
+
+        suspend fun state() = server.state(room)
+        suspend fun ask() = server.ask(invite, card)
+        suspend fun key() = state().let { lock.openSquadKey(it.lockedKey, it.keyVersion, keys) }
+
+        suspend fun accept(requestId: String) {
+            val state = state()
+            val key = checkNotNull(lock.openSquadKey(state.lockedKey, state.keyVersion, keys))
+            val card = checkNotNull(lock.openCard(state.requests.getValue(requestId)))
+            server.accept(room, requestId, state.keyVersion, lock.sealSquadKey(key, state.keyVersion, card.publicKey))
+        }
+
+        suspend fun letIn(other: Tester) {
+            other.ask()
+            accept(state().requests.keys.last())
+        }
+
+        suspend fun remove(userId: String) {
+            val state = state()
+            val key = createSquadKey()
+            val keys = state.members.filter { it.userId != userId }.associate {
+                it.userId to lock.sealSquadKey(key, state.keyVersion + 1, checkNotNull(lock.openCard(it.card)).publicKey)
+            }
+            server.remove(room, userId, state.keyVersion, keys)
+        }
+    }
+
+    private suspend fun creator(): Tester = Tester(Invite.create(), "Asha").also {
+        it.server.create(it.invite, it.card, it.lock.sealSquadKey(createSquadKey(), 1, it.keys.publicKey))
+    }
+
+    private suspend fun failure(action: suspend () -> Any?): Throwable? = try {
+        action()
+        null
+    } catch (e: Exception) {
+        e
+    }
+
+    private suspend inline fun <reified E : Exception> assertRefused(noinline action: suspend () -> Any?) {
+        val failure = failure(action)
+        assertTrue("${E::class.simpleName} expected, but was ${failure?.javaClass?.simpleName}", failure is E)
+    }
 
     /** Someone with the app's public key who talks to Supabase directly. */
     private fun stranger() = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {
@@ -67,17 +121,22 @@ class SupabaseLiveTest {
     }
 
     @Test
-    fun `members reach each other live and through stored messages`() = runBlocking {
-        val (asha, ravi) = phone() to phone()
-        val invite = Invite.create()
-        asha.create(invite)
-        val fromAsha = asha.connect(invite)
-        val fromRavi = ravi.connect(invite)
+    fun `members reach each other live and through stored messages, until one leaves`() = runBlocking {
+        val asha = creator()
+        val ravi = Tester(asha.invite, "Ravi")
+        asha.letIn(ravi)
+        assertEquals(RequestState.Accepted, ravi.server.requestState(ravi.invite))
+        assertArrayEquals(asha.key(), ravi.key())
+        val fromAsha = asha.server.connect(asha.room)
+        val fromRavi = ravi.server.connect(ravi.room)
         val message = ByteArray(40_000) { it.toByte() }
         try {
             val received = async { fromRavi.incoming.first() }
+            val changed = async { fromRavi.changes.first() }
             fromAsha.send(message)
+            fromAsha.announceChange()
             assertArrayEquals(message, withTimeout(10_000) { received.await() })
+            withTimeout(10_000) { changed.await() }
 
             val id = UUID.randomUUID()
             repeat(2) { fromAsha.store(id, message) }
@@ -85,66 +144,100 @@ class SupabaseLiveTest {
             assertArrayEquals(message, stored.message)
             assertEquals(1, fromRavi.fetchStored(stored.storedAt, 0).size)
 
-            ravi.leave(invite.roomId)
-            assertTrue("a member who left reads nothing", fromRavi.fetchStored(null, 0).isEmpty())
+            asha.server.leave(asha.room)
+            assertTrue("a member who left reads nothing", fromAsha.fetchStored(null, 0).isEmpty())
+            assertEquals(Role.Creator, ravi.state().members.single().role)
         } finally {
             fromAsha.close()
             fromRavi.close()
-            asha.leave(invite.roomId)
+            ravi.server.leave(ravi.room)
         }
-        assertTrue("the empty squad is gone", runCatching { asha.join(invite) }.exceptionOrNull() is SquadGoneException)
+        assertRefused<SquadGoneException> { ravi.server.requestState(ravi.invite) }
     }
 
     @Test
-    fun `a stranger can neither read, write nor listen`() = runBlocking {
-        val asha = phone()
-        val invite = Invite.create()
-        asha.create(invite)
-        val connection = asha.connect(invite)
+    fun `someone who was not accepted can do nothing, and a member cannot act as an admin`() = runBlocking {
+        val asha = creator()
+        val connection = asha.server.connect(asha.room)
         connection.store(UUID.randomUUID(), byteArrayOf(1))
         val stranger = stranger()
+        val ravi = Tester(asha.invite, "Ravi")
+        val meera = Tester(asha.invite, "Meera")
         try {
-            val wrong = Invite(invite.roomId, ByteArray(16), ByteArray(16))
-            assertTrue(runCatching { phone().join(wrong) }.exceptionOrNull() is SquadGoneException)
+            val wrong = Invite(asha.room, ByteArray(16), ByteArray(16))
+            assertRefused<SquadGoneException> { ravi.server.ask(wrong, ravi.card) }
+
+            // Ravi has a real invite and asked, but nobody has accepted him.
+            ravi.ask()
+            assertEquals(RequestState.Waiting, ravi.server.requestState(ravi.invite))
+            val request = asha.state().requests.keys.single()
+            assertRefused<NotAMemberException> { ravi.state() }
+            assertRefused<NotAMemberException> { ravi.server.accept(ravi.room, request, 1, ByteArray(10)) }
+            assertRefused<NotAMemberException> { ravi.server.decline(ravi.room, request) }
+            assertRefused<IOException> { ravi.server.connect(ravi.room) }
 
             stranger.auth.signInAnonymously()
-            for (table in listOf("squads", "squad_members", "squad_messages")) {
+            for (table in listOf("squads", "squad_members", "squad_messages", "squad_requests")) {
                 val rows = runCatching { stranger.postgrest.from(table).select().decodeList<JsonObject>() }
                 assertTrue(table, rows.getOrDefault(emptyList()).isEmpty())
             }
-            val row = buildJsonObject {
+            val message = buildJsonObject {
                 put("id", UUID.randomUUID().toString())
-                put("squad_id", invite.roomId)
+                put("squad_id", asha.room)
                 put("payload", "AA==")
             }
-            assertTrue(runCatching { stranger.postgrest.from("squad_messages").insert(row) }.isFailure)
-            for (private in listOf(true, false)) {
-                val channel = stranger.channel("squad:${invite.roomId}") { isPrivate = private }
-                assertNull(
-                    "private=$private",
-                    withTimeoutOrNull(8_000) { channel.subscribe(blockUntilSubscribed = true) },
-                )
-                stranger.realtime.removeChannel(channel)
-            }
+            assertTrue(failure { stranger.postgrest.from("squad_messages").insert(message) } != null)
+            val channel = stranger.channel("squad:${asha.room}") { isPrivate = false }
+            assertNull("public", withTimeoutOrNull(8_000) { channel.subscribe(blockUntilSubscribed = true) })
+
+            // Now he is a member, but nothing more.
+            asha.accept(request)
+            asha.letIn(meera)
+            val (ashaId, raviId, meeraId) = asha.state().members.map { it.userId }
+            assertRefused<NotAllowedException> { ravi.server.setAdmin(ravi.room, raviId, true) }
+            assertRefused<NotAllowedException> { ravi.remove(meeraId) }
+            asha.server.setAdmin(asha.room, raviId, true)
+            asha.server.setAdmin(asha.room, meeraId, true)
+            assertRefused<NotAllowedException> { ravi.remove(ashaId) }
+            assertRefused<NotAllowedException> { ravi.remove(meeraId) }
+
+            // Removing: everyone else gets a new key, and the old one stays behind.
+            val oldKey = checkNotNull(meera.key())
+            asha.remove(raviId)
+            assertRefused<NotAMemberException> { ravi.state() }
+            assertRefused<IOException> { ravi.server.connect(ravi.room) }
+            assertArrayEquals(asha.key(), meera.key())
+            assertFalse(oldKey.contentEquals(meera.key()))
         } finally {
             stranger.close()
             connection.close()
-            asha.leave(invite.roomId)
+            for (phone in listOf(asha, ravi, meera)) phone.server.leave(asha.room)
         }
     }
 
     @Test
-    fun `the thirteenth phone is refused, also when all join at once`() = runBlocking {
-        val asha = phone()
-        val invite = Invite.create()
-        asha.create(invite)
-        val others = List(12) { phone() }
+    fun `the thirteenth phone is refused, also when two people accept at once`() = runBlocking {
+        val asha = creator()
+        // Ten requests can wait at once. One phone more is let in before the rest ask.
+        val ravi = Tester(asha.invite, "Ravi")
+        asha.letIn(ravi)
+        val others = List(11) { Tester(asha.invite, "Phone $it") }
         try {
-            val results = others.map { async { runCatching { it.join(invite) }.exceptionOrNull() } }.awaitAll()
-            assertEquals(11, results.count { it == null })
+            asha.server.setAdmin(asha.room, asha.state().members[1].userId, true)
+            others.take(10).map { async { it.ask() } }.awaitAll()
+            assertRefused<TooManyWaitingException> { others.last().ask() }
+            val requests = asha.state().requests.keys.toList()
+            for (request in requests.take(9)) asha.accept(request)
+            others.last().ask()
+            val lastTwo = asha.state().requests.keys.toList()
+            assertEquals(2, lastTwo.size)
+            val results = listOf(async { failure { asha.accept(lastTwo[0]) } }, async { failure { ravi.accept(lastTwo[1]) } })
+                .awaitAll()
+            assertEquals(1, results.count { it == null })
             assertEquals(1, results.count { it is SquadFullException })
+            assertEquals(12, asha.state().members.size)
         } finally {
-            (others + asha).map { async { runCatching { it.leave(invite.roomId) } } }.awaitAll()
+            (others + asha + ravi).map { async { runCatching { it.server.leave(asha.room) } } }.awaitAll()
         }
         Unit
     }
