@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# This workflow only reads the code. It needs no secrets.
+permissions:
+  contents: read
+
+# A newer change to the same branch makes the older run pointless.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The actions are pinned to an exact commit, so that nobody can change them unnoticed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same Java version as in Android Studio.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      # There is no local.properties here, so squads are switched off and the live tests are skipped.
+      - name: Style, Android checks, tests and build
+        run: ./gradlew detekt :app:lintDebug testDebugUnitTest :shared:testAndroidHostTest assembleDebug --continue
