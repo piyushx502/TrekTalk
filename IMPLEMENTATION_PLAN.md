@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. Code: Step 2 is on branch `gps-tracking`, Step 3 on `message-encryption`; each builds on the one before, and neither is merged. The private GitHub repository is `piyushx502/TrekTalk`; `project-setup` is merged into `main`. Ask before merging. The Step 4 spec, `specs/squads-and-invites.md`, is approved; the code goes on branch `squads-and-invites`.
+**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. **Squads and invites (Step 4):** written on branch `squads-and-invites`, version 0.4.0, and tested with a pretend server only. The owner must create the Supabase project (steps in `specs/squads-and-invites.md`). Then run `./gradlew :app:testDebugUnitTest -PliveSupabase` and the two-phone test. Keep the phones on 0.3.0 until the walk is done. Branches, each building on the one before: `project-setup` (merged into `main`), `gps-tracking`, `message-encryption`, `squads-and-invites`. The private GitHub repository is `piyushx502/TrekTalk`. Ask before pushing or merging.
 
 ## Who does what
 
@@ -150,135 +150,20 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 ### Step 4: Supabase connection and invites
 
-**Owner first:** create a free Supabase project in Mumbai (`ap-south-1`). Turn on anonymous sign-in, turn off public Realtime access, and run the SQL below. Put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `local.properties`. Guide the owner through each screen.
+**Owner first:** create a free Supabase project in Mumbai (`ap-south-1`). Turn on anonymous sign-in, turn off public Realtime access, and run `supabase/setup.sql`. Put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `local.properties`. Guide the owner through each screen.
 
 - Use the stable `supabase-kt` 3.x line (`io.github.jan-tennert.supabase`). Version 4 was still alpha on 2026-12-22.
 - Add a transport interface with a `SupabaseTransport` behind it. Later, radio plugs into the same interface.
-- Use private channel `squad:<roomId>` with one event, `f`. The Kotlin client cannot send binary, so send Base64 inside a small JSON object.
+- Use private channel `squad:<roomId>` with one event, `f`. `supabase-kt` 3.9.0 can send binary, so messages are sent as raw bytes. Stored messages are Base64 text.
 - **Order when connecting:** sign in anonymously, join the squad, subscribe, fetch missed messages, then send `PRESENCE`. Teammates answer with their last position, keeping its original time.
 - Reconnect with increasing delays up to 16 seconds. Never collect the channel twice.
+- `supabase-kt` keeps reconnecting by itself until its client is closed, so `SupabaseTransport` uses one client for each connection.
 - **Missed messages:** Supabase Broadcast reaches only connected phones, and its replay feature did not support Kotlin when checked. Store `VOICE_CLIP`, `SOS` and `SOS_CLEAR` in `squad_messages`. After reconnecting, fetch rows since the last sync with a 1-minute overlap.
 - Build the squad screen: create, join by QR or link, member list, leave.
 
 **Done when:** two phones on different networks join by QR and see each other. A non-member cannot read or send. A phone reconnects after airplane mode without duplicates.
 
-```sql
-create extension if not exists pgcrypto with schema extensions;
-
-create table public.squads (
-  id uuid primary key,
-  owner_id uuid not null,
-  join_secret_hash text not null,
-  created_at timestamptz not null default now()
-);
-
-create table public.squad_members (
-  squad_id uuid not null references public.squads(id) on delete cascade,
-  user_id uuid not null,
-  joined_at timestamptz not null default now(),
-  primary key (squad_id, user_id)
-);
-
-alter table public.squads enable row level security;
-alter table public.squad_members enable row level security;
-
-grant select on public.squad_members to authenticated;
-create policy "read own membership" on public.squad_members
-  for select to authenticated
-  using (user_id = (select auth.uid()));
-
--- Creator registers the squad with a hashed join_secret
-create or replace function public.create_squad(p_squad_id uuid, p_join_secret text)
-returns void language plpgsql security definer set search_path = '' as $$
-begin
-  insert into public.squads (id, owner_id, join_secret_hash)
-  values (p_squad_id, auth.uid(), encode(extensions.digest(p_join_secret, 'sha256'), 'hex'));
-  insert into public.squad_members (squad_id, user_id)
-  values (p_squad_id, auth.uid()) on conflict do nothing;
-end $$;
-
--- Members join only with a valid join_secret; existing members can always reconnect even at the 12-member cap
-create or replace function public.join_squad(p_squad_id uuid, p_join_secret text)
-returns void language plpgsql security definer set search_path = '' as $$
-declare
-  v_hash text;
-  v_count int;
-  v_already_member boolean;
-begin
-  -- "for update" makes simultaneous joins wait, so the 12-member cap holds
-  select join_secret_hash into v_hash from public.squads where id = p_squad_id for update;
-  if v_hash is null or v_hash <> encode(extensions.digest(p_join_secret, 'sha256'), 'hex') then
-    raise exception 'invalid squad or secret';
-  end if;
-  select exists (
-    select 1 from public.squad_members where squad_id = p_squad_id and user_id = auth.uid()
-  ) into v_already_member;
-  if not v_already_member then
-    select count(*) into v_count from public.squad_members where squad_id = p_squad_id;
-    if v_count >= 12 then
-      raise exception 'squad full';
-    end if;
-    insert into public.squad_members (squad_id, user_id)
-    values (p_squad_id, auth.uid()) on conflict do nothing;
-  end if;
-end $$;
-
-revoke all on function public.create_squad(uuid, text) from public, anon;
-revoke all on function public.join_squad(uuid, text) from public, anon;
-grant execute on function public.create_squad(uuid, text) to authenticated;
-grant execute on function public.join_squad(uuid, text) to authenticated;
-
--- Encrypted voice clips and SOS, kept for phones that were offline
-create table public.squad_messages (
-  id uuid primary key,
-  squad_id uuid not null references public.squads(id) on delete cascade,
-  payload text not null check (length(payload) <= 100000),
-  created_at timestamptz not null default now()
-);
-create index on public.squad_messages (squad_id, created_at);
-alter table public.squad_messages enable row level security;
-revoke all on public.squad_messages from anon, authenticated;
-grant select on public.squad_messages to authenticated;
-grant insert (id, squad_id, payload) on public.squad_messages to authenticated;
-
-create policy "members read messages" on public.squad_messages
-  for select to authenticated
-  using (exists (
-    select 1 from public.squad_members m
-    where m.squad_id = squad_messages.squad_id and m.user_id = (select auth.uid())
-  ));
-create policy "members add messages" on public.squad_messages
-  for insert to authenticated
-  with check (exists (
-    select 1 from public.squad_members m
-    where m.squad_id = squad_messages.squad_id and m.user_id = (select auth.uid())
-  ));
--- Schedule hourly (for example with pg_cron):
---   delete from public.squad_messages where created_at < now() - interval '24 hours';
-
--- Realtime authorization: only members can receive or send on their squad's channel
-create policy "squad members can receive" on realtime.messages
-  for select to authenticated
-  using (
-    realtime.messages.extension in ('broadcast')
-    and exists (
-      select 1 from public.squad_members m
-      where m.user_id = (select auth.uid())
-        and 'squad:' || m.squad_id::text = (select realtime.topic())
-    )
-  );
-
-create policy "squad members can send" on realtime.messages
-  for insert to authenticated
-  with check (
-    realtime.messages.extension in ('broadcast')
-    and exists (
-      select 1 from public.squad_members m
-      where m.user_id = (select auth.uid())
-        and 'squad:' || m.squad_id::text = (select realtime.topic())
-    )
-  );
-```
+The database commands are in `supabase/setup.sql`. They include `leave_squad`, which also deletes a squad when its last member leaves.
 
 ### Step 5: Near-live voice
 

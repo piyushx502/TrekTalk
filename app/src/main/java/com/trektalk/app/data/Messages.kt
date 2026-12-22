@@ -39,6 +39,9 @@ interface MessageDao {
     @Query("SELECT * FROM outbox WHERE squadId = :squadId ORDER BY id")
     fun outbox(squadId: String): List<OutboxMessage>
 
+    @Query("DELETE FROM outbox WHERE squadId = :squadId")
+    fun clearOutbox(squadId: String)
+
     @Query("DELETE FROM outbox WHERE id = :id")
     fun removeFromOutbox(id: Long)
 

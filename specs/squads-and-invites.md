@@ -17,7 +17,7 @@ Two or more phones form a squad and stay connected over the internet. This is th
 **In a squad.** The tab shows:
 
 - The connection: **Connected**, **Connecting** or **No connection**.
-- Each member's name, battery and either **Online** or **Last seen 5 min ago**.
+- Each member's name, battery and either **Online** or **Last seen 5 min ago**. Members not heard from for 48 hours are no longer listed.
 - **Invite** and **Leave squad**. Leaving asks for confirmation first.
 
 ## The rules
