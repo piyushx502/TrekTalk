@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Step 1.
+**Next action:** Finish Step 1. The project is built and its tests pass on branch `step-1-new-project`. Still needed: the owner opens the app on both phones, and answers whether to create a GitHub repository. Then ask before merging into `main`.
 
 ## Who does what
 
@@ -55,7 +55,7 @@ Update this list at the end of every step.
 
 ## Starting point
 
-This folder holds only this plan and `CLAUDE.md`. There is no app code yet.
+This folder has its own Git repository, with an empty app: three placeholder tabs (Trek, Squad, History).
 
 - **Old project:** all branches are on GitHub at `piyushx502/TrekTalk-Prototype` (checked 2026-12-22). Treat it as read-only. Never push to it.
 - **PC setup:** use Android Studio's Java at `C:\Program Files\Android\Android Studio\jbr`. The SDK is at `%LOCALAPPDATA%\Android\Sdk`, with `adb` in `platform-tools` and platforms up to Android 37. No emulator is set up, and Docker is not installed.
@@ -66,7 +66,9 @@ This folder holds only this plan and `CLAUDE.md`. There is no app code yet.
 - Modules: `:app` (phone) and `:shared` (pure Kotlin: messages, encryption, receiving rules). Add `:wear` in Step 10 and a radio module in Step 11, not before.
 - Package `com.trektalk.app`, minSdk 29 (needed by the built-in Opus encoder), targetSdk as Google Play currently requires.
 - Choose versions that work together, checking `supabase-kt` 3.x first because it limits the Kotlin and Ktor versions. Pin them all.
+- **Pinned in Step 1:** AGP 9.3.3, Gradle 9.5.0, Kotlin 2.4.21 (matches `supabase-kt` 3.9.0) and Compose BOM 2026.09.00. Android Studio 2026.1.3 supports AGP only up to 9.3, and newer Compose needs API 37.1, which needs Android Studio 2026.1.4. Update Android Studio before raising these.
 - Block unencrypted traffic from the first build.
+- Android backup and device transfer are off, so treks and squad keys stay on the phone.
 
 ## Shared design
 
