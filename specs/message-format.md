@@ -1,6 +1,6 @@
-# Step 3 spec: Message format and encryption
+# Spec: Message format and encryption
 
-**Status:** waiting for the owner's approval. No code has been written.
+**Status:** approved by the owner on 2026-12-22, including both choices at the end.
 
 ## What this step is for
 
@@ -68,9 +68,9 @@ Nothing new. The app looks and works the same, and saved treks are still there a
 
 Connecting to Supabase, invites and safe storage of the squad key (Step 4), voice (Step 5), the SOS button (Step 6), and radio (Step 11).
 
-## Choices to approve
+## Choices approved with this spec
 
-These two are not in the plan. Approving this spec approves them:
+These two were not in the plan:
 
 1. **The 48-hour limit** (receiving rule 5). Supabase will keep missed messages for only 24 hours, so this leaves a day to spare.
 2. **How wrong clocks are handled** (receiving rules 3 and 4). Without this, one phone with a wrong clock could appear stuck at an old position.

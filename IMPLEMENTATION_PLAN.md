@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Finish testing Step 2, written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged). On the Samsung the map, position, tabs and a 40-second standing-still recording work. Still needed: the map on the Xiaomi, and the 30-minute locked-screen walk on both phones. The Step 3 spec is in `specs/step-3-message-format.md` and waits for the owner's approval; do not write Step 3 code before that. Also open: whether to create a GitHub repository. Ask before merging into `main`.
+**Next action:** Finish testing Step 2, written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged). On the Samsung the map, position, tabs and a 40-second standing-still recording work. Still needed: the map on the Xiaomi, and the 30-minute locked-screen walk on both phones. The Step 3 spec is in `specs/message-format.md` and waits for the owner's approval; do not write Step 3 code before that. Also open: whether to create a GitHub repository. Ask before merging into `main`.
 
 ## Who does what
 
@@ -31,8 +31,8 @@ Update this list at the end of every step.
 
 ### Working rules
 
-1. One Git branch per step, starting from `main`. Commit working states. Ask before pushing to GitHub or merging.
-2. Before writing code for a step, write a short plain-language spec in `specs/`, named like `specs/step-3-message-format.md`. It covers what the user sees, the rules, what happens when things go wrong, and how we will test it. Wait for the owner's approval before coding. This applies from Step 3; Step 2 was already written when the rule was added on 2026-12-22.
+1. One Git branch per step, starting from `main`. Name branches and commits after the feature, never a step number, and never credit Claude. Commit working states. Ask before pushing to GitHub or merging.
+2. Before writing code for a step, write a short plain-language spec in `specs/`, named like `specs/message-format.md`. It covers what the user sees, the rules, what happens when things go wrong, and how we will test it. Wait for the owner's approval before coding. This applies from Step 3; Step 2 was already written when the rule was added on 2026-12-22.
 3. A step is finished only when its "Done when" list passes. Give the owner an installable APK and a short test list, then wait for the results.
 4. Never claim something works on a phone unless the owner has tested it there. GPS, 4G, microphone, battery and Bluetooth cannot be checked on this PC.
 5. Never print, commit or ask for secret keys. Keys live in `local.properties`, which Git ignores.
