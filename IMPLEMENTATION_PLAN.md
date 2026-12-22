@@ -8,7 +8,7 @@ This is the only current plan. It is written so a new Claude session can start f
 
 Update this list at the end of every step.
 
-- [ ] Step 1: New project
+- [x] Step 1: New project (opened on both phones, 2026-12-22)
 - [ ] Step 2: GPS tracking, map and history
 - [ ] Step 3: Message format and encryption
 - [ ] Step 4: Supabase connection and invites
@@ -20,13 +20,13 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Owner tests. Step 1 still needs the app opened, and all tabs tapped, on the second phone. Step 2 is written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged) and still needs the map checked and the 30-minute locked-screen walk on both phones. Also open: whether to create a GitHub repository. Ask before merging into `main`.
+**Next action:** Finish testing Step 2, written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged). On the Samsung the map, position, tabs and a 40-second standing-still recording work. Still needed: the map on the Xiaomi, and the 30-minute locked-screen walk on both phones. Also open: whether to create a GitHub repository. Ask before merging into `main`.
 
 ## Who does what
 
 - **Claude** writes all code and tests. The owner does not write code, so explain in plain language and give exact clicks or commands.
 - **The owner** tests on real phones, creates accounts, and approves decisions.
-- **Available now:** a Windows 11 PC and two phones on Android 10 or newer. Phone 1 is a Xiaomi 22111317PI on Android 14; it connects over USB and accepts installs, but blocks simulated taps. The second phone's model is not known yet.
+- **Available now:** a Windows 11 PC and two phones on Android 10 or newer. Phone 1 is a Xiaomi 22111317PI on Android 14; it connects over USB and accepts installs, but blocks simulated taps. Phone 2 is a Samsung SM-E236B on Android 14; it accepts installs and simulated taps over USB. It has a Secure Folder, so add `--user 0` to `pm list packages`.
 - **Not available:** a server, a Wear OS watch, and LoRa boards. Do not design anything in Steps 1-9 that needs them.
 
 ### Working rules
