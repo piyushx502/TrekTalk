@@ -1,0 +1,27 @@
+# Secrets and machine-specific settings
+local.properties
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+google-services.json
+.env
+
+# Build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.hprof
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Editor and system files
+.idea/
+*.iml
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
