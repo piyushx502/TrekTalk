@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only exported treks can be shared with other apps. -->
+<paths>
+    <cache-path
+        name="gpx"
+        path="gpx/" />
+</paths>

@@ -13,6 +13,7 @@ import com.trektalk.app.data.TrackPoint
 import com.trektalk.app.data.TrekDao
 import com.trektalk.app.data.TrekDatabase
 import com.trektalk.app.squad.KeystoreSecretBox
+import com.trektalk.app.map.OfflineMaps
 import com.trektalk.app.sos.SosCenter
 import com.trektalk.app.sos.SosRinger
 import com.trektalk.app.squad.SquadListeners
@@ -49,6 +50,9 @@ open class TrekTalkApplication : Application() {
     }
 
     val squadMap: SquadMap by lazy { SquadMap(database, { squads }, scope, ::batteryPercent) }
+
+    /** Sets up the map library. Use from the main thread. */
+    val offlineMaps: OfflineMaps by lazy { OfflineMaps(this) }
 
     val sos: SosCenter by lazy {
         SosCenter(database, { squads }, store::senderId, scope, Dispatchers.IO, ::lastPosition, ::batteryPercent)

@@ -37,11 +37,15 @@ import com.trektalk.app.Destination
 import com.trektalk.app.R
 import com.trektalk.app.data.SosAlert
 
+private val OFFLINE_MAPS = "${Destination.Trek.route}/offline"
+private val NEW_AREA = "$OFFLINE_MAPS/new"
+
 @Composable
 fun TrekTalkApp(squadViewModel: SquadViewModel) {
     val navController = rememberNavController()
     val viewModel: TrekViewModel = viewModel()
     val sosViewModel: SosViewModel = viewModel()
+    val offlineViewModel: OfflineMapViewModel = viewModel()
     var ownSosHidden by rememberSaveable { mutableStateOf(false) }
     var openedAlert by remember { mutableStateOf<SosAlert?>(null) }
     val ownSos by sosViewModel.own.collectAsStateWithLifecycle()
@@ -99,7 +103,18 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
             startDestination = Destination.Start.route,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            composable(Destination.Trek.route) { TrekScreen(viewModel, sosViewModel, sosTooShort) }
+            composable(Destination.Trek.route) { 
+                TrekScreen(viewModel, sosViewModel, sosTooShort, onOfflineMaps = { navController.navigate(OFFLINE_MAPS) })
+            }
+            composable(OFFLINE_MAPS) { OfflineMapsScreen(offlineViewModel, onAdd = { navController.navigate(NEW_AREA) }) }
+            composable(NEW_AREA) {
+                val position by sosViewModel.position.collectAsStateWithLifecycle()
+                NewAreaScreen(
+                    offlineViewModel, position?.let { Place(it.latitude, it.longitude) },
+                    onDone = { navController.popBackStack(OFFLINE_MAPS, inclusive = false) },
+                    onError = { squadViewModel.show(R.string.download_failed) },
+                )
+            }
             composable(Destination.Squad.route) { SquadScreen(squadViewModel, sosViewModel) }
             composable(Destination.History.route) {
                 HistoryScreen(viewModel, onOpen = { navController.navigate("${Destination.History.route}/$it") })

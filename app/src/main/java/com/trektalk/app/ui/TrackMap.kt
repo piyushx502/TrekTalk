@@ -15,10 +15,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.trektalk.app.TrekTalkApplication
 import com.trektalk.app.data.TrackPoint
+import com.trektalk.app.map.STYLE_URL
 import com.trektalk.app.squad.Marker
 import kotlinx.coroutines.delay
-import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -39,8 +40,6 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
-/** OpenFreeMap needs no key, and its terms allow offline downloads of up to 3,000 tiles and 50 MB each. */
-private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val TRAIL = "trail"
 
 /** Closer than this, a short trail fills the map and no streets are visible around it. */
@@ -59,11 +58,14 @@ fun TrackMap(
     members: List<Marker> = emptyList(),
     onMember: (Long?) -> Unit = {},
     focus: Place? = null,
+    focusZoom: Double = 15.0,
+    onReady: (MapLibreMap) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
-        MapLibre.getInstance(context)
+        // Sets up the map library, so that downloaded areas are found.
+        (context.applicationContext as TrekTalkApplication).offlineMaps
         MapView(context)
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -111,6 +113,7 @@ fun TrackMap(
                 }
                 markers = readyMarkers
                 style = readyStyle
+                onReady(readyMap)
             }
             map = readyMap
         }
@@ -143,7 +146,7 @@ fun TrackMap(
         val readyStyle = style ?: return@LaunchedEffect
         if (followPosition) readyMap.followPhone(context, readyStyle, moveCamera = focus == null)
         if (focus != null) {
-            readyMap.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.latitude, focus.longitude), 15.0))
+            readyMap.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.latitude, focus.longitude), focusZoom))
         }
     }
 }
