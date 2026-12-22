@@ -1,6 +1,6 @@
 # Spec: Trek readiness and release preparation
 
-**Status:** waiting for the owner's approval.
+**Status:** approved by the owner on 2026-12-22.
 
 ## What this phase is for
 
