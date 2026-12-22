@@ -60,12 +60,13 @@ import com.trektalk.app.squad.JoinRequest
 import com.trektalk.app.squad.LinkState
 import com.trektalk.app.squad.Notice
 import com.trektalk.app.squad.ONLINE_SECONDS
+import com.trektalk.app.tracking.TrackingService
 import com.trektalk.shared.Invite
 import com.trektalk.shared.TalkId
 import kotlinx.coroutines.delay
 
 @Composable
-fun SquadScreen(viewModel: SquadViewModel) {
+fun SquadScreen(viewModel: SquadViewModel, sosViewModel: SosViewModel) {
     if (!viewModel.isSetUp) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.squads_not_set_up))
@@ -83,16 +84,20 @@ fun SquadScreen(viewModel: SquadViewModel) {
         val waitingNumber by viewModel.waitingNumber.collectAsStateWithLifecycle()
         val current = invite
         val number = waitingNumber
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { if (current != null) ConnectionState(viewModel) }
+            SosButton(sosViewModel, onTooShort = { viewModel.show(R.string.sos_hold) })
+        }
         when {
-            current != null -> InSquad(viewModel, current, number, busy)
+            current != null -> InSquad(viewModel, sosViewModel, current, number, busy)
             number != null -> Waiting(viewModel, number, busy)
-            else -> NoSquad(viewModel, busy)
+            else -> NoSquad(viewModel, sosViewModel, busy)
         }
     }
 }
 
 @Composable
-private fun NoSquad(viewModel: SquadViewModel, busy: Boolean) {
+private fun NoSquad(viewModel: SquadViewModel, sosViewModel: SosViewModel, busy: Boolean) {
     val name by viewModel.name.collectAsStateWithLifecycle()
     var joining by rememberSaveable { mutableStateOf(false) }
     val ready = name.isNotBlank() && !busy
@@ -109,6 +114,7 @@ private fun NoSquad(viewModel: SquadViewModel, busy: Boolean) {
         OutlinedButton(onClick = { joining = true }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.join_squad))
         }
+        EmergencyContact(sosViewModel)
     }
     if (joining) JoinDialog(viewModel, onClose = { joining = false })
 }
@@ -309,7 +315,9 @@ private fun Waiting(viewModel: SquadViewModel, number: String, busy: Boolean) {
 }
 
 @Composable
-private fun InSquad(viewModel: SquadViewModel, invite: Invite, waitingNumber: String?, busy: Boolean) {
+private fun InSquad(
+    viewModel: SquadViewModel, sosViewModel: SosViewModel, invite: Invite, waitingNumber: String?, busy: Boolean,
+) {
     val name by viewModel.name.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val role by viewModel.role.collectAsStateWithLifecycle()
@@ -322,8 +330,9 @@ private fun InSquad(viewModel: SquadViewModel, invite: Invite, waitingNumber: St
     var selected by remember { mutableStateOf<Member?>(null) }
     val now = currentSeconds()
 
-    Column(Modifier.fillMaxSize().padding(vertical = 16.dp)) {
-        ConnectionState(state)
+    val recording by TrackingService.running.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize().padding(bottom = 16.dp)) {
         LazyColumn(Modifier.weight(1f)) {
             if (waitingNumber != null) {
                 item { OwnRequest(waitingNumber, busy, onCancel = viewModel::cancelRequest) }
@@ -361,6 +370,8 @@ private fun InSquad(viewModel: SquadViewModel, invite: Invite, waitingNumber: St
                 MissedTalkRow(talk, isPlaying, onPlay = { viewModel.voice.playOrStop(talk) })
                 HorizontalDivider()
             }
+            item { Hint(if (recording) R.string.position_shared else R.string.position_not_shared) }
+            item { EmergencyContact(sosViewModel, Modifier.padding(horizontal = 4.dp)) }
         }
         VoicePanel(viewModel.voice, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -389,7 +400,8 @@ private fun InSquad(viewModel: SquadViewModel, invite: Invite, waitingNumber: St
 }
 
 @Composable
-private fun ConnectionState(state: LinkState?) {
+private fun ConnectionState(viewModel: SquadViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val (text, isProblem) = when (state) {
         LinkState.Connected -> R.string.connected to false
         LinkState.NoConnection -> R.string.no_connection to true

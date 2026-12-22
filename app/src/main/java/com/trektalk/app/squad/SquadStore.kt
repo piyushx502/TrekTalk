@@ -142,6 +142,11 @@ class SquadStore(context: Context, private val secrets: SecretBox) {
         get() = preferences.getBoolean("lastTalkFailed", false)
         set(value) = preferences.edit { putBoolean("lastTalkFailed", value) }
 
+    /** For the SOS screen. It never leaves this phone. */
+    var emergencyNumber: String
+        get() = preferences.getString("emergencyNumber", null).orEmpty()
+        set(value) = preferences.edit { putString("emergencyNumber", value) }
+
     /** The server's time of the newest stored message that was handled. */
     var syncedUntil: String?
         get() = preferences.getString("syncedUntil", null)

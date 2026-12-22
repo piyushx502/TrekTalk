@@ -1,6 +1,7 @@
 package com.trektalk.app.voice
 
 import com.trektalk.app.data.MissedTalk
+import com.trektalk.app.data.OutboxMessage
 import com.trektalk.app.data.TrekDatabase
 import com.trektalk.app.data.VoiceMessage
 import com.trektalk.app.data.VoiceState
@@ -165,7 +166,7 @@ class Voice(
         mutableSecondsLeft.value = null
         squads.sendLive(cutter.finish())
         setStatus(TalkStatus.Waiting)
-        if (!squads.queue(cutter.recording, startedAt)) setStatus(TalkStatus.NotSent)
+        if (squads.queue(cutter.recording, startedAt) == null) setStatus(TalkStatus.NotSent)
     }
 
     // Listening
@@ -303,8 +304,8 @@ class Voice(
         }
     }
 
-    override fun sent(type: MessageType) {
-        if (type == MessageType.VoiceClip && database.messageDao().countInOutbox(TYPE) == 0) {
+    override fun sent(message: OutboxMessage) {
+        if (message.type == TYPE && database.messageDao().countInOutbox(TYPE) == 0) {
             setStatus(TalkStatus.Sent)
         }
     }

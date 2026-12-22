@@ -17,6 +17,7 @@ class ContentCodecTest {
         Content.VoiceChunk(1, 0, false, emptyList()),
         Content.VoiceClip(7, packets),
         Content.Sos(8, location, "Twisted ankle"),
+        Content.Sos(8, location, "", 86_400),
         Content.Sos(8, null, ""),
         Content.SosAck(9, 10),
         Content.SosClear(11),

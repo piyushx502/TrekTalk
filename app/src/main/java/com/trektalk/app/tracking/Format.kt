@@ -17,3 +17,8 @@ fun formatPace(meters: Double, millis: Long): String {
     val secondsPerKm = (millis / meters).toLong()
     return String.format(Locale.getDefault(), "%d:%02d /km", secondsPerKm / 60, secondsPerKm % 60)
 }
+
+/** How far away someone is. Metres are only useful when they are near. */
+fun formatAway(meters: Double): String =
+    if (meters < 1000) String.format(Locale.getDefault(), "%.0f m", meters)
+    else String.format(Locale.getDefault(), "%.1f km", meters / 1000)

@@ -40,6 +40,23 @@ class FakeServer(private val clock: () -> Long) {
     }
 
     inner class Phone(val userId: String) : SquadServer, Transport {
+        private var online = true
+
+        // Hides the one of the server, so that a single phone can lose its signal.
+        private fun check() {
+            this@FakeServer.check()
+            if (!online) throw IOException("no signal")
+        }
+
+        fun goOffline() {
+            online = false
+            live.filter { it.userId() == userId }.forEach { it.queue.close() }
+        }
+
+        fun goOnline() {
+            online = true
+        }
+
         private fun room(invite: Invite): Room {
             check()
             return rooms[invite.roomId]?.takeIf { it.secret == invite.joinSecretText } ?: throw SquadGoneException()
@@ -154,6 +171,7 @@ class FakeServer(private val clock: () -> Long) {
 
             private fun others() = live.filter { it !== this && it.roomId() == roomId }
             fun roomId() = roomId
+            fun userId() = userId
 
             // Like Supabase, this does not check membership again while a connection stays open.
             override suspend fun send(message: ByteArray) {

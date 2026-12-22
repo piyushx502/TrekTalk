@@ -27,6 +27,7 @@ Nothing new. The app looks and works the same, and saved treks are still there a
 4. A time in the future means the sender's clock is wrong. The message is accepted, but treated as if it was made when it arrived.
 5. Messages made more than 48 hours ago are refused. The phone can then forget old message numbers, so its storage does not keep growing.
 6. An SOS more than 10 minutes old is marked as old, so that it will not sound the alarm by itself in Step 6.
+7. An SOS also says how old its position is, because it may be the last known one.
 
 ## When things go wrong
 

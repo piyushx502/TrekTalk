@@ -24,6 +24,9 @@ interface TrekDao {
     @Query("SELECT * FROM treks WHERE endedAt IS NULL ORDER BY id DESC LIMIT 1")
     fun findUnfinished(): Trek?
 
+    @Query("SELECT * FROM track_points ORDER BY id DESC LIMIT 1")
+    fun newestPoint(): TrackPoint?
+
     @Insert
     fun insertTrek(trek: Trek): Long
 

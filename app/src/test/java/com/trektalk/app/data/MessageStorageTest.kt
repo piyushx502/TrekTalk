@@ -87,8 +87,19 @@ class MessageStorageTest {
     }
 
     @Test
-    fun `updating from version 0_2_0 keeps every trek and point`() = runBlocking {
-        val schema = JSONObject(File("schemas/com.trektalk.app.data.TrekDatabase/1.json").readText())
+    fun `updating from any earlier version keeps every trek and point`() {
+        val files = checkNotNull(File("schemas/com.trektalk.app.data.TrekDatabase").listFiles())
+        val versions = files.map { it.nameWithoutExtension.toInt() }.sorted()
+        assertEquals((1..versions.last()).toList(), versions)
+        for (version in versions) {
+            updateFrom(version)
+            restart()
+            RuntimeEnvironment.getApplication().deleteDatabase("test.db")
+        }
+    }
+
+    private fun updateFrom(version: Int) = runBlocking {
+        val schema = JSONObject(File("schemas/com.trektalk.app.data.TrekDatabase/$version.json").readText())
             .getJSONObject("database")
         val context = RuntimeEnvironment.getApplication()
         context.openOrCreateDatabase("test.db", 0, null).use { old ->
@@ -108,7 +119,7 @@ class MessageStorageTest {
             for (i in 1..500) {
                 old.execSQL("INSERT INTO track_points (trekId, time, latitude, longitude) VALUES (${1 + i % 2}, $i, 30.5, 77.25)")
             }
-            old.version = 1
+            old.version = version
         }
 
         val dao = database().trekDao()

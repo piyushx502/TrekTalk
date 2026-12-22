@@ -59,10 +59,18 @@ interface SquadListener {
     fun received(roomId: String, message: ReceivedMessage, live: Boolean)
 
     /** A message from the outbox is stored on the server. */
-    fun sent(type: MessageType)
+    fun sent(message: OutboxMessage)
 
     /** The server will never take this message. */
     fun notSent(type: MessageType)
+}
+
+class SquadListeners(private vararg val all: SquadListener) : SquadListener {
+    override fun received(roomId: String, message: ReceivedMessage, live: Boolean) =
+        all.forEach { it.received(roomId, message, live) }
+
+    override fun sent(message: OutboxMessage) = all.forEach { it.sent(message) }
+    override fun notSent(type: MessageType) = all.forEach { it.notSent(type) }
 }
 
 enum class LinkState { Connecting, Connected, NoConnection, SquadGone, Removed }
@@ -100,8 +108,9 @@ class SquadSession(
     private val accepted = StoredAcceptedMessages(database)
     private val refreshLock = Mutex()
 
-    /** Something was added to the outbox. */
+    /** Something was added to the outbox. An SOS has its own way out, so it never waits for a long voice message. */
     private val waiting = Channel<Unit>(Channel.CONFLATED)
+    private val urgentWaiting = Channel<Unit>(Channel.CONFLATED)
 
     /** Newest first. Empty until the phone has received the squad key. */
     @Volatile
@@ -169,8 +178,14 @@ class SquadSession(
         }
         val sending = launch {
             while (true) {
-                sendWaiting(connection)
+                sendWaiting(connection, urgent = false)
                 waiting.receive()
+            }
+        }
+        val sendingUrgent = launch {
+            while (true) {
+                sendWaiting(connection, urgent = true)
+                urgentWaiting.receive()
             }
         }
         val checking = launch {
@@ -185,7 +200,7 @@ class SquadSession(
         }
         val listening = launch { connection.changes.collect { refresh() } }
         connection.incoming.collect { message -> receiveLive(connection, message) }
-        listOf(reporting, sending, checking, listening).forEach { it.cancel() }
+        listOf(reporting, sending, sendingUrgent, checking, listening).forEach { it.cancel() }
     }
 
     /** Asks the server who is in the squad, who wants to join, and for the newest squad key. */
@@ -258,14 +273,15 @@ class SquadSession(
         }
     }
 
-    private suspend fun sendWaiting(connection: Connection) {
+    private suspend fun sendWaiting(connection: Connection, urgent: Boolean) {
         val messages = database.messageDao()
         withContext(io) {
             // Old talk confuses people.
             val dropped = messages.dropFromOutbox(MessageType.VoiceClip.code, now() - MAX_TALK_WAIT_SECONDS)
             if (dropped > 0) listener.notSent(MessageType.VoiceClip)
         }
-        for (waiting in withContext(io) { messages.outbox(roomId) }) {
+        while (true) {
+            val waiting = withContext(io) { messages.nextInOutbox(roomId, urgent) } ?: return
             val type = MessageType.of(waiting.type)
             try {
                 // The ID follows from the content, so sending again after a lost reply cannot store it twice.
@@ -280,7 +296,7 @@ class SquadSession(
             }
             withContext(io) {
                 messages.removeFromOutbox(waiting.id)
-                type?.let(listener::sent)
+                listener.sent(waiting)
             }
         }
     }
@@ -299,18 +315,18 @@ class SquadSession(
         }
     }
 
-    /** Keeps the message until it is stored on the server. Returns false if this phone has no squad key yet. */
-    suspend fun queue(content: Content, capturedAt: Long): Boolean = refreshLock.withLock {
+    /** Keeps the message until it is stored on the server. Returns its ID, or null if this phone has no squad key yet. */
+    suspend fun queue(content: Content, capturedAt: Long): Long? = refreshLock.withLock {
         // The lock keeps a new squad key from arriving between locking the message and saving it.
-        val key = keys.firstOrNull() ?: return false
-        withContext(io) {
+        val key = keys.firstOrNull() ?: return null
+        val id = withContext(io) {
             val message = key.sender.seal(content, capturedAt)
             database.messageDao().addToOutbox(
                 OutboxMessage(squadId = roomId, type = content.type.code, createdAt = capturedAt, message = message),
             )
         }
-        waiting.trySend(Unit)
-        true
+        (if (content.type in URGENT) urgentWaiting else waiting).trySend(Unit)
+        id
     }
 
     private suspend fun sendPresence(connection: Connection) {
@@ -413,5 +429,6 @@ class SquadSession(
 
     private companion object {
         const val UNKNOWN_SENDER = -1L
+        val URGENT = setOf(MessageType.Sos, MessageType.SosAck, MessageType.SosClear)
     }
 }

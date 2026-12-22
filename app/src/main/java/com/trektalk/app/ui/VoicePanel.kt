@@ -199,7 +199,7 @@ fun MissedTalkRow(talk: MissedTalk, isPlaying: Boolean, onPlay: () -> Unit) {
 private fun Context.mayRecord() =
     checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.vibrate(millis: Long) = getSystemService(Vibrator::class.java)
+fun Context.vibrate(millis: Long) = getSystemService(Vibrator::class.java)
     .vibrate(VibrationEffect.createOneShot(millis, VibrationEffect.DEFAULT_AMPLITUDE))
 
 private fun Context.openAppSettings() = startActivity(

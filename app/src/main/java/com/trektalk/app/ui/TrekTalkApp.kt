@@ -14,7 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,11 +35,18 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.trektalk.app.Destination
 import com.trektalk.app.R
+import com.trektalk.app.data.SosAlert
 
 @Composable
 fun TrekTalkApp(squadViewModel: SquadViewModel) {
     val navController = rememberNavController()
     val viewModel: TrekViewModel = viewModel()
+    val sosViewModel: SosViewModel = viewModel()
+    var ownSosHidden by rememberSaveable { mutableStateOf(false) }
+    var openedAlert by remember { mutableStateOf<SosAlert?>(null) }
+    val ownSos by sosViewModel.own.collectAsStateWithLifecycle()
+    LaunchedEffect(ownSos == null) { if (ownSos == null) ownSosHidden = false }
+    val sosTooShort = { squadViewModel.show(R.string.sos_hold) }
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route
 
@@ -61,6 +71,7 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = { SosBars(sosViewModel, onOpenOwn = { ownSosHidden = false }, onOpen = { openedAlert = it }) },
         bottomBar = {
             NavigationBar {
                 Destination.entries.forEach { destination ->
@@ -88,8 +99,8 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
             startDestination = Destination.Start.route,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            composable(Destination.Trek.route) { TrekScreen(viewModel) }
-            composable(Destination.Squad.route) { SquadScreen(squadViewModel) }
+            composable(Destination.Trek.route) { TrekScreen(viewModel, sosViewModel, sosTooShort) }
+            composable(Destination.Squad.route) { SquadScreen(squadViewModel, sosViewModel) }
             composable(Destination.History.route) {
                 HistoryScreen(viewModel, onOpen = { navController.navigate("${Destination.History.route}/$it") })
             }
@@ -105,6 +116,13 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
         val offered by squadViewModel.offered.collectAsStateWithLifecycle()
         LaunchedEffect(offered) { if (offered != null) navController.open(Destination.Squad) }
         SquadDialogs(squadViewModel)
+        SosDialogs(
+            sosViewModel, ownSosHidden, onHide = { ownSosHidden = true }, openedAlert, onOpen = { openedAlert = it },
+            onShowMap = {
+                sosViewModel.focus.value = it
+                navController.open(Destination.Trek)
+            },
+        )
     }
 }
 

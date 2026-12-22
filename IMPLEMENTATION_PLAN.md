@@ -13,7 +13,7 @@ Update this list at the end of every step.
 - [ ] Step 3: Message format and encryption
 - [ ] Step 4: Supabase connection and invites (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
 - [ ] Step 5: Near-live voice (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
-- [ ] Step 6: Squad map and SOS
+- [ ] Step 6: Squad map and SOS (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
 - [ ] Step 7: Offline maps and export
 - [ ] Step 8: Two-phone trek test
 - [ ] Step 9: Release (later)

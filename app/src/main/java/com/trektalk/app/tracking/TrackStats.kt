@@ -56,11 +56,14 @@ private fun elevationGain(altitudes: List<Double>): Double {
     return gain
 }
 
-private fun metersBetween(a: TrackPoint, b: TrackPoint): Double {
-    val lat1 = Math.toRadians(a.latitude)
-    val lat2 = Math.toRadians(b.latitude)
+private fun metersBetween(a: TrackPoint, b: TrackPoint) =
+    metersBetween(a.latitude, a.longitude, b.latitude, b.longitude)
+
+fun metersBetween(latitude1: Double, longitude1: Double, latitude2: Double, longitude2: Double): Double {
+    val lat1 = Math.toRadians(latitude1)
+    val lat2 = Math.toRadians(latitude2)
     val sinLat = sin((lat2 - lat1) / 2)
-    val sinLon = sin(Math.toRadians(b.longitude - a.longitude) / 2)
+    val sinLon = sin(Math.toRadians(longitude2 - longitude1) / 2)
     val h = sinLat * sinLat + cos(lat1) * cos(lat2) * sinLon * sinLon
     return 2 * 6_371_000.0 * asin(min(1.0, sqrt(h)))
 }
