@@ -27,12 +27,14 @@ import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -282,6 +284,54 @@ class SupabaseLiveTest {
             fromAsha.close()
             fromRavi.close()
             for (phone in listOf(asha, ravi)) phone.server.leave(asha.room)
+        }
+    }
+
+    /** One real minute of a trek in Endurance mode, and what that means for the free plan. */
+    @Test
+    fun `six people share positions and talk without losing anything`() = runBlocking {
+        val creator = creator()
+        val phones = listOf(creator) + List(5) { Tester(creator.invite, "Member $it").also { tester -> creator.letIn(tester) } }
+        val crypto = MessageCrypto(checkNotNull(creator.key()))
+        val lines = phones.map { it.server.connect(it.room) }
+        val senders = phones.indices.map { MessageSender(crypto, senderId = it + 1L, session = 1) }
+        val received = List(6) { AtomicInteger() }
+        val sent = AtomicInteger()
+        try {
+            val listening = lines.mapIndexed { i, line -> launch { line.incoming.collect { received[i].incrementAndGet() } } }
+            suspend fun send(i: Int, content: Content) {
+                lines[i].send(senders[i].seal(content, System.currentTimeMillis() / 1000))
+                sent.incrementAndGet()
+            }
+            phones.indices.map { i ->
+                launch {
+                    delay(i * 1_900L)
+                    repeat(4) { round ->
+                        send(i, Content.Location(32.24 + i * 0.001, 77.19, 5f, 1f, 90f, 80))
+                        if (round % 2 == 0) send(i, Content.Presence("Member $i", 80, emptySet()))
+                        delay(12_000)
+                    }
+                }
+            }.plus(
+                launch {
+                    // Two people talk for 10 seconds each.
+                    for (i in listOf(1, 4)) for (piece in 0 until 20) {
+                        send(i, Content.VoiceChunk(i.toLong(), piece, piece == 19, List(25) { OpusPacket(Random.nextBytes(40)) }))
+                        delay(500)
+                    }
+                },
+            ).joinAll()
+            delay(3_000)
+            listening.forEach { it.cancel() }
+            val ownCounts = phones.indices.map { i -> 6 + if (i == 1 || i == 4) 20 else 0 }
+            assertEquals(76, sent.get())
+            assertEquals(ownCounts.map { 76 - it }, received.map { it.get() })
+            // Six people: positions every 12 s and reports every 30 s, each counted once sent and five times received.
+            val perHour = 6 * (300 + 120) * 6
+            println("Six people: ${sent.get()} sent, ${received.sumOf { it.get() }} received; $perHour an hour without talk")
+        } finally {
+            lines.forEach { it.close() }
+            for (phone in phones) phone.server.leave(phone.room)
         }
     }
 }

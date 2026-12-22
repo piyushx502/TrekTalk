@@ -293,6 +293,10 @@ class SquadSession(
                     type?.let(listener::notSent)
                 }
                 continue
+            } catch (_: TooManyMessagesException) {
+                // Keep the connection, because positions, live voice and SOS still work.
+                delay(if (urgent) 10_000 else 60_000)
+                continue
             }
             withContext(io) {
                 messages.removeFromOutbox(waiting.id)

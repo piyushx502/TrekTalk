@@ -29,6 +29,10 @@ class FakeServer(private val clock: () -> Long) {
     val attempts = mutableListOf<Long>()
     var failStoreReplies = 0
 
+    /** Like storage-limits.sql: how many messages other than SOS each person may store. */
+    var storeLimit = Int.MAX_VALUE
+    private val storedBy = mutableMapOf<String, Int>()
+
     /** Runs once, just before the next change by an admin, to let another phone be faster. */
     var beforeChange: (suspend () -> Unit)? = null
 
@@ -190,6 +194,11 @@ class FakeServer(private val clock: () -> Long) {
 
             override suspend fun store(id: UUID, message: ByteArray) {
                 roomAs(roomId)
+                if (stored.none { it.second == id } && message[1] !in 5..7) {
+                    val count = storedBy[userId] ?: 0
+                    if (count >= storeLimit) throw TooManyMessagesException()
+                    storedBy[userId] = count + 1
+                }
                 sent += message
                 if (stored.none { it.second == id }) {
                     val time = OffsetDateTime.parse("2026-12-22T00:00:00Z").plusSeconds(clock()).toString()

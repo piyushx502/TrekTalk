@@ -54,7 +54,9 @@ import com.trektalk.app.tracking.metersBetween
 import kotlinx.coroutines.delay
 
 @Composable
-fun TrekScreen(viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooShort: () -> Unit, onOfflineMaps: () -> Unit) {
+fun TrekScreen(
+    viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooShort: () -> Unit, onOfflineMaps: () -> Unit, onCheck: () -> Unit,
+) {
     val context = LocalContext.current
     val unfinished by viewModel.unfinished.collectAsStateWithLifecycle()
     val running by TrackingService.running.collectAsStateWithLifecycle()
@@ -183,6 +185,7 @@ fun TrekScreen(viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooSho
                         ),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    TrekCheckButton(onCheck)
                     Button(onClick = ::start, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.start_trek))
                     }

@@ -21,6 +21,9 @@ class AlreadyAnsweredException : Exception()
 /** The server will never take this message, for example because it is too large. */
 class MessageRefusedException : Exception()
 
+/** This person has stored as much as the server allows in an hour. The message can be stored later. */
+class TooManyMessagesException : Exception()
+
 /** Members or the key changed in the meantime. Get the new state and try again. */
 class SquadChangedException : Exception()
 

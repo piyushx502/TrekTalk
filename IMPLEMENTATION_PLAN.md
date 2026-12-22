@@ -15,8 +15,8 @@ Update this list at the end of every step.
 - [ ] Step 5: Near-live voice (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
 - [ ] Step 6: Squad map and SOS (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
 - [ ] Step 7: Offline maps and export (built; automatic tests pass, including a virtual phone in airplane mode; not yet tested on real phones)
-- [ ] Step 8: Two-phone trek test
-- [ ] Step 9: Release (later)
+- [ ] Step 8: Two-phone trek test (the PC part is done; the test on real phones is not)
+- [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
@@ -24,7 +24,25 @@ Update this list at the end of every step.
 
 **Map tiles:** OpenFreeMap puts a date into each tile address and changes it with every update. `StableTiles` hides the date from the map library, because downloaded areas are found by address and would otherwise go blank after an update.
 
-**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. **Squads and invites (Step 4):** written on branch `squads-and-invites`, version 0.4.0, and working against the real Supabase project: public Realtime access is off. **Approval, admins and removing members** (`specs/join-approval.md`) are written, and all 3 live tests pass against the real project (2026-12-22). **Not yet run on a phone:** install 0.4.0 on both phones, check the new screens, then do the two-phone test in `specs/join-approval.md`. To repeat the live tests, run `./gradlew :app:testDebugUnitTest -PliveSupabase` and the two-phone test. Keep the phones on 0.3.0 until the walk is done. Branches, each building on the one before: `project-setup` (merged into `main`), `gps-tracking`, `message-encryption`, `squads-and-invites`. The private GitHub repository is `piyushx502/TrekTalk`. **Remaining phases:** the owner wants all of them finished, with decisions made by Claude and confirmed through the specs. All approved on 2026-12-22: `specs/near-live-voice.md`, `specs/squad-map-and-sos.md`, `specs/offline-maps-and-export.md` and `specs/trek-readiness-and-release.md`.
+**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
+
+1. The owner runs `supabase/storage-limits.sql` in Supabase. The app works with and without it. It has been tested only on a local database.
+2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
+3. The owner goes through `docs/phone-tests.md`, and Claude fixes what it finds.
+4. Release: `docs/google-play.md`. The owner creates the signing key, fills in the contact in `docs/privacy-policy.md`, and arranges an independent review.
+
+**Results from real phones so far (0.3.0):** the update from 0.2.0 kept every trek and point on both phones. The Xiaomi made a 31-minute Endurance recording with 155 points and no gap over 24 s, but stayed within 9 m, so the route is untested. The 30-minute walk with locked screens is still needed for Steps 2 and 3.
+
+**Tests on the PC (2026-12-23):**
+
+- Six simulated phones through the real project for a minute, with positions and talk: 76 messages sent, all 380 expected copies received. Six people use about 15,000 messages an hour without talk, so the free 2 million last about 130 hours a month.
+- A simulated 6-hour trek of three phones with bad signal lost no point and no talk, and memory did not grow (`LongTrekTest`).
+- The release build works on a virtual phone: map, squad, voice, SOS, offline maps and export. Unencrypted traffic is refused (`NetworkTest`).
+- Repeat the live tests with `./gradlew :app:testDebugUnitTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 28 anonymous sign-ins, and Supabase allows 30 an hour.
+
+**Found in the whole-app review and fixed:** one wrong GPS point that claimed to be exact could add thousands of kilometres to a trek. Points that nobody could have reached at 250 km/h are now left out of the map line and the distance, unless five in a row agree. They stay saved and are in the GPX file.
+
+**Known and accepted:** a member could pretend to be another member, because a squad shares one key. Somebody who creates many anonymous users could still fill the free database. A trek cannot be deleted on its own; that would be a new feature.
 
 ## Who does what
 
