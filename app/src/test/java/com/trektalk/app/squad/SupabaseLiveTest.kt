@@ -4,6 +4,7 @@ import android.app.Application
 import com.trektalk.app.BuildConfig
 import com.trektalk.shared.Invite
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.MemorySessionManager
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
@@ -57,6 +58,7 @@ class SupabaseLiveTest {
         defaultLogLevel = LogLevel.NONE
         install(Auth) {
             sessionManager = MemorySessionManager()
+            codeVerifierCache = MemoryCodeVerifierCache()
             alwaysAutoRefresh = false
             enableLifecycleCallbacks = false
         }
