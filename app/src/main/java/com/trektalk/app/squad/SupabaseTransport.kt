@@ -2,6 +2,7 @@ package com.trektalk.app.squad
 
 import com.trektalk.shared.Invite
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.SessionManager
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
@@ -48,11 +49,11 @@ private const val EVENT = "f"
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val UNIQUE_VIOLATION = "23505"
 
-/** Leave [sessionManager] empty to keep the anonymous sign-in on the phone. */
+/** Leave [signInStorage] empty to keep the anonymous sign-in on the phone. */
 class SupabaseTransport(
     private val url: String,
     private val key: String,
-    sessionManager: SessionManager? = null,
+    signInStorage: SessionManager? = null,
 ) : SquadServer, Transport {
     private val engine = OkHttp.create()
     private val signInLock = Mutex()
@@ -64,7 +65,8 @@ class SupabaseTransport(
         install(Auth) {
             alwaysAutoRefresh = false
             enableLifecycleCallbacks = false
-            sessionManager?.let { this.sessionManager = it }
+            signInStorage?.let { sessionManager = it }
+            codeVerifierCache = MemoryCodeVerifierCache() // Only other kinds of sign-in use it.
         }
         install(Postgrest)
     }
