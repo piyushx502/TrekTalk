@@ -32,11 +32,12 @@ Update this list at the end of every step.
 ### Working rules
 
 1. One Git branch per step, starting from `main`. Commit working states. Ask before pushing to GitHub or merging.
-2. A step is finished only when its "Done when" list passes. Give the owner an installable APK and a short test list, then wait for the results.
-3. Never claim something works on a phone unless the owner has tested it there. GPS, 4G, microphone, battery and Bluetooth cannot be checked on this PC.
-4. Never print, commit or ask for secret keys. Keys live in `local.properties`, which Git ignores.
-5. Check library versions and APIs in official documentation before using them. Code and SQL in this plan have not been run.
-6. Ask before adding features or changing a decision below.
+2. Before writing code for a step, write a short plain-language spec in `specs/`, named like `specs/step-3-message-format.md`. It covers what the user sees, the rules, what happens when things go wrong, and how we will test it. Wait for the owner's approval before coding. This applies from Step 3; Step 2 was already written when the rule was added on 2026-12-22.
+3. A step is finished only when its "Done when" list passes. Give the owner an installable APK and a short test list, then wait for the results.
+4. Never claim something works on a phone unless the owner has tested it there. GPS, 4G, microphone, battery and Bluetooth cannot be checked on this PC.
+5. Never print, commit or ask for secret keys. Keys live in `local.properties`, which Git ignores.
+6. Check library versions and APIs in official documentation before using them. Code and SQL in this plan have not been run.
+7. Ask before adding features or changing a decision below.
 
 ## Decisions already made
 
