@@ -2,12 +2,12 @@ package com.trektalk.app.squad
 
 import com.trektalk.app.data.OutboxMessage
 import com.trektalk.app.data.Role
-import com.trektalk.shared.Content
-import com.trektalk.shared.Invite
-import com.trektalk.shared.MemberCard
-import com.trektalk.shared.MessageCrypto
-import com.trektalk.shared.MessageSender
-import com.trektalk.shared.MessageType
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.crypto.MemberCard
+import com.trektalk.shared.domain.crypto.MessageCrypto
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageSender
+import com.trektalk.shared.domain.message.MessageType
 import java.util.Base64
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first

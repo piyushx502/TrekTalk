@@ -4,9 +4,9 @@ import com.trektalk.app.data.SosAlert
 import com.trektalk.app.squad.MarkerLook
 import com.trektalk.app.squad.PhonesTest
 import com.trektalk.app.squad.markers
-import com.trektalk.shared.Content
-import com.trektalk.shared.MessageType
-import com.trektalk.shared.OpusPacket
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.OpusPacket
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope

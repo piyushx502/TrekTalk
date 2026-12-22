@@ -10,7 +10,7 @@ import com.trektalk.app.data.SosAnswer
 import com.trektalk.app.data.TrackPoint
 import com.trektalk.app.squad.Marker
 import com.trektalk.app.squad.markers
-import com.trektalk.shared.Invite
+import com.trektalk.shared.domain.crypto.Invite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

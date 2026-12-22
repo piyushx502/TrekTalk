@@ -2,6 +2,8 @@ package com.trektalk.app
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import com.trektalk.app.data.Trek
+import com.trektalk.app.squad.Squad
 
 enum class Destination(
     val route: String,

@@ -9,8 +9,8 @@ import com.trektalk.app.sos.SosCenter
 import com.trektalk.app.voice.Loudspeaker
 import com.trektalk.app.voice.Microphone
 import com.trektalk.app.voice.Voice
-import com.trektalk.shared.Invite
-import com.trektalk.shared.OpusPacket
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.message.OpusPacket
 import java.io.IOException
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope

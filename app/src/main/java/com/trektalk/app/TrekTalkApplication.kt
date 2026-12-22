@@ -12,10 +12,10 @@ import androidx.room.Room
 import com.trektalk.app.data.TrackPoint
 import com.trektalk.app.data.TrekDao
 import com.trektalk.app.data.TrekDatabase
-import com.trektalk.app.squad.KeystoreSecretBox
 import com.trektalk.app.map.OfflineMaps
 import com.trektalk.app.sos.SosCenter
 import com.trektalk.app.sos.SosRinger
+import com.trektalk.app.squad.KeystoreSecretBox
 import com.trektalk.app.squad.SquadListeners
 import com.trektalk.app.squad.SquadMap
 import com.trektalk.app.squad.SquadRepository

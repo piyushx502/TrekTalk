@@ -9,11 +9,11 @@ import com.trektalk.app.data.TrekDatabase
 import com.trektalk.app.squad.SquadListener
 import com.trektalk.app.squad.SquadRepository
 import com.trektalk.app.squad.toLocation
-import com.trektalk.shared.Content
-import com.trektalk.shared.MAX_AGE_SECONDS
-import com.trektalk.shared.MessageType
-import com.trektalk.shared.ReceivedMessage
-import com.trektalk.shared.SOS_FRESH_SECONDS
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MAX_AGE_SECONDS
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.ReceivedMessage
+import com.trektalk.shared.domain.message.SOS_FRESH_SECONDS
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random

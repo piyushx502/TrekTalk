@@ -3,7 +3,6 @@ package com.trektalk.app.ui
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color as AndroidColor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -61,9 +60,10 @@ import com.trektalk.app.squad.LinkState
 import com.trektalk.app.squad.Notice
 import com.trektalk.app.squad.ONLINE_SECONDS
 import com.trektalk.app.tracking.TrackingService
-import com.trektalk.shared.Invite
-import com.trektalk.shared.TalkId
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.voice.TalkId
 import kotlinx.coroutines.delay
+import android.graphics.Color as AndroidColor
 
 @Composable
 fun SquadScreen(viewModel: SquadViewModel, sosViewModel: SosViewModel) {

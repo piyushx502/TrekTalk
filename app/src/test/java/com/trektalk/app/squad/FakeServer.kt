@@ -1,7 +1,7 @@
 package com.trektalk.app.squad
 
 import com.trektalk.app.data.Role
-import com.trektalk.shared.Invite
+import com.trektalk.shared.domain.crypto.Invite
 import java.io.IOException
 import java.time.OffsetDateTime
 import java.util.UUID

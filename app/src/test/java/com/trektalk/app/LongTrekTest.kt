@@ -6,9 +6,9 @@ import com.trektalk.app.data.VoiceState
 import com.trektalk.app.squad.LinkState
 import com.trektalk.app.squad.PhonesTest
 import com.trektalk.app.voice.TalkStatus
-import com.trektalk.shared.MessageType
-import com.trektalk.shared.OpusPacket
-import com.trektalk.shared.opusPacketsFrom
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.message.opusPacketsFrom
 import kotlin.random.Random
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first

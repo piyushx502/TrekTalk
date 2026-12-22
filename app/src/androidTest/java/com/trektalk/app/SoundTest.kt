@@ -2,13 +2,14 @@ package com.trektalk.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.trektalk.app.map.sample
 import com.trektalk.app.voice.OpusDecoder
 import com.trektalk.app.voice.OpusEncoder
 import com.trektalk.app.voice.PLAY_RATE
 import com.trektalk.app.voice.PhoneLoudspeaker
 import com.trektalk.app.voice.RECORD_PACKET_BYTES
 import com.trektalk.app.voice.RECORD_RATE
-import com.trektalk.shared.OpusPacket
+import com.trektalk.shared.domain.message.OpusPacket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI

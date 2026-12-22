@@ -1,7 +1,7 @@
 package com.trektalk.app.squad
 
 import com.trektalk.app.data.Role
-import com.trektalk.shared.Invite
+import com.trektalk.shared.domain.crypto.Invite
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.SessionManager

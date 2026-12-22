@@ -4,7 +4,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.Upsert
-import com.trektalk.shared.Moment
+import com.trektalk.shared.domain.message.Moment
 import kotlinx.coroutines.flow.Flow
 
 /**

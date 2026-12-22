@@ -2,12 +2,12 @@ package com.trektalk.app.data
 
 import android.app.Application
 import androidx.room.Room
-import com.trektalk.shared.Content
-import com.trektalk.shared.MessageCrypto
-import com.trektalk.shared.MessageReceiver
-import com.trektalk.shared.MessageSender
-import com.trektalk.shared.MessageType
-import com.trektalk.shared.ReceiveResult
+import com.trektalk.shared.domain.crypto.MessageCrypto
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageReceiver
+import com.trektalk.shared.domain.message.MessageSender
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.ReceiveResult
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

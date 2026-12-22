@@ -8,21 +8,21 @@ import com.trektalk.app.data.VoiceState
 import com.trektalk.app.squad.SquadListener
 import com.trektalk.app.squad.SquadRepository
 import com.trektalk.app.squad.SquadStore
-import com.trektalk.shared.Content
-import com.trektalk.shared.KEEP_TALKS_SECONDS
-import com.trektalk.shared.LiveTalks
-import com.trektalk.shared.MAX_TALK_PACKETS
-import com.trektalk.shared.MAX_TALK_WAIT_SECONDS
-import com.trektalk.shared.MessageType
-import com.trektalk.shared.NextSound
-import com.trektalk.shared.OPUS_PACKET_MILLIS
-import com.trektalk.shared.OpusPacket
-import com.trektalk.shared.PACKETS_PER_PIECE
-import com.trektalk.shared.ReceivedMessage
-import com.trektalk.shared.TalkCutter
-import com.trektalk.shared.TalkId
-import com.trektalk.shared.opusPacketsFrom
-import com.trektalk.shared.toBytes
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.message.ReceivedMessage
+import com.trektalk.shared.domain.message.opusPacketsFrom
+import com.trektalk.shared.domain.message.toBytes
+import com.trektalk.shared.domain.voice.KEEP_TALKS_SECONDS
+import com.trektalk.shared.domain.voice.LiveTalks
+import com.trektalk.shared.domain.voice.MAX_TALK_PACKETS
+import com.trektalk.shared.domain.voice.MAX_TALK_WAIT_SECONDS
+import com.trektalk.shared.domain.voice.NextSound
+import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
+import com.trektalk.shared.domain.voice.PACKETS_PER_PIECE
+import com.trektalk.shared.domain.voice.TalkCutter
+import com.trektalk.shared.domain.voice.TalkId
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** [Sent] means stored on the server, not heard. */

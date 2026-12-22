@@ -4,8 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.core.content.edit
-import com.trektalk.shared.Invite
-import com.trektalk.shared.PhoneKeys
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.crypto.PhoneKeys
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.KeyStore
