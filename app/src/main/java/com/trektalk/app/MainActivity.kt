@@ -5,13 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import com.trektalk.app.ui.SquadViewModel
-import com.trektalk.app.ui.TrekTalkApp
-import com.trektalk.app.ui.theme.TrekTalkTheme
+import com.trektalk.app.view.navigation.MainNavGraph
+import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.shared.presentation.squad.SquadViewModel
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : ComponentActivity() {
-    private val squadViewModel: SquadViewModel by viewModels()
+    private val squadViewModel: SquadViewModel by viewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openInvite(intent)
         setContent {
             TrekTalkTheme {
-                TrekTalkApp(squadViewModel)
+                MainNavGraph(squadViewModel)
             }
         }
     }

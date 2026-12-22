@@ -42,12 +42,8 @@ sealed interface Content {
         override val type get() = MessageType.Presence
     }
 
-    data class VoiceChunk(
-        val talkId: Long,
-        val index: Int,
-        val isLast: Boolean,
-        val opusPackets: List<OpusPacket>,
-    ) : Content {
+    data class VoiceChunk(val talkId: Long, val index: Int, val isLast: Boolean, val opusPackets: List<OpusPacket>) :
+        Content {
         override val type get() = MessageType.VoiceChunk
     }
 
@@ -59,9 +55,8 @@ sealed interface Content {
      * The position is null when the phone does not know where it is. It may be the last known one, so
      * [positionAgeSeconds] says how old it was when the message was made.
      */
-    data class Sos(
-        val sosId: Long, val position: Location?, val reason: String, val positionAgeSeconds: Int = 0,
-    ) : Content {
+    data class Sos(val sosId: Long, val position: Location?, val reason: String, val positionAgeSeconds: Int = 0) :
+        Content {
         override val type get() = MessageType.Sos
     }
 

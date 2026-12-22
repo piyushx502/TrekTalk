@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_areas">No areas yet. Download the area of your trek while you have a good connection. The map then works there without signal.</string>
+    <string name="add_area">Add an area</string>
+    <string name="map_credits">Map: OpenFreeMap © OpenMapTiles. Data from OpenStreetMap contributors.</string>
+    <string name="area_name">Name of the area</string>
+    <string name="area_fits">Move and zoom the map until your trek is inside the frame.</string>
+    <string name="area_too_large">This area is too large for one download. Zoom in, or download it in several parts.</string>
+    <string name="check_size">Check the size</string>
+    <string name="checking_size">Checking the size…</string>
+    <string name="download_question">Download %1$s?</string>
+    <string name="expected_size">About %1$s.</string>
+    <string name="on_mobile_data">You are on mobile data. The download uses your data allowance.</string>
+    <string name="area_over_limit">This area is over the limit of 50 MB for one download. Choose a smaller one.</string>
+    <string name="no_storage">There is not enough free storage on this phone.</string>
+    <string name="area_no_connection">No connection. Try again when you have signal.</string>
+    <string name="download">Download</string>
+    <string name="area_downloading">Downloading, %1$d%% (%2$s)</string>
+    <string name="area_waiting">Waiting for signal at %1$d%%</string>
+    <string name="area_paused">Paused at %1$d%%</string>
+    <string name="area_complete">Ready, %1$s</string>
+    <string name="resume">Resume</string>
+    <string name="delete">Delete</string>
+    <string name="keep">Keep</string>
+    <string name="delete_area">Delete %1$s?</string>
+    <string name="cancel_area">Stop downloading %1$s?</string>
+    <string name="delete_area_text">The map will not work there without signal.</string>
+    <string name="download_failed">The download could not start. Try again.</string>
+</resources>

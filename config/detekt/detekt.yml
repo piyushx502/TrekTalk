@@ -1,0 +1,119 @@
+# Only what differs from detekt's own defaults.
+
+complexity:
+  # Screens and view models have many small parts that belong together.
+  LongMethod:
+    active: true
+    allowedLines: 90
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    allowedFunctionParameters: 9
+    allowedConstructorParameters: 14
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    active: false
+  NestedBlockDepth:
+    allowedDepth: 5
+  CyclomaticComplexMethod:
+    allowedComplexity: 25
+    ignoreAnnotated: ['Composable']
+  LargeClass:
+    excludes: ['**/test/**', '**/commonTest/**', '**/androidHostTest/**', '**/androidTest/**']
+
+exceptions:
+  # A phone app must not stop because of an error of the system or a library that it can live with.
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable', 'Test']
+  MatchingDeclarationName:
+    active: false
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+style:
+  ForbiddenImport:
+    active: true
+    excludes: ['**/test/**', '**/commonTest/**', '**/androidHostTest/**', '**/androidTest/**']
+    forbiddenImports:
+      - value: 'kotlinx.coroutines.GlobalScope'
+        reason: 'Work belongs to a scope that ends.'
+      - value: 'kotlinx.coroutines.runBlocking'
+        reason: 'It would stop the screen.'
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 120
+  ReturnCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  StringShouldBeRawString:
+    active: false
+  ThrowsCount:
+    active: false
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']
+
+ktlint:
+  active: true
+  code_style: 'android_studio'
+  # That style means 100 characters, and each rule has a limit of its own.
+  MaximumLineLength:
+    maxLineLength: 120
+  ContextParameterListWrapping:
+    maxLineLength: 120
+  ContextReceiverMapping:
+    maxLineLength: 120
+  FunctionLiteral:
+    maxLineLength: 120
+  FunctionReturnTypeSpacing:
+    maxLineLength: 120
+  ParameterListSpacing:
+    maxLineLength: 120
+  ParameterWrapping:
+    maxLineLength: 120
+  Wrapping:
+    maxLineLength: 120
+  TrailingCommaOnCallSite:
+    useTrailingCommaOnCallSite: true
+  TrailingCommaOnDeclarationSite:
+    useTrailingCommaOnDeclarationSite: true
+  # Long lists may fill their lines, so that code which belongs together stays on one screen.
+  ArgumentListWrapping:
+    active: false
+  ParameterListWrapping:
+    active: false
+  ClassSignature:
+    active: false
+  FunctionSignature:
+    active: false
+  FunctionExpressionBody:
+    active: false
+  MultilineExpressionWrapping:
+    active: false
+  ChainMethodContinuation:
+    active: false
+  BlankLineBetweenWhenConditions:
+    active: false
+  WhenEntryBracing:
+    active: false
+  PropertyWrapping:
+    active: false
+  BinaryExpressionWrapping:
+    active: false
+  FunctionNaming:
+    active: false
+  PropertyNaming:
+    active: false
+  ConditionWrapping:
+    active: false
+  MixedConditionOperators:
+    active: false
+  ExpressionOperandWrapping:
+    active: false

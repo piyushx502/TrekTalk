@@ -9,7 +9,14 @@ import kotlin.test.assertTrue
 
 class ContentCodecTest {
     private val location = Content.Location(-28.6139391, 77.2090212, 4.5f, 1.25f, 359.5f, 87)
-    private val packets = listOf(OpusPacket(ByteArray(40) { it.toByte() }), OpusPacket(byteArrayOf(-1)))
+    private val packets = listOf(
+        OpusPacket(
+            ByteArray(40) {
+                it.toByte()
+            },
+        ),
+        OpusPacket(byteArrayOf(-1)),
+    )
     private val examples = listOf(
         location,
         Content.Location(90.0, -180.0, null, null, null, null),

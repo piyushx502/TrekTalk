@@ -2,7 +2,6 @@ package com.trektalk.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.trektalk.app.map.sample
 import com.trektalk.app.voice.OpusDecoder
 import com.trektalk.app.voice.OpusEncoder
 import com.trektalk.app.voice.PLAY_RATE
@@ -40,9 +39,12 @@ class SoundTest {
         OpusEncoder().use { encoder -> sound.flatMap(encoder::encode) + encoder.finish() }
 
     private fun decode(packets: List<OpusPacket>): ShortArray {
-        val bytes = OpusDecoder().use { decoder -> packets.flatMap(decoder::decode) + decoder.finish() }
+        val bytes = OpusDecoder().use { decoder ->
+            packets.flatMap(decoder::decode) + decoder.finish()
+        }
             .fold(ByteArray(0)) { all, next -> all + next }
-        return ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
+        val samples = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return ShortArray(bytes.size / 2).also { samples.get(it) }
     }
 
     /** How much of the sound is at this pitch. */

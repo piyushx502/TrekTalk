@@ -4,6 +4,7 @@ import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.InviteLock
 import com.trektalk.shared.domain.crypto.MessageCrypto
 import com.trektalk.shared.domain.crypto.PhoneKeys
+import com.trektalk.shared.domain.crypto.storedMessageId
 import com.trektalk.shared.domain.message.AcceptedMessages
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.Link
@@ -53,6 +54,15 @@ class SamplesTest {
             ReceivedMessage(MessageId(-1234567890123456789, -77, i), 4_000_000_000 + i, content)
         }
         assertEquals(expected, received)
+    }
+
+    @Test
+    fun `a message is stored under the same ID on every phone`() {
+        for ((_, message, id) in lines.filter {
+            it[0] == "message"
+        }) {
+            assertEquals(id, storedMessageId(message.hex()))
+        }
     }
 
     @Test

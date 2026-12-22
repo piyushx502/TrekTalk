@@ -25,7 +25,11 @@ class TalksTest {
         val waiting = arrivals.sortedBy { it.first }.toMutableList()
         var now = 0L
         fun deliver() {
-            while (waiting.isNotEmpty() && waiting.first().first <= now) waiting.removeAt(0).let { talks.add(it.second, it.third, it.first) }
+            while (waiting.isNotEmpty() && waiting.first().first <= now) {
+                waiting.removeAt(0).let {
+                    talks.add(it.second, it.third, it.first)
+                }
+            }
         }
         while (now < until) {
             deliver()
@@ -75,7 +79,8 @@ class TalksTest {
             val played = onUneven4G(pieces) { random.nextLong(50, 450) }
             assertEquals(cutter.recording.opusPackets, played.sound.getValue(TalkId(7, id)))
             assertTrue(played.ends.single().first.complete)
-            assertTrue(played.starts.values.single() <= 1_500, "started ${played.starts.values.single()} ms after speaking began")
+            val start = played.starts.values.single()
+            assertTrue(start <= 1_500, "started $start ms after speaking began")
         }
     }
 
@@ -85,7 +90,9 @@ class TalksTest {
     @Test
     fun `mixed up and repeated pieces play once and in order`() {
         val (cutter, pieces) = talk(5, 200)
-        val mixed = listOf(1, 0, 0, 3, 2, 2, 5, 4, 7, 6, 7).mapIndexed { i, piece -> Triple(400L + i * 60, 7L, pieces[piece]) }
+        val mixed = listOf(1, 0, 0, 3, 2, 2, 5, 4, 7, 6, 7).mapIndexed { i, piece ->
+            Triple(400L + i * 60, 7L, pieces[piece])
+        }
         val played = play(mixed, 20_000)
         assertEquals(cutter.recording.opusPackets, played.sound.values.single())
         assertTrue(played.ends.single().first.complete)

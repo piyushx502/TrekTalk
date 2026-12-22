@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="squad">Squad</string>
+    <string name="allow">Allow</string>
+    <string name="open_settings">Open settings</string>
+    <string name="cancel">Cancel</string>
+    <string name="interrupted_title">Your trek was interrupted</string>
+    <string name="distance">Distance</string>
+    <string name="time">Time</string>
+    <string name="pace">Average pace</string>
+    <string name="elevation_gain">Elevation gain</string>
+    <string name="battery">Battery %1$d%%</string>
+    <string name="close">Close</string>
+    <string name="ok">OK</string>
+    <string name="someone">Someone</string>
+    <string name="needs_help">%1$s needs help</string>
+    <string name="away_from_you">%1$s from you</string>
+    <string name="just_now">just now</string>
+    <string name="minutes_ago">%1$d min ago</string>
+    <string name="hours_ago">%1$d h ago</string>
+    <string name="days_ago">%1$d days ago</string>
+    <string name="offline_maps">Offline maps</string>
+</resources>

@@ -21,11 +21,13 @@ internal fun encodeContent(content: Content): ByteArray {
     val out = Buffer()
     when (content) {
         is Content.Location -> out.writeLocation(content)
+
         is Content.Presence -> {
             out.writeBattery(content.batteryPercent)
             out.writeByte(content.links.fold(0) { bits, link -> bits or link.bit }.toByte())
             out.writeText(content.name, MAX_NAME_BYTES)
         }
+
         is Content.VoiceChunk -> {
             require(content.index in 0..0xFFFF) { "Voice piece index out of range" }
             out.writeLong(content.talkId)
@@ -33,10 +35,12 @@ internal fun encodeContent(content: Content): ByteArray {
             out.writeBoolean(content.isLast)
             out.writePackets(content.opusPackets)
         }
+
         is Content.VoiceClip -> {
             out.writeLong(content.talkId)
             out.writePackets(content.opusPackets)
         }
+
         is Content.Sos -> {
             out.writeLong(content.sosId)
             out.writeBoolean(content.position != null)
@@ -46,11 +50,14 @@ internal fun encodeContent(content: Content): ByteArray {
             }
             out.writeText(content.reason, MAX_SOS_REASON_BYTES)
         }
+
         is Content.SosAck -> {
             out.writeLong(content.sosSenderId)
             out.writeLong(content.sosId)
         }
+
         is Content.SosClear -> out.writeLong(content.sosId)
+
         is Content.Text -> out.writeText(content.text, MAX_TEXT_BYTES)
     }
     return out.readByteArray()
@@ -62,6 +69,7 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
     val content = try {
         when (type) {
             MessageType.Location -> input.readLocation()
+
             MessageType.Presence -> {
                 val battery = input.readBattery()
                 val linkBits = input.readByte().toInt()
@@ -71,9 +79,17 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
                     links = Link.entries.filter { linkBits and it.bit != 0 }.toSet(),
                 )
             }
+
             MessageType.VoiceChunk ->
-                Content.VoiceChunk(input.readLong(), input.readUShort().toInt(), input.readBoolean(), input.readPackets())
+                Content.VoiceChunk(
+                    input.readLong(),
+                    input.readUShort().toInt(),
+                    input.readBoolean(),
+                    input.readPackets(),
+                )
+
             MessageType.VoiceClip -> Content.VoiceClip(input.readLong(), input.readPackets())
+
             MessageType.Sos -> {
                 val sosId = input.readLong()
                 val position = if (input.readBoolean()) input.readLocation() else null
@@ -81,8 +97,11 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
                 if (age < 0) throw MalformedContentException("Position age out of range")
                 Content.Sos(sosId, position, input.readText(MAX_SOS_REASON_BYTES), age)
             }
+
             MessageType.SosAck -> Content.SosAck(input.readLong(), input.readLong())
+
             MessageType.SosClear -> Content.SosClear(input.readLong())
+
             MessageType.Text -> Content.Text(input.readText(MAX_TEXT_BYTES))
         }
     } catch (_: EOFException) {
@@ -93,7 +112,9 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
 }
 
 private fun Buffer.writeLocation(location: Content.Location) {
-    require(location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) { "Position out of range" }
+    require(location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
+        "Position out of range"
+    }
     writeInt((location.latitude * DEGREE_SCALE).roundToInt())
     writeInt((location.longitude * DEGREE_SCALE).roundToInt())
     writeScaled(location.accuracy, 10)
@@ -109,7 +130,12 @@ private fun Buffer.readLocation(): Content.Location {
         throw MalformedContentException("Position out of range")
     }
     return Content.Location(
-        latitude, longitude, readScaled(10), readScaled(100), readScaled(100), readBattery(),
+        latitude,
+        longitude,
+        readScaled(10),
+        readScaled(100),
+        readScaled(100),
+        readBattery(),
     )
 }
 

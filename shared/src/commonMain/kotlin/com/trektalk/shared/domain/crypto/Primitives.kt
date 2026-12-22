@@ -1,5 +1,9 @@
 package com.trektalk.shared.domain.crypto
 
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import kotlinx.io.Buffer
+
 /** What every phone's own crypto library provides. Nothing here is written by hand. */
 internal expect fun randomBytes(size: Int): ByteArray
 
@@ -34,4 +38,23 @@ internal fun hkdfSha256(input: ByteArray, salt: ByteArray, info: ByteArray, size
         output += block
     }
     return output.copyOf(size)
+}
+
+internal expect fun md5(input: ByteArray): ByteArray
+
+internal fun randomInt(): Int = Buffer().run {
+    write(randomBytes(Int.SIZE_BYTES))
+    readInt()
+}
+
+/**
+ * The ID under which the server keeps this message: a name-based UUID (version 3). It follows from the content, so the
+ * same message always has the same ID. It is not a secret and protects nothing.
+ */
+@OptIn(ExperimentalUuidApi::class)
+fun storedMessageId(message: ByteArray): String {
+    val hash = md5(message)
+    hash[6] = ((hash[6].toInt() and 0x0F) or 0x30).toByte()
+    hash[8] = ((hash[8].toInt() and 0x3F) or 0x80).toByte()
+    return Uuid.fromByteArray(hash).toString()
 }

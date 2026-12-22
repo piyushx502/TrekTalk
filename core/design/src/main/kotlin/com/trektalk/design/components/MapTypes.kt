@@ -1,0 +1,23 @@
+package com.trektalk.design.components
+
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
+
+data class MapPoint(val latitude: Double, val longitude: Double)
+
+enum class MapMarkerLook { Fresh, Fading, Grey, Sos }
+
+/** Somebody on the map. Without a [bearing] the direction is not known. */
+data class MapMarker(
+    val id: Long,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val bearing: Float?,
+    val look: MapMarkerLook,
+)
+
+/** The address of the map style. Whoever provides it must first set up the map library. */
+val LocalMapStyle: ProvidableCompositionLocal<String> = staticCompositionLocalOf {
+    error("No map style is provided")
+}

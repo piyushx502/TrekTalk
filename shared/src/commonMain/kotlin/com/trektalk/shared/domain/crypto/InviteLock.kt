@@ -76,7 +76,9 @@ class InviteLock(private val invite: Invite) {
     /** Locks the squad key so that only the phone with [publicKey] can open it. Throws if that key is not valid. */
     fun sealSquadKey(squadKey: ByteArray, version: Int, publicKey: ByteArray): ByteArray {
         val once = PhoneKeys.create()
-        val key = requireNotNull(sharedKey(once.privateKey, publicKey, once.publicKey, publicKey)) { "Not a valid key" }
+        val key = requireNotNull(sharedKey(once.privateKey, publicKey, once.publicKey, publicKey)) {
+            "Not a valid key"
+        }
         return once.publicKey + seal(key, "key $version ${invite.roomId}", squadKey)
     }
 
@@ -91,10 +93,15 @@ class InviteLock(private val invite: Invite) {
 
     private fun sharedKey(own: ByteArray, other: ByteArray, once: ByteArray, recipient: ByteArray): ByteArray? =
         sharedSecret(own, other)
-            ?.let { key(it, "TrekTalk squad key v1", salt = invite.requestKey, context = once + recipient) }
+            ?.let {
+                key(it, "TrekTalk squad key v1", salt = invite.requestKey, context = once + recipient)
+            }
 
     private fun key(
-        input: ByteArray, purpose: String, salt: ByteArray = ByteArray(0), context: ByteArray = ByteArray(0),
+        input: ByteArray,
+        purpose: String,
+        salt: ByteArray = ByteArray(0),
+        context: ByteArray = ByteArray(0),
     ) = hkdfSha256(input, salt, purpose.encodeToByteArray() + context, 16)
 
     private fun seal(key: ByteArray, purpose: String, content: ByteArray): ByteArray {
@@ -106,7 +113,10 @@ class InviteLock(private val invite: Invite) {
         if (sealed.size < MessageLayout.IV_BYTES + MessageLayout.TAG_BYTES) return null
         val iv = sealed.copyOf(MessageLayout.IV_BYTES)
         return aesGcmOpen(
-            key, iv, purpose.encodeToByteArray(), sealed.copyOfRange(MessageLayout.IV_BYTES, sealed.size),
+            key,
+            iv,
+            purpose.encodeToByteArray(),
+            sealed.copyOfRange(MessageLayout.IV_BYTES, sealed.size),
         )
     }
 }
