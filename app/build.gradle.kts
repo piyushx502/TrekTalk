@@ -1,10 +1,10 @@
 import java.util.Properties
 
 plugins {
+    id("trektalk.android.library") apply false // Makes AndroidVersions known here.
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val localProperties = Properties().apply {
@@ -14,12 +14,12 @@ val localProperties = Properties().apply {
 
 android {
     namespace = "com.trektalk.app"
-    compileSdk = 37
+    compileSdk = AndroidVersions.COMPILE_SDK
 
     defaultConfig {
         applicationId = "com.trektalk.app"
-        minSdk = 29 // Built-in Opus encoder
-        targetSdk = 36 // Google Play's requirement since 31 August 2026
+        minSdk = AndroidVersions.MIN_SDK
+        targetSdk = AndroidVersions.TARGET_SDK
         versionCode = 8
         versionName = "0.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -39,14 +39,12 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = AndroidVersions.java
+        targetCompatibility = AndroidVersions.java
     }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        val live = providers.gradleProperty("liveSupabase").isPresent
-        unitTests.all { it.systemProperty("liveSupabase", live) }
     }
 
     buildFeatures {
@@ -55,38 +53,30 @@ android {
     }
 }
 
-room {
-    schemaDirectory("$projectDir/schemas")
-}
-
 dependencies {
+    implementation(project(":core:design"))
     implementation(project(":shared"))
+    implementation(project(":trek"))
+    implementation(project(":squad"))
+    implementation(project(":sos"))
+    implementation(project(":history"))
+    implementation(project(":maps"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
+    implementation(libs.koin.android)
+    implementation(libs.koin.compose.viewmodel)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.core)
     implementation(libs.maplibre)
-    implementation(libs.supabase.auth)
-    implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.realtime)
-    implementation(libs.ktor.client.okhttp)
-    implementation(libs.zxing.core)
-    implementation(libs.zxing.embedded)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.ktor.client.okhttp) // Brings the OkHttp that the offline maps use too.
+    implementation(libs.zxing.embedded) // The manifest changes its camera screen.
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
-    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
 }
-
-// The test classes do not depend on each other, so they can run at the same time.
-tasks.withType<Test>().configureEach { maxParallelForks = 3 }

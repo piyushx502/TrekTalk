@@ -1,0 +1,40 @@
+package com.trektalk.shared.domain.squad
+
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.crypto.MemberCard
+import com.trektalk.shared.domain.crypto.PhoneKeys
+
+/** The squad this phone belongs to. [squadKeys] are by version; older ones are for reading stored messages. */
+class Squad(
+    val invite: Invite,
+    val phoneKeys: PhoneKeys,
+    val senderId: Long,
+    val squadKeys: Map<Int, ByteArray> = emptyMap(),
+) {
+    val roomId: String get() = invite.roomId
+}
+
+/** A request to join that has not been answered yet. [askedAt] is in Unix seconds. */
+class JoinAttempt(val invite: Invite, val phoneKeys: PhoneKeys, val askedAt: Long)
+
+/** Someone who asks to join. The person must be able to name the same [checkNumber]. */
+class JoinRequest(val id: String, val card: MemberCard) {
+    val name: String get() = card.name
+    val checkNumber: String get() = card.checkNumber
+}
+
+/** Something that happened, perhaps while nobody was looking. Kept until the user has seen it. */
+enum class Notice { Removed, Declined, RequestExpired, RequestedSquadGone }
+
+enum class LinkState { Connecting, Connected, NoConnection, SquadGone, Removed }
+
+/** Why something the user wanted did not work. */
+enum class SquadProblem {
+    NoConnection,
+    SquadGone,
+    SquadFull,
+    TooManyWaiting,
+    TooManyRequests,
+    AlreadyAnswered,
+    NotAllowed,
+}

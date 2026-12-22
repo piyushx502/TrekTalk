@@ -8,7 +8,7 @@ import com.trektalk.app.voice.PLAY_RATE
 import com.trektalk.app.voice.PhoneLoudspeaker
 import com.trektalk.app.voice.RECORD_PACKET_BYTES
 import com.trektalk.app.voice.RECORD_RATE
-import com.trektalk.shared.OpusPacket
+import com.trektalk.shared.domain.message.OpusPacket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -39,9 +39,12 @@ class SoundTest {
         OpusEncoder().use { encoder -> sound.flatMap(encoder::encode) + encoder.finish() }
 
     private fun decode(packets: List<OpusPacket>): ShortArray {
-        val bytes = OpusDecoder().use { decoder -> packets.flatMap(decoder::decode) + decoder.finish() }
+        val bytes = OpusDecoder().use { decoder ->
+            packets.flatMap(decoder::decode) + decoder.finish()
+        }
             .fold(ByteArray(0)) { all, next -> all + next }
-        return ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
+        val samples = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return ShortArray(bytes.size / 2).also { samples.get(it) }
     }
 
     /** How much of the sound is at this pitch. */

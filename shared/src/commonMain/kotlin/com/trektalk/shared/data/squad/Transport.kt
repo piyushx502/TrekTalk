@@ -1,0 +1,76 @@
+package com.trektalk.shared.data.squad
+
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.squad.Role
+import kotlinx.coroutines.flow.Flow
+
+enum class RequestState { Waiting, Accepted, None }
+
+/** What the server knows about a squad. Cards and keys are locked. */
+class SquadInfo(
+    val ownUserId: String,
+    val keyVersion: Int,
+    val lockedKey: ByteArray,
+    /** Includes this phone. */
+    val members: List<SquadMember>,
+    /** Request IDs with their cards. Empty for people who may not answer them. */
+    val requests: Map<String, ByteArray>,
+)
+
+class SquadMember(val userId: String, val role: Role, val card: ByteArray)
+
+/**
+ * Who is in the squad. The server enforces the rules.
+ * Everything here needs the internet and throws an [AppError] if it fails.
+ */
+interface SquadServer {
+    suspend fun create(invite: Invite, card: ByteArray, lockedKey: ByteArray)
+
+    /** Replaces an earlier request from this phone. */
+    suspend fun ask(invite: Invite, card: ByteArray)
+    suspend fun requestState(invite: Invite): RequestState
+
+    /** Also takes back a request. */
+    suspend fun leave(roomId: String)
+    suspend fun state(roomId: String): SquadInfo
+    suspend fun accept(roomId: String, requestId: String, keyVersion: Int, lockedKey: ByteArray)
+    suspend fun decline(roomId: String, requestId: String)
+
+    /** [lockedKeys] holds the new squad key for each remaining member, by user ID. */
+    suspend fun remove(roomId: String, userId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>)
+    suspend fun setAdmin(roomId: String, userId: String, isAdmin: Boolean)
+}
+
+/** A way to reach the squad. It carries locked messages and cannot read them. Radio will be a second one. */
+interface Transport {
+    /** Returns once messages can be sent and received. Throws if that fails. */
+    suspend fun connect(roomId: String): Connection
+}
+
+interface Connection {
+    /** Ends when the connection is lost. Collect it only once. */
+    val incoming: Flow<ByteArray>
+
+    /** Another phone changed who is in the squad. Collect it only once. */
+    val changes: Flow<Unit>
+
+    /** Reaches only the phones that are connected now. */
+    suspend fun send(message: ByteArray)
+
+    /** Tells the connected phones to ask the server who is in the squad. */
+    suspend fun announceChange()
+
+    /** Keeps a message for phones that are offline. Storing the same [id], a UUID, again does nothing. */
+    suspend fun store(id: String, message: ByteArray)
+
+    /** Messages stored since [since], oldest first, starting at [offset]. The times are the server's. */
+    suspend fun fetchStored(since: String?, offset: Int): List<StoredMessage>
+
+    /** Call regularly, so that access does not expire. */
+    suspend fun keepAlive()
+
+    suspend fun close()
+}
+
+/** [message] is null if the stored text could not be read. */
+class StoredMessage(val storedAt: String, val message: ByteArray?)
