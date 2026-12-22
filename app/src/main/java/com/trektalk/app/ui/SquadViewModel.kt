@@ -7,12 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.trektalk.app.R
 import com.trektalk.app.TrekTalkApplication
 import com.trektalk.app.data.Member
+import com.trektalk.app.data.MissedTalk
 import com.trektalk.app.data.Role
 import com.trektalk.app.squad.JoinRequest
 import com.trektalk.app.squad.LinkState
 import com.trektalk.app.squad.Notice
 import com.trektalk.app.squad.SquadProblem
 import com.trektalk.app.squad.SquadRepository
+import com.trektalk.app.voice.Voice
 import com.trektalk.shared.Invite
 import com.trektalk.shared.MAX_NAME_BYTES
 import com.trektalk.shared.MemberCard
@@ -27,7 +29,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SquadViewModel(application: Application) : AndroidViewModel(application) {
-    private val squads = (application as TrekTalkApplication).squads
+    private val app = application as TrekTalkApplication
+    private val squads = app.squads
+    val voice: Voice get() = app.voice
     private val mutableOffered = MutableStateFlow<Invite?>(null)
     private val mutableBusy = MutableStateFlow(false)
     private val mutableMessage = MutableStateFlow<Int?>(null)
@@ -39,6 +43,7 @@ class SquadViewModel(application: Application) : AndroidViewModel(application) {
     val role: StateFlow<Role> = squads?.role.share(Role.Member)
     val members: StateFlow<List<Member>> = squads?.members.share(emptyList())
     val requests: StateFlow<List<JoinRequest>> = squads?.requests.share(emptyList())
+    val missed: StateFlow<List<MissedTalk>> = squads?.missedTalks.share(emptyList())
 
     /** The check number of this phone's own request while it waits to be accepted, or null. */
     val waitingNumber: StateFlow<String?> =

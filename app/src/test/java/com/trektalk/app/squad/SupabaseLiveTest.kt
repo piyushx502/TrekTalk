@@ -3,9 +3,14 @@ package com.trektalk.app.squad
 import android.app.Application
 import com.trektalk.app.BuildConfig
 import com.trektalk.app.data.Role
+import com.trektalk.shared.Content
+import com.trektalk.shared.Header
 import com.trektalk.shared.Invite
 import com.trektalk.shared.InviteLock
 import com.trektalk.shared.MemberCard
+import com.trektalk.shared.MessageCrypto
+import com.trektalk.shared.MessageSender
+import com.trektalk.shared.OpusPacket
 import com.trektalk.shared.PhoneKeys
 import com.trektalk.shared.createSquadKey
 import io.github.jan.supabase.auth.Auth
@@ -22,9 +27,13 @@ import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.IOException
 import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -240,5 +249,39 @@ class SupabaseLiveTest {
             (others + asha + ravi).map { async { runCatching { it.server.leave(asha.room) } } }.awaitAll()
         }
         Unit
+    }
+
+    @Test
+    fun `a 15-second talk arrives completely and without much delay`() = runBlocking {
+        val asha = creator()
+        val ravi = Tester(asha.invite, "Ravi")
+        asha.letIn(ravi)
+        val key = MessageCrypto(checkNotNull(asha.key()))
+        val sender = MessageSender(key, senderId = 1, session = 1)
+        val fromAsha = asha.server.connect(asha.room)
+        val fromRavi = ravi.server.connect(ravi.room)
+        try {
+            val delays = mutableListOf<Long>()
+            val sentAt = LongArray(30)
+            val listening = launch {
+                fromRavi.incoming.take(30).collect { message ->
+                    val seq = checkNotNull(Header.read(message)).seq
+                    delays += (System.nanoTime() - sentAt[seq]) / 1_000_000
+                }
+            }
+            for (i in 0 until 30) {
+                val packets = List(25) { OpusPacket(Random.nextBytes(40)) }
+                sentAt[i] = System.nanoTime()
+                fromAsha.send(sender.seal(Content.VoiceChunk(1, i, i == 29, packets), System.currentTimeMillis() / 1000))
+                delay(500)
+            }
+            withTimeout(5_000) { listening.join() }
+            println("Voice delay in ms: middle ${delays.sorted()[15]}, longest ${delays.max()}")
+            assertTrue("longest ${delays.max()} ms", delays.max() < 1_500)
+        } finally {
+            fromAsha.close()
+            fromRavi.close()
+            for (phone in listOf(asha, ravi)) phone.server.leave(asha.room)
+        }
     }
 }

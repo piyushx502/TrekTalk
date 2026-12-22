@@ -163,3 +163,16 @@ private fun ByteBuffer.readBoolean(): Boolean = when (get().toInt()) {
     1 -> true
     else -> throw MalformedContentException("Not a yes or no value")
 }
+
+/** For keeping a recording on the phone. */
+fun List<OpusPacket>.toBytes(): ByteArray =
+    ByteArrayOutputStream().also { DataOutputStream(it).writePackets(this) }.toByteArray()
+
+/** Empty if the bytes are damaged. */
+fun opusPacketsFrom(bytes: ByteArray): List<OpusPacket> = try {
+    ByteBuffer.wrap(bytes).readPackets()
+} catch (_: MalformedContentException) {
+    emptyList()
+} catch (_: java.nio.BufferUnderflowException) {
+    emptyList()
+}

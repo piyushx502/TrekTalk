@@ -1,11 +1,7 @@
 package com.trektalk.app.squad
 
-import android.app.Application
-import android.content.ContextWrapper
-import androidx.room.Room
 import com.trektalk.app.data.OutboxMessage
 import com.trektalk.app.data.Role
-import com.trektalk.app.data.TrekDatabase
 import com.trektalk.shared.Content
 import com.trektalk.shared.Invite
 import com.trektalk.shared.MemberCard
@@ -13,109 +9,21 @@ import com.trektalk.shared.MessageCrypto
 import com.trektalk.shared.MessageSender
 import com.trektalk.shared.MessageType
 import java.util.Base64
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
-class SquadTest {
-    private object PlainBox : SecretBox {
-        override fun lock(text: String) = "locked:" + text.reversed()
-        override fun unlock(locked: String) = locked.removePrefix("locked:").reversed()
-    }
-
-    private val start = 1_800_000_000L
-    private val databases = mutableListOf<TrekDatabase>()
-
-    @After
-    fun close() = databases.forEach { it.close() }
-
-    private inner class Phone(private val scope: TestScope, server: FakeServer, private val name: String) {
-        val now = { start + scope.currentTime / 1000 }
-        val active = MutableStateFlow(true)
-        val server = server.Phone("user-$name")
-
-        // Every phone needs its own preferences.
-        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
-            override fun getSharedPreferences(file: String, mode: Int) = super.getSharedPreferences("$name-$file", mode)
-        }
-        val store = SquadStore(context, PlainBox)
-        val database = Room.inMemoryDatabaseBuilder(context, TrekDatabase::class.java)
-            .allowMainThreadQueries().setQueryExecutor(Runnable::run).setTransactionExecutor(Runnable::run).build()
-            .also { databases += it }
-        private var app = CoroutineScope(scope.backgroundScope.coroutineContext + Job(scope.backgroundScope.coroutineContext.job))
-        var squads = open().also { it.setName(name) }
-
-        private fun open() = SquadRepository(
-            server, server, database, store, app, active, EmptyCoroutineContext, { 50 }, now,
-        )
-
-        /** The app is closed by Android and opened again. */
-        fun restart() {
-            app.cancel()
-            scope.runCurrent()
-            app = CoroutineScope(scope.backgroundScope.coroutineContext + Job(scope.backgroundScope.coroutineContext.job))
-            squads = open()
-            scope.runCurrent()
-        }
-
-        suspend fun invite() = checkNotNull(squads.invite.first())
-        suspend fun members() = squads.members.first().associateBy { it.name }
-        suspend fun silence(name: String) = now() - checkNotNull(members().getValue(name).lastSeen)
-        suspend fun roles() = members().mapValues { it.value.role }
-        suspend fun ownRole() = squads.role.first()
-        suspend fun link() = squads.state.first()
-        suspend fun requests() = squads.requests.first()
-        fun key() = checkNotNull(store.load()).squadKeys.maxBy { it.key }.value
-    }
-
-    private fun TestScope.server() = FakeServer { currentTime / 1000 }
-
-    private suspend fun TestScope.creator(server: FakeServer): Phone {
-        val asha = Phone(this, server, "Asha")
-        assertNull(asha.squads.create())
-        runCurrent()
-        return asha
-    }
-
-    private suspend fun TestScope.letIn(phone: Phone, by: Phone, invite: Invite) {
-        assertNull(phone.squads.ask(invite))
-        advanceTimeBy(31_000)
-        assertNull(by.squads.accept(by.requests().single()))
-        advanceTimeBy(31_000)
-        assertEquals(LinkState.Connected, phone.link())
-    }
-
-    private suspend fun TestScope.squadOf(server: FakeServer, vararg names: String): List<Phone> {
-        val asha = creator(server)
-        return listOf(asha) + names.map { name ->
-            Phone(this, server, name).also { letIn(it, asha, asha.invite()) }
-        }
-    }
-
+class SquadTest : PhonesTest() {
     // Asking and answering
 
     @Test

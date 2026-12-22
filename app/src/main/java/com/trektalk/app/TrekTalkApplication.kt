@@ -12,6 +12,9 @@ import com.trektalk.app.squad.SquadRepository
 import com.trektalk.app.squad.SquadStore
 import com.trektalk.app.squad.SupabaseTransport
 import com.trektalk.app.tracking.TrackingService
+import com.trektalk.app.voice.PhoneLoudspeaker
+import com.trektalk.app.voice.PhoneMicrophone
+import com.trektalk.app.voice.Voice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,9 +27,15 @@ import kotlinx.coroutines.flow.transformLatest
 
 class TrekTalkApplication : Application() {
     private val database by lazy { Room.databaseBuilder(this, TrekDatabase::class.java, "treks.db").build() }
+    private val store by lazy { SquadStore(this, KeystoreSecretBox()) }
     private val visibleActivities = MutableStateFlow(0)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val trekDao: TrekDao by lazy { database.trekDao() }
+
+    val voice: Voice by lazy {
+        Voice(PhoneMicrophone(this), PhoneLoudspeaker(this), database, store, { squads }, scope, Dispatchers.IO)
+    }
 
     /** Null if this build has no Supabase project. */
     var squads: SquadRepository? = null
@@ -41,9 +50,10 @@ class TrekTalkApplication : Application() {
             server = supabase,
             transport = supabase,
             database = database,
-            store = SquadStore(this, KeystoreSecretBox()),
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            store = store,
+            scope = scope,
             active = shouldConnect(),
+            listener = voice,
             io = Dispatchers.IO,
             batteryPercent = {
                 getSystemService(BatteryManager::class.java)
@@ -65,7 +75,10 @@ class TrekTalkApplication : Application() {
 
     private inner class VisibleActivityCounter : ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) { visibleActivities.value++ }
-        override fun onActivityStopped(activity: Activity) { visibleActivities.value-- }
+        override fun onActivityStopped(activity: Activity) {
+            // The microphone is used only while the app is on screen.
+            if (--visibleActivities.value == 0) voice.stopTalking()
+        }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
         override fun onActivityResumed(activity: Activity) = Unit
         override fun onActivityPaused(activity: Activity) = Unit
