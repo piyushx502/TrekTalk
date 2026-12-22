@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. Code: Step 2 is on branch `gps-tracking`, Step 3 on `message-encryption`; each builds on the one before, and neither is merged. The private GitHub repository is `piyushx502/TrekTalk`; `project-setup` is merged into `main`. Ask before merging. Then write the Step 4 spec.
+**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. Code: Step 2 is on branch `gps-tracking`, Step 3 on `message-encryption`; each builds on the one before, and neither is merged. The private GitHub repository is `piyushx502/TrekTalk`; `project-setup` is merged into `main`. Ask before merging. The Step 4 spec is in `specs/squads-and-invites.md` and waits for the owner's approval; do not write Step 4 code before that.
 
 ## Who does what
 
