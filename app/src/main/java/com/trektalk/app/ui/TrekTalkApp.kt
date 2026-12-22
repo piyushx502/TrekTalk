@@ -2,6 +2,8 @@ package com.trektalk.app.ui
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -16,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -27,6 +31,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.trektalk.app.Destination
+import com.trektalk.app.R
 
 @Composable
 fun TrekTalkApp(squadViewModel: SquadViewModel) {
@@ -35,6 +40,8 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route
 
+    val requests by squadViewModel.requests.collectAsStateWithLifecycle()
+    val requestsText = stringResource(R.string.someone_waiting)
     val snackbar = remember { SnackbarHostState() }
     val message by squadViewModel.message.collectAsStateWithLifecycle()
     val messageText = message?.let { stringResource(it) }
@@ -53,8 +60,16 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
                     NavigationBarItem(
                         selected = currentRoute?.substringBefore("/") == destination.route,
                         onClick = { navController.open(destination) },
-                        // The visible label already names the tab for screen readers.
-                        icon = { Icon(painterResource(destination.icon), contentDescription = null) },
+                        icon = {
+                            BadgedBox(badge = {
+                                if (destination == Destination.Squad && requests.isNotEmpty()) {
+                                    Badge(Modifier.semantics { contentDescription = requestsText })
+                                }
+                            }) {
+                                // The visible label already names the tab for screen readers.
+                                Icon(painterResource(destination.icon), contentDescription = null)
+                            }
+                        },
                         label = { Text(stringResource(destination.label)) },
                     )
                 }
@@ -82,7 +97,7 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
         // After NavHost, because opening a tab needs the tabs to exist.
         val offered by squadViewModel.offered.collectAsStateWithLifecycle()
         LaunchedEffect(offered) { if (offered != null) navController.open(Destination.Squad) }
-        OfferedInviteDialog(squadViewModel)
+        SquadDialogs(squadViewModel)
     }
 }
 

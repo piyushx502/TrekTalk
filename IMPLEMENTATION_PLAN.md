@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. **Squads and invites (Step 4):** written on branch `squads-and-invites`, version 0.4.0, and working against the real Supabase project: all 3 live tests pass, and public Realtime access is off. **Waiting for the owner to approve `specs/join-approval.md`** (the creator or an admin must accept each new person and can remove members; partly approved); build it before the two-phone test. To repeat the live tests, run `./gradlew :app:testDebugUnitTest -PliveSupabase` and the two-phone test. Keep the phones on 0.3.0 until the walk is done. Branches, each building on the one before: `project-setup` (merged into `main`), `gps-tracking`, `message-encryption`, `squads-and-invites`. The private GitHub repository is `piyushx502/TrekTalk`. Ask before pushing or merging.
+**Next action:** Owner tests. **Xiaomi (0.3.0):** the map works, the update from 0.2.0 kept every trek and point, and a 31-minute Endurance recording had 155 points with no gap over 24 s. The phone stayed within 9 m, so the route is still untested. **Samsung (0.3.0):** the update from 0.2.0 kept its trek and all 12 points. **Still needed:** a real 30-minute outdoor walk on 0.3.0 with both phones and both screens locked. It finishes the tests for Steps 2 and 3. **Squads and invites (Step 4):** written on branch `squads-and-invites`, version 0.4.0, and working against the real Supabase project: public Realtime access is off, and the live tests from before the approval feature passed. **Approval, admins and removing members** (`specs/join-approval.md`) are written and tested with a pretend server and a local database. The owner must run `supabase/join-approval.sql` in Supabase before the live tests and the two-phone test. To repeat the live tests, run `./gradlew :app:testDebugUnitTest -PliveSupabase` and the two-phone test. Keep the phones on 0.3.0 until the walk is done. Branches, each building on the one before: `project-setup` (merged into `main`), `gps-tracking`, `message-encryption`, `squads-and-invites`. The private GitHub repository is `piyushx502/TrekTalk`. Ask before pushing or merging.
 
 ## Who does what
 
@@ -113,10 +113,12 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 ### Invites
 
-- An invite holds `roomId` (random UUID, lowercase with hyphens), `joinSecret` and `squadKey` (128 random bits each).
-- Share it as a QR code or `trektalk://join#r=...&j=...&k=...`. Supabase receives `roomId` and `joinSecret`, but never `squadKey`.
+- An invite holds `roomId` (random UUID, lowercase with hyphens), `joinSecret` and `requestKey` (128 random bits each). It only lets someone ask to join. The creator or an admin must accept them (`specs/join-approval.md`).
+- Share it as a QR code or `trektalk://join#r=...&j=...&k=...`. Supabase receives `roomId` and `joinSecret`, but never `requestKey` or a readable squad key.
+- Each phone has its own P-256 key pair for each squad. Its card (public key, `senderId`, name) is locked with `requestKey`, and the squad key is locked for each member's public key. `InviteLock` in `:shared` does both.
+- Removing someone makes a new squad key with a higher version. Live messages with an older key are accepted for 2 more minutes, stored ones as long as they are kept.
 - Protect stored keys with the Android Keystore.
-- If an invite leaks, create a new squad and share it privately. Never send the new invite through the old squad.
+- If an invite leaks, decline the requests of people you do not know. Someone accepted by mistake can be removed.
 
 ## Steps
 
@@ -150,7 +152,7 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 ### Step 4: Supabase connection and invites
 
-**Owner first:** create a free Supabase project in Mumbai (`ap-south-1`). Turn on anonymous sign-in, turn off public Realtime access, and run `supabase/setup.sql`. Put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `local.properties`. Guide the owner through each screen.
+**Owner first:** create a free Supabase project in Mumbai (`ap-south-1`). Turn on anonymous sign-in, turn off public Realtime access, and run `supabase/setup.sql`, then `supabase/join-approval.sql`. Put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `local.properties`. Guide the owner through each screen.
 
 - Use the stable `supabase-kt` 3.x line (`io.github.jan-tennert.supabase`). Version 4 was still alpha on 2026-12-22.
 - Add a transport interface with a `SupabaseTransport` behind it. Later, radio plugs into the same interface.
@@ -163,7 +165,7 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 **Done when:** two phones on different networks join by QR and see each other. A non-member cannot read or send. A phone reconnects after airplane mode without duplicates.
 
-The database commands are in `supabase/setup.sql`. They include `leave_squad`, which also deletes a squad when its last member leaves.
+The database commands are in `supabase/setup.sql` and then `supabase/join-approval.sql`, each run once in this order. They include `leave_squad`, which also deletes a squad when its last member leaves.
 
 ### Step 5: Near-live voice
 

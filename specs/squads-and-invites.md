@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner on 2026-12-22, including all six choices at the end.
 
+**Changed since:** `specs/join-approval.md` replaces rules 2 and 3. People with an invite must be accepted, and the invite no longer contains the squad key. All members are listed, however long ago they were last seen, so that people who are gone can be removed.
+
 ## What this feature is for
 
 Two or more phones form a squad and stay connected over the internet. This is the base for voice (next) and for the squad map and SOS (after that). Neither is part of this feature.
@@ -17,7 +19,7 @@ Two or more phones form a squad and stay connected over the internet. This is th
 **In a squad.** The tab shows:
 
 - The connection: **Connected**, **Connecting** or **No connection**.
-- Each member's name, battery and either **Online** or **Last seen 5 min ago**. Members not heard from for 48 hours are no longer listed.
+- Each member's name, battery and either **Online** or **Last seen 5 min ago**.
 - **Invite** and **Leave squad**. Leaving asks for confirmation first.
 
 ## The rules

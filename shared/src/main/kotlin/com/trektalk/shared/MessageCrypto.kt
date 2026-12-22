@@ -40,13 +40,17 @@ data class Header(
     }
 }
 
+const val SQUAD_KEY_BYTES = 16
+
+fun createSquadKey(): ByteArray = ByteArray(SQUAD_KEY_BYTES).also(SecureRandom()::nextBytes)
+
 /** Locks and opens messages with a key derived from the squad's key. */
 class MessageCrypto(squadKey: ByteArray) {
     private val key: SecretKeySpec
     private val random = SecureRandom()
 
     init {
-        require(squadKey.size == 16) { "A squad key has 16 bytes" }
+        require(squadKey.size == SQUAD_KEY_BYTES) { "A squad key has 16 bytes" }
         key = SecretKeySpec(hkdfSha256(squadKey, ByteArray(0), "TrekTalk message v1".toByteArray(), 16), "AES")
     }
 
@@ -56,6 +60,12 @@ class MessageCrypto(squadKey: ByteArray) {
         val message = headerBytes + iv + aesGcm(Cipher.ENCRYPT_MODE, key, iv, headerBytes, content)
         require(message.size <= MAX_MESSAGE_BYTES) { "Message is too large" }
         return message
+    }
+
+    /** Locks a waiting message with this key instead. It stays the same message. Null if [old] cannot open it. */
+    fun relock(message: ByteArray, old: MessageCrypto): ByteArray? {
+        val content = old.open(message) ?: return null
+        return Header.read(message)?.let { seal(it, content) }
     }
 
     /** Returns the content, or null if the message was changed or locked with another key. */

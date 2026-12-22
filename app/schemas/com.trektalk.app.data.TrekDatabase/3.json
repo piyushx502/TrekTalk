@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "ee0d64270e4bb971ba4117c77e6ef57b",
+    "identityHash": "3ed7c46f3b44d366410c3756b8bb3617",
     "entities": [
       {
         "tableName": "treks",
@@ -229,11 +229,17 @@
       },
       {
         "tableName": "members",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`roomId` TEXT NOT NULL, `senderId` INTEGER NOT NULL, `name` TEXT NOT NULL, `batteryPercent` INTEGER, `lastSeen` INTEGER NOT NULL, PRIMARY KEY(`roomId`, `senderId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`roomId` TEXT NOT NULL, `userId` TEXT NOT NULL, `senderId` INTEGER NOT NULL, `name` TEXT NOT NULL, `role` TEXT NOT NULL, `batteryPercent` INTEGER, `lastSeen` INTEGER, PRIMARY KEY(`roomId`, `userId`))",
         "fields": [
           {
             "fieldPath": "roomId",
             "columnName": "roomId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -250,6 +256,12 @@
             "notNull": true
           },
           {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
             "fieldPath": "batteryPercent",
             "columnName": "batteryPercent",
             "affinity": "INTEGER"
@@ -257,22 +269,21 @@
           {
             "fieldPath": "lastSeen",
             "columnName": "lastSeen",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
             "roomId",
-            "senderId"
+            "userId"
           ]
         }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ee0d64270e4bb971ba4117c77e6ef57b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3ed7c46f3b44d366410c3756b8bb3617')"
     ]
   }
 }

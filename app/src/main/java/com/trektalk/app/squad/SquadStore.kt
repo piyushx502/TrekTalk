@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.core.content.edit
 import com.trektalk.shared.Invite
+import com.trektalk.shared.PhoneKeys
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -63,10 +64,21 @@ class KeystoreSecretBox : SecretBox {
     }
 }
 
-/** The squad this phone belongs to. The invite holds its secrets. */
-class Squad(val invite: Invite, val senderId: Long) {
+/** The squad this phone belongs to. [squadKeys] are by version; older ones are for reading stored messages. */
+class Squad(
+    val invite: Invite,
+    val phoneKeys: PhoneKeys,
+    val senderId: Long,
+    val squadKeys: Map<Int, ByteArray> = emptyMap(),
+) {
     val roomId: String get() = invite.roomId
 }
+
+/** A request to join that has not been answered yet. [askedAt] is in Unix seconds. */
+class JoinAttempt(val invite: Invite, val phoneKeys: PhoneKeys, val askedAt: Long)
+
+/** Something that happened, perhaps while nobody was looking. Kept until the user has seen it. */
+enum class Notice { Removed, Declined, RequestExpired, RequestedSquadGone }
 
 /** Remembers the squad between app starts. */
 class SquadStore(context: Context, private val secrets: SecretBox) {
@@ -76,29 +88,54 @@ class SquadStore(context: Context, private val secrets: SecretBox) {
         get() = preferences.getString("name", null).orEmpty()
         set(value) = preferences.edit { putString("name", value) }
 
-    fun load(): Squad? =
-        preferences.getString("invite", null)?.let(secrets::unlock)?.let(Invite::find)?.let(::squadFor)
+    var notice: Notice?
+        get() = preferences.getString("notice", null)?.let { name -> Notice.entries.find { it.name == name } }
+        set(value) = preferences.edit { putString("notice", value?.name) }
 
-    fun save(invite: Invite): Squad {
-        preferences.edit(commit = true) {
-            putString("invite", secrets.lock(invite.toLink()))
-            remove("syncedUntil")
-            putStringSet("leaving", leaving - invite.roomId)
+    fun load(): Squad? {
+        val lines = unlockLines("squad", 3) ?: return null
+        val invite = Invite.find(lines[0]) ?: return null
+        val phoneKeys = PhoneKeys.parse(lines[1]) ?: return null
+        val squadKeys = lines[2].split(",").filter { it.isNotEmpty() }.associate {
+            val (version, key) = it.split(":")
+            version.toInt() to Base64.getDecoder().decode(key)
         }
-        return squadFor(invite)
+        return Squad(invite, phoneKeys, senderId(invite.roomId), squadKeys)
     }
 
-    /** Forgets the squad and its key, and remembers that the server still has to be told. */
-    fun leave(roomId: String) = preferences.edit(commit = true) {
-        remove("invite")
+    /** Also for new keys of the same squad. */
+    fun save(squad: Squad) {
+        val keys = squad.squadKeys.entries.joinToString(",") { (version, key) ->
+            "$version:${Base64.getEncoder().encodeToString(key)}"
+        }
+        preferences.edit(commit = true) {
+            putString("squad", lockLines(squad.invite.toLink(), squad.phoneKeys.toText(), keys))
+        }
+    }
+
+    /** Forgets the squad and its keys. */
+    fun forgetSquad() = preferences.edit(commit = true) {
+        remove("squad")
         remove("syncedUntil")
-        putStringSet("leaving", leaving + roomId)
     }
 
-    /** Squads this phone left without the server knowing yet. */
-    val leaving: Set<String> get() = preferences.getStringSet("leaving", null).orEmpty().toSet()
+    var attempt: JoinAttempt?
+        get() {
+            val lines = unlockLines("attempt", 3) ?: return null
+            val invite = Invite.find(lines[0]) ?: return null
+            return PhoneKeys.parse(lines[1])?.let { JoinAttempt(invite, it, lines[2].toLong()) }
+        }
+        set(value) = preferences.edit(commit = true) {
+            putString(
+                "attempt",
+                value?.let { lockLines(it.invite.toLink(), it.phoneKeys.toText(), it.askedAt.toString()) },
+            )
+        }
 
-    fun left(roomId: String) = preferences.edit(commit = true) { putStringSet("leaving", leaving - roomId) }
+    /** Squads and requests this phone gave up without the server knowing yet. */
+    var leaving: Set<String>
+        get() = preferences.getStringSet("leaving", null).orEmpty().toSet()
+        set(value) = preferences.edit(commit = true) { putStringSet("leaving", value) }
 
     /** The server's time of the newest stored message that was handled. */
     var syncedUntil: String?
@@ -106,13 +143,18 @@ class SquadStore(context: Context, private val secrets: SecretBox) {
         set(value) = preferences.edit { putString("syncedUntil", value) }
 
     /** The same phone gets the same ID when it joins a squad again, and unrelated IDs in different squads. */
-    private fun squadFor(invite: Invite): Squad {
+    fun senderId(roomId: String): Long {
         val phone = preferences.getString("phone", null)?.let(Base64.getDecoder()::decode)
             ?: ByteArray(16).also { bytes ->
                 SecureRandom().nextBytes(bytes)
                 preferences.edit(commit = true) { putString("phone", Base64.getEncoder().encodeToString(bytes)) }
             }
-        val hash = MessageDigest.getInstance("SHA-256").digest(phone + invite.roomId.toByteArray())
-        return Squad(invite, ByteBuffer.wrap(hash).getLong())
+        val hash = MessageDigest.getInstance("SHA-256").digest(phone + roomId.toByteArray())
+        return ByteBuffer.wrap(hash).getLong()
     }
+
+    private fun lockLines(vararg lines: String) = secrets.lock(lines.joinToString("\n"))
+
+    private fun unlockLines(name: String, count: Int): List<String>? =
+        preferences.getString(name, null)?.let(secrets::unlock)?.split("\n")?.takeIf { it.size == count }
 }

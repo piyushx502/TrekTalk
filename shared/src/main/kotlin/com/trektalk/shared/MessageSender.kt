@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Locks this phone's messages for one squad.
- * [senderId] is random, created once per install and squad. [session] is random, new each time the app starts.
+ * [senderId] is random, created once per install and squad. [session] is random, new each time the app starts or the squad key changes.
  */
 class MessageSender(
     private val crypto: MessageCrypto,
