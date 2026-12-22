@@ -1,6 +1,6 @@
 # Spec: Offline maps and export
 
-**Status:** waiting for the owner's approval.
+**Status:** approved by the owner on 2026-12-22.
 
 ## What this feature is for
 
