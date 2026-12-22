@@ -54,7 +54,7 @@ import com.trektalk.app.tracking.metersBetween
 import kotlinx.coroutines.delay
 
 @Composable
-fun TrekScreen(viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooShort: () -> Unit) {
+fun TrekScreen(viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooShort: () -> Unit, onOfflineMaps: () -> Unit) {
     val context = LocalContext.current
     val unfinished by viewModel.unfinished.collectAsStateWithLifecycle()
     val running by TrackingService.running.collectAsStateWithLifecycle()
@@ -117,11 +117,13 @@ fun TrekScreen(viewModel: TrekViewModel, sosViewModel: SosViewModel, onSosTooSho
                 focus = focus,
                 modifier = Modifier.fillMaxSize(),
             )
-            SmallFloatingActionButton(
-                onClick = { sosViewModel.focus.value = null; recenter++ },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_my_location), stringResource(R.string.my_location))
+            Column(Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
+                SmallFloatingActionButton(onClick = onOfflineMaps) {
+                    Icon(painterResource(R.drawable.ic_offline_map), stringResource(R.string.offline_maps))
+                }
+                SmallFloatingActionButton(onClick = { sosViewModel.focus.value = null; recenter++ }) {
+                    Icon(painterResource(R.drawable.ic_my_location), stringResource(R.string.my_location))
+                }
             }
             SosButton(sosViewModel, onSosTooShort, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 28.dp))
             markers.find { it.senderId == selected }?.let {
@@ -278,7 +280,7 @@ private fun elapsedSince(startedAt: Long): Long {
     return now - startedAt
 }
 
-private fun Context.hasPreciseLocation() =
+fun Context.hasPreciseLocation() =
     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 private fun requiredPermissions(): Array<String> = buildList {
