@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TrekTalk</string>
+    <string name="trek">Trek</string>
+    <string name="trek_placeholder">Your map and live trail will appear here.</string>
+    <string name="squad">Squad</string>
+    <string name="squad_placeholder">Your squad and voice messages will appear here.</string>
+    <string name="history">History</string>
+    <string name="history_placeholder">Your saved treks will appear here.</string>
+</resources>
