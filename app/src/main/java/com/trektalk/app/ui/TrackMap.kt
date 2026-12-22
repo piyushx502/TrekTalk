@@ -40,6 +40,9 @@ import org.maplibre.geojson.Point
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val TRAIL = "trail"
 
+/** Closer than this, a short trail fills the map and no streets are visible around it. */
+private const val MAX_FIT_ZOOM = 17.0
+
 /**
  * With [followPosition], shows the phone's own position and moves with it. Increase [recenter] to go back to it.
  * Without it, the map zooms to show the whole trail once.
@@ -129,7 +132,10 @@ private fun MapLibreMap.showAll(points: List<TrackPoint>) {
     if (positions.distinct().size < 2) {
         moveCamera(CameraUpdateFactory.newLatLngZoom(positions.first(), 15.0))
     } else {
-        moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(positions).build(), 80))
+        val bounds = LatLngBounds.Builder().includes(positions).build()
+        val camera = getCameraForLatLngBounds(bounds, intArrayOf(80, 80, 80, 80)) ?: return
+        val zoom = minOf(camera.zoom, MAX_FIT_ZOOM)
+        moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(camera).zoom(zoom).build()))
     }
 }
 
