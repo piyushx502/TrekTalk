@@ -1,0 +1,35 @@
+# Phone tests for the owner
+
+These tests need real phones. **Never call 112 as a test**, and never uninstall TrekTalk: that deletes the treks.
+
+## Preparation
+
+1. In Supabase, open **SQL Editor** and **New query**, paste all of `supabase/storage-limits.sql`, and choose **Run**. It should say **Success**. It deletes nothing.
+2. Connect both phones by USB and tell Claude. Claude installs the new version over the old one, so the treks stay.
+3. On both phones, open **Trek check** and fix everything marked **To fix**.
+
+## At home (about 30 minutes)
+
+- [ ] Your old treks are still in **History**.
+- [ ] Create a squad on one phone. Scan its code with the other. Both show the same number. **Decline**, ask again, then **Accept**.
+- [ ] Talk from each phone on mobile data. Is it understandable, and how long is the delay?
+- [ ] Start a trek on one phone, lock it, and talk from the other. You should hear it.
+- [ ] Put one phone in airplane mode for 5 minutes and send it three talks. Each appears once under **Missed messages**.
+- [ ] Play music on one phone and talk from the other. The music gets quieter.
+- [ ] Record on one phone, lock it and set it to silent. Send an SOS from the other. The alarm is loud. Tap **I have seen this**. The sender sees your name. Tap **I am safe**.
+- [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
+- [ ] Download an offline map of your area, switch on airplane mode, and look at the map.
+- [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.
+- [ ] Remove the second phone from the squad. It says that it was removed.
+
+## Outdoors
+
+- [ ] Walk for 30 minutes with both phones recording and locked. The routes look right and have no gaps.
+- [ ] Walk apart. Each phone shows the other one moving.
+
+## Before a long trek
+
+- [ ] Record with both phones locked for 2 hours. Note the battery level before and after.
+- [ ] Trek for 3 hours or more, partly without signal. No part of the track is missing, and every talk either arrived or was shown as **Not sent**.
+
+Write down what went wrong, with the time and which phone. That is all Claude needs to find it.

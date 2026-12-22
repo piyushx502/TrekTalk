@@ -39,6 +39,8 @@ import com.trektalk.app.data.SosAlert
 
 private val OFFLINE_MAPS = "${Destination.Trek.route}/offline"
 private val NEW_AREA = "$OFFLINE_MAPS/new"
+private val TREK_CHECK = "${Destination.Trek.route}/check"
+private val PRIVACY = "$TREK_CHECK/privacy"
 
 @Composable
 fun TrekTalkApp(squadViewModel: SquadViewModel) {
@@ -104,8 +106,14 @@ fun TrekTalkApp(squadViewModel: SquadViewModel) {
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             composable(Destination.Trek.route) { 
-                TrekScreen(viewModel, sosViewModel, sosTooShort, onOfflineMaps = { navController.navigate(OFFLINE_MAPS) })
+                TrekScreen(
+                    viewModel, sosViewModel, sosTooShort,
+                    onOfflineMaps = { navController.navigate(OFFLINE_MAPS) },
+                    onCheck = { navController.navigate(TREK_CHECK) },
+                )
             }
+            composable(TREK_CHECK) { TrekCheckScreen(onPrivacy = { navController.navigate(PRIVACY) }) }
+            composable(PRIVACY) { PrivacyScreen() }
             composable(OFFLINE_MAPS) { OfflineMapsScreen(offlineViewModel, onAdd = { navController.navigate(NEW_AREA) }) }
             composable(NEW_AREA) {
                 val position by sosViewModel.position.collectAsStateWithLifecycle()

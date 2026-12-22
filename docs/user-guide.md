@@ -1,0 +1,53 @@
+# TrekTalk user guide
+
+TrekTalk records your trek and keeps a small group in touch: positions, voice and SOS. It does not replace emergency services. In an emergency, call 112.
+
+## Before the trek
+
+1. On the **Trek** tab, tap **Trek check** and fix everything marked **To fix**. The battery setting matters most: without it, the phone may stop the recording.
+2. Tap the offline maps button on the map, then **Add an area**, and download the area while you have Wi-Fi.
+3. Open the app with your squad the day before, and check that everyone shows as online.
+4. Set an emergency contact on the **Squad** tab, so that a text to them is ready during an SOS.
+5. Tell someone who is not coming where you are going and when you will be back.
+
+## Recording
+
+- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery.
+- Tap **Start trek**. You can lock the screen. Tap **Finish trek** at the end.
+- If the phone switches off, open TrekTalk again and tap **Continue**.
+- Heights come from GPS and can be tens of metres wrong. The map has no contour lines.
+- **History** keeps all treks. **Export GPX** makes a file that other map apps can open.
+
+## Your squad
+
+- One person creates a squad and taps **Invite**. The others scan the code, or paste the shared message.
+- The creator or an admin must accept each person. If they are not next to you, compare the four-digit number on both phones first.
+- Make a second person an admin, in case the creator's phone is lost.
+- A squad holds up to 12 phones.
+- Others see your position only while you record a trek, or during your SOS. Always look at how old a position is.
+
+## Talking
+
+- Hold **Hold to talk**, speak, and let go. A talk can last 15 seconds.
+- Without signal, your talk waits for up to 30 minutes. If it cannot be sent by then, the app says **Not sent**.
+- Talks you missed are under **Missed messages** for 24 hours.
+- With the screen off, you receive voice and SOS only while you record a trek.
+
+## SOS
+
+1. Hold the red **SOS** button for 3 seconds, until the ring is full. It is sent at once, and your squad gets a loud alarm and your position.
+2. Read the status. **NOT SENT, still trying** means that nobody knows yet. **Has seen it** means that a person tapped the button on their phone.
+3. **Call 112** opens the dialler. You press call yourself. TrekTalk never calls by itself.
+4. Tap **I am safe** when it is over.
+
+An SOS needs mobile signal or Wi-Fi. Without either, nobody receives it. It is sent as soon as the phone has signal again.
+
+## If something does not work
+
+| Problem | What to do |
+|---|---|
+| The route has gaps | Check the battery setting in **Trek check** |
+| A person's position is old | They may have no signal, or they are not recording |
+| No connection, although there is signal | Open the **Squad** tab and wait a minute. The app keeps trying by itself |
+| The map is grey | That area was not downloaded and there is no signal |
+| You lost your phone | Ask an admin to remove it from the squad. The squad then gets a new key |

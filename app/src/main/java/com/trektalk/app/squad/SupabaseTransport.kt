@@ -203,6 +203,7 @@ class SupabaseTransport(
                 "too many waiting" in e.error -> TooManyWaitingException()
                 "already answered" in e.error -> AlreadyAnsweredException()
                 "squad changed" in e.error -> SquadChangedException()
+                "too many squads" in e.error -> TooManyRequestsException()
                 e.statusCode == 429 -> TooManyRequestsException()
                 else -> e
             }
@@ -282,6 +283,7 @@ class SupabaseTransport(
             } catch (e: RestException) {
                 val code = (e as? PostgrestRestException)?.code
                 if (code == CHECK_VIOLATION) throw MessageRefusedException()
+                if ("too many messages" in e.error) throw TooManyMessagesException()
                 if (code != UNIQUE_VIOLATION) throw e
             }
         }
