@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
 
-**Next action:** Finish testing Step 2, written on branch `step-2-tracking` (built on `step-1-new-project`; neither is merged). On the Samsung the map, position, tabs and a 40-second standing-still recording work. Still needed: the map on the Xiaomi, and the 30-minute locked-screen walk on both phones. The Step 3 spec is in `specs/message-format.md` and waits for the owner's approval; do not write Step 3 code before that. Also open: whether to create a GitHub repository. Ask before merging into `main`.
+**Next action:** Owner tests on both phones: the 30-minute locked-screen walk (Step 2), the map on the Xiaomi (Step 2), and updating to 0.3.0 with old treks still in History (Step 3, see `specs/message-format.md`). Code: Step 2 is on branch `gps-tracking`, Step 3 on `message-encryption`; each branch builds on the one before and none is merged. The owner asked for a GitHub repository; it needs `gh auth login` first, then push the branches. Ask before merging into `main`. Then write the Step 4 spec.
 
 ## Who does what
 

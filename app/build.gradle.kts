@@ -13,8 +13,8 @@ android {
         applicationId = "com.trektalk.app"
         minSdk = 29 // Built-in Opus encoder
         targetSdk = 36 // Google Play's requirement since 31 August 2026
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {
