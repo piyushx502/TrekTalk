@@ -1,6 +1,6 @@
 # Spec: Squads and invites
 
-**Status:** waiting for the owner's approval. No code has been written.
+**Status:** approved by the owner on 2026-12-22, including all six choices at the end.
 
 ## What this feature is for
 
@@ -80,9 +80,9 @@ After approval, Claude will give exact steps for each screen:
 
 Voice, positions on the map, SOS, removing members, being in several squads at once, and getting notifications while the app is closed.
 
-## Choices to approve
+## Choices approved with this spec
 
-These are not in the plan. Approving this spec approves them:
+These were not in the plan:
 
 1. **One squad at a time.** It keeps the screens simple and saves battery and Supabase messages.
 2. **Pasting an invite.** `trektalk://` links often cannot be tapped in chat apps, so a shared invite also needs to work by copy and paste. Links that always open the app would need a website.
