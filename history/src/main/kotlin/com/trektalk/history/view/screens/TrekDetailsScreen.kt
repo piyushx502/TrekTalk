@@ -4,14 +4,10 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -29,7 +25,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -76,14 +69,13 @@ import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.design.theme.areAnimationsOn
 import com.trektalk.history.R
-import com.trektalk.history.view.components.APPROACH_MILLIS
-import com.trektalk.history.view.components.DRAW_MILLIS
 import com.trektalk.history.view.components.DetailsActions
 import com.trektalk.history.view.components.Folding
 import com.trektalk.history.view.components.KILOMETERS
 import com.trektalk.history.view.components.LOOK_MILLIS
 import com.trektalk.history.view.components.MapTop
 import com.trektalk.history.view.components.Marked
+import com.trektalk.history.view.components.Opening
 import com.trektalk.history.view.components.PlaceGlide
 import com.trektalk.history.view.components.SheetState
 import com.trektalk.history.view.components.SheetStop
@@ -93,6 +85,8 @@ import com.trektalk.history.view.components.TrekPage
 import com.trektalk.history.view.components.find
 import com.trektalk.history.view.components.kilometerKey
 import com.trektalk.history.view.components.movesSheet
+import com.trektalk.history.view.components.noticesTaps
+import com.trektalk.history.view.components.rememberOpening
 import com.trektalk.history.view.components.soft
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
@@ -112,10 +106,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -141,16 +133,13 @@ fun TrekDetailsRoute(
     TrekDetailsScreen(state, onExport = viewModel::export, from = from, part = part)
 }
 
-/** The opening waits no longer than this for a map that is slow to load. */
-private const val MAP_WAIT_MILLIS = 1_500L
-
-/** [place] is where the sheet stands, and [list] what is in it. */
+/** [place] is where the sheet stands, [list] what is in it, and [opening] how the page begins. */
 @Composable
 fun TrekDetailsScreen(
     state: TrekDetailsState, onExport: () -> Unit, background: CoroutineContext = Dispatchers.Default,
     from: Rect? = null, part: () -> Float = { 1f },
     place: SheetState = rememberSaveable(saver = SheetState.Saver) { SheetState() },
-    list: LazyListState = rememberLazyListState(),
+    list: LazyListState = rememberLazyListState(), opening: Opening = rememberOpening(),
 ) {
     val view = state.view
     val trek = remember(state) { state.preview ?: view?.let { FinishedTrek(it.trek, it.summary()) } }
@@ -162,7 +151,9 @@ fun TrekDetailsScreen(
     val folding = remember(list, hasAnimations) { Folding(list, hasAnimations) }
     var isMapShown by remember { mutableStateOf(false) }
     val loaded by animateFloatAsState(if (isMapShown) 1f else 0f, tween(300), label = "map")
-    val opening = rememberOpening(part, hasAnimations) { isMapShown && way != null }
+    val at by rememberUpdatedState(part)
+    val isReady by rememberUpdatedState(isMapShown && way != null)
+    LaunchedEffect(opening) { opening.play(isOpen = { at() >= 1f }, isReady = { isReady }) }
 
     var marked by rememberSaveable(stateSaver = MarkedSaver) { mutableStateOf(Marked()) }
     // Exactly where a finger is on the climb. Nothing here is read by the page itself, only while drawing.
@@ -184,12 +175,15 @@ fun TrekDetailsScreen(
             }
         }
     }
+    LaunchedEffect(opening, glide) { opening.lead { glide.mark != null } }
     val roomAbove = with(LocalDensity.current) { MapTop.toPx() }
     val look = {
         val kilometer = marked.kilometer?.let { way?.kilometers?.getOrNull(it) }
         RouteLook(
-            drawn = opening.drawn, mark = if (opening.isRunning) opening.drawn else glide.mark,
-            isFollowed = opening.isRunning || isNear, part = kilometer?.let { share(it.from)..share(it.to) },
+            drawn = opening.drawn, mark = opening.mark(glide.mark),
+            // After a tap, the map goes back to the whole route while the rest is still drawn.
+            isFollowed = isNear || opening.isRunning && !opening.isHurried && marked == Marked(),
+            part = kilometer?.let { share(it.from)..share(it.to) },
             top = roomAbove, covered = place.covered, sheet = place.height,
         )
     }
@@ -240,13 +234,8 @@ fun TrekDetailsScreen(
                     onClick = { dispatcher?.onBackPressed() },
                 )
             },
-            // Any touch ends the opening, wherever it is.
-            Modifier.pointerInput(opening) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    if (opening.drawn < 1f) scope.launch { opening.skip() }
-                }
-            },
+            // A finger that slides lets the opening go on.
+            Modifier.noticesTaps(remember(opening) { opening::skip }),
         )
     }
 }
@@ -275,49 +264,6 @@ private fun TrekView.route(way: TrekWay, colors: List<Color>): RouteOnMap {
         way.walked.takeIf { way.meters > 0 },
         way.highest?.let { RouteTop(way.part(it.meters), formatElevation(it.altitude)) },
     )
-}
-
-/** The route draws itself once each time a trek is opened. [drawn] is how far it has come. */
-@Stable
-private class Opening(wasShown: Boolean) {
-    private val way = Animatable(if (wasShown) 1f else 0f)
-    var isRunning by mutableStateOf(false)
-        private set
-    private var isSkipped = wasShown
-    val drawn: Float get() = soft(way.value)
-
-    suspend fun play() {
-        if (isSkipped) return
-        try {
-            isRunning = true
-            delay(APPROACH_MILLIS.toLong())
-            way.animateTo(1f, tween(DRAW_MILLIS, easing = LinearEasing))
-        } finally {
-            isRunning = false
-        }
-    }
-
-    suspend fun skip() {
-        isSkipped = true
-        isRunning = false
-        way.snapTo(1f)
-    }
-}
-
-/** It begins when the page is open and [isReady]. Turning the phone shows the whole route at once. */
-@Composable
-private fun rememberOpening(part: () -> Float, hasAnimations: Boolean, isReady: () -> Boolean): Opening {
-    var wasShown by rememberSaveable { mutableStateOf(false) }
-    val opening = remember { Opening(wasShown || !hasAnimations) }
-    val at by rememberUpdatedState(part)
-    val ready by rememberUpdatedState(isReady)
-    LaunchedEffect(opening) {
-        snapshotFlow { at() }.first { it >= 1f }
-        withTimeoutOrNull(MAP_WAIT_MILLIS) { snapshotFlow { ready() }.first { it } }
-        wasShown = true
-        opening.play()
-    }
-    return opening
 }
 
 /**
