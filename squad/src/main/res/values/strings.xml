@@ -41,7 +41,6 @@
     <string name="your_number">Your number</string>
     <string name="waiting_text">If the creator or an admin asks for your number, tell them this one. You can close the app while you wait. The request ends after 24 hours.</string>
     <string name="waiting_other_squad">Waiting to be accepted in another squad</string>
-    <string name="check_number">Number: %1$s</string>
     <string name="check_number_help">If they are not next to you, ask them for the number on their phone. It must be the same.</string>
     <string name="wants_to_join">%1$s wants to join</string>
     <string name="accept">Accept</string>
@@ -69,6 +68,7 @@
     <string name="problem_already_answered">Someone else already did this, or the person has left.</string>
     <string name="problem_not_allowed">You are no longer allowed to do this. Your role in the squad has changed.</string>
     <string name="hold_to_talk">Hold to talk</string>
+    <string name="missed_is_playing">A missed message is playing. Stop it to talk.</string>
     <string name="channel_busy">Channel busy</string>
     <string name="seconds_left">Talking, %1$d s left</string>
     <string name="is_talking">%1$s is talking</string>
@@ -78,12 +78,21 @@
     <string name="missed_talks">Missed messages</string>
     <string name="new_talk">New</string>
     <string name="talk_details">%1$s, %2$d s</string>
-    <string name="play">Play</string>
-    <string name="stop">Stop</string>
     <string name="microphone_title">Talk to your squad</string>
     <string name="microphone_text">TrekTalk needs the microphone. It is used only while you hold the button. What you say goes to your squad only.</string>
     <string name="microphone_failed">The microphone is not available. Another app may be using it.</string>
     <string name="microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening works without it.</string>
     <string name="position_shared">Your squad sees your position while you record this trek.</string>
     <string name="position_not_shared">You are not recording a trek. Your squad cannot see where you are, and with the screen off you do not get an SOS or voice.</string>
+    <string name="name_first">Enter your name first.</string>
+    <string name="with_dot">%1$s · %2$s</string>
+    <string name="change_member">Change %1$s</string>
+    <string name="number">Number</string>
+    <string name="accept_person">Accept %1$s</string>
+    <string name="decline_person">Decline %1$s</string>
+    <string name="play_person">Play, %1$s</string>
+    <string name="stop_person">Stop, %1$s</string>
+    <string name="start_talking">Start talking</string>
+    <string name="stop_talking">Stop talking</string>
+    <string name="minutes">%1$d min</string>
 </resources>

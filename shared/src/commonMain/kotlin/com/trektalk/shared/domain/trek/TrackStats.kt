@@ -61,11 +61,15 @@ fun trackStats(points: List<TrackPoint>): TrackStats {
     return TrackStats(distance(usable), elevationGain(usable.mapNotNull { it.altitude }))
 }
 
-private fun distance(points: List<TrackPoint>): Double {
+private fun distance(points: List<TrackPoint>): Double = walkedAt(points).lastOrNull() ?: 0.0
+
+/** How far somebody had walked at each of the [points], in metres. */
+internal fun walkedAt(points: List<TrackPoint>): DoubleArray {
+    val walked = DoubleArray(points.size)
     var total = 0.0
-    var anchor = points.firstOrNull() ?: return 0.0
+    var anchor = points.firstOrNull() ?: return walked
     var previous = anchor
-    for (point in points) {
+    points.forEachIndexed { i, point ->
         // Nobody walked this jump.
         if (!isReachable(previous, point)) anchor = point
         previous = point
@@ -74,8 +78,9 @@ private fun distance(points: List<TrackPoint>): Double {
             total += moved
             anchor = point
         }
+        walked[i] = total
     }
-    return total
+    return walked
 }
 
 private fun elevationGain(altitudes: List<Double>): Double {

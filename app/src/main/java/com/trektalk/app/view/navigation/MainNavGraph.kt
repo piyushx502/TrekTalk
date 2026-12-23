@@ -1,9 +1,7 @@
 package com.trektalk.app.view.navigation
 
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,7 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -21,8 +21,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.trektalk.app.map.PhoneOfflineMaps
-import com.trektalk.app.view.components.BottomNavBar
+import com.trektalk.app.view.components.AppFrame
+import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.design.components.LocalMapStyle
+import com.trektalk.design.theme.TouchSize
 import com.trektalk.maps.view.components.OfflineMapMessages
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
@@ -32,10 +34,34 @@ import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosOverlay
 import com.trektalk.squad.view.components.SquadOverlay
+import com.trektalk.squad.view.components.TalkKey
+import com.trektalk.squad.view.components.rememberTalkKey
+import com.trektalk.squad.view.navigation.SquadHome
+import com.trektalk.trek.view.navigation.TrekHome
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-/** The frame around every screen: an SOS on top, the tabs below, and messages and dialogs over each of them. */
+/** Messages stay below the title, because the way back and the SOS button of the squad are beside it. */
+private val TitleHeight = 72.dp
+
+/** Letters. A longer message stays longer, because nobody reads it in 4 seconds while walking. */
+private const val LONG_MESSAGE = 50
+
+/** On a small phone or with large text, a message also leaves the side free where the SOS button is. */
+@Composable
+private fun messageEdges(navController: NavHostController): PaddingValues {
+    val entry by navController.currentBackStackEntryAsState()
+    val height = LocalWindowInfo.current.containerDpSize.height / LocalDensity.current.fontScale
+    val besideSos = if (height < 600.dp) TouchSize.sos else 0.dp
+    val screen = entry?.destination
+    return when {
+        screen?.hasRoute(TrekHome::class) == true -> PaddingValues(end = besideSos)
+        screen?.hasRoute(SquadHome::class) == true -> PaddingValues(top = TitleHeight, end = besideSos)
+        else -> PaddingValues(top = TitleHeight)
+    }
+}
+
+/** The frame around every screen: an SOS on top, the tabs, and messages and dialogs over each screen. */
 @Composable
 fun MainNavGraph(squadViewModel: SquadViewModel) {
     // Sets up the map library, so it comes before the first map.
@@ -50,35 +76,36 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     val onMessage: (String) -> Unit = { message = it }
     LaunchedEffect(message) {
-        message?.let { snackbar.showSnackbar(it) }
+        message?.let {
+            snackbar.showSnackbar(
+                it, duration = if (it.length > LONG_MESSAGE) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+        }
         message = null
     }
 
+    // Above the frame, so that turning the phone does not close its question.
+    val talk = rememberTalkKey(
+        squadViewModel, voiceViewModel, onMessage, onOpenSquad = { navController.open(BottomNavOptions.Squad) },
+    )
+
     CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
-            topBar = { SosBars(sosViewModel) },
-            bottomBar = {
-                val entry by navController.currentBackStackEntryAsState()
-                val squad by squadViewModel.state.collectAsStateWithLifecycle()
-                BottomNavBar(
-                    selected = BottomNavOptions.entries.find { option ->
-                        option.screens.any { entry?.destination?.hasRoute(it) == true }
-                    },
-                    isSomeoneWaiting = squad.requests.isNotEmpty(),
-                    onOpen = navController::open,
-                )
-            },
-        ) { innerPadding ->
+        AppFrame(
+            snackbar,
+            sosBars = { SosBars(sosViewModel) },
+            tabs = { areBeside -> Tabs(navController, squadViewModel, talk, areBeside) },
+            messageEdges = { messageEdges(navController) },
+        ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
-                onMessage, Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+                onMessage,
             )
 
             // After the screens, because opening a tab needs the tabs to exist.
             SquadOverlay(
                 squadViewModel, voiceViewModel, onMessage,
                 onOpenSquad = { navController.open(BottomNavOptions.Squad) },
+                isSquadOpen = { navController.currentDestination?.hasRoute(SquadHome::class) == true },
             )
             SosOverlay(
                 sosViewModel,
@@ -90,6 +117,16 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
             OfflineMapMessages(offlineMapsViewModel, onMessage)
         }
     }
+}
+
+@Composable
+private fun Tabs(navController: NavHostController, squadViewModel: SquadViewModel, talk: TalkKey, areBeside: Boolean) {
+    val entry by navController.currentBackStackEntryAsState()
+    val squad by squadViewModel.state.collectAsStateWithLifecycle()
+    val selected = BottomNavOptions.entries.find { option ->
+        option.screens.any { entry?.destination?.hasRoute(it) == true }
+    }
+    TalkTabs(selected, squad.requests.isNotEmpty(), talk, navController::open, areBeside)
 }
 
 private fun NavHostController.open(option: BottomNavOptions) = navigate(option.home) {

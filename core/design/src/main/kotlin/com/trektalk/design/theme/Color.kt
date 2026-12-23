@@ -2,25 +2,221 @@ package com.trektalk.design.theme
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** Everything about an SOS has this colour, in light and dark mode. */
+/** Everything about an SOS has this colour, in light and dark mode. Nothing else does. Text on it is pure white. */
 val SosRed = Color(0xFFB3261E)
 
+/** Nearly black, with a little of the red. The edge of every key on red, and what is written on white there. */
+val SosEdge = Color(0xFF1F0604)
+
+private val Ink = Color(0xFF1D2328)
+private val Bone = Color(0xFFEEEEE2)
+private val Indigo = Color(0xFF2B3A8C)
+
+/** The colours on the map. They are the same in dark mode, because the map is always light. */
+object MapColors {
+    val Trail = Indigo
+    val Edge = Color.White
+    val Frame = Indigo
+    val Person = Ink
+    val PersonLongAgo = Color(0xFF5A6268)
+}
+
+/**
+ * The deck is the part of the screen that is touched. Its colours are not in Material's scheme, which knows only one
+ * ground for everything.
+ */
+@Immutable
+data class DeckColors(
+    val ground: Color,
+    /** Lies lower than the deck: the track of a choice, and the ground under a climb. */
+    val recess: Color,
+    val content: Color,
+    val quietContent: Color,
+    /** The line where the deck begins, and lines on it. */
+    val line: Color,
+    /** The main key, its text, and its hard lower edge. */
+    val key: Color,
+    val onKey: Color,
+    val keyEdge: Color,
+    /** Every other key. Its border and its lower edge have the same colour. */
+    val paleKey: Color,
+    val onPaleKey: Color,
+    val paleKeyEdge: Color,
+    /** The own voice, the own route, and what is being recorded. */
+    val live: Color,
+    val onLive: Color,
+    val liveEdge: Color,
+)
+
+internal val LightDeck = DeckColors(
+    ground = Color(0xFFCBCA86),
+    recess = Color(0xFFB5B46C),
+    content = Ink,
+    quietContent = Color(0xFF3F484F),
+    line = Color(0xFF8A8942),
+    key = Color(0xFF29323A),
+    onKey = Color(0xFFF5F5EA),
+    keyEdge = Color(0xFF0C0F12),
+    paleKey = Color(0xFFF8F8F0),
+    onPaleKey = Ink,
+    paleKeyEdge = Ink,
+    live = Indigo,
+    onLive = Color.White,
+    liveEdge = Color(0xFF141C4D),
+)
+
+internal val DarkDeck = DeckColors(
+    ground = Color(0xFF43442F),
+    recess = Color(0xFF313222),
+    content = Bone,
+    quietContent = Color(0xFFC9CDC6),
+    line = Color(0xFF7D7C4E),
+    key = Color(0xFFDEDDB0),
+    onKey = Ink,
+    keyEdge = Color(0xFF8F8E5C),
+    // Lighter than the deck, so that it looks raised in the dark too.
+    paleKey = Color(0xFF5C5D44),
+    onPaleKey = Bone,
+    paleKeyEdge = Color(0xFFB4B384),
+    live = Color(0xFFB7C0FA),
+    onLive = Ink,
+    liveEdge = Color(0xFF6F7AC4),
+)
+
+val LocalDeckColors = staticCompositionLocalOf { LightDeck }
+
+/** The colours of the floating tabs. They do not depend on what lies behind the bar. */
+@Immutable
+data class BarColors(
+    /** Slightly see-through. */
+    val ground: Color,
+    /** The one line around the bar and Talk. Not see-through, or it would change with what is behind it. */
+    val edge: Color,
+    /** The icons of the tabs that are not open. */
+    val quiet: Color,
+    /** The container of the open tab, the dot, and the time of a talk. */
+    val mark: Color,
+    val onMark: Color,
+    val talk: Color,
+    val onTalk: Color,
+    /** Talk while somebody else is talking. */
+    val busy: Color,
+    val onBusy: Color,
+    /** Words that stand on the bar itself. */
+    val content: Color,
+    /** The part of a talk that is still left. */
+    val track: Color,
+)
+
+internal val LightBar = BarColors(
+    ground = Color(0xF018382A),
+    edge = Color(0xFF7C8D7C),
+    quiet = Color(0xFFDCE7D8),
+    mark = Color(0xFFA9DDB8),
+    onMark = Color(0xFF1E3F30),
+    talk = Color(0xFFF7EED3),
+    onTalk = Color(0xFF1E3F30),
+    busy = Color(0xFF3B5B4C),
+    onBusy = Color(0xFFC6D6CA),
+    content = Color.White,
+    track = Color(0x47FFFFFF),
+)
+
+internal val DarkBar = BarColors(
+    ground = Color(0xF50D1E16),
+    edge = Color(0xFF71786C),
+    quiet = Color(0xFFC3D0C2),
+    mark = Color(0xFF8CC4A0),
+    onMark = Color(0xFF14271D),
+    talk = Color(0xFFDDD4B8),
+    onTalk = Color(0xFF14271D),
+    busy = Color(0xFF2C4438),
+    onBusy = Color(0xFFB4C6B9),
+    content = Color.White,
+    track = Color(0x47FFFFFF),
+)
+
+val LocalBarColors = staticCompositionLocalOf { LightBar }
+
 internal val LightColors = lightColorScheme(
-    primary = Color(0xFF1F6B45),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFB9F0CC),
-    onPrimaryContainer = Color(0xFF00210F),
-    secondaryContainer = Color(0xFFD3E8D8),
-    onSecondaryContainer = Color(0xFF0D1F14),
+    primary = Color(0xFF29323A),
+    onPrimary = Color(0xFFF5F5EA),
+    primaryContainer = Color(0xFFCBCA86),
+    onPrimaryContainer = Ink,
+    inversePrimary = Color(0xFFDEDDB0),
+    secondary = Color(0xFF465058),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDDDCB0),
+    onSecondaryContainer = Ink,
+    tertiary = Indigo,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFDDE1FF),
+    onTertiaryContainer = Color(0xFF10194F),
+    background = Color(0xFFEDEEE9),
+    onBackground = Ink,
+    surface = Color(0xFFEDEEE9),
+    onSurface = Ink,
+    surfaceVariant = Color(0xFFDADCD5),
+    onSurfaceVariant = Color(0xFF465058),
+    surfaceTint = Color(0xFF29323A),
+    inverseSurface = Color(0xFF29323A),
+    inverseOnSurface = Color(0xFFF5F5EA),
+    // Amber-brown. The red of Material is the red of an SOS.
+    error = Color(0xFF7A4300),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDDB8),
+    onErrorContainer = Color(0xFF2B1700),
+    outline = Color(0xFF69737A),
+    outlineVariant = Color(0xFFBFC3BE),
+    scrim = Color.Black,
+    surfaceBright = Color(0xFFF8F8F0),
+    surfaceDim = Color(0xFFD3D6CF),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8F8F0),
+    surfaceContainer = Color(0xFFE2E4DD),
+    surfaceContainerHigh = Color(0xFFDADCD5),
+    surfaceContainerHighest = Color(0xFFD3D6CF),
 )
 
 internal val DarkColors = darkColorScheme(
-    primary = Color(0xFF8FD6AC),
-    onPrimary = Color(0xFF00391F),
-    primaryContainer = Color(0xFF005230),
-    onPrimaryContainer = Color(0xFFB9F0CC),
-    secondaryContainer = Color(0xFF364B3D),
-    onSecondaryContainer = Color(0xFFD3E8D8),
+    primary = Color(0xFFDEDDB0),
+    onPrimary = Ink,
+    primaryContainer = Color(0xFF43442F),
+    onPrimaryContainer = Bone,
+    inversePrimary = Color(0xFF29323A),
+    secondary = Color(0xFFC3C8C6),
+    onSecondary = Ink,
+    secondaryContainer = Color(0xFF55563B),
+    onSecondaryContainer = Bone,
+    tertiary = Color(0xFFB7C0FA),
+    onTertiary = Ink,
+    tertiaryContainer = Color(0xFF35429A),
+    onTertiaryContainer = Color(0xFFDDE1FF),
+    background = Color(0xFF20252A),
+    onBackground = Bone,
+    surface = Color(0xFF20252A),
+    onSurface = Bone,
+    surfaceVariant = Color(0xFF3A4147),
+    onSurfaceVariant = Color(0xFFC3C8C6),
+    surfaceTint = Color(0xFFDEDDB0),
+    inverseSurface = Bone,
+    inverseOnSurface = Ink,
+    error = Color(0xFFFFB95C),
+    onError = Color(0xFF472A00),
+    errorContainer = Color(0xFF5A3700),
+    onErrorContainer = Color(0xFFFFDDB8),
+    outline = Color(0xFF8D969C),
+    outlineVariant = Color(0xFF454D53),
+    scrim = Color.Black,
+    surfaceBright = Color(0xFF3A4147),
+    surfaceDim = Color(0xFF181C20),
+    surfaceContainerLowest = Color(0xFF14181B),
+    surfaceContainerLow = Color(0xFF272D32),
+    surfaceContainer = Color(0xFF2C3238),
+    surfaceContainerHigh = Color(0xFF333A40),
+    surfaceContainerHighest = Color(0xFF3A4147),
 )

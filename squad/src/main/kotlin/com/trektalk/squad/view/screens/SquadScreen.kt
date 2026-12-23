@@ -1,26 +1,34 @@
 package com.trektalk.squad.view.screens
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.BusyBar
+import com.trektalk.design.components.EmptyState
+import com.trektalk.design.components.StateLine
+import com.trektalk.design.components.StateLook
+import com.trektalk.design.components.aboveTabs
+import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
@@ -30,7 +38,8 @@ import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.squad.R
-import com.trektalk.squad.view.components.rememberTalkAction
+import com.trektalk.squad.view.components.SquadLayout
+import com.trektalk.squad.view.components.VoicePanel
 import com.trektalk.squad.view.components.shareInvite
 
 /** What the user can do on the Squad tab. */
@@ -47,8 +56,6 @@ internal class SquadActions(
     val onRemove: (Member) -> Unit,
     val onSetAdmin: (Member, isAdmin: Boolean) -> Unit,
     val onLeave: () -> Unit,
-    val onTalk: () -> Unit,
-    val onStopTalking: () -> Unit,
     val onPlayOrStop: (MissedTalk) -> Unit,
 )
 
@@ -67,7 +74,6 @@ internal fun SquadRoute(
         viewModel.setWatching(true)
         onStopOrDispose { viewModel.setWatching(false) }
     }
-    val talk by rememberUpdatedState(rememberTalkAction(voiceViewModel::startTalking))
     val message by rememberUpdatedState(onMessage)
     val cameraRefused by rememberUpdatedState(stringResource(R.string.camera_refused))
     val actions = remember(viewModel, voiceViewModel, context) {
@@ -83,8 +89,6 @@ internal fun SquadRoute(
             onRemove = viewModel::remove,
             onSetAdmin = viewModel::setAdmin,
             onLeave = viewModel::leave,
-            onTalk = { talk() },
-            onStopTalking = voiceViewModel::stopTalking,
             onPlayOrStop = voiceViewModel::playOrStop,
         )
     }
@@ -100,39 +104,62 @@ internal fun SquadScreen(
     emergencyContact: @Composable (Modifier) -> Unit,
 ) {
     if (!state.isSetUp) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.squads_not_set_up))
-        }
+        EmptyState(stringResource(R.string.squads_not_set_up), DesignR.drawable.ic_squad, Modifier.aboveTabs())
         return
     }
     val invite = state.invite
     val number = state.waitingNumber
-    Column(Modifier.fillMaxSize().imePadding()) {
-        if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { if (invite != null) ConnectionState(state.link) }
-            sosButton(Modifier)
+    SquadLayout(
+        header = { Header(state, sosButton) },
+        body = {
+            when {
+                invite != null -> InSquad(state, actions, emergencyContact)
+                number != null -> Waiting(number)
+                else -> NoSquad(state, actions.onName, emergencyContact)
+            }
+        },
+        deck = {
+            when {
+                invite != null -> VoicePanel(voice, state.missed, actions.onPlayOrStop)
+                number != null -> WaitingKeys(state.isBusy, actions.onCancelRequest)
+                else -> NoSquadKeys(state, actions)
+            }
+        },
+    )
+}
+
+/**
+ * The SOS button has one place here, in or out of a squad, and is always whole. It stays at the top, because a message
+ * leaves only that place free.
+ */
+@Composable
+private fun Header(state: SquadState, sosButton: @Composable (Modifier) -> Unit) = Column {
+    BusyBar(state.isBusy)
+    Row(
+        Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s, top = Space.xs, bottom = Space.xs),
+        Arrangement.spacedBy(Space.s),
+    ) {
+        Column(
+            Modifier.weight(1f).heightIn(min = TouchSize.sos).verticalScroll(rememberScrollState()),
+            Arrangement.Center,
+        ) {
+            Text(
+                stringResource(DesignR.string.squad), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            if (state.invite != null) ConnectionState(state.link)
         }
-        when {
-            invite != null -> InSquad(state, invite, voice, actions, emergencyContact)
-            number != null -> Waiting(number, state.isBusy, actions.onCancelRequest)
-            else -> NoSquad(state, actions, emergencyContact)
-        }
+        sosButton(Modifier)
     }
 }
 
 @Composable
 private fun ConnectionState(link: LinkState?) {
-    val (text, isProblem) = when (link) {
-        LinkState.Connected -> R.string.connected to false
-        LinkState.NoConnection -> R.string.no_connection to true
-        LinkState.SquadGone -> R.string.squad_gone to true
-        LinkState.Connecting, LinkState.Removed, null -> R.string.connecting to false
+    val (text, look) = when (link) {
+        LinkState.Connected -> R.string.connected to StateLook.Good
+        LinkState.NoConnection -> R.string.no_connection to StateLook.Problem
+        LinkState.SquadGone -> R.string.squad_gone to StateLook.Problem
+        LinkState.Connecting, LinkState.Removed, null -> R.string.connecting to StateLook.Waiting
     }
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.titleMedium,
-        color = if (isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
+    StateLine(stringResource(text), look)
 }

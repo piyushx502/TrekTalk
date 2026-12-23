@@ -4,33 +4,215 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A release runs the same checks again.
+  workflow_call:
+    inputs:
+      fresh:
+        description: Build and test everything anew instead of using saved results.
+        type: boolean
+        default: false
 
 # This workflow only reads the code. It needs no secrets.
 permissions:
   contents: read
 
-# A newer change to the same branch makes the older run pointless.
+# A newer change to the same branch makes the older run pointless. A release is never stopped.
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'Checks' }}
 
+# The repository is private, so minutes are limited, and each job is rounded up to a full minute.
+# There is no local.properties here, so squads are switched off and the live tests are skipped.
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  safety:
+    name: Safety of the build files
+    runs-on: ubuntu-slim # Costs a third of the others.
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
     steps:
       # The actions are pinned to an exact commit, so that nobody can change them unnoticed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # The change and what it is compared with.
 
-      # The same Java version as in Android Studio.
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      # Texts alone cannot break the app, so they do not use up minutes.
+      - name: See whether more than texts changed
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          build=true
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD -- . ':(glob,exclude)*.md' ':(exclude)docs' ':(exclude)specs' \
+              ':(exclude).github/ISSUE_TEMPLATE' ':(exclude).github/pull_request_template.md')
+            if [ -z "$changed" ]; then build=false; fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      # This small program starts every build. A changed one could do anything.
+      - name: Compare the Gradle starter with Gradle's own list
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Actions are pinned and no secret files are saved
+        run: bash .github/scripts/repository-rules.sh
+
+      - name: Mistakes in the workflows
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          file="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$file" \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $file" | sha256sum --check
+          tar -xzf "$file" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+          shellcheck .github/scripts/*.sh
+
+  style:
+    name: Code style
+    needs: safety
+    if: needs.safety.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: temurin
-          java-version: "25"
-          cache: gradle
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          results: ${{ !inputs.fresh && 'style' || '' }}
+      - run: ./gradlew detekt --continue
+      - name: Keep the reports of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: style-reports
+          path: "**/build/reports/detekt/"
+          if-no-files-found: ignore
+          retention-days: 7
 
-      # There is no local.properties here, so squads are switched off and the live tests are skipped.
-      - name: Style, Android checks, tests and build
-        run: ./gradlew detekt :app:lintDebug testDebugUnitTest :shared:testAndroidHostTest assembleDebug --continue
+  lint:
+    name: Android lint
+    needs: safety
+    if: needs.safety.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          results: ${{ !inputs.fresh && 'lint' || '' }}
+      - run: ./gradlew :app:lintDebug
+      - name: Keep the reports of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lint-reports
+          path: "**/build/reports/lint-results-*"
+          if-no-files-found: ignore
+          retention-days: 7
+
+  tests:
+    name: Unit and screen tests
+    needs: safety
+    if: needs.safety.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          results: ${{ !inputs.fresh && 'tests' || '' }}
+      - run: ./gradlew testDebugUnitTest --continue
+      # Somebody must look at them after a change to the look. Modules that did not change draw none.
+      - name: Keep the pictures of the screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-pictures
+          path: "**/build/pictures/*.png"
+          if-no-files-found: ignore
+          retention-days: 5
+      - name: Keep the reports of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+          if-no-files-found: ignore
+          retention-days: 7
+
+  shared-tests:
+    name: Shared module tests
+    needs: safety
+    if: needs.safety.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          results: ${{ !inputs.fresh && 'shared-tests' || '' }}
+      - run: ./gradlew :shared:testAndroidHostTest
+      - name: Keep the reports of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shared-test-reports
+          path: shared/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One job for both, because they share most of the work. The failed step says which one broke.
+  builds:
+    name: Debug and release build
+    needs: safety
+    if: needs.safety.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gradle
+        uses: ./.github/actions/gradle
+        with:
+          results: ${{ !inputs.fresh && 'builds' || '' }}
+          save-downloads: true
+      - name: Debug build, and the tests for a virtual phone
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      # Shrinking can remove code that the app needs. It is not signed and not kept.
+      - name: Release build
+        if: ${{ !cancelled() && steps.gradle.outcome == 'success' }}
+        run: ./gradlew :app:assembleRelease
+
+  result:
+    name: All checks passed
+    needs: [safety, style, lint, tests, shared-tests, builds]
+    if: always() # Otherwise a failure would only skip this job, and skipped counts as passed.
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - env:
+          SAFETY: ${{ needs.safety.result }}
+          BUILD: ${{ needs.safety.outputs.build }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          if [ "$SAFETY" != success ]; then exit 1; fi
+          for result in $RESULTS; do
+            case "$result" in
+              success) ;;
+              skipped) if [ "$BUILD" != false ]; then exit 1; fi ;; # Fine only if just texts changed.
+              *) exit 1 ;;
+            esac
+          done

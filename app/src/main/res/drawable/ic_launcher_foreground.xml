@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A climb that stands on a ruler. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M28,70 L47,38 L57,55 L63,46 L80,70 Z" />
+        android:fillColor="#FF1D2328"
+        android:pathData="M29,64 L29,57 L40,46 L47,52 L62,34 L79,56 L79,64 Z" />
+    <path
+        android:fillColor="#FF1D2328"
+        android:pathData="M29,67 H79 V70 H29 Z M29,70 H32 V77 H29 Z M44.7,70 H47.7 V74 H44.7 Z M60.3,70 H63.3 V74 H60.3 Z M76,70 H79 V77 H76 Z" />
 </vector>

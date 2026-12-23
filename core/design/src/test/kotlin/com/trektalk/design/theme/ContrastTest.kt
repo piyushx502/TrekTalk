@@ -1,0 +1,91 @@
+package com.trektalk.design.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val TEXT = 4.5
+private const val SIGN = 3.0
+
+class ContrastTest {
+    private fun contrast(a: Color, b: Color): Double {
+        val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
+        return (light + 0.05) / (dark + 0.05)
+    }
+
+    private fun check(what: String, front: Color, ground: Color, least: Double) {
+        val found = contrast(front, ground)
+        assertTrue("$what has a contrast of $found", found >= least)
+    }
+
+    private fun checkDeck(deck: DeckColors) {
+        for (ground in listOf(deck.ground, deck.recess)) {
+            check("text", deck.content, ground, TEXT)
+            check("quiet text", deck.quietContent, ground, if (ground == deck.ground) TEXT else SIGN)
+            check("live", deck.live, ground, TEXT)
+            check("key", deck.key, ground, SIGN)
+            check("border of a pale key", deck.paleKeyEdge, ground, SIGN)
+        }
+        check("text on a key", deck.onKey, deck.key, TEXT)
+        check("text on a pale key", deck.onPaleKey, deck.paleKey, TEXT)
+        check("text on a live key", deck.onLive, deck.live, TEXT)
+    }
+
+    private fun checkScheme(colors: ColorScheme, deck: DeckColors) {
+        for (ground in listOf(colors.surface, colors.surfaceContainerLow, deck.ground)) {
+            check("text", colors.onSurface, ground, TEXT)
+            check("quiet text", colors.onSurfaceVariant, ground, TEXT)
+            check("problem", colors.error, ground, TEXT)
+            check("state", colors.tertiary, ground, TEXT)
+        }
+        check("outline", colors.outline, colors.surface, SIGN)
+        check("text of a problem", colors.onErrorContainer, colors.errorContainer, TEXT)
+        check("message", colors.inverseOnSurface, colors.inverseSurface, TEXT)
+        check("chosen", colors.onSecondaryContainer, colors.secondaryContainer, TEXT)
+    }
+
+    @Test
+    fun `the light colours can be read`() {
+        checkScheme(LightColors, LightDeck)
+        checkDeck(LightDeck)
+    }
+
+    @Test
+    fun `the dark colours can be read`() {
+        checkScheme(DarkColors, DarkDeck)
+        checkDeck(DarkDeck)
+    }
+
+    /** The bar is slightly see-through, so every colour is checked on the lightest and the darkest page. */
+    private fun checkBar(bar: BarColors) {
+        for (page in listOf(Color.White, Color.Black)) {
+            val ground = bar.ground.compositeOver(page)
+            check("icon of a tab", bar.quiet, ground, TEXT)
+            check("words on the bar", bar.content, ground, TEXT)
+            check("open tab", bar.mark, ground, SIGN)
+            check("Talk", bar.talk, ground, SIGN)
+            check("time of a talk", bar.mark, bar.track.compositeOver(ground), SIGN)
+            check("edge", bar.edge, ground, SIGN)
+        }
+        check("text on the open tab", bar.onMark, bar.mark, TEXT)
+        check("icon on Talk", bar.onTalk, bar.talk, TEXT)
+        check("icon on Talk while it is switched off", bar.onBusy, bar.busy, TEXT)
+    }
+
+    @Test
+    fun `the tabs can be read, whatever is behind them`() {
+        checkBar(LightBar)
+        checkBar(DarkBar)
+    }
+
+    /** The red itself is hardly visible on the dark deck, so its white ring must be. */
+    @Test
+    fun `the SOS button can be found`() {
+        check("text", Color.White, SosRed, TEXT)
+        check("red on the light deck", SosRed, LightDeck.ground, SIGN)
+        check("ring on the dark deck", Color.White, DarkDeck.ground, SIGN)
+    }
+}
