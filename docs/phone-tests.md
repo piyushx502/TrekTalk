@@ -18,7 +18,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Play music on one phone and talk from the other. The music gets quieter.
 - [ ] Record on one phone, lock it and set it to silent. Send an SOS from the other. The alarm is loud. Tap **I have seen this**. The sender sees your name. Tap **I am safe**.
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
-- [ ] Download an offline map of your area, switch on airplane mode, and look at the map.
+- [ ] In **Profile**, open **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
 - [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.
 - [ ] In a trek in **History**, slide a finger along the climb. The height changes and a mark moves along the route on the map.
 - [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
@@ -27,7 +27,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 ## The new tabs (about 15 minutes)
 
 - [ ] Open every tab with one thumb while walking. Is each icon clear without its name? Does the movement past Talk look smooth?
-- [ ] Talk from the **Trek** tab and from the **Maps** tab. The other phone hears it.
+- [ ] Talk from the **Trek** tab and from the **Profile** tab. The other phone hears it.
 - [ ] Hold Talk for longer than 15 seconds. It ends by itself.
 - [ ] Look at the bar in bright sun, then in the dark.
 - [ ] Try Talk with gloves. It is smaller than the old key.
@@ -47,6 +47,16 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Scroll the details. Is the folding smooth under your thumb?
 - [ ] Slide along the climb slowly and fast. Does the mark on the climb and on the map glide with your finger, without jumps? Then tap some kilometres.
 - [ ] Look at the map in bright sun. Can you tell the three greens apart?
+
+## The new Profile (about 10 minutes)
+
+- [ ] Go through all tabs. Is **Profile** where your thumb expects it?
+- [ ] Compare the totals in **Profile** with **History**.
+- [ ] Change your name while both phones are in a squad. The other phone shows it within a minute.
+- [ ] Choose **Performance** as the **Usual recording mode**, close the app and open it again. The **Trek** tab starts with Performance.
+- [ ] Try **Always light** and **Always dark** under **Light or dark**. The whole app changes at once, but the map stays light.
+- [ ] Download an area in **Offline maps**, go back to **Profile**, and watch the progress.
+- [ ] Open **Offline maps**, then tap the **Profile** tab. It shows Profile again.
 
 ## Outdoors
 

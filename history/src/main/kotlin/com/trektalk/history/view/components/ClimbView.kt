@@ -47,6 +47,8 @@ import com.trektalk.design.components.HeightPoint
 import com.trektalk.design.components.choosesPlace
 import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatElevation
+import com.trektalk.design.components.part
+import com.trektalk.design.components.soft
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.PageColors
 import com.trektalk.history.R

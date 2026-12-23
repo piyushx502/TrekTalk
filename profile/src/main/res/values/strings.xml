@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">Profile</string>
+    <string name="your_name">Your name</string>
+    <string name="squad_sees_name">Your squad sees this name</string>
+    <string name="tap_to_add_name">Tap to add your name</string>
+    <!-- This app was built without a squad server -->
+    <string name="no_squads">Squads are not set up in this app, so nobody would see a name.</string>
+    <string name="add_name">Add your name</string>
+    <string name="change_name">Change your name</string>
+    <!-- Beside the distance of all treks together -->
+    <string name="in_all_treks">in all your treks</string>
+    <string name="treks">Treks</string>
+    <string name="climb">Climb</string>
+    <!-- What a screen reader says for a number that is not known -->
+    <string name="not_known">not known</string>
+    <!-- A year and its kilometres, such as 2026, 148.6 km -->
+    <string name="year_total">%1$s, %2$s</string>
+    <!-- A month and its kilometres, such as December: 14.2 km -->
+    <string name="month_total">%1$s: %2$s</string>
+    <string name="records">Your records</string>
+    <string name="longest_trek">Longest trek</string>
+    <string name="most_climb">Most climb</string>
+    <string name="highest_place">Highest place</string>
+    <string name="empty_title">No treks yet</string>
+    <string name="empty_text">After your first trek, your distance, time, climb and records are kept here. They stay on this phone.</string>
+    <string name="go_to_trek">Go to the Trek tab</string>
+    <plurals name="areas">
+        <item quantity="one">%1$d area</item>
+        <item quantity="other">%1$d areas</item>
+    </plurals>
+    <!-- The number of areas and the room they take, such as 3 areas, 64 MB -->
+    <string name="areas_and_size">%1$s, %2$s</string>
+    <string name="no_areas">No areas yet</string>
+    <string name="without_signal">For treks without signal</string>
+    <string name="areas_ready">Ready without signal</string>
+    <!-- The name of an area and how much of it is here, such as Downloading Triund, 46% -->
+    <string name="area_downloading">Downloading %1$s, %2$d%%</string>
+    <string name="area_waiting">%1$s: Waiting for signal</string>
+    <string name="area_paused">%1$s: Paused</string>
+    <string name="area_too_large">%1$s: Over the limit of 50 MB</string>
+    <string name="safety">Safety</string>
+    <string name="contact_title">Emergency contact</string>
+    <string name="not_set">Not set yet</string>
+    <string name="trek_check">Trek check</string>
+    <string name="check_ready">Everything is ready</string>
+    <plurals name="check_points">
+        <item quantity="one">%1$d point to look at</item>
+        <item quantity="other">%1$d points to look at</item>
+    </plurals>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_text">Who sees what</string>
+    <string name="the_app">The app</string>
+    <string name="usual_mode">Usual recording mode</string>
+    <string name="light_or_dark">Light or dark</string>
+    <string name="about_title">About TrekTalk</string>
+    <string name="version">Version %1$s</string>
+    <string name="name_label">Name</string>
+    <string name="name_hint">Your squad sees this name. If you are in a squad, the others see the new name within about half a minute while you are connected.</string>
+    <string name="name_first">Enter a name first.</string>
+    <string name="name_too_long">This name is too long.</string>
+    <string name="save_name">Save name</string>
+    <string name="phone_number">Phone number</string>
+    <string name="contact_hint">Offered on the SOS screen for a ready-made SMS. The number stays on this phone.</string>
+    <string name="save_number">Save number</string>
+    <string name="endurance">Endurance</string>
+    <string name="endurance_text">A position about every 12 seconds. Saves battery on long treks.</string>
+    <string name="performance">Performance</string>
+    <string name="performance_text">A position every 3 seconds. A finer route, but uses more battery.</string>
+    <string name="usual_mode_text">New treks start with this. You can still change it on the Trek tab.</string>
+    <string name="like_phone">Like the phone</string>
+    <string name="like_phone_text">Changes together with your phone.</string>
+    <string name="always_light">Always light</string>
+    <string name="always_light_text">Easier to read in the sun.</string>
+    <string name="always_dark">Always dark</string>
+    <string name="always_dark_text">Gentler at night, in a tent.</string>
+    <string name="done">Done</string>
+    <string name="trektalk" translatable="false">TrekTalk</string>
+    <string name="your_data">Your data</string>
+    <string name="your_data_text">No account, no advertising. Your saved treks stay on this phone.</string>
+    <string name="map_text">OpenFreeMap © OpenMapTiles. Data from OpenStreetMap contributors.</string>
+    <string name="emergency">In an emergency</string>
+    <string name="emergency_text">TrekTalk does not replace the emergency services.</string>
+    <string name="licences">Licences</string>
+    <string name="licences_text">Font and icons made by others</string>
+</resources>

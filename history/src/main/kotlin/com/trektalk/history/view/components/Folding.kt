@@ -17,6 +17,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.Cutout
+import com.trektalk.design.components.Fold
+import com.trektalk.design.components.part
+import com.trektalk.design.components.soft
 import kotlin.math.abs
 
 /**

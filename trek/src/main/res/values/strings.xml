@@ -54,7 +54,7 @@
     <string name="privacy_no_selling">No selling of data</string>
     <string name="privacy_never_text">The microphone is used only while you hold the button, and the camera only to scan an invite.</string>
     <string name="privacy_phone">On this phone</string>
-    <string name="privacy_phone_stays">Your treks, downloaded maps, emergency contact and squad keys</string>
+    <string name="privacy_phone_stays">Your treks with their totals and records, downloaded maps, emergency contact, the app\'s settings and squad keys</string>
     <string name="privacy_phone_text">They stay on this phone and are not part of Android\'s backup. Uninstalling the app deletes them.</string>
     <string name="privacy_squad">What your squad sees</string>
     <string name="privacy_squad_always">Your name, battery level and when you were last online</string>

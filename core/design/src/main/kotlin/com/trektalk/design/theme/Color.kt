@@ -155,7 +155,7 @@ val LocalBarColors = staticCompositionLocalOf { LightBar }
 @Immutable
 data class HillColors(val sky: Color, val far: Color, val middle: Color, val near: Color, val way: Color)
 
-/** The pages of the new look, which match the floating tabs. So far only History has it. */
+/** The pages of the new look, which match the floating tabs. History and Profile have it, with the offline maps. */
 @Immutable
 data class PageColors(
     val ground: Color,

@@ -119,7 +119,7 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
             object : OfflineManager.CreateOfflineRegionCallback {
                 override fun onCreate(offlineRegion: OfflineRegion) {
                     regions[offlineRegion.id] = offlineRegion
-                    put(Area(offlineRegion.id, name, AreaState.Downloading, 0, 0))
+                    put(Area(offlineRegion.id, name, AreaState.Downloading, 0, 0, bounds))
                     resume(offlineRegion.id)
                 }
 
@@ -137,13 +137,14 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
             object : OfflineRegion.OfflineRegionStatusCallback {
                 override fun onStatus(status: OfflineRegionStatus?) {
                     val name = region.metadata.toString(Charsets.UTF_8)
-                    if (status == null) return put(Area(region.id, name, AreaState.Paused, 0, 0))
-                    put(status.toArea(region.id, name, AreaState.Paused))
+                    if (status == null) return put(Area(region.id, name, AreaState.Paused, 0, 0, region.bounds()))
+                    put(status.toArea(region, name, AreaState.Paused))
                 }
 
                 override fun onError(error: String?) {
                     Log.w(TAG, "Could not read an offline area: $error")
-                    put(Area(region.id, region.metadata.toString(Charsets.UTF_8), AreaState.Paused, 0, 0))
+                    val name = region.metadata.toString(Charsets.UTF_8)
+                    put(Area(region.id, name, AreaState.Paused, 0, 0, region.bounds()))
                 }
             },
         )
@@ -157,7 +158,7 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
             object : OfflineRegion.OfflineRegionObserver {
                 override fun onStatusChanged(status: OfflineRegionStatus) {
                     if (id !in regions) return
-                    val area = status.toArea(id, name, AreaState.Downloading)
+                    val area = status.toArea(region, name, AreaState.Downloading)
                     if (area.state == AreaState.Complete) {
                         region.setDownloadState(OfflineRegion.STATE_INACTIVE)
                     } else if (status.completedResourceSize > MAX_AREA_BYTES) {
@@ -203,13 +204,16 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
         )
     }
 
-    private fun OfflineRegionStatus.toArea(id: Long, name: String, unfinished: AreaState): Area {
+    private fun OfflineRegion.bounds(): Bounds? =
+        definition.bounds?.run { Bounds(latitudeSouth, longitudeWest, latitudeNorth, longitudeEast) }
+
+    private fun OfflineRegionStatus.toArea(region: OfflineRegion, name: String, unfinished: AreaState): Area {
         val needed = requiredResourceCount
         val percent = if (needed > 0) (completedResourceCount * 100 / needed).toInt() else 0
         return Area(
-            id, name, if (isComplete) AreaState.Complete else unfinished,
+            region.id, name, if (isComplete) AreaState.Complete else unfinished,
             // It only learns step by step how much there is, so 100 would be too early.
-            if (isComplete) 100 else percent.coerceIn(0, 99), completedResourceSize,
+            if (isComplete) 100 else percent.coerceIn(0, 99), completedResourceSize, region.bounds(),
         )
     }
 
