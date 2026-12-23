@@ -86,6 +86,14 @@ class TrackStatsTest {
     }
 
     @Test
+    fun `going down is counted like going up`() {
+        val points = (0..100).map { point(30.0, altitude = 1000.0 + if (it < 60) it else 120 - it) }
+        val stats = trackStats(points)
+        assertEquals(60.0, stats.elevationGainMeters, 10.0)
+        assertEquals(40.0, stats.elevationLossMeters, 10.0)
+    }
+
+    @Test
     fun `height wobble on flat ground adds no elevation gain`() {
         val points = (0..500).map { point(30.0, altitude = 1000.0 + if (it % 2 == 0) 6 else -6) }
         assertEquals(0.0, trackStats(points).elevationGainMeters, 0.0)
