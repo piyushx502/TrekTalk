@@ -19,6 +19,9 @@ private val Indigo = Color(0xFF2B3A8C)
 /** The colours on the map. They are the same in dark mode, because the map is always light. */
 object MapColors {
     val Trail = Indigo
+
+    /** A route in History. */
+    val PastTrail = Color(0xFF18382A)
     val Edge = Color.White
     val Frame = Indigo
     val Person = Ink
@@ -141,6 +144,56 @@ internal val DarkBar = BarColors(
 )
 
 val LocalBarColors = staticCompositionLocalOf { LightBar }
+
+/** The drawing of hills on an empty page, from the back to the front. */
+@Immutable
+data class HillColors(val sky: Color, val far: Color, val middle: Color, val near: Color, val way: Color)
+
+/** The pages of the new look, which match the floating tabs. So far only History has it. */
+@Immutable
+data class PageColors(
+    val ground: Color,
+    val card: Color,
+    val content: Color,
+    val quiet: Color,
+    /** The ground of a small route, and the ground under a climb. */
+    val tile: Color,
+    /** A small route, and the line of a climb. */
+    val route: Color,
+    val key: Color,
+    val onKey: Color,
+    val hills: HillColors,
+)
+
+internal val LightPage = PageColors(
+    ground = Color(0xFFF5EFDD),
+    card = Color(0xFFFFFEFA),
+    content = Color(0xFF18382A),
+    quiet = Color(0xFF4C6055),
+    tile = Color(0xFFCFEAD6),
+    route = Color(0xFF18382A),
+    key = Color(0xFF18382A),
+    onKey = Color(0xFFFBF6E7),
+    hills = HillColors(
+        Color(0xFFCFEAD6), Color(0xFFA9D9B6), Color(0xFF6FAF8A), Color(0xFF2F6049), Color(0xFFFBF6E7),
+    ),
+)
+
+internal val DarkPage = PageColors(
+    ground = Color(0xFF16271F),
+    card = Color(0xFF21382D),
+    content = Color(0xFFF1EBD9),
+    quiet = Color(0xFFB9C9BC),
+    tile = Color(0xFF2D4F3F),
+    route = Color(0xFFA9DDB8),
+    key = Color(0xFF8CC4A0),
+    onKey = Color(0xFF14271D),
+    hills = HillColors(
+        Color(0xFF1C3529), Color(0xFF24483A), Color(0xFF2F5C49), Color(0xFF3B7059), Color(0xFFA9DDB8),
+    ),
+)
+
+val LocalPageColors = staticCompositionLocalOf { LightPage }
 
 internal val LightColors = lightColorScheme(
     primary = Color(0xFF29323A),

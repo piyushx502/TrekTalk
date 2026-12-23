@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ fun AppFrame(
     sosBars: @Composable () -> Unit,
     tabs: @Composable (areBeside: Boolean) -> Unit,
     messageEdges: @Composable () -> PaddingValues = { PaddingValues() },
+    ground: Color = MaterialTheme.colorScheme.background,
     content: @Composable () -> Unit,
 ) {
     val window = LocalWindowInfo.current.containerDpSize
@@ -66,6 +68,8 @@ fun AppFrame(
     Scaffold(
         topBar = sosBars,
         bottomBar = { if (!areBeside) tabs(false) },
+        containerColor = ground,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = edges,
     ) { inner ->
         val direction = LocalLayoutDirection.current

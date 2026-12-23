@@ -3,22 +3,22 @@ package com.trektalk.history
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
-import com.trektalk.design.components.Deck
-import com.trektalk.history.view.components.ClimbPanel
 import com.trektalk.history.view.screens.HistoryScreen
 import com.trektalk.history.view.screens.TrekDetailsScreen
+import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.climb
 import com.trektalk.shared.presentation.history.HistoryState
 import com.trektalk.shared.presentation.history.TrekDetailsState
 import kotlinx.coroutines.Dispatchers
@@ -40,10 +40,12 @@ class HistoryPictures : Pictures() {
     private val long = trek(5, "2026-09-27T06:10", 4, 38, 25)
 
     private fun list(name: String, look: Look, treks: List<Trek>?) =
-        picture(name, look) { InApp(look) { HistoryScreen(HistoryState(treks), onOpen = {}) } }
+        picture(name, look) { InApp(look) { HistoryScreen(HistoryState(treks?.map { it.finished() }), onOpen = {}) } }
 
-    private fun details(name: String, look: Look, view: TrekView?) = picture(name, look) {
-        InApp(look) { TrekDetailsScreen(TrekDetailsState(view), onExport = {}, Dispatchers.Unconfined) }
+    private fun details(
+        name: String, look: Look, view: TrekView?, from: Rect? = null, part: () -> Float = { 1f },
+    ) = picture(name, look) {
+        InApp(look) { TrekDetailsScreen(TrekDetailsState(view), {}, Dispatchers.Unconfined, from, part) }
     }
 
     @Test
@@ -86,17 +88,9 @@ class HistoryPictures : Pictures() {
     fun detailsWithoutHeights() = details("details-no-heights", Look.Light, walk(long) { null })
 
     @Test
-    fun chosenPlace() = picture("climb-chosen", Look.Light) {
-        val climb = climb(walk(long).points)
-        Deck {
-            Box(Modifier.padding(16.dp)) { ClimbPanel(climb, chosen = 150, onChoose = {}, chartHeight = 132.dp) }
-        }
-    }
-
-    @Test
     fun rightToLeft() = picture("history-rtl", Look.Light) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            HistoryScreen(HistoryState(few), onOpen = {})
+            HistoryScreen(HistoryState(few.map { it.finished() }), onOpen = {})
         }
     }
 
@@ -118,6 +112,41 @@ class HistoryPictures : Pictures() {
     fun detailsOnMediumPhone() = picture("details-medium", Look.Light) {
         Box(Modifier.size(360.dp, 640.dp)) {
             TrekDetailsScreen(TrekDetailsState(walk(long)), onExport = {}, Dispatchers.Unconfined)
+        }
+    }
+
+    @Test
+    fun notYetKnown() = picture("history-unknown", Look.Light) {
+        InApp(Look.Light) { HistoryScreen(HistoryState(few.map { FinishedTrek(it) }), onOpen = {}) }
+    }
+
+    @Test
+    fun emptyDark() = list("history-empty", Look.Dark, emptyList())
+
+    @Test
+    fun emptyLargeText() = list("history-empty", Look.LargeText, emptyList())
+
+    /** A card on its way into its page. */
+    private fun growing(name: String, part: Float) = details(
+        name, Look.Dark, walk(long), Rect(32f, 460f, 790f, 684f), { part },
+    )
+
+    @Test
+    fun growingEarly() = growing("grow-1", 0.2f)
+
+    @Test
+    fun growingHalf() = growing("grow-2", 0.5f)
+
+    @Test
+    fun growingLate() = growing("grow-3", 0.75f)
+
+    @Test
+    fun scrolled() {
+        val treks = many.map { it.finished() }
+        picture("history-scrolled", Look.Light) {
+            InApp(Look.Light) {
+                HistoryScreen(HistoryState(treks), onOpen = {}, list = rememberLazyListState(3, 90))
+            }
         }
     }
 }

@@ -158,7 +158,7 @@ private fun DrawScope.drawKilometers(kilometers: Double, mark: Double, base: Flo
  * the volume keys or a swipe move the mark.
  */
 @Composable
-private fun Modifier.choosesPlace(heights: List<HeightPoint>, chosen: Int?, onChoose: (Int) -> Unit): Modifier {
+fun Modifier.choosesPlace(heights: List<HeightPoint>, chosen: Int?, onChoose: (Int) -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(chosen)

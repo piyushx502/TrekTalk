@@ -26,9 +26,16 @@ class PageTransitionsTest {
     }
 
     @Test
+    fun `a trek grows out of its card and back, but not from another tab`() {
+        assertEquals(PageChange.Card, pageChange(HistoryHome::class, TrekDetails::class))
+        assertEquals(PageChange.Card, pageChange(TrekDetails::class, HistoryHome::class))
+        assertEquals(PageChange.WithMap, pageChange(TrekDetails::class, SquadHome::class))
+    }
+
+    @Test
     fun `a screen with a map never moves, whichever way it goes`() {
         for (map in listOf(TrekHome::class, TrekDetails::class, NewArea::class)) {
-            for (other in listOf(SquadHome::class, HistoryHome::class, OfflineMapsHome::class, TrekCheck::class)) {
+            for (other in listOf(SquadHome::class, OfflineMapsHome::class, TrekCheck::class)) {
                 assertEquals(PageChange.WithMap, pageChange(map, other))
                 assertEquals(PageChange.WithMap, pageChange(other, map))
             }

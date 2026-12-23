@@ -22,6 +22,9 @@ interface TrekDao {
     @Query("SELECT * FROM track_points WHERE trekId = :trekId ORDER BY id")
     fun observePoints(trekId: Long): Flow<List<TrackPointEntity>>
 
+    @Query("SELECT * FROM track_points WHERE trekId = :trekId ORDER BY id")
+    fun points(trekId: Long): List<TrackPointEntity>
+
     @Query("SELECT * FROM treks WHERE endedAt IS NULL ORDER BY id DESC LIMIT 1")
     fun findUnfinished(): TrekEntity?
 
