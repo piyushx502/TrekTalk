@@ -63,6 +63,7 @@
     <string name="notice_declined">Your request to join the squad was declined.</string>
     <string name="notice_expired">Nobody answered your request within 24 hours. You can ask again.</string>
     <string name="notice_gone">The squad you asked to join no longer exists.</string>
+    <string name="notice_safe_not_told">You left the squad during your SOS, and TrekTalk could not tell them that you are safe. Please call or text them.</string>
     <string name="problem_squad_full">This squad is full. It can have 12 phones.</string>
     <string name="problem_too_many_waiting">Too many people are waiting to join this squad. Ask the creator or an admin to answer them, then try again.</string>
     <string name="problem_already_answered">Someone else already did this, or the person has left.</string>

@@ -23,7 +23,10 @@ class SquadMap(
 
     init {
         scope.launch {
-            for (point in recorded) squads()?.sendLive(point.toLocation(batteryPercent()))
+            for (point in recorded) {
+                val squads = squads() ?: continue
+                squads.trekRoomId?.let { squads.sendLive(it, point.toLocation(batteryPercent())) }
+            }
         }
     }
 

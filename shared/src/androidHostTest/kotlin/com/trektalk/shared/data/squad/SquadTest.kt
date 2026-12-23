@@ -192,7 +192,7 @@ class SquadTest : PhonesTest() {
         assertNull(meera.squads.remove(meera.members().getValue("Kiran")))
         runCurrent()
         assertEquals(Notice.Removed, kiran.squads.notice.value)
-        assertNull(kiran.store.load())
+        assertNull(kiran.squad())
         assertEquals(setOf("Ravi", "Meera"), asha.members().keys)
     }
 
@@ -202,7 +202,7 @@ class SquadTest : PhonesTest() {
         val (asha, ravi, meera) = squadOf(server, "Ravi", "Meera")
         val oldKey = ravi.key()
         val raviCrypto = MessageCrypto(oldKey)
-        val raviSender = MessageSender(raviCrypto, checkNotNull(ravi.store.load()).senderId, session = 1)
+        val raviSender = MessageSender(raviCrypto, checkNotNull(ravi.squad()).senderId, session = 1)
         meera.active.value = false
         runCurrent()
 
@@ -223,7 +223,7 @@ class SquadTest : PhonesTest() {
         for (message in server.messages) assertNull(probe.relock(message, raviCrypto))
 
         // Nothing he sends is believed, even under somebody else's ID.
-        val fake = MessageSender(raviCrypto, checkNotNull(meera.store.load()).senderId, session = 2)
+        val fake = MessageSender(raviCrypto, checkNotNull(meera.squad()).senderId, session = 2)
         line.send(fake.seal(Content.Presence("Fake", 1, emptySet()), asha.now()))
         line.send(raviSender.seal(Content.Presence("Ravi", 1, emptySet()), asha.now()))
         advanceTimeBy(1_000)
@@ -262,7 +262,7 @@ class SquadTest : PhonesTest() {
         assertEquals(1, meera.accepted(501))
         assertEquals(1, asha.accepted(502))
         assertTrue(meera.database.messageDao().outbox(room).isEmpty())
-        assertNull(ravi.store.load())
+        assertNull(ravi.squad())
     }
 
     @Test
@@ -276,7 +276,7 @@ class SquadTest : PhonesTest() {
         ravi.active.value = true
         advanceTimeBy(1_000)
         assertEquals(Notice.Removed, ravi.squads.notice.value)
-        assertNull(ravi.store.load())
+        assertNull(ravi.squad())
         assertTrue(ravi.store.leaving.isEmpty())
         ravi.restart()
         assertNull(ravi.squads.invite.first())
@@ -300,7 +300,7 @@ class SquadTest : PhonesTest() {
         advanceTimeBy(31_000)
         assertEquals(setOf("Asha", "Ravi"), kiran.members().keys)
         assertEquals(asha.key().toList(), kiran.key().toList())
-        assertNull(meera.store.load())
+        assertNull(meera.squad())
         // Kiran leaves while Asha removes Ravi, so the keys she prepared no longer fit.
         server.beforeChange = { server.Phone("user-Kiran").leave(asha.invite().roomId) }
         assertNull(asha.squads.remove(asha.members().getValue("Ravi")))
@@ -430,7 +430,7 @@ class SquadTest : PhonesTest() {
         asha.squads.leave()
         runCurrent()
         assertNull(asha.squads.invite.first())
-        assertNull(asha.store.load())
+        assertNull(asha.squad())
         assertTrue(room in server.rooms)
         server.signal = true
         advanceTimeBy(20_000)
@@ -443,7 +443,7 @@ class SquadTest : PhonesTest() {
     fun `asking again after leaving without signal does not lead to a late leave`() = runTest {
         val server = server()
         val (asha, ravi) = squadOf(server, "Ravi")
-        val before = checkNotNull(ravi.store.load()).senderId
+        val before = checkNotNull(ravi.squad()).senderId
         server.loseSignal()
         ravi.squads.leave()
         runCurrent()
@@ -451,7 +451,7 @@ class SquadTest : PhonesTest() {
         letIn(ravi, asha, asha.invite())
         advanceTimeBy(60_000)
         assertEquals(LinkState.Connected, ravi.link())
-        assertEquals("the others see the same person", before, checkNotNull(ravi.store.load()).senderId)
+        assertEquals("the others see the same person", before, checkNotNull(ravi.squad()).senderId)
         assertEquals(setOf("Ravi"), asha.members().keys)
     }
 

@@ -11,10 +11,14 @@ import com.trektalk.shared.domain.message.SOS_FRESH_SECONDS
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
-import com.trektalk.shared.domain.sos.SosAnswer
+import com.trektalk.shared.domain.sos.SosAudience
+import com.trektalk.shared.domain.sos.SosSquad
+import com.trektalk.shared.domain.sos.oneForEach
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.storage.OutboxMessage
 import com.trektalk.shared.storage.OwnSosEntity
+import com.trektalk.shared.storage.OwnSosSquadEntity
 import com.trektalk.shared.storage.SosAlertEntity
 import com.trektalk.shared.storage.SosAnswerEntity
 import com.trektalk.shared.storage.TrekDatabase
@@ -23,14 +27,19 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -38,16 +47,24 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 const val SOS_SECONDS = 30L
 const val ANSWERED_SOS_SECONDS = 2 * 60L
+
+/** With several squads each gets it less often, because the server takes 300 urgent messages an hour from a person. */
+private const val SECONDS_FOR_EACH_SQUAD = 15L
+
+/** How long leaving a squad waits for "I am safe" to be sent. */
+private const val LEAVE_MILLIS = 8_000L
 
 /** A place older than this says nothing about where the person is now. */
 private const val MAX_POSITION_AGE_SECONDS = 24 * 60 * 60L
 
 /**
  * Sends this phone's SOS until it is ended, and keeps the SOS of others. Everything is saved before anything is sent,
- * so an SOS continues after the app was closed or the phone restarted.
+ * so an SOS continues after the app was closed or the phone restarted. Every squad has its own copy and its own state,
+ * so that trouble in one never delays the SOS for another.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SosCenter(
@@ -59,9 +76,10 @@ class SosCenter(
     /** The newest place this phone knows for itself. May block. */
     private val lastPosition: () -> TrackPoint?,
     private val batteryPercent: () -> Int?,
+    private val isRecording: StateFlow<Boolean>,
     private val now: () -> Long = ::secondsNow,
 ) : SquadListener {
-    private class LastSent(val roomId: String?, val time: Long, val positionAge: Long?)
+    private class LastSent(val time: Long, val positionAge: Long?)
 
     private val dao = database.sosDao()
 
@@ -69,21 +87,25 @@ class SosCenter(
     private val queued = MutableStateFlow(emptySet<Long>())
     private val stored = MutableStateFlow(emptySet<Long>())
 
-    val own: StateFlow<OwnSos?> = dao.observeOwn().map {
-        it?.toOwnSos()
-    }.stateIn(scope, SharingStarted.Eagerly, null)
-    val answers: Flow<List<SosAnswer>> = dao.observeOwn().map { it?.sosId }.distinctUntilChanged()
-        .flatMapLatest { if (it == null) flowOf(emptyList()) else dao.observeAnswers(it) }
-        .map { answers -> answers.map { it.toAnswer() } }
+    val own: StateFlow<OwnSos?> = dao.observeOwn().distinctUntilChanged()
+        .flatMapLatest { if (it == null) flowOf(null) else withSquads(it) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Who would get an SOS that is started now. */
+    val audience: Flow<SosAudience> = flow {
+        val squads = squads()
+        if (squads == null) {
+            emit(SosAudience.Nobody)
+        } else {
+            emitAll(combine(isRecording, squads.rooms, squads.trekCompany) { _, _, _ -> audienceNow() })
+        }
+    }.distinctUntilChanged()
 
     /** Everything that is still shown, also what is over or was seen. */
-    val alerts: StateFlow<List<SosAlert>> = dao.observeAlerts().map { alerts ->
-        alerts.map { it.toAlert() }
-    }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val alerts: StateFlow<List<SosAlert>> = shownAlerts().stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** True while the alarm must sound. */
-    val alarm: Flow<Boolean> = dao.observeAlerts().transformLatest { alerts ->
+    val alarm: Flow<Boolean> = shownAlerts().transformLatest { alerts ->
         val until = alerts.filter {
             !it.seen && it.endedAt == null
         }.maxOfOrNull { it.alarmUntil } ?: 0
@@ -97,32 +119,88 @@ class SosCenter(
 
     init {
         scope.launch {
-            withContext(io) { dao.deleteAlertsBefore(now() - MAX_AGE_SECONDS) }
+            val rooms = squads()?.roomIds.orEmpty()
+            withContext(io) {
+                dao.deleteAlertsBefore(now() - MAX_AGE_SECONDS)
+                takeOverOldEnds(rooms)
+            }
             dao.observeOwn().map { it?.sosId }.distinctUntilChanged()
                 .collectLatest { sosId -> if (sosId != null) keepSending(sosId) }
         }
-        scope.launch {
-            dao.observeUntoldEnds().collect { ends ->
-                for (sos in ends) {
-                    tell(squads()?.roomId, Content.SosClear(sos.sosId))
-                    withContext(io) { dao.setEndTold(sos.sosId) }
-                }
-            }
+        tellEach(dao.observeUntoldEnds(), { it.sosId to it.roomId }) { end ->
+            tell(end.roomId, Content.SosClear(end.sosId))
+            withContext(io) { dao.setEndTold(end.sosId, end.roomId) }
         }
-        scope.launch {
-            dao.observeUnanswered().collect { alerts ->
-                for (alert in alerts) {
-                    tell(alert.roomId, Content.SosAck(alert.senderId, alert.sosId))
-                    withContext(io) { dao.setAnswered(alert.roomId, alert.senderId, alert.sosId) }
-                }
-            }
+        tellEach(dao.observeUnanswered(), { Triple(it.roomId, it.senderId, it.sosId) }) { alert ->
+            tell(alert.roomId, Content.SosAck(alert.senderId, alert.sosId))
+            withContext(io) { dao.setAnswered(alert.roomId, alert.senderId, alert.sosId) }
         }
     }
 
+    private fun shownAlerts(): Flow<List<SosAlert>> =
+        dao.observeAlerts().map { alerts -> alerts.map { it.toAlert() }.oneForEach() }
+
+    /** Tells each one on its own, because a squad that this phone cannot send to yet may take a long time. */
+    private fun <T> tellEach(waiting: Flow<List<T>>, key: (T) -> Any, tell: suspend (T) -> Unit) {
+        scope.launch {
+            val started = mutableSetOf<Any>()
+            waiting.collect { all -> for (one in all) if (started.add(key(one))) launch { tell(one) } }
+        }
+    }
+
+    /** An SOS that ended in version 0.8.0 or earlier, just before the app was closed. */
+    private fun takeOverOldEnds(rooms: List<String>) {
+        for (sos in dao.endsWithoutSquads()) dao.addSquads(rooms.map { OwnSosSquadEntity(sos.sosId, it) })
+    }
+
+    private fun withSquads(sos: OwnSosEntity): Flow<OwnSos?> = combine(
+        dao.observeSquads(sos.sosId), dao.observeAnswers(sos.sosId), database.memberDao().observeAll(),
+    ) { squads, answers, members ->
+        OwnSos(
+            sos.sosId, sos.startedAt, sos.endedAt, sos.onlyContact,
+            squads.map { squad ->
+                SosSquad(
+                    squad.roomId, squad.sentAt,
+                    members.filter { it.roomId == squad.roomId }.map { it.name },
+                    // Answers without a squad are from version 0.8.0 and earlier, when there was only one.
+                    answers.filter { it.roomId == squad.roomId || it.roomId.isEmpty() }.map { it.toAnswer() },
+                )
+            },
+        )
+    }.distinctUntilChanged()
+
     // This phone's own SOS
 
+    fun audienceNow(): SosAudience {
+        val squads = squads()
+        val isOnTrek = isRecording.value
+        return when {
+            isOnTrek && squads?.trekCompany?.value == TrekCompany.OnlyMe -> SosAudience.EmergencyContact
+            squads == null || squads.roomIds.isEmpty() -> SosAudience.Nobody
+            isOnTrek && squads.trekRoomId != null -> SosAudience.TrekSquad
+            else -> SosAudience.AllSquads
+        }
+    }
+
+    /** Who gets it is fixed here, and stays so until the user is safe. */
     fun start() {
-        scope.launch(io) { dao.startOwn(OwnSosEntity(Random.nextLong(), now())) }
+        val audience = audienceNow()
+        val rooms = when (audience) {
+            SosAudience.TrekSquad -> listOfNotNull(squads()?.trekRoomId)
+            SosAudience.AllSquads -> squads()?.roomIds.orEmpty()
+            SosAudience.Nobody, SosAudience.EmergencyContact -> emptyList()
+        }
+        val sos = OwnSosEntity(
+            Random.nextLong(), now(),
+            onlyContact = audience == SosAudience.EmergencyContact,
+        )
+        scope.launch(io) { dao.startOwn(sos, rooms) }
+    }
+
+    /** For an SOS that only the emergency contact was to get. */
+    fun tellSquads() {
+        val rooms = squads()?.roomIds.orEmpty()
+        if (rooms.isNotEmpty()) scope.launch(io) { dao.addSquadsToOwn(rooms) }
     }
 
     /** "I am safe". */
@@ -135,55 +213,97 @@ class SosCenter(
         }
     }
 
-    private suspend fun keepSending(sosId: Long) {
+    private suspend fun keepSending(sosId: Long) = coroutineScope {
         queued.value = emptySet()
+        launch { findSquads(sosId) }
+        val sending = mutableMapOf<String, Job>()
+        dao.observeSquads(sosId).map { squads -> squads.map { it.roomId } }.distinctUntilChanged().collect { rooms ->
+            for (gone in sending.keys - rooms.toSet()) sending.remove(gone)?.cancel()
+            for (room in rooms - sending.keys) sending[room] = launch { keepSending(sosId, room) { sending.size } }
+        }
+    }
+
+    /**
+     * If the phone was in no squad when the SOS started, the first ones it joins get it. It is the same for an SOS that
+     * version 0.8.0 or earlier started.
+     */
+    private suspend fun findSquads(sosId: Long) {
+        while (withContext(io) { dao.own()?.onlyContact == false && dao.countSquads(sosId) == 0 }) {
+            val rooms = squads()?.roomIds.orEmpty()
+            if (rooms.isNotEmpty()) {
+                withContext(io) {
+                    val sos = dao.own()
+                    val squads = rooms.map { room ->
+                        OwnSosSquadEntity(sosId, room, if (room == sos?.sentRoomId) sos.sentAt else null)
+                    }
+                    dao.addSquads(squads)
+                }
+            }
+            delay(1_000)
+        }
+    }
+
+    private suspend fun keepSending(sosId: Long, roomId: String, countSquads: () -> Int) {
         var last: LastSent? = null
         while (true) {
             val time = now()
             val point = withContext(io) { lastPosition() }
                 ?.takeIf { time - it.time / 1000 <= MAX_POSITION_AGE_SECONDS }
             val age = point?.let { (time - it.time / 1000).coerceAtLeast(0) }
-            val pause = if (withContext(io) {
-                    dao.countAnswers(sosId)
-                } > 0
-            ) {
-                ANSWERED_SOS_SECONDS
-            } else {
-                SOS_SECONDS
-            }
-            val roomId = squads()?.roomId
-            val isDue = last == null || last.roomId != roomId || time - last.time !in 0 until pause ||
+            val isAnswered = withContext(io) { dao.countAnswers(sosId, roomId) } > 0
+            val shortest = maxOf(SOS_SECONDS, SECONDS_FOR_EACH_SQUAD * countSquads())
+            val pause = if (isAnswered) maxOf(ANSWERED_SOS_SECONDS, shortest) else shortest
+            val isDue = last == null || time - last.time !in 0 until pause ||
                 (age != null && isMuchBetter(age, last.positionAge))
-            if (isDue && queue(sosId, point, age, time)) last = LastSent(roomId, time, age)
+            if (isDue && queue(sosId, roomId, point, age, time)) last = LastSent(time, age)
             delay(1_000)
         }
     }
 
     private fun isMuchBetter(age: Long, sentAge: Long?) = sentAge == null || (sentAge > 60 && age <= 15)
 
-    private suspend fun queue(sosId: Long, point: TrackPoint?, age: Long?, time: Long): Boolean {
+    private suspend fun queue(sosId: Long, roomId: String, point: TrackPoint?, age: Long?, time: Long): Boolean {
         val squads = squads() ?: return false
-        // Without signal, only the newest one waits.
-        withContext(io) { database.messageDao().dropFromOutbox(MessageType.Sos.code) }
+        // Without signal, only the newest one waits for this squad.
+        withContext(io) { database.messageDao().dropFromOutbox(MessageType.Sos.code, roomId) }
         val content = Content.Sos(sosId, point?.toLocation(batteryPercent()), "", age?.toInt() ?: 0)
-        val id = squads.queue(content, time) ?: return false
+        val id = squads.queue(roomId, content, time) ?: return false
         queued.update { it + id }
-        if (id in stored.value) withContext(io) { markSent(squads.roomId) }
+        if (id in stored.value) withContext(io) { markSent(roomId) }
         return true
     }
 
-    private fun markSent(roomId: String?) {
+    private fun markSent(roomId: String) {
         val sosId = dao.own()?.sosId ?: return
-        if (roomId != null) dao.setSent(sosId, now(), roomId)
+        dao.setSent(sosId, now(), roomId)
     }
 
     /** Waits until the message is safely in the outbox. Does nothing if the phone is not in that squad any more. */
-    private suspend fun tell(roomId: String?, content: Content) {
-        while (roomId != null) {
+    private suspend fun tell(roomId: String, content: Content) {
+        while (true) {
             val squads = squads() ?: return
-            if (squads.roomId != roomId || squads.queue(content, now()) != null) return
+            if (roomId !in squads.roomIds || squads.queue(roomId, content, now()) != null) return
             delay(2_000)
         }
+    }
+
+    /** Whoever leaves a squad during an SOS can never end it there later, so "I am safe" goes first. */
+    override suspend fun leaving(roomId: String): Boolean {
+        val active = withContext(io) {
+            dao.activeIn(roomId)?.also {
+                dao.setLeft(roomId)
+                database.messageDao().dropFromOutbox(MessageType.Sos.code, roomId)
+            }
+        }
+        val isTold = withTimeoutOrNull(LEAVE_MILLIS) {
+            if (active != null) tell(roomId, Content.SosClear(active.sosId))
+            // Also one that was ended a moment ago.
+            while (withContext(io) { database.messageDao().countInOutbox(MessageType.SosClear.code, roomId) } > 0) {
+                delay(200)
+            }
+            true
+        }
+        return isTold ?: (active != null && active.sentAt == null)
     }
 
     override fun sent(message: OutboxMessage) {
@@ -211,7 +331,8 @@ class SosCenter(
 
             is Content.SosAck ->
                 if (content.sosSenderId == ownSenderId(roomId) && content.sosId == dao.own()?.sosId) {
-                    dao.addAnswer(SosAnswerEntity(content.sosId, senderId, nameOf(roomId, senderId)))
+                    val member = member(roomId, senderId)
+                    dao.addAnswer(SosAnswerEntity(content.sosId, senderId, member?.name, roomId, member?.userId))
                 }
 
             else -> Unit
@@ -224,13 +345,21 @@ class SosCenter(
         // One that arrives live was sent just now, even if the sender's clock is slow.
         val fresh = if (live) SOS_FRESH_SECONDS else SOS_FRESH_SECONDS - (now() - time)
         val alarmUntil = if (fresh > 0) now() + fresh else 0
-        val alert = known ?: SosAlertEntity(roomId, senderId, content.sosId, null, time, alarmUntil)
+        val member = member(roomId, senderId)
+        val userId = member?.userId ?: known?.userId
+        // Somebody who shares several squads with this phone sends it to each of them. Seen once is seen everywhere.
+        val copies = userId?.let { dao.copies(it, content.sosId) }.orEmpty().filter { it.roomId != roomId }
+        val alert = known ?: SosAlertEntity(
+            roomId, senderId, content.sosId, null, time, alarmUntil,
+            seen = copies.any { it.seen }, closed = copies.any { it.closed },
+        )
         val isNewer = time >= alert.time
         val position = content.position?.takeIf { isNewer }
         dao.closeEarlier(roomId, senderId, content.sosId, time)
         dao.save(
             alert.copy(
-                name = nameOf(roomId, senderId) ?: alert.name,
+                name = member?.name ?: alert.name,
+                userId = userId,
                 time = maxOf(time, alert.time),
                 alarmUntil = maxOf(alarmUntil, alert.alarmUntil),
                 latitude = position?.latitude ?: alert.latitude,
@@ -244,15 +373,19 @@ class SosCenter(
         )
     }
 
-    private fun nameOf(roomId: String, senderId: Long) =
-        database.memberDao().all(roomId).find { it.senderId == senderId }?.name
+    private fun member(roomId: String, senderId: Long) =
+        database.memberDao().all(roomId).find { it.senderId == senderId }
 
     /** Stops the alarm and tells the person. */
     fun seen(alert: SosAlert) {
-        scope.launch(io) { dao.setSeen(alert.roomId, alert.senderId, alert.sosId) }
+        scope.launch(io) { for (copy in copies(alert)) dao.setSeen(copy.roomId, copy.senderId, copy.sosId) }
     }
 
     fun close(alert: SosAlert) {
-        scope.launch(io) { dao.close(alert.roomId, alert.senderId, alert.sosId) }
+        scope.launch(io) { for (copy in copies(alert)) dao.close(copy.roomId, copy.senderId, copy.sosId) }
     }
+
+    private fun copies(alert: SosAlert): List<SosAlertEntity> =
+        alert.userId?.let { dao.copies(it, alert.sosId) }.orEmpty()
+            .ifEmpty { listOfNotNull(dao.alert(alert.roomId, alert.senderId, alert.sosId)) }
 }

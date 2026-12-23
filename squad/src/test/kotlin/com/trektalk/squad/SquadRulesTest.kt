@@ -65,7 +65,7 @@ class SquadRulesTest {
                 state, voice, actions,
                 sosButton = {
                     remember { sosButtons++ }
-                    Box(it.size(TouchSize.sos).testTag("SOS"))
+                    Box(it.size(TouchSize.sos, TouchSize.sosHeight).testTag("SOS"))
                 },
                 emergencyContact = {},
             )

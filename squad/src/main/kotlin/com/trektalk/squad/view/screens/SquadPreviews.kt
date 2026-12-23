@@ -1,6 +1,5 @@
 package com.trektalk.squad.view.screens
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,7 +42,7 @@ private fun Preview(state: SquadState, voice: VoiceState = VoiceState()) = TrekT
     Surface(Modifier.fillMaxSize()) {
         SquadScreen(
             state, voice, noActions,
-            sosButton = { Box(it.size(72.dp)) { Surface(Modifier.size(60.dp), CircleShape, SosRed) { } } },
+            sosButton = { Surface(it.size(104.dp, 56.dp), CircleShape, SosRed) { } },
             emergencyContact = { InfoRow("Emergency contact", it) },
         )
     }

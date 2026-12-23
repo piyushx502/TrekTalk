@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner on 2026-12-22, including all six choices at the end.
 
-**Changed since:** [Spec 0004](0004-join-approval.md) replaces rules 2 and 3. People with an invite must be accepted, and the invite no longer contains the squad key. All members are listed, however long ago they were last seen, so that people who are gone can be removed.
+**Changed since:** [Spec 0014](0014-several-squads-and-safe-sos.md) prepares several squads at once, gives the squad a new key when somebody leaves, and shows new members only what was stored after they joined. [Spec 0004](0004-join-approval.md) replaces rules 2 and 3. People with an invite must be accepted, and the invite no longer contains the squad key. All members are listed, however long ago they were last seen, so that people who are gone can be removed.
 
 ## What this feature is for
 

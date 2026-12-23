@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner on 2026-12-22.
 
+**Changed since:** [Spec 0014](0014-several-squads-and-safe-sos.md) changes the SOS button to a red pill, asks for 5 seconds without a trek, and sends an SOS to one squad, to all squads or only to the emergency contact.
+
 ## What this feature is for
 
 See where the others are, and call the squad for help in an emergency.

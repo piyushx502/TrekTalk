@@ -21,16 +21,16 @@ internal fun WhiteStatusIcons() {
     }
 }
 
-/** For a red dialog that fills the screen: white icons all around it, and it is there at once, without fading in. */
+/** For a dialog that fills the screen: icons that are seen on it, and it is there at once, without fading in. */
 @Composable
-internal fun RedDialogWindow() {
+internal fun SosDialogWindow(hasDarkIcons: Boolean) {
     val view = LocalView.current
     val window: Window = (view.parent as? DialogWindowProvider)?.window ?: return
-    DisposableEffect(window) {
+    DisposableEffect(window, hasDarkIcons) {
         window.setWindowAnimations(0)
         WindowCompat.getInsetsController(window, view).run {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = hasDarkIcons
+            isAppearanceLightNavigationBars = hasDarkIcons
         }
         onDispose { } // The window ends together with the dialog.
     }

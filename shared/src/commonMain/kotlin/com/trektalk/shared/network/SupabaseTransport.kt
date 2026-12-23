@@ -52,6 +52,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -126,6 +127,8 @@ class SupabaseTransport(
             },
             requests = state.getValue("requests").jsonArray.map { it.jsonObject }
                 .associate { it.text("id") to decode(it.text("card")) },
+            // Missing until leaving-and-new-members.sql was run.
+            isKeyDue = state["key_due"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }
 
@@ -149,6 +152,14 @@ class SupabaseTransport(
         call("remove_member") {
             put("p_squad_id", roomId)
             put("p_user_id", userId)
+            put("p_key_version", keyVersion)
+            putJsonObject("p_keys") { for ((member, key) in lockedKeys) put(member, encode(key)) }
+        }
+    }
+
+    override suspend fun renewKey(roomId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>) {
+        call("renew_key") {
+            put("p_squad_id", roomId)
             put("p_key_version", keyVersion)
             putJsonObject("p_keys") { for ((member, key) in lockedKeys) put(member, encode(key)) }
         }

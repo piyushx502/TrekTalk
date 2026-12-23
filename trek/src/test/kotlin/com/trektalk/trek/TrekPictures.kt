@@ -147,7 +147,7 @@ class TrekPictures : Pictures() {
 
 @Composable
 private fun Sos(modifier: Modifier = Modifier) = Box(
-    modifier.size(TouchSize.sos).background(SosRed, CircleShape), Alignment.Center,
+    modifier.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape), Alignment.Center,
 ) { Text("SOS", color = Color.White) }
 
 @Composable
