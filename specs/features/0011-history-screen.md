@@ -2,6 +2,8 @@
 
 **Status:** the owner approved the drawings on 2026-12-23, with way C for the folding cards, and asked to build, test and merge it. Built on 2026-12-24 and tried on a virtual phone, not yet on real phones.
 
+**Changed since:** the page of a trek is now described in [spec 0012](0012-trek-page.md): the opening, the sheet, the numbers, the climb and the place of **Export GPX**. Where the two differ, 0012 counts.
+
 ## What this feature is for
 
 History gets the look of the floating navbar. You recognise a trek by its route and its distance, not only by its date. It is the second part of the new look; the other screens follow.
@@ -30,7 +32,7 @@ History gets the look of the floating navbar. You recognise a trek by its route 
 9. Texts have a contrast of at least 4.5, and routes at least 3.
 10. A screen reader reads the full date, the distance, the time and the climb of a card.
 
-11. The small maps come from the same source as the large one, and are kept until the app is closed. The source is named at the end of the list. A small map needs signal, or an area that was seen or downloaded before.
+11. The small maps come from the same source as the large one, and are kept until the app is closed. The list does not name the source, and the trek page has no MapLibre logo (the owner's choice). The small **i** on the map of a trek names the source, because its terms ask for that. A small map needs signal, or an area that was seen or downloaded before.
 
 ## When things go wrong
 

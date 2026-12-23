@@ -61,6 +61,11 @@ abstract class Pictures {
             }
         }
         rule.waitForIdle()
+        save(name, look)
+    }
+
+    /** The picture once more, after something was touched. */
+    protected fun save(name: String, look: Look) {
         val folder = File("build/pictures").apply { mkdirs() }
         File(folder, "$name-${look.name}.png").outputStream().use {
             rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
