@@ -54,7 +54,7 @@ What the phone itself must do is described in `:shared` by interfaces and writte
 | `sos` | `SosRinger`: the alarm and its notification |
 | `map` | Offline areas (`PhoneOfflineMaps`), and `StableTiles`, which keeps the addresses of map tiles the same after an update of the map |
 | `phone` | Battery, last known places, and whether the app is on screen |
-| `view` | The three tabs and the navigation between all screens |
+| `view` | The four tabs with Talk in the middle, and the navigation between all screens |
 | `di` | Tells Koin about all of the above |
 
 ## Inside a feature module

@@ -22,11 +22,10 @@ data object Privacy
 fun NavGraphBuilder.trekScreens(
     viewModel: TrekViewModel,
     sosButton: @Composable (Modifier) -> Unit,
-    onOfflineMaps: () -> Unit,
     onCheck: () -> Unit,
     onPrivacy: () -> Unit,
 ) {
-    composable<TrekHome> { TrekRoute(viewModel, sosButton, onOfflineMaps, onCheck) }
+    composable<TrekHome> { TrekRoute(viewModel, sosButton, onCheck) }
     composable<TrekCheck> { TrekCheckRoute(onPrivacy) }
     composable<Privacy> { PrivacyScreen() }
 }

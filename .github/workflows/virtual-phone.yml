@@ -1,0 +1,85 @@
+name: Virtual phone
+
+# These tests cover only the sound and the network rules, and starting a phone costs minutes. So they run when one of
+# those changed, before a release, and by hand.
+on:
+  pull_request:
+    paths:
+      - app/src/androidTest/**
+      - app/src/main/java/com/trektalk/app/voice/**
+      - app/src/main/AndroidManifest.xml
+      - app/src/main/res/xml/network_security_config.xml
+      - .github/workflows/virtual-phone.yml
+      - .github/scripts/phone-tests.sh
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: virtual-phone-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'Virtual phone' }}
+
+jobs:
+  tests:
+    name: Sound and network on a virtual phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PHONE: emulator-5580
+      IMAGE: system-images;android-34;default;x86_64 # Android 14, like the owner's phones.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # It needs the same parts as the debug build, so it uses the results of that job.
+      - uses: ./.github/actions/gradle
+        with:
+          results: ${{ github.workflow == 'Virtual phone' && 'builds' || '' }}
+      - name: Build the app and its tests
+        run: |
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          ./gradlew --stop # The phone needs the memory.
+
+      - name: Start the phone
+        shell: bash
+        run: |
+          # Without this the phone may not use the processor directly and would be far too slow.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" --install emulator "$IMAGE" > "$RUNNER_TEMP/sdk.log" || { cat "$RUNNER_TEMP/sdk.log"; exit 1; }
+          # Both tools must look for the phone in the same place.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd --name trektalk --package "$IMAGE"
+          df -h "$HOME"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd trektalk -port "${PHONE#emulator-}" -no-window -no-audio \
+            -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          # The single quotes are right: the phone runs this, not the computer.
+          # shellcheck disable=SC2016
+          timeout 420 adb -s "$PHONE" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+
+      - name: Run the tests
+        run: >
+          bash .github/scripts/phone-tests.sh "$PHONE"
+          app/build/outputs/apk/debug/app-debug.apk
+          app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - name: Save what the phone wrote
+        if: failure()
+        run: timeout 60 adb -s "$PHONE" logcat -d > "$RUNNER_TEMP/phone.log" || true
+      - name: Keep the logs of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: virtual-phone-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+          retention-days: 7

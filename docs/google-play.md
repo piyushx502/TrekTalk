@@ -77,3 +77,36 @@ The free plan is enough for tests and a few squads ([limits](https://supabase.co
 - **Speed:** six people cause about 4 messages a second. The limit is 100.
 - **Pause:** a free project pauses after a week without use. For a public app, that alone is a reason for the paid plan.
 - **Misuse:** `supabase/storage-limits.sql` limits what one person can store. Somebody who creates many anonymous users could still fill the free 500 MB. Watch the database size in the dashboard. Before a large release, also switch on Supabase's CAPTCHA protection, which needs a change in the app.
+
+## 7. Build a version on GitHub
+
+GitHub can build the files of a version from what is in `main`. It makes a **draft** that only you can see and that you publish yourself. It never uploads anything to Google Play.
+
+**Once, before the first time:**
+
+1. On GitHub, open the TrekTalk repository, then **Settings**, **Secrets and variables**, **Actions**.
+2. Choose **New repository secret**. Name: `SUPABASE_URL`. Secret: the text after `SUPABASE_URL=` in the file `local.properties` in the project folder, which you can open with Notepad. Choose **Add secret**.
+3. Do the same for `SUPABASE_PUBLISHABLE_KEY`. Without these two the release stops, because the app would have no squads.
+
+Nobody can read a secret on GitHub afterwards, not even you. You can only replace it.
+
+**For each version:**
+
+1. Open **Actions**, then **Release**, then **Run workflow**. Leave the branch on `main`.
+2. Enter the version of the app, for example `0.8.0`, and choose **Run workflow**. It takes roughly 45 minutes.
+3. When everything is green, open **Releases** on the repository's first page. Read the draft, then choose **Edit** and **Publish release**, or delete it.
+
+Pushing a tag such as `v0.8.0` does the same as steps 1 and 2.
+
+**Signing (optional).** Without a key the files are called `UNSIGNED` and cannot be installed. You can go on signing in Android Studio as in section 2. To let GitHub do it, add four more secrets:
+
+| Name | What goes in |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | The key file as text. Open PowerShell, enter `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Documents\TrekTalk-key\trektalk.jks")) \| Set-Clipboard`, then paste into GitHub |
+| `SIGNING_STORE_PASSWORD` | The password of the key file |
+| `SIGNING_KEY_ALIAS` | The alias of the key, `key0` if you did not change it |
+| `SIGNING_KEY_PASSWORD` | The password of the key |
+
+Your key is then also at GitHub. Anyone who can change the repository could use it, so switch on two-factor login first.
+
+**Do not mix sources on one phone.** If Google manages the signing key, the app from Google Play has a different signature from the file on GitHub. Changing from one to the other means uninstalling, and that deletes all treks.

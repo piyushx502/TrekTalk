@@ -4,8 +4,8 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 
 ## Before the trek
 
-1. On the **Trek** tab, tap **Trek check** and fix everything marked **To fix**. The battery setting matters most: without it, the phone may stop the recording.
-2. Tap the offline maps button on the map, then **Add an area**, and download the area while you have Wi-Fi.
+1. On the **Trek** tab, tap **Trek check** and fix everything it lists at the top. The battery setting matters most: without it, the phone may stop the recording.
+2. On the **Maps** tab, tap **Add an area**, and download the area while you have Wi-Fi.
 3. Open the app with your squad the day before, and check that everyone shows as online.
 4. Set an emergency contact on the **Squad** tab, so that a text to them is ready during an SOS.
 5. Tell someone who is not coming where you are going and when you will be back.
@@ -16,7 +16,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 - Tap **Start trek**. You can lock the screen. Tap **Finish trek** at the end.
 - If the phone switches off, open TrekTalk again and tap **Continue**.
 - Heights come from GPS and can be tens of metres wrong. The map has no contour lines.
-- **History** keeps all treks. **Export GPX** makes a file that other map apps can open.
+- **History** keeps all treks. In a trek, slide a finger along the climb to see the height at a place and where it is on the map. **Export GPX** makes a file that other map apps can open.
 
 ## Your squad
 
@@ -28,7 +28,9 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 
 ## Talking
 
-- Hold **Hold to talk**, speak, and let go. A talk can last 15 seconds.
+- Hold the microphone in the middle of the tabs, speak, and let go. It works on every tab. A talk can last 15 seconds, and the bar shows how much time is left.
+- If the microphone looks switched off, somebody else is talking. Tap it to see who.
+- Without a squad, a person with a plus stands there instead. Tap it to create or join a squad.
 - Without signal, your talk waits for up to 30 minutes. If it cannot be sent by then, the app says **Not sent**.
 - Talks you missed are under **Missed messages** for 24 hours.
 - With the screen off, you receive voice and SOS only while you record a trek.
@@ -39,6 +41,8 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 2. Read the status. **NOT SENT, still trying** means that nobody knows yet. **Has seen it** means that a person tapped the button on their phone.
 3. **Call 112** opens the dialler. You press call yourself. TrekTalk never calls by itself.
 4. Tap **I am safe** when it is over.
+
+If you receive an SOS, the arrow shows where the person is, seen from **north**. It does not turn with your phone, so find north first, for example with a compass. Look at how old both positions are before you go.
 
 An SOS needs mobile signal or Wi-Fi. Without either, nobody receives it. It is sent as soon as the phone has signal again.
 

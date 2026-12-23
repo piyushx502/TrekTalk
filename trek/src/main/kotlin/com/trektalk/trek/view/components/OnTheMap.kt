@@ -1,0 +1,62 @@
+package com.trektalk.trek.view.components
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.SosCorner
+import com.trektalk.design.theme.Space
+
+/** The name and the credits of the map are at its bottom start. */
+private val Credits = 28.dp
+
+/**
+ * What lies on the map: two [keys] at the top end, and a [card] at the top start. Neither ever gets under the corner
+ * with the SOS button. On a map that is too low for keys above the corner they stand in a row beside it, and an open
+ * card takes their place.
+ */
+@Composable
+internal fun OnTheMap(
+    keys: @Composable () -> Unit, card: @Composable () -> Unit, modifier: Modifier = Modifier,
+) = Layout(listOf(keys, card), modifier) { (keyParts, cards), limits ->
+    val width = limits.maxWidth
+    val height = limits.maxHeight
+    val edge = Space.m.roundToPx()
+    val gap = Space.s.roundToPx()
+    val corner = SosCorner.width.roundToPx()
+    val aboveCorner = height - SosCorner.height.roundToPx() - edge
+
+    val placedKeys = keyParts.map { it.measure(limits.copy(minWidth = 0, minHeight = 0)) }
+    val gaps = gap * (placedKeys.size - 1)
+    val keyWidth = placedKeys.maxOf { it.width }
+    val isColumn = edge + placedKeys.sumOf { it.height } + gaps <= aboveCorner
+    val rowEnd = if (edge + placedKeys.maxOf { it.height } <= aboveCorner) edge else corner
+
+    val placedCard = cards.firstOrNull()?.let { card ->
+        val most = width - 2 * edge - if (isColumn) keyWidth + edge else 0
+        if (card.minIntrinsicHeight(most) <= aboveCorner - edge) {
+            card.measure(Constraints(maxWidth = most, maxHeight = aboveCorner - edge))
+        } else {
+            val beside = minOf(most, width - edge - corner).coerceAtLeast(0)
+            val high = (height - edge - Credits.roundToPx()).coerceAtLeast(0)
+            card.measure(Constraints(maxWidth = beside, maxHeight = high))
+        }
+    }
+    layout(width, height) {
+        if (isColumn) {
+            var y = edge
+            for (key in placedKeys) {
+                key.placeRelative(width - edge - key.width, y)
+                y += key.height + gap
+            }
+        } else if (placedCard == null) {
+            var x = (width - rowEnd - placedKeys.sumOf { it.width } - gaps).coerceAtLeast(edge)
+            for (key in placedKeys) {
+                key.placeRelative(x, edge)
+                x += key.width + gap
+            }
+        }
+        placedCard?.placeRelative(edge, edge)
+    }
+}
