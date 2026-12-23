@@ -30,6 +30,7 @@ import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.history.view.components.OpenCard
+import com.trektalk.history.view.components.Opening
 import com.trektalk.history.view.components.SheetState
 import com.trektalk.history.view.components.SheetStop
 import com.trektalk.history.view.components.clockText
@@ -43,6 +44,7 @@ import com.trektalk.shared.presentation.history.HistoryState
 import com.trektalk.shared.presentation.history.TrekDetailsState
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -257,12 +259,72 @@ class TrekScreensTest {
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithContentDescription("Details").performTouchInput { click() }
         rule.mainClock.advanceTimeBy(1_000)
-        // The opening takes about three seconds. A touch has ended it.
         assertTrue(rule.onNode(chart).fetchSemanticsNode().boundsInRoot.height > 0)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNode(chart).performTouchInput { click(center) }
         assertTrue(rule.onNode(chart).fetchSemanticsNode().config.contains(SemanticsProperties.StateDescription))
+    }
+
+    /** The page in the middle of its opening. The clock stands still. */
+    private fun showOpening(place: SheetState = SheetState()): Opening {
+        val opening = Opening()
+        rule.mainClock.autoAdvance = false
+        show {
+            val state = TrekDetailsState(walk(long))
+            TrekDetailsScreen(state, {}, Dispatchers.Unconfined, place = place, opening = opening)
+        }
+        while (opening.drawn < 0.2f) rule.mainClock.advanceTimeBy(100)
+        return opening
+    }
+
+    @Test
+    fun `a finger that slides along the climb leads the mark, and the opening goes on`() {
+        val opening = showOpening()
+        val before = opening.drawn
+        rule.onNode(chart).performTouchInput {
+            down(centerLeft + Offset(20f, 0f))
+            repeat(10) {
+                moveBy(Offset(12f, 0f))
+                rule.mainClock.advanceTimeBy(20)
+            }
+        }
+        assertTrue("${opening.drawn} after $before", opening.drawn in before..0.6f)
+        assertTrue(opening.isRunning && !opening.isHurried)
+        val config = rule.onNode(chart).fetchSemanticsNode().config
+        assertTrue("the place is chosen", config.contains(SemanticsProperties.StateDescription))
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals("the finger leads the mark", 0.3f, checkNotNull(opening.mark(0.3f)), 0.001f)
+        rule.onNode(chart).performTouchInput { up() }
+        assertTrue(opening.drawn < 1f)
+        rule.mainClock.advanceTimeBy(3_000)
+        assertEquals(1f, opening.drawn)
+        assertFalse(opening.isRunning)
+    }
+
+    @Test
+    fun `the sheet and the details can be moved during the opening`() {
+        val place = SheetState()
+        val opening = showOpening(place)
+        val before = opening.drawn
+        head.performTouchInput { swipe(center, center - Offset(0f, 250f), 300) }
+        details.performTouchInput { swipe(center, center - Offset(0f, 200f), 200) }
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(SheetStop.High, place.stop)
+        assertTrue("${opening.drawn} after $before", opening.drawn > before && opening.drawn < 1f)
+        assertTrue(opening.isRunning && !opening.isHurried)
+    }
+
+    @Test
+    fun `a tap ends the opening softly`() {
+        val opening = showOpening()
+        val before = opening.drawn
+        head.performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(100)
+        assertTrue("not at once, ${opening.drawn}", opening.drawn > before && opening.drawn < 1f)
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(1f, opening.drawn)
+        assertFalse(opening.isRunning)
     }
 
     @Test
