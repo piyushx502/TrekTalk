@@ -16,6 +16,9 @@ Update this list at the end of every step.
 - [ ] Step 6: Squad map and SOS (built; automatic tests pass, including two virtual phones; not yet tested on real phones)
 - [ ] Step 7: Offline maps and export (built; automatic tests pass, including a virtual phone in airplane mode; not yet tested on real phones)
 - [ ] Step 8: Two-phone trek test (the PC part is done; the test on real phones is not)
+- [ ] New look "Handset" (built on this PC, replaces the earlier look "Route card"; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones or put on GitHub). The spec is `specs/features/0009-handset-look.md`, the rules are in `specs/conventions/design-system.md`
+- [ ] Floating tabs with Talk in the middle (built on this PC; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones or put on GitHub). The spec is `specs/features/0010-floating-navbar.md`. It is the first part of a completely new look; the other screens follow, each with its own spec
+- [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
 - [ ] Step 11: Radio (last, needs boards)
@@ -24,7 +27,7 @@ Update this list at the end of every step.
 
 **Map tiles:** OpenFreeMap puts a date into each tile address and changes it with every update. `StableTiles` hides the date from the map library, because downloaded areas are found by address and would otherwise go blank after an update.
 
-**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
+**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look and the new tabs. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
 
 1. The owner runs `supabase/storage-limits.sql` in Supabase. The app works with and without it. It has been tested only on a local database.
 2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
@@ -91,7 +94,7 @@ This folder has its own Git repository. `AGENTS.md` lists what is where.
 - Modules: `:app` (starts everything, recording service, sound, alarm), `:core:design` (colours, map, common parts), `:shared` (Kotlin Multiplatform: rules, encryption, storage, network, screen states) and one for each feature: `:trek`, `:squad`, `:sos`, `:history`, `:maps`. See `specs/architecture/current.md`. Add `:wear` in Step 10 and a radio module in Step 11, not before.
 - Package `com.trektalk.app`, minSdk 29 (needed by the built-in Opus encoder), targetSdk as Google Play currently requires.
 - Choose versions that work together, checking `supabase-kt` 3.x first because it limits the Kotlin and Ktor versions. Pin them all.
-- **Pinned in Step 1:** AGP 9.3.3, Gradle 9.5.0, Kotlin 2.4.21 (matches `supabase-kt` 3.9.0) and Compose BOM 2026.09.00. Android Studio 2026.1.3 supports AGP only up to 9.3, and newer Compose needs API 37.1, which needs Android Studio 2026.1.4. Update Android Studio before raising these.
+- **Pinned in Step 1:** AGP 9.3.3, Gradle 9.5.1, Kotlin 2.4.21 (matches `supabase-kt` 3.9.0) and Compose BOM 2026.09.00. Android Studio 2026.1.3 supports AGP only up to 9.3, and newer Compose needs API 37.1, which needs Android Studio 2026.1.4. Update Android Studio before raising these.
 - Block unencrypted traffic from the first build.
 - Android backup and device transfer are off, so treks and squad keys stay on the phone.
 

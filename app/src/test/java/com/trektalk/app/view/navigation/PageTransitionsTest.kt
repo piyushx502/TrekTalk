@@ -1,0 +1,37 @@
+package com.trektalk.app.view.navigation
+
+import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.TrekDetails
+import com.trektalk.maps.view.navigation.NewArea
+import com.trektalk.maps.view.navigation.OfflineMapsHome
+import com.trektalk.squad.view.navigation.SquadHome
+import com.trektalk.trek.view.navigation.Privacy
+import com.trektalk.trek.view.navigation.TrekCheck
+import com.trektalk.trek.view.navigation.TrekHome
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PageTransitionsTest {
+    @Test
+    fun `another tab is not a page of this one`() {
+        assertEquals(PageChange.Tab, pageChange(SquadHome::class, HistoryHome::class))
+        assertEquals(PageChange.Tab, pageChange(TrekCheck::class, SquadHome::class))
+        assertEquals(PageChange.Tab, pageChange(OfflineMapsHome::class, TrekCheck::class))
+    }
+
+    @Test
+    fun `a screen of the same tab is a page`() {
+        assertEquals(PageChange.Page, pageChange(TrekCheck::class, Privacy::class))
+        assertEquals(PageChange.Page, pageChange(Privacy::class, TrekCheck::class))
+    }
+
+    @Test
+    fun `a screen with a map never moves, whichever way it goes`() {
+        for (map in listOf(TrekHome::class, TrekDetails::class, NewArea::class)) {
+            for (other in listOf(SquadHome::class, HistoryHome::class, OfflineMapsHome::class, TrekCheck::class)) {
+                assertEquals(PageChange.WithMap, pageChange(map, other))
+                assertEquals(PageChange.WithMap, pageChange(other, map))
+            }
+        }
+    }
+}

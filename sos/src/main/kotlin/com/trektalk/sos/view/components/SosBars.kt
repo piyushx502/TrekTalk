@@ -1,93 +1,183 @@
 package com.trektalk.sos.view.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.scrollsVisibly
+import com.trektalk.design.theme.Line
+import com.trektalk.design.theme.SosEdge
 import com.trektalk.design.theme.SosRed
+import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
+import com.trektalk.sos.view.util.WhiteStatusIcons
+
+/** What the bars say. The state itself changes every second, because it has a clock. */
+internal data class SosLines(val own: OwnLine?, val others: List<OtherLine>)
+
+internal data class OwnLine(val answers: List<String?>, val hasSquad: Boolean, val isSent: Boolean)
+
+internal data class OtherLine(val alert: SosAlert, val isOld: Boolean, val mayClose: Boolean)
+
+internal fun SosState.toLines() = SosLines(
+    own = own?.let { OwnLine(answers.map { answer -> answer.name }, roomId != null, isSent) },
+    others = reminders.map { OtherLine(it, isOld(it), mayClose(it)) },
+)
 
 /** Reminders at the top of every tab for as long as an SOS matters. */
 @Composable
 fun SosBars(viewModel: SosViewModel) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    SosBars(state, onOpenOwn = viewModel::openOwn, onOpen = viewModel::open, onClose = viewModel::close)
+    val state = viewModel.state.collectAsStateWithLifecycle()
+    val lines by remember(state) { derivedStateOf { state.value.toLines() } }
+    SosBars(lines, onOpenOwn = viewModel::openOwn, onOpen = viewModel::open, onClose = viewModel::close)
 }
 
+/** Without an SOS there is nothing at all, so that the screens below keep the place under the clock. */
 @Composable
-private fun SosBars(
-    state: SosState,
+internal fun SosBars(
+    lines: SosLines,
     onOpenOwn: () -> Unit,
     onOpen: (SosAlert) -> Unit,
     onClose: (SosAlert) -> Unit,
 ) {
-    val reminders = state.reminders
-    if (state.own == null && reminders.isEmpty()) return
-    val someone = stringResource(DesignR.string.someone)
+    if (lines.own == null && lines.others.isEmpty()) return
+    WhiteStatusIcons()
+    // Many of them must not push the screen below out of sight.
+    val most = (LocalWindowInfo.current.containerDpSize.height * 0.4f).coerceAtLeast(TouchSize.button)
     Surface(color = SosRed, contentColor = Color.White) {
-        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-            if (state.own != null) {
-                val status = when {
-                    state.answers.isNotEmpty() ->
-                        stringResource(
-                            R.string.has_seen_it,
-                            state.answers.joinToString {
-                                it.name ?: someone
-                            },
-                        )
-                    state.roomId == null -> stringResource(R.string.sos_no_squad_short)
-                    state.isSent -> stringResource(R.string.sos_sent)
-                    else -> stringResource(R.string.sos_not_sent)
+        Column(
+            Modifier.fillMaxWidth().windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            ).heightIn(max = most).scrollsVisibly(Color.White),
+        ) {
+            lines.own?.let { Bar(ownText(it), BarLook.Active, onOpenOwn) }
+            lines.others.forEachIndexed { index, line ->
+                key(line.alert.roomId, line.alert.senderId, line.alert.sosId) {
+                    if (index > 0 || lines.own != null) WhiteRule()
+                    Bar(
+                        otherText(line), lookOf(line),
+                        onOpen = { onOpen(line.alert) },
+                        onClose = if (line.mayClose) ({ onClose(line.alert) }) else null,
+                    )
                 }
-                Bar(stringResource(R.string.own_sos_bar, status), onOpenOwn, stringResource(R.string.open), onOpenOwn)
-            }
-            for (alert in reminders) {
-                val name = alert.name ?: someone
-                val text = when {
-                    alert.endedAt != null -> stringResource(R.string.is_safe, name)
-                    state.isOld(alert) -> stringResource(R.string.old_sos, name)
-                    else -> stringResource(DesignR.string.needs_help, name)
-                }
-                val mayClose = state.mayClose(alert)
-                Bar(
-                    text,
-                    onOpen = { onOpen(alert) },
-                    action = if (mayClose) stringResource(DesignR.string.close) else stringResource(R.string.open),
-                    onAction = { if (mayClose) onClose(alert) else onOpen(alert) },
-                )
             }
         }
     }
 }
 
+private fun lookOf(line: OtherLine) = when {
+    line.alert.endedAt != null -> BarLook.Over
+    line.isOld -> BarLook.Old
+    else -> BarLook.Active
+}
+
+/** Between two bars, as wide as both. */
 @Composable
-private fun Bar(text: String, onOpen: () -> Unit, action: String, onAction: () -> Unit) {
+private fun WhiteRule() = Box(Modifier.fillMaxWidth().height(Line.strong).background(Color.White))
+
+@Composable
+private fun ownText(line: OwnLine): String {
+    val someone = stringResource(DesignR.string.someone)
+    val status = when {
+        line.answers.isNotEmpty() ->
+            stringResource(R.string.has_seen_it, line.answers.joinToString { it ?: someone })
+        !line.hasSquad -> stringResource(R.string.sos_no_squad_short)
+        line.isSent -> stringResource(R.string.sos_sent)
+        else -> stringResource(R.string.sos_not_sent)
+    }
+    return stringResource(R.string.own_sos_bar, status)
+}
+
+@Composable
+private fun otherText(line: OtherLine): String {
+    val name = line.alert.name ?: stringResource(DesignR.string.someone)
+    return when {
+        line.alert.endedAt != null -> stringResource(R.string.is_safe, name)
+        line.isOld -> stringResource(R.string.old_sos, name)
+        else -> stringResource(DesignR.string.needs_help, name)
+    }
+}
+
+/** A touch anywhere opens it, except on Close, which is there only if it may be closed. */
+@Composable
+private fun Bar(text: String, look: BarLook, onOpen: () -> Unit, onClose: (() -> Unit)? = null) = Row(
+    verticalAlignment = Alignment.CenterVertically,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.weight(1f)
+            .clickable(onClickLabel = stringResource(R.string.open), role = Role.Button, onClick = onOpen)
+            .heightIn(min = TouchSize.button).padding(horizontal = Space.l, vertical = Space.s),
+        Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f).padding(vertical = 8.dp), fontWeight = FontWeight.Bold)
-        TextButton(onClick = onAction, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
-            Text(action)
-        }
+        Sign(look)
+        Text(
+            text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (onClose == null) Icon(painterResource(DesignR.drawable.ic_chevron), null)
+    }
+    if (onClose != null) {
+        SosKey(
+            stringResource(DesignR.string.close), onClose,
+            Modifier.width(IntrinsicSize.Max).padding(end = Space.l, top = Space.s, bottom = Space.s),
+        )
+    }
+}
+
+private enum class BarLook { Active, Old, Over }
+
+/** Filled as long as somebody may need help now, otherwise only a frame. The text says it too. */
+@Composable
+private fun Sign(look: BarLook) {
+    val isActive = look == BarLook.Active
+    Box(
+        Modifier.size(36.dp).then(
+            if (isActive) Modifier.background(Color.White) else Modifier.border(Line.strong, Color.White),
+        ),
+        Alignment.Center,
+    ) {
+        val icon = if (look == BarLook.Over) DesignR.drawable.ic_check else DesignR.drawable.ic_warning
+        Icon(painterResource(icon), null, tint = if (isActive) SosEdge else Color.White)
     }
 }

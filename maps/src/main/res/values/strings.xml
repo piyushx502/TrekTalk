@@ -9,16 +9,15 @@
     <string name="check_size">Check the size</string>
     <string name="checking_size">Checking the size…</string>
     <string name="download_question">Download %1$s?</string>
-    <string name="expected_size">About %1$s.</string>
     <string name="on_mobile_data">You are on mobile data. The download uses your data allowance.</string>
     <string name="area_over_limit">This area is over the limit of 50 MB for one download. Choose a smaller one.</string>
     <string name="no_storage">There is not enough free storage on this phone.</string>
     <string name="area_no_connection">No connection. Try again when you have signal.</string>
     <string name="download">Download</string>
-    <string name="area_downloading">Downloading, %1$d%% (%2$s)</string>
-    <string name="area_waiting">Waiting for signal at %1$d%%</string>
-    <string name="area_paused">Paused at %1$d%%</string>
-    <string name="area_complete">Ready, %1$s</string>
+    <string name="area_downloading">Downloading</string>
+    <string name="area_waiting">Waiting for signal</string>
+    <string name="area_paused">Paused</string>
+    <string name="area_complete">Ready</string>
     <string name="resume">Resume</string>
     <string name="delete">Delete</string>
     <string name="keep">Keep</string>
@@ -26,4 +25,10 @@
     <string name="cancel_area">Stop downloading %1$s?</string>
     <string name="delete_area_text">The map will not work there without signal.</string>
     <string name="download_failed">The download could not start. Try again.</string>
+    <string name="new_area">New area</string>
+    <string name="size_figure">About %1$s</string>
+    <string name="delete_named">Delete %1$s</string>
+    <string name="stop_named">Stop downloading %1$s</string>
+    <string name="resume_named">Resume %1$s</string>
+    <string name="area_name_first">Enter a name first.</string>
 </resources>

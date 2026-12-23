@@ -1,0 +1,204 @@
+package com.trektalk.design.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.LocalDeckColors
+import kotlin.math.abs
+import kotlin.math.ceil
+
+/** How high it was after so many metres of the way. */
+@Immutable
+data class HeightPoint(val meters: Double, val altitude: Double)
+
+/** A flat walk must not look like a mountain, so the drawing is never stretched to less than this. */
+private const val LEAST_RANGE_METERS = 80.0
+
+private const val DRAW_MILLIS = 600
+private val Decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Kilometres between two marks, so that there are neither two nor fifty of them. */
+private fun markKilometers(kilometers: Double): Double =
+    listOf(0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0).first { kilometers / it <= 16 || it == 50.0 }
+
+/**
+ * The climb of a trek, standing on a ruler of kilometres. With [onChoose], a finger that slides along it chooses a
+ * place, and [chosen] is marked. [description] says what it is, and [chosenText] what is at the chosen place.
+ */
+@Composable
+fun ClimbChart(
+    heights: List<HeightPoint>,
+    description: String,
+    modifier: Modifier = Modifier,
+    height: Dp = 132.dp,
+    chosen: Int? = null,
+    chosenText: String? = null,
+    onChoose: ((Int) -> Unit)? = null,
+) {
+    if (heights.size < 2) return
+    val deck = LocalDeckColors.current
+    // Only the first time. Coming back or turning the phone shows it at once.
+    var wasDrawn by rememberSaveable { mutableStateOf(false) }
+    val drawn = remember { Animatable(if (wasDrawn) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        drawn.animateTo(1f, tween(DRAW_MILLIS, easing = Decelerate))
+        wasDrawn = true
+    }
+    val marked by rememberUpdatedState(chosen)
+    Box(
+        modifier.fillMaxWidth().height(height)
+            .semantics {
+                contentDescription = description
+                if (chosenText != null) stateDescription = chosenText
+            }
+            .then(if (onChoose != null) Modifier.choosesPlace(heights, chosen, onChoose) else Modifier)
+            .drawWithCache {
+                val end = heights.last().meters
+                val lowest = heights.minOf { it.altitude }
+                val range = (heights.maxOf { it.altitude } - lowest).coerceAtLeast(LEAST_RANGE_METERS)
+                val base = size.height - RulerHeight.toPx()
+                val room = base - 14.dp.toPx() // For the mark, which is wider than the line.
+                fun place(point: HeightPoint) = Offset(
+                    (point.meters / end * size.width).toFloat().let {
+                        if (layoutDirection == LayoutDirection.Rtl) size.width - it else it
+                    },
+                    // The lowest place still has some ground below it.
+                    (base - room * (0.12 + 0.88 * (point.altitude - lowest) / range)).toFloat(),
+                )
+                val line = Path()
+                heights.forEachIndexed { i, point ->
+                    val at = place(point)
+                    if (i == 0) line.moveTo(at.x, at.y) else line.lineTo(at.x, at.y)
+                }
+                val ground = Path().apply {
+                    addPath(line)
+                    lineTo(place(heights.last()).x, base)
+                    lineTo(place(heights.first()).x, base)
+                    close()
+                }
+                val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val kilometers = end / 1000
+                val mark = markKilometers(kilometers)
+                onDrawBehind {
+                    val shown = size.width * drawn.value
+                    val isRtl = layoutDirection == LayoutDirection.Rtl
+                    clipRect(left = if (isRtl) size.width - shown else 0f, right = if (isRtl) size.width else shown) {
+                        drawPath(ground, deck.recess)
+                        drawPath(line, deck.content, style = stroke)
+                    }
+                    drawKilometers(kilometers, mark, base, deck.content)
+                    val at = marked?.let(heights::getOrNull)?.let(::place) ?: return@onDrawBehind
+                    val thin = 2.dp.toPx()
+                    drawRect(deck.content, Offset(at.x - thin / 2, 0f), Size(thin, size.height))
+                    val half = 8.dp.toPx()
+                    drawRect(deck.content, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half))
+                    val inner = 5.dp.toPx()
+                    drawRect(deck.paleKey, Offset(at.x - inner, at.y - inner), Size(2 * inner, 2 * inner))
+                }
+            },
+    )
+}
+
+private fun DrawScope.drawKilometers(kilometers: Double, mark: Double, base: Float, color: Color) {
+    // The way does not end on a mark, so the marks are laid on their own ruler inside the line.
+    val steps = ceil(kilometers / mark).toInt().coerceAtLeast(1)
+    val full = (size.width * (steps * mark / kilometers)).toFloat()
+    val line = 2.dp.toPx()
+    drawRect(color, Offset(0f, base), Size(size.width, line))
+    for (step in 0..steps) {
+        val x = full * step / steps
+        if (x > size.width - line) break
+        val length = (if (step % 5 == 0) 11.dp else 6.dp).toPx()
+        drawRect(color, Offset(alongRuler(x, line), base), Size(line, length))
+    }
+}
+
+/**
+ * A tap or a slide along the climb chooses the nearest place. Sliding up or down still scrolls. With a screen reader,
+ * the volume keys or a swipe move the mark.
+ */
+@Composable
+private fun Modifier.choosesPlace(heights: List<HeightPoint>, chosen: Int?, onChoose: (Int) -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val current by rememberUpdatedState(chosen)
+    val choose by rememberUpdatedState(onChoose)
+    return this
+        .semantics {
+            progressBarRangeInfo = ProgressBarRangeInfo(
+                (current ?: 0).toFloat(), 0f..heights.lastIndex.toFloat(), steps = CHOICE_STEPS,
+            )
+            setProgress { value ->
+                choose(value.toInt().coerceIn(0, heights.lastIndex))
+                true
+            }
+        }
+        .pointerInput(heights, isRtl) {
+            fun chooseAt(x: Float) {
+                val along = (if (isRtl) size.width - x else x) / size.width
+                val meters = along.coerceIn(0f, 1f) * heights.last().meters
+                val nearest = heights.indices.minBy { abs(heights[it].meters - meters) }
+                val before = current?.let(heights::getOrNull)
+                if (before != null && (before.meters / 1000).toInt() != (heights[nearest].meters / 1000).toInt()) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                if (nearest != current) choose(nearest)
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val slide = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                if (slide != null) {
+                    chooseAt(slide.position.x)
+                    horizontalDrag(slide.id) {
+                        chooseAt(it.position.x)
+                        it.consume()
+                    }
+                } else if (currentEvent.changes.none { it.isConsumed }) {
+                    chooseAt(down.position.x)
+                }
+            }
+        }
+}
+
+/** So many places can be reached with a screen reader. */
+private const val CHOICE_STEPS = 19

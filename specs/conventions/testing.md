@@ -10,7 +10,14 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ./gradlew detekt :app:lintDebug                            # style and Android checks
 ```
 
-GitHub runs the same checks for every pull request and every change on `main`; see `.github/workflows/checks.yml`.
+GitHub runs the same checks for every pull request and every change on `main`. Each has its own job in `.github/workflows/checks.yml`, and **All checks passed** sums them up.
+
+- It also builds the release version, because shrinking can break the app.
+- A pull request that changes only texts is not built.
+- The pictures of the screens are kept for 5 days under **screen-pictures**. Only modules that changed since the last run on `main` draw new ones.
+- Every action is pinned to a full commit number. `.github/scripts/repository-rules.sh` checks that.
+- Pinned library versions are left out of the automatic updates in `.github/dependabot.yml`. Change that list together with the plan.
+- A release runs all checks again without saved results, and then makes a draft. See [release](../../docs/google-play.md).
 
 ## Where tests belong
 
@@ -46,6 +53,8 @@ These must always stay covered: known results from the official encryption stand
 ## Virtual phones
 
 `app/src/androidTest` runs only there. Build with `assembleDebugAndroidTest`, install with `adb -s emulator-5580 install`, start with `am instrument`. The [plan](../../IMPLEMENTATION_PLAN.md) says how to start the virtual phone.
+
+GitHub runs them on a virtual phone with Android 14 when the voice code, these tests, the manifest or the network rules change, before a release, and by hand (`.github/workflows/virtual-phone.yml`). `am instrument` reports success even when a test fails, so use `.github/scripts/phone-tests.sh`, which reads its text.
 
 ## Real phones
 

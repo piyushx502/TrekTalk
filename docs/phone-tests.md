@@ -6,7 +6,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 
 1. In Supabase, open **SQL Editor** and **New query**, paste all of `supabase/storage-limits.sql`, and choose **Run**. It should say **Success**. It deletes nothing.
 2. Connect both phones by USB and tell Claude. Claude installs the new version over the old one, so the treks stay.
-3. On both phones, open **Trek check** and fix everything marked **To fix**.
+3. On both phones, open **Trek check** and fix everything it lists at the top.
 
 ## At home (about 30 minutes)
 
@@ -20,12 +20,25 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
 - [ ] Download an offline map of your area, switch on airplane mode, and look at the map.
 - [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.
+- [ ] In a trek in **History**, slide a finger along the climb. The height changes and a mark moves along the route on the map.
+- [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
 - [ ] Remove the second phone from the squad. It says that it was removed.
+
+## The new tabs (about 15 minutes)
+
+- [ ] Open every tab with one thumb while walking. Is each icon clear without its name? Does the movement past Talk look smooth?
+- [ ] Talk from the **Trek** tab and from the **Maps** tab. The other phone hears it.
+- [ ] Hold Talk for longer than 15 seconds. It ends by itself.
+- [ ] Look at the bar in bright sun, then in the dark.
+- [ ] Try Talk with gloves. It is smaller than the old key.
+- [ ] Leave the squad and tap the middle button. Is it clear what the person with a plus means?
 
 ## Outdoors
 
 - [ ] Walk for 30 minutes with both phones recording and locked. The routes look right and have no gaps.
 - [ ] Walk apart. Each phone shows the other one moving.
+- [ ] Stand about 100 metres apart and send an SOS. The other phone shows the right distance, and its arrow is right when you hold the phone with its top to the north. Tap **I am safe** afterwards.
+- [ ] In bright sun, can you read the figures while recording, and find **SOS** at once?
 
 ## Before a long trek
 
