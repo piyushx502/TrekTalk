@@ -56,6 +56,7 @@ class TrekScreenTest {
     private var state by mutableStateOf(before)
     private val started = mutableListOf<TrackingMode>()
     private var checks = 0
+    private var usualMode by mutableStateOf(TrackingMode.Endurance)
 
     private fun recording(hasHeights: Boolean = true, mode: TrackingMode = TrackingMode.Performance) = before.copy(
         current = TrekView(
@@ -76,7 +77,8 @@ class TrekScreenTest {
                     state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) },
                     checkButton = { TextButton({ checks++ }) { Text("Check") } },
                     onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { started += it },
-                    onFinish = {}, onFinishInterrupted = {}, background = Dispatchers.Unconfined,
+                    onFinish = {}, onFinishInterrupted = {}, usualMode = usualMode,
+                    background = Dispatchers.Unconfined,
                 )
             }
         }

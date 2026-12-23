@@ -13,6 +13,8 @@ data class TrekSummary(
     val elevationGainMeters: Double?,
     val route: List<ShapePoint>,
     val area: RouteArea? = null,
+    /** As on the page of the trek: the top of its climb, not a single measured height. */
+    val highestMeters: Double? = null,
 )
 
 /** Where the small drawing of a route lies on the map: its middle, and how many metres its longer side stands for. */
@@ -34,6 +36,7 @@ private fun summaryOf(usable: List<TrackPoint>, stats: TrackStats) = TrekSummary
     stats.elevationGainMeters.takeIf { _ -> usable.any { it.altitude != null } },
     routeShape(usable),
     routeArea(usable),
+    climb(usable).maxOfOrNull { it.altitude },
 )
 
 private const val METERS_PER_DEGREE = 111_195.0

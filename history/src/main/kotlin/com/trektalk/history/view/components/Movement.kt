@@ -6,14 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import com.trektalk.shared.domain.trek.FinishedTrek
 
 /** A card takes so long to grow into its page, and to shrink back. */
@@ -29,20 +22,8 @@ internal const val LOOK_MILLIS = 1_600L
 /** A folded card that is tapped takes so long to unfold. */
 internal const val UNFOLD_MILLIS = 380
 
-/** How far [value] is on the way between two others, from 0 to 1. */
-internal fun part(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
-
-/** Begins and ends slowly, and never goes past the end. */
-internal fun soft(part: Float): Float = part * part * (3 - 2 * part)
-
 /** Like [soft], but even calmer at both ends. For long ways. */
 internal fun calm(part: Float): Float = part * part * part * (part * (part * 6 - 15) + 10)
-
-/** Cuts out one [area] of something larger. Touches outside of it do not count. */
-internal data class Cutout(val area: Rect, val radius: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
-        Outline.Rounded(RoundRect(area, CornerRadius(radius)))
-}
 
 /**
  * The card that grows into a page, and where it stood in the list. It outlives both screens, but not a turn of the

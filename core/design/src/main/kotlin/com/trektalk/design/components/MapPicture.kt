@@ -28,6 +28,14 @@ import org.maplibre.android.snapshotter.MapSnapshotter
 /** A square piece of the map around a place. Its side is [side] dp long, and [metersPerDp] says how much it shows. */
 data class MapSquare(val latitude: Double, val longitude: Double, val metersPerDp: Double, val side: Int)
 
+/** The square that shows all of an area, and a little around its shorter side. */
+fun squareAround(south: Double, west: Double, north: Double, east: Double, side: Int): MapSquare {
+    val middle = (south + north) / 2
+    val degree = EARTH_METERS / 360
+    val meters = maxOf((north - south) * degree, (east - west) * degree * cos(middle * PI / 180), 1.0)
+    return MapSquare(middle, (west + east) / 2, meters / side, side)
+}
+
 private const val EARTH_METERS = 40_075_017.0
 private const val TILE_DP = 512
 private const val PICTURE_WAIT_MILLIS = 10_000L

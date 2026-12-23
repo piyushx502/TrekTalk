@@ -1,9 +1,9 @@
 package com.trektalk.history
 
-import com.trektalk.history.view.components.Fold
+import com.trektalk.design.components.Fold
+import com.trektalk.design.components.soft
 import com.trektalk.history.view.components.calm
 import com.trektalk.history.view.components.monthPlace
-import com.trektalk.history.view.components.soft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

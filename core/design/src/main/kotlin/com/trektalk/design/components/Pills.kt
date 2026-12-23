@@ -35,20 +35,33 @@ import com.trektalk.design.theme.TouchSize
 /** Like Talk, a pressed pill changes its colour a little. Nothing flashes over it. */
 private const val PRESSED = 0.14f
 
-/** The main action of a page in the new look. It is round at its ends like the floating tabs. */
+/**
+ * The main action of a page in the new look. It is round at its ends like the floating tabs. A quiet one is for the
+ * other choice beside it. [description] is what a screen reader says instead of the [text].
+ */
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) {
+fun PillButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null,
+    isQuiet: Boolean = false, enabled: Boolean = true, description: String? = null,
+) {
     val page = LocalPageColors.current
     val touches = remember { MutableInteractionSource() }
     val isDown by touches.collectIsPressedAsState()
+    val ground = if (isQuiet || !enabled) page.tile else page.key
+    val sign = when {
+        !enabled -> page.quiet
+        isQuiet -> page.content
+        else -> page.onKey
+    }
     Row(
-        modifier.clickable(touches, indication = null, role = Role.Button, onClick = onClick)
-            .background(if (isDown) lerp(page.key, page.onKey, PRESSED) else page.key, CircleShape)
+        modifier.semantics { if (description != null) contentDescription = description }
+            .clickable(touches, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(if (isDown) lerp(ground, sign, PRESSED) else ground, CircleShape)
             .heightIn(min = TouchSize.button).padding(horizontal = Space.xxl, vertical = Space.s),
         Arrangement.spacedBy(Space.m, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp), tint = page.onKey)
-        Text(text, color = page.onKey, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp), tint = sign)
+        Text(text, color = sign, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 

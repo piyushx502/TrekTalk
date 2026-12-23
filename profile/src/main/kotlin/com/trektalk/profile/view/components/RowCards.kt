@@ -1,0 +1,80 @@
+package com.trektalk.profile.view.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.trektalk.design.components.PageRow
+import com.trektalk.design.components.PillButton
+import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.Space
+import com.trektalk.profile.R
+import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.domain.trek.TrackingMode
+
+/** Stands in the place of the totals, the months and the records before the first trek. */
+@Composable
+internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs)) {
+    val page = LocalPageColors.current
+    Text(
+        stringResource(R.string.empty_title), Modifier.semantics { heading() }, page.content,
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Text(
+        stringResource(R.string.empty_text), Modifier.padding(top = Space.s, bottom = Space.l), page.quiet,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    PillButton(stringResource(R.string.go_to_trek), onStart, Modifier.fillMaxWidth())
+}
+
+/** [openPoints] is how much the trek check still asks for. */
+@Composable
+internal fun SafetyCard(
+    emergencyNumber: String, openPoints: Int, onContact: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit,
+) = Column {
+    CardHead(stringResource(R.string.safety), Modifier.padding(bottom = Space.xs))
+    val hasNumber = emergencyNumber.isNotBlank()
+    PageRow(
+        R.drawable.ic_profile_phone, stringResource(R.string.contact_title),
+        if (hasNumber) phoneNumberText(emergencyNumber) else stringResource(R.string.not_set), onContact,
+        isProblem = !hasNumber,
+    )
+    PageRow(
+        R.drawable.ic_profile_list, stringResource(R.string.trek_check),
+        if (openPoints > 0) {
+            pluralStringResource(R.plurals.check_points, openPoints, openPoints)
+        } else {
+            stringResource(R.string.check_ready)
+        },
+        onCheck, isProblem = openPoints > 0,
+    )
+    PageRow(
+        R.drawable.ic_profile_lock, stringResource(R.string.privacy), stringResource(R.string.privacy_text), onPrivacy,
+    )
+}
+
+@Composable
+internal fun AppCard(
+    usualMode: TrackingMode, appearance: Appearance, version: String, onMode: () -> Unit, onAppearance: () -> Unit,
+    onAbout: () -> Unit,
+) = Column {
+    CardHead(stringResource(R.string.the_app), Modifier.padding(bottom = Space.xs))
+    PageRow(
+        R.drawable.ic_profile_mode, stringResource(R.string.usual_mode), stringResource(usualMode.title), onMode,
+    )
+    PageRow(
+        R.drawable.ic_profile_moon, stringResource(R.string.light_or_dark), stringResource(appearance.title),
+        onAppearance,
+    )
+    PageRow(
+        R.drawable.ic_profile_about, stringResource(R.string.about_title), stringResource(R.string.version, version),
+        onAbout,
+    )
+}

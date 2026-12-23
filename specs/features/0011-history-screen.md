@@ -2,7 +2,7 @@
 
 **Status:** the owner approved the drawings on 2026-12-23, with way C for the folding cards, and asked to build, test and merge it. Built on 2026-12-24 and tried on a virtual phone, not yet on real phones.
 
-**Changed since:** the page of a trek is now described in [spec 0012](0012-trek-page.md): the opening, the sheet, the numbers, the climb and the place of **Export GPX**. Where the two differ, 0012 counts.
+**Changed since:** the page of a trek is now described in [spec 0012](0012-trek-page.md): the opening, the sheet, the numbers, the climb and the place of **Export GPX**. Where the two differ, 0012 counts. The Maps tab named below is gone: the offline maps are opened from Profile and have the new look too, see [spec 0013](0013-profile-screen.md).
 
 ## What this feature is for
 

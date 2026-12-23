@@ -11,6 +11,7 @@ It is made for groups of 2 to 12 people, also where the signal is weak. If you w
 - **Record a trek** with the screen locked, and show distance, time, pace and elevation gain. Every position is saved on the phone as it arrives.
 - **Look back** at past treks and their climb, and export a trek as a GPX file for other map apps.
 - **Use maps without signal**, after downloading an area.
+- **See your totals and records** in Profile, worked out on the phone.
 - **Form a squad** with a QR code or a shared invite. The creator or an admin accepts each person and can remove them.
 - **See the others on the map**, always with the age of their position. Positions are shared only while recording a trek or during your own SOS.
 - **Hold a button and talk** for up to 15 seconds. Who missed it can listen for 24 hours.
@@ -42,14 +43,14 @@ The [plan](IMPLEMENTATION_PLAN.md) has the current status and the next action. T
 - **The map** is drawn by [MapLibre](https://maplibre.org) with data from [OpenFreeMap](https://openfreemap.org). It needs no account or key.
 - **The encryption** is end to end, with published standards (AES-GCM, HKDF and P-256). The squad's keys stay on the members' phones, locked by the Android Keystore. The server gets them only in locked form.
 
-The code is split into eight modules:
+The code is split into nine modules:
 
 | Module | What it holds |
 |---|---|
 | `app` | Starts everything. Recording service, sound, SOS alarm, map downloads and the tabs |
 | `core/design` | Colours, text styles, the map view and common parts |
 | `shared` | Everything without a screen: rules, encryption, storage, network |
-| `trek`, `squad`, `sos`, `history`, `maps` | The screens of one feature each |
+| `trek`, `squad`, `sos`, `history`, `maps`, `profile` | The screens of one feature each |
 
 More: [how the app is built](specs/architecture/current.md) and [how it talks to the server](specs/architecture/api-contract.md).
 
@@ -104,7 +105,7 @@ A person must publish the draft. Nothing is uploaded to Google Play. The steps, 
 
 ## Privacy
 
-Treks, downloaded maps and the emergency contact stay on the phone. Names, positions, voice and SOS can be read only by the squad. Supabase still sees internet addresses, which squad a phone is in, and the time, type and size of messages. OpenFreeMap sees internet addresses and which parts of the map are loaded.
+Treks with their totals and records, downloaded maps, the emergency contact and the app's settings stay on the phone. Names, positions, voice and SOS can be read only by the squad. Supabase still sees internet addresses, which squad a phone is in, and the time, type and size of messages. OpenFreeMap sees internet addresses and which parts of the map are loaded.
 
 The details are in the [privacy policy](docs/privacy-policy.md). It is a draft until the owner has filled in the contact.
 
