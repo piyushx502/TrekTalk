@@ -33,7 +33,7 @@ The tests against the real server run only on request, see [testing](specs/conve
 
 | Place | What it holds |
 |---|---|
-| `app/` | Starts everything. Recording service, microphone and loudspeaker, SOS alarm, offline map downloads, the three tabs |
+| `app/` | Starts everything. Recording service, microphone and loudspeaker, SOS alarm, offline map downloads, the four tabs with Talk in the middle |
 | `core/design/` | Colours, text styles, the map view and parts that several features use |
 | `shared/` | Everything without a screen: rules, encryption, storage, network, and the state of each screen |
 | `trek/`, `squad/`, `sos/`, `history/`, `maps/` | The screens of one feature each |

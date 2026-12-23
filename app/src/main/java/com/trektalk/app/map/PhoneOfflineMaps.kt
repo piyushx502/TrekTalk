@@ -83,13 +83,19 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
     private suspend fun fetchSizes(tiles: List<Tile>): Map<Tile, Int> = coroutineScope {
         val atOnce = Semaphore(4) // The most that OpenFreeMap allows for an app's own requests.
         tiles.map { tile ->
-            async(Dispatchers.IO) { atOnce.withPermit { tile to fetchSize(tile) } }
+            async(Dispatchers.IO) {
+                atOnce.withPermit {
+                    tile to fetchSize(tile)
+                }
+            }
         }.awaitAll().toMap()
     }
 
     private fun fetchSize(tile: Tile): Int {
         // Asking for gzip by hand gives the size as it is sent and saved.
-        val request = Request.Builder().url(tileUrl(tile)).header("Accept-Encoding", "gzip")
+        val request = Request.Builder()
+            .url(tileUrl(tile))
+            .header("Accept-Encoding", "gzip")
             .header("User-Agent", HttpIdentifier.getIdentifier()).build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("The map server answered ${response.code}")

@@ -47,6 +47,9 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    // Draws screens without a phone, as in the other modules.
+    sourceSets.named("test") { kotlin.directories.add("$rootDir/core/design/src/sharedTest/kotlin") }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -75,6 +78,10 @@ dependencies {
     implementation(libs.ktor.client.okhttp) // Brings the OkHttp that the offline maps use too.
     implementation(libs.zxing.embedded) // The manifest changes its camera screen.
 
+    debugImplementation(libs.androidx.compose.ui.test.manifest) // An empty screen for the tests.
+
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     androidTestImplementation(libs.androidx.test.runner)

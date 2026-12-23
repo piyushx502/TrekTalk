@@ -3,6 +3,9 @@
     <style name="Theme.TrekTalk" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <!-- The same ground as the first screen, so that nothing flashes when the app starts. -->
+        <item name="android:windowBackground">@color/ground</item>
     </style>
-    <color name="ic_launcher_background">#1F6B45</color>
+    <color name="ground">#EDEEE9</color>
+    <color name="ic_launcher_background">#CBCA86</color>
 </resources>

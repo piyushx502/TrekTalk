@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +17,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.MapColors
 import org.maplibre.android.maps.MapLibreMap
 
 private val FRAME_INSET = 24.dp
@@ -54,7 +54,9 @@ fun FramedMap(start: MapPoint?, onBounds: (FrameBounds?) -> Unit, modifier: Modi
             points = emptyList(), followPosition = false, focus = firstPlace, focusZoom = 11.0, onReady = { map = it },
             modifier = Modifier.fillMaxSize(),
         )
-        Box(Modifier.fillMaxSize().padding(FRAME_INSET).border(3.dp, MaterialTheme.colorScheme.primary))
+        // The white line around the green one keeps the frame visible on woods. It is drawn first, or it would hide it.
+        Box(Modifier.fillMaxSize().padding(FRAME_INSET - 2.dp).border(7.dp, MapColors.Edge))
+        Box(Modifier.fillMaxSize().padding(FRAME_INSET).border(3.dp, MapColors.Frame))
     }
 }
 

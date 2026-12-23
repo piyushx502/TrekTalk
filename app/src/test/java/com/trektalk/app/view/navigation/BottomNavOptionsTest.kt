@@ -26,8 +26,13 @@ class BottomNavOptionsTest {
     }
 
     @Test
-    fun `offline maps and the trek check belong to the trek`() {
-        val opened = setOf(OfflineMapsHome::class, NewArea::class, TrekCheck::class, Privacy::class)
-        assertTrue(BottomNavOptions.Trek.screens.containsAll(opened))
+    fun `the trek check belongs to the trek, and a new area to the maps`() {
+        assertTrue(BottomNavOptions.Trek.screens.containsAll(setOf(TrekCheck::class, Privacy::class)))
+        assertEquals(setOf(OfflineMapsHome::class, NewArea::class), BottomNavOptions.Maps.screens)
+    }
+
+    @Test
+    fun `the tabs are in the order of the bar`() {
+        assertEquals(listOf("Trek", "Squad", "Maps", "History"), BottomNavOptions.entries.map { it.name })
     }
 }

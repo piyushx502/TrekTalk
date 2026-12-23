@@ -116,7 +116,7 @@ class SosRinger(private val context: Context) {
         )
         val name = alert.name ?: context.getString(DesignR.string.someone)
         return Notification.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_squad)
+            .setSmallIcon(DesignR.drawable.ic_squad)
             .setContentTitle(context.getString(DesignR.string.needs_help, name))
             .setContentText(context.getString(R.string.tap_to_answer))
             .setCategory(Notification.CATEGORY_ALARM)

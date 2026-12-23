@@ -2,4 +2,17 @@
 <resources>
     <string name="history_empty">No treks yet. Start one on the Trek tab.</string>
     <string name="export_gpx">Export GPX</string>
+    <string name="history_title">History</string>
+    <string name="duration_spoken">Duration %1$s</string>
+    <string name="hours">%1$d h</string>
+    <string name="endurance">Endurance</string>
+    <string name="performance">Performance</string>
+    <string name="start_and_mode">%1$s, %2$s</string>
+    <string name="climb_chart">Climb. Highest %1$s, lowest %2$s.</string>
+    <string name="place_spoken">%1$s high, %2$s from the start</string>
+    <string name="highest">Highest</string>
+    <string name="lowest">Lowest</string>
+    <string name="height_here">Height here</string>
+    <string name="from_the_start">From the start</string>
+    <string name="slide_along">Slide along the climb to look at a place.</string>
 </resources>

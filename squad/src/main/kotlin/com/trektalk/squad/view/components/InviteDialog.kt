@@ -6,50 +6,75 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.MainButton
+import com.trektalk.design.components.SecondButton
+import com.trektalk.design.components.TrekTalkDialog
+import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.squad.R
 
+/** What title, buttons and edges of the dialog need, so that the code beside them is never cut off. */
+private val AroundCode = 216.dp
+
 @Composable
 internal fun InviteDialog(invite: Invite, onShare: (link: String) -> Unit, onClose: () -> Unit) {
-    val link = remember(invite) { invite.toLink() }
-    val code = remember(link) { qrCode(link).asImageBitmap() }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.invite)) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Image(
-                    code,
-                    contentDescription = stringResource(R.string.qr_description),
-                    filterQuality = FilterQuality.None,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                )
-                Text(stringResource(R.string.invite_warning))
-            }
+    val link = remember(invite) {
+        invite.toLink()
+    }
+    val window = LocalWindowInfo.current.containerDpSize
+    val isLow = window.height < 480.dp
+    val side = if (isLow) window.height - AroundCode else window.height * 0.55f
+    TrekTalkDialog(
+        onDismiss = onClose,
+        title = stringResource(R.string.invite),
+        confirm = {
+            MainButton(
+                stringResource(R.string.share_invite), onClick = { onShare(link) }, icon = DesignR.drawable.ic_share,
+                isWide = false,
+            )
         },
-        confirmButton = { TextButton(onClick = { onShare(link) }) { Text(stringResource(R.string.share_invite)) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(DesignR.string.close)) } },
+        dismiss = { SecondButton(stringResource(DesignR.string.close), onClose, isWide = false) },
+    ) {
+        if (isLow) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.CenterVertically) {
+                Code(link, side)
+                Text(stringResource(R.string.invite_warning), Modifier.weight(1f))
+            }
+        } else {
+            Code(link, side, Modifier.align(Alignment.CenterHorizontally))
+            Text(stringResource(R.string.invite_warning))
+        }
+    }
+}
+
+/** The picture has a white edge of its own, which a camera needs to find the code, also in dark mode. */
+@Composable
+private fun Code(link: String, side: Dp, modifier: Modifier = Modifier) {
+    val code = remember(link) { qrCode(link).asImageBitmap() }
+    Image(
+        code,
+        contentDescription = stringResource(R.string.qr_description),
+        filterQuality = FilterQuality.None,
+        modifier = modifier
+            .widthIn(max = side.coerceAtLeast(120.dp))
+            .aspectRatio(1f),
     )
 }
 

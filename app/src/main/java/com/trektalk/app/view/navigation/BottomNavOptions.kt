@@ -16,19 +16,32 @@ import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import kotlin.reflect.KClass
 
-/** The tabs. A tab opens with [home] and stays marked while one of its [screens] is shown. */
+/**
+ * The tabs, two on each side of Talk. A tab opens with [home] and stays marked while one of its [screens] is shown.
+ */
 enum class BottomNavOptions(
     val home: Any,
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
+    @param:DrawableRes val openIcon: Int,
     val screens: Set<KClass<*>>,
 ) {
     Trek(
-        TrekHome, R.string.trek, R.drawable.ic_trek,
-        setOf(TrekHome::class, TrekCheck::class, Privacy::class, OfflineMapsHome::class, NewArea::class),
+        TrekHome, R.string.trek, R.drawable.ic_nav_trek_outline, R.drawable.ic_nav_trek_solid,
+        setOf(TrekHome::class, TrekCheck::class, Privacy::class),
     ),
-    Squad(SquadHome, DesignR.string.squad, R.drawable.ic_squad, setOf(SquadHome::class)),
-    History(HistoryHome, R.string.history, R.drawable.ic_history, setOf(HistoryHome::class, TrekDetails::class)),
+    Squad(
+        SquadHome, DesignR.string.squad, R.drawable.ic_nav_squad_outline, R.drawable.ic_nav_squad_solid,
+        setOf(SquadHome::class),
+    ),
+    Maps(
+        OfflineMapsHome, R.string.maps, R.drawable.ic_nav_map_outline, R.drawable.ic_nav_map_solid,
+        setOf(OfflineMapsHome::class, NewArea::class),
+    ),
+    History(
+        HistoryHome, R.string.history, R.drawable.ic_nav_history_outline, R.drawable.ic_nav_history_solid,
+        setOf(HistoryHome::class, TrekDetails::class),
+    ),
     ;
 
     companion object {

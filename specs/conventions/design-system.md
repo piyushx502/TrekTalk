@@ -1,59 +1,112 @@
 # Design conventions
 
-Everything here is in `:core:design`. The look is Material 3 with TrekTalk's own colours.
+Everything here is in `:core:design`. The look is called **Handset**, after a well-made field radio: a calm part to read, and below it a deck with keys, within reach of a thumb. It is built on Material 3. The reasons are in [the spec](../features/0009-handset-look.md).
+
+- **The deck** is what is touched. It is lichen-coloured and at the bottom. The tabs float above its lower edge. What is above the deck is only read.
+- **A key has a hard lower edge and goes down.** What has no edge cannot be pressed, except a row with an arrow and an underlined text. A key that is switched off lies flat.
+- **Shapes have a meaning.** A point goes ahead, a square ends something, and Talk is a rounded square in the middle of the tabs. Only what belongs to an SOS is a circle, apart from the dots that mark the own place and a chosen place on the map.
+- **One ruler.** What is measured stands on it: a talk, the time since somebody was seen, a climb, a download. It never shows invented data.
+- Flat. No shadows, gradients or glow. One dark main key on a screen.
+- Lists are rows, not cards. Not every row needs an icon, a line and an arrow.
 
 ## Colours
 
 | Colour | Light | Dark | Used for |
 |---|---|---|---|
-| Primary | `#1F6B45` | `#8FD6AC` | Main buttons, "Recording", "Ready" |
-| Primary container | `#B9F0CC` | `#005230` | Highlighted areas |
-| Secondary container | `#D3E8D8` | `#364B3D` | Selected tab and choice |
+| Ground | `#EDEEE9` | `#20252A` | What is read |
+| Deck | `#CBCA86` | `#43442F` | What is touched |
+| Main key | `#29323A` | `#DEDDB0` | The one main action |
+| Pale key | `#F8F8F0` | `#5C5D44` | Every other key |
+| Indigo | `#2B3A8C` | `#B7C0FA` | The own route, the own voice, recording, connected |
+| Amber | `#7A4300` | `#FFB95C` | Ordinary problems, always with a triangle and words |
 | SOS red | `#B3261E` | `#B3261E` | Everything about an SOS |
 
-- All other colours are those of Material 3.
+- All colours are in `Color.kt`, those of the deck in `DeckColors`. A colour is written down once. `ContrastTest` checks them: texts have a contrast of at least 4.5, borders and signs at least 3.
 - The app follows the phone's light or dark mode. Colours are not taken from the wallpaper, so the app looks the same on every phone.
-- **SOS red is only for SOS.** Other problems use the theme's error colour.
+- **SOS red is only for SOS.** Material's own error colour is the same red, so the app replaces it with amber-brown. Talk is never red.
+- On SOS red, text is pure white. The SOS button has a white ring, because red alone is hard to see on the dark deck. Keys on red have the edge `SosEdge`.
 - Colour is never the only sign. A text or shape says the same.
-- A colour is written down once, in `Color.kt`. Screens use names, not numbers.
 
-## Text and shapes
+## The tabs and Talk
 
-The sizes, weights and corners of Material 3. Titles use `titleMedium` or `headlineSmall`, the numbers of a trek `titleLarge`, explanations `bodySmall`.
+The tabs are a dark green pill with Talk in the middle. The reasons are in [the spec](../features/0010-floating-navbar.md). It is the first part of a new look, so its colours differ from the deck.
+
+- Its colours are in `BarColors`. The bar is slightly see-through, so `ContrastTest` checks it on the lightest and the darkest ground.
+- `TalkTabs` in `:app` is the bar. `TabPlaces` and `TabGlide` hold the places and the movement as plain numbers, `BarSpace` turns them for the side of a tablet and for languages read from right to left, and `BarLook` draws.
+- The content goes on behind the bar. **Every screen must keep its last row and its keys above it:** `Deck` does so by itself, everything else uses `Modifier.aboveTabs()` or `tabRoom()`. Draw screens inside `InApp` in picture tests, so that the bar is in the picture.
+- What is touched is at its new place at once. Only the drawing moves.
+
+## Text, sizes and shapes
+
+- **Anek Latin** for everything, in one file that holds every width and weight. Numbers are narrow and large with a small unit (`smallUnit`), words are normal. It may be shipped with the app; its licence is in `core/design/src/main/assets/licenses`, together with that of the icons (Material Symbols).
+- Nothing is smaller than 14 sp. Every digit has the same width, so a running number does not jump.
+- Distances (`Space`), heights of keys (`TouchSize`) and largest widths (`MaxWidth`) are in `Size.kt`. Nothing that can be touched is smaller than 48 dp.
+- Corners are small: 6 to 12 dp. They are in `Shape.kt`, with the shapes of the main keys (`KeyShape`).
+- Every screen must work with text at 200%, on its side, and on a tablet.
+- What can be scrolled shows it: a bar at the side, and a line where the text is cut (`scrollsVisibly`). A text that ends cleanly above a key would look complete.
+
+## Movement and vibration
+
+- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
+- A key goes down in 60 ms and comes up a little softer (`keyTravel`). Its touch area never moves.
+- The map, running numbers and everything about an SOS do not move or fade, apart from the keys.
+- With the phone's animations off, everything still works. A time that is a rule, such as the 3 seconds of the SOS button, uses `RealTime`, so that the phone's animation speed cannot change it.
+- `Context.vibrate` is only for holding SOS and for the start and end of a talk. It also works in Battery Saver. Everything else uses the phone's touch feedback, and only when something is confirmed, refused or switched.
 
 ## Shared parts
 
 | Part | What it shows |
 |---|---|
-| `TrekTalkTheme` | Colours, text styles and shapes. Wraps the whole app |
-| `TrackMap` | The map with a route, this phone's position and the other members |
+| `TrekTalkTheme` | Colours, text styles, shapes and movement. Wraps the whole app |
+| `Deck`, `MapAndPanel` | The ground of what is touched. A map with a readout above and the deck below, or beside it in a wide window. The SOS button has a raised corner |
+| `LocalTabRoom`, `aboveTabs`, `tabRoom` | How much room the floating tabs need |
+| `Key`, `MainButton`, `SecondButton`, `MapButton` | Everything that is pressed |
+| `QuietButton`, `IconAction` | The third choice, and a sign that can be touched |
+| `RulerBar`, `drawRuler` | The ruler, and a bar that fills up on it |
+| `ClimbChart` | The climb of a trek. A finger can choose a place on it |
+| `ScreenTitle`, `SectionTitle`, `Rule`, `InfoRow` | Titles, lines and rows |
+| `StateLine`, `Notice` | A state in a few words, and something the user should know. Screen readers hear changes |
+| `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
+| `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |
+| `TrekTalkDialog`, `Question` | A dialog that scrolls, and one that asks before something important |
+| `TrackMap` | The map with a route, this phone's position, the other members and a chosen place |
 | `FramedMap` | The map with a frame, to choose an area |
-| `StatsRow` | Distance, time, average pace and elevation gain |
+| `TrekFigures` | Distance, time, average pace and elevation gain |
 | `formatDistance`, `formatDuration`, `formatPace`, `formatElevation`, `formatAway`, `agoText` | Numbers and times in the phone's own style |
 
-A part belongs here if two features use it. They get plain values, such as `MapPoint` and `MapMarker`, and know nothing about squads or treks.
+A part belongs here if two features use it. They get plain values, such as `MapPoint` and `HeightPoint`, and know nothing about squads or treks.
 
-## Markers on the map
+When the tabs move to the side, and when the deck stands beside the map, is decided only in `WindowRules.kt`.
 
-| Look | Meaning |
+`Pictures` in `core/design/src/sharedTest` draws screens without a phone. Every module uses it, and the pictures are in its `build/pictures` after the tests. Look at them after every change.
+
+## On the map
+
+The map is light in dark mode too, so its colours never change. The route and the own place are indigo.
+
+| Marker | Meaning |
 |---|---|
-| Blue | Heard from within the last 2 minutes |
-| Blue, faded | 2 to 10 minutes ago |
-| Grey | More than 10 minutes ago |
-| SOS red | This person sent an SOS |
+| Dark, full square | Heard from within the last 2 minutes |
+| Dark frame, white name plate | 2 to 10 minutes ago |
+| Grey frame, white name plate | More than 10 minutes ago |
+| SOS red, round and larger, with an exclamation mark | This person sent an SOS |
 
 A marker always has a name. It never disappears without a reason, because the last known place matters.
 
 ## Words on the screen
 
 - Short and plain. Say what happened, then what to do: "Location is off. Turn it on to continue recording."
-- A button says what it does: **Finish trek**, not "OK".
+- A key says what it does: **Finish trek**, not "OK".
 - Never promise more than is known. **Sent** is not "received".
 - Ask before anything that cannot be undone: finish, leave, remove, delete, end an SOS.
 - Every icon without a visible label has a description for screen readers.
 
 ## Used outdoors
 
-- The most important button is wide and at the bottom, within reach of a thumb.
-- The SOS button must be held for 3 seconds, and a ring shows how far it is.
+- The most important key is wide and at the bottom, within reach of a thumb.
+- On the SOS screens, **Call 112** keeps its place while the other buttons change. A second tap must not hit it by mistake, and a tap meant for it must not hit another button.
+- On the SOS screens, who needs help and the buttons stay in sight, and only the facts scroll. If the window is too low for that, Call 112 stays in sight.
+- The app has no compass. A direction to a person is shown from north, and says so. It is left out if the two are too close to tell. The age of both positions stands beside it.
+- A message never covers the SOS button.
+- The SOS button must be held for 3 seconds, whatever the phone's animation speed is, and a ring shows how far it is.
 - Vibration marks the start and end of a talk and of holding SOS, because the screen is hard to read in the sun.

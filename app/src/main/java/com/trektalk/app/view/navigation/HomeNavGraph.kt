@@ -1,6 +1,9 @@
 package com.trektalk.app.view.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -35,10 +38,21 @@ fun HomeNavGraph(
 ) {
     val sosButton: @Composable (Modifier) -> Unit = { SosButton(sosViewModel, onMessage, it) }
     val emergencyContact: @Composable (Modifier) -> Unit = { EmergencyContact(sosViewModel, it) }
-    NavHost(navController, startDestination = BottomNavOptions.Start.home, modifier = modifier) {
+    val motion = MaterialTheme.motionScheme
+    val transitions = remember(motion) { PageTransitions(motion) }
+    NavHost(
+        navController,
+        startDestination = BottomNavOptions.Start.home,
+        modifier = modifier,
+        enterTransition = { transitions.enter(this) },
+        exitTransition = { transitions.exit(this) },
+        popEnterTransition = { transitions.popEnter(this) },
+        popExitTransition = { transitions.popExit(this) },
+        predictivePopEnterTransition = { EnterTransition.None },
+        predictivePopExitTransition = { transitions.swipeExit(this) },
+    ) {
         trekScreens(
             trekViewModel, sosButton,
-            onOfflineMaps = { navController.navigate(OfflineMapsHome) },
             onCheck = { navController.navigate(TrekCheck) },
             onPrivacy = { navController.navigate(Privacy) },
         )
