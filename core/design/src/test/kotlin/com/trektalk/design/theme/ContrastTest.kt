@@ -81,6 +81,25 @@ class ContrastTest {
         checkBar(DarkBar)
     }
 
+    private fun checkPage(page: PageColors) {
+        for (ground in listOf(page.ground, page.card)) {
+            check("text", page.content, ground, TEXT)
+            check("quiet text", page.quiet, ground, TEXT)
+            check("main button", page.key, ground, SIGN)
+        }
+        check("text on the climb", page.content, page.tile, TEXT)
+        check("route", page.route, page.tile, SIGN)
+        check("text on the main button", page.onKey, page.key, TEXT)
+        check("path over the hills", page.hills.way, page.hills.near, SIGN)
+    }
+
+    @Test
+    fun `the pages of the new look can be read`() {
+        checkPage(LightPage)
+        checkPage(DarkPage)
+        check("route on its white edge", MapColors.PastTrail, MapColors.Edge, SIGN)
+    }
+
     /** The red itself is hardly visible on the dark deck, so its white ring must be. */
     @Test
     fun `the SOS button can be found`() {

@@ -7,7 +7,7 @@ Everything here is in `:core:design`. The look is called **Handset**, after a we
 - **Shapes have a meaning.** A point goes ahead, a square ends something, and Talk is a rounded square in the middle of the tabs. Only what belongs to an SOS is a circle, apart from the dots that mark the own place and a chosen place on the map.
 - **One ruler.** What is measured stands on it: a talk, the time since somebody was seen, a climb, a download. It never shows invented data.
 - Flat. No shadows, gradients or glow. One dark main key on a screen.
-- Lists are rows, not cards. Not every row needs an icon, a line and an arrow.
+- Lists are rows, not cards, except in the new look below. Not every row needs an icon, a line and an arrow.
 
 ## Colours
 
@@ -36,6 +36,16 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 - The content goes on behind the bar. **Every screen must keep its last row and its keys above it:** `Deck` does so by itself, everything else uses `Modifier.aboveTabs()` or `tabRoom()`. Draw screens inside `InApp` in picture tests, so that the bar is in the picture.
 - What is touched is at its new place at once. Only the drawing moves.
 
+## The new look: History
+
+History is the first whole screen in the look of the tabs. The reasons are in [the spec](../features/0011-history-screen.md). Until the other screens follow, the deck rules above do not apply to it.
+
+- Its colours are in `PageColors` (`LocalPageColors`): cream or very dark green pages, cards without a line or a shadow, and dark green or mint for routes and the main button.
+- `PillButton` is its main button and `PillSign` a sign on a map. A press changes the colour a little. There is no ripple.
+- A list is made of rounded cards that fold at the line below the month and at the line above the tabs. `Fold` and `monthPlace` hold this as plain numbers.
+- A page grows out of its card (`TrekPage`, `OpenCard`). This map is drawn as part of the page (`canMove`), so it can move. All other maps cannot.
+- `mapPicture` draws a small still map without credits. The screen that shows it must name the source.
+
 ## Text, sizes and shapes
 
 - **Anek Latin** for everything, in one file that holds every width and weight. Numbers are narrow and large with a small unit (`smallUnit`), words are normal. It may be shipped with the app; its licence is in `core/design/src/main/assets/licenses`, together with that of the icons (Material Symbols).
@@ -47,9 +57,9 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 
 ## Movement and vibration
 
-- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
+- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, a card of History grows into its page in 0.85 seconds and its route is drawn in 1.7, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
 - A key goes down in 60 ms and comes up a little softer (`keyTravel`). Its touch area never moves.
-- The map, running numbers and everything about an SOS do not move or fade, apart from the keys.
+- The map (except on the page of a trek in History), running numbers and everything about an SOS do not move or fade, apart from the keys.
 - With the phone's animations off, everything still works. A time that is a rule, such as the 3 seconds of the SOS button, uses `RealTime`, so that the phone's animation speed cannot change it.
 - `Context.vibrate` is only for holding SOS and for the start and end of a talk. It also works in Battery Saver. Everything else uses the phone's touch feedback, and only when something is confirmed, refused or switched.
 
@@ -69,6 +79,8 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 | `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
 | `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |
 | `TrekTalkDialog`, `Question` | A dialog that scrolls, and one that asks before something important |
+| `mapPicture` | A small still map |
+| `PillButton`, `PillSign` | What is pressed in the new look |
 | `TrackMap` | The map with a route, this phone's position, the other members and a chosen place |
 | `FramedMap` | The map with a frame, to choose an area |
 | `TrekFigures` | Distance, time, average pace and elevation gain |

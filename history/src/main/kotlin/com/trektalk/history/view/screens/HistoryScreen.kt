@@ -1,116 +1,247 @@
 package com.trektalk.history.view.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.EmptyState
 import com.trektalk.design.components.LoadingState
+import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.ScreenTitle
-import com.trektalk.design.components.SectionTitle
 import com.trektalk.design.components.aboveTabs
-import com.trektalk.design.components.tabRoom
+import com.trektalk.design.components.formatDistance
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.history.R
-import com.trektalk.history.view.components.HourScale
-import com.trektalk.history.view.components.TrekRow
+import com.trektalk.history.view.components.CardGap
+import com.trektalk.history.view.components.Hills
+import com.trektalk.history.view.components.MONTH
+import com.trektalk.history.view.components.MonthPlace
+import com.trektalk.history.view.components.OpenCard
+import com.trektalk.history.view.components.TrekCard
+import com.trektalk.history.view.components.TrekMonth
+import com.trektalk.history.view.components.UNFOLD_MILLIS
 import com.trektalk.history.view.components.byMonth
-import com.trektalk.history.view.components.dayColumn
-import com.trektalk.history.view.components.hourRuler
-import com.trektalk.history.view.components.rememberEntrance
+import com.trektalk.history.view.components.find
+import com.trektalk.history.view.components.fold
+import com.trektalk.history.view.components.monthPlace
+import com.trektalk.history.view.components.months
 import com.trektalk.history.view.components.text
+import com.trektalk.shared.domain.trek.FinishedTrek
+import com.trektalk.shared.domain.trek.ShapePoint
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
+import com.trektalk.shared.domain.trek.TrekSummary
 import com.trektalk.shared.presentation.history.HistoryState
 import com.trektalk.shared.presentation.history.HistoryViewModel
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun HistoryRoute(onOpen: (Long) -> Unit, viewModel: HistoryViewModel = koinViewModel()) {
+fun HistoryRoute(
+    card: OpenCard, onOpen: (Long) -> Unit, onStart: () -> Unit, viewModel: HistoryViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HistoryScreen(state, onOpen)
+    HistoryScreen(state, onOpen, onStart, card)
 }
 
+/** [onStart] leads to the place where a trek is started. */
 @Composable
-fun HistoryScreen(state: HistoryState, onOpen: (Long) -> Unit) {
+fun HistoryScreen(
+    state: HistoryState, onOpen: (Long) -> Unit, onStart: () -> Unit = {}, card: OpenCard = remember { OpenCard() },
+    list: LazyListState = rememberLazyListState(),
+) {
+    val page = LocalPageColors.current
     val treks = state.treks
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        ScreenTitle(stringResource(R.string.history_title), Modifier.widthIn(max = MaxWidth.list))
-        when {
-            treks == null -> LoadingState(Modifier.aboveTabs())
-            treks.isEmpty() ->
-                EmptyState(stringResource(R.string.history_empty), DesignR.drawable.ic_history, Modifier.aboveTabs())
-            else -> TrekLog(treks, onOpen)
+    val screen = remember { Ref<LayoutCoordinates>() }
+    CompositionLocalProvider(LocalContentColor provides page.content) {
+        Column(
+            Modifier.fillMaxSize().background(page.ground).onPlaced { screen.value = it },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.history_title),
+                Modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
+                    .padding(start = Space.l, end = Space.l, top = Space.m).semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            when {
+                treks == null -> LoadingState(Modifier.aboveTabs())
+                treks.isEmpty() -> NoTreks(onStart)
+                else -> TrekLog(treks, card, list, screen, onOpen)
+            }
         }
     }
 }
 
-/** Every trek stands below the same ruler of hours, so that long and short ones are told apart at a glance. */
+/**
+ * The months with their cards. The list ends above the tabs. A month stays at the top until its last card has folded.
+ * The whole movement is worked out while drawing, from where the list has put things.
+ */
 @Composable
-private fun TrekLog(treks: List<Trek>, onOpen: (Long) -> Unit) {
+private fun TrekLog(
+    treks: List<FinishedTrek>, card: OpenCard, list: LazyListState, screen: Ref<LayoutCoordinates>,
+    onOpen: (Long) -> Unit,
+) {
     val months = remember(treks) { byMonth(treks) }
-    val ruler = remember(treks) { hourRuler(treks) }
-    val dayColumn = dayColumn()
-    val entrance = rememberEntrance()
-    HourScale(
-        ruler,
-        Modifier.widthIn(max = MaxWidth.list).padding(start = Space.l + (dayColumn ?: 0.dp), end = Space.l),
-    )
-    // The list is as wide as the screen, so that it can also be scrolled beside the rows.
-    LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl + tabRoom()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        var place = 0
-        months.forEach { (month, inMonth) ->
-            item(key = month.toString(), contentType = "month") {
-                SectionTitle(
-                    month.text(),
-                    Modifier.animateItem().widthIn(max = MaxWidth.list).fillMaxWidth()
-                        .padding(start = Space.l, end = Space.l, top = Space.xl, bottom = Space.xs),
-                )
-            }
-            val first = place
-            place += inMonth.size
-            itemsIndexed(inMonth, key = { _, trek -> trek.id }, contentType = { _, _ -> "trek" }) { index, trek ->
-                TrekRow(
-                    trek, ruler, dayColumn, entered = { entrance.part(first + index) }, onOpen = { onOpen(trek.id) },
-                    Modifier.animateItem().widthIn(max = MaxWidth.list),
+    val scope = rememberCoroutineScope()
+    val gap = with(LocalDensity.current) { CardGap.toPx() }
+    val inList = Modifier.widthIn(max = MaxWidth.list).fillMaxWidth().padding(horizontal = Space.l)
+    // The list is as wide as the screen, so that it can also be scrolled beside the cards.
+    LazyColumn(Modifier.fillMaxSize().aboveTabs(), list, horizontalAlignment = Alignment.CenterHorizontally) {
+        months.forEach { month ->
+            val key = month.month.toString()
+            stickyHeader(key, MONTH) { MonthHeading(month, list, key, inList) }
+            items(month.treks, key = { it.trek.id }, contentType = { "trek" }) { trek ->
+                val id = trek.trek.id
+                val place = remember { Ref<LayoutCoordinates>() }
+                TrekCard(
+                    trek,
+                    onOpen = {
+                        scope.launch {
+                            list.unfold(id, gap)
+                            val from = place.value?.takeIf { it.isAttached }
+                            val whole = screen.value?.takeIf { it.isAttached }
+                            if (from != null && whole != null) {
+                                card.open(trek, whole.localBoundingBoxOf(from, clipBounds = false))
+                            }
+                            onOpen(id)
+                        }
+                    },
+                    inList.padding(bottom = CardGap).onPlaced { place.value = it },
+                    fold = { list.layoutInfo.fold(id, gap) },
+                    isHidden = { card.hides(id) },
                 )
             }
         }
+        item("credits") {
+            Text(
+                stringResource(R.string.map_credits), inList.padding(vertical = Space.m), LocalPageColors.current.quiet,
+                style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** A folded card first comes out in full, because it grows into its page from there. */
+private suspend fun LazyListState.unfold(id: Long, gap: Float) {
+    val fold = layoutInfo.fold(id, gap) ?: return
+    val way = if (fold.top > 0f) -fold.top else fold.bottom
+    if (way != 0f) animateScrollBy(way, tween(UNFOLD_MILLIS, easing = FastOutSlowInEasing))
+}
+
+/** With large text the total stands below the name, so that every month is equally high. */
+private const val LARGE_TEXT = 1.3f
+
+@Composable
+private fun MonthHeading(month: TrekMonth, list: LazyListState, key: String, modifier: Modifier) {
+    val count = pluralStringResource(R.plurals.treks, month.treks.size, month.treks.size)
+    val total = month.distanceMeters?.let { stringResource(R.string.month_total, count, formatDistance(it)) } ?: count
+    val place = modifier.graphicsLayer {
+        val now = list.layoutInfo
+        val here = now.find(key)
+        val next = here?.let { now.months().firstOrNull { month -> month.index > it.index } }
+        val at = if (here == null) {
+            MonthPlace(0f, 1f)
+        } else {
+            monthPlace(here.offset.toFloat(), next?.offset?.toFloat(), now.viewportEndOffset.toFloat(), density)
+        }
+        alpha = at.alpha
+        translationY = at.shift
+    }.padding(start = Space.xs, end = Space.xs, top = Space.l, bottom = Space.s).semantics(true) { heading() }
+    val name: @Composable (Modifier) -> Unit = {
+        Text(month.month.text(), it, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    }
+    val sum: @Composable (Modifier) -> Unit = {
+        val style = MaterialTheme.typography.labelMedium
+        Text(total, it, LocalPageColors.current.quiet, style = style, maxLines = 1)
+    }
+    if (LocalDensity.current.fontScale < LARGE_TEXT) {
+        Row(place, Arrangement.spacedBy(Space.m)) {
+            name(Modifier.weight(1f).alignByBaseline())
+            sum(Modifier.alignByBaseline())
+        }
+    } else {
+        Column(place) {
+            name(Modifier)
+            sum(Modifier)
+        }
+    }
+}
+
+@Composable
+private fun NoTreks(onStart: () -> Unit) = Box(Modifier.fillMaxSize().aboveTabs(), Alignment.Center) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).widthIn(max = MaxWidth.text).padding(Space.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Hills(Modifier.widthIn(max = 300.dp))
+        Spacer(Modifier.height(Space.xl))
+        Text(
+            stringResource(R.string.empty_title), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(Space.s))
+        Text(
+            stringResource(R.string.empty_text), Modifier.widthIn(max = 320.dp), LocalPageColors.current.quiet,
+            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(Space.xl))
+        PillButton(stringResource(R.string.go_to_trek), onStart)
     }
 }
 
 @ScreenPreviews
 @Composable
 private fun HistoryPreview() = TrekTalkTheme {
-    val treks = List(4) {
+    val route = List(40) { ShapePoint(it / 40f - 0.5f, (it % 7) / 30f) }
+    val treks = List(7) {
         val start = 1_790_000_000_000 - it * 900_000_000L
-        Trek(it + 1L, start, start + (it + 1) * 4_461_000L, TrackingMode.Endurance)
+        val trek = Trek(it + 1L, start, start + (it + 1) * 4_461_000L, TrackingMode.Endurance)
+        FinishedTrek(trek, TrekSummary(5_040.0 + it * 700, 299.0, route))
     }
-    Surface { HistoryScreen(HistoryState(treks), onOpen = {}) }
+    HistoryScreen(HistoryState(treks), onOpen = {})
 }
 
 @ScreenPreviews
 @Composable
-private fun EmptyHistoryPreview() = TrekTalkTheme {
-    Surface { HistoryScreen(HistoryState(emptyList()), onOpen = {}) }
-}
+private fun EmptyHistoryPreview() = TrekTalkTheme { HistoryScreen(HistoryState(emptyList()), onOpen = {}) }
