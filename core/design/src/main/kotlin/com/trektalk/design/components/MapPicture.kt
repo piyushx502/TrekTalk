@@ -43,7 +43,7 @@ private val oneByOne = Mutex()
 
 /**
  * A still picture of the map, or null until it is there. Without signal and without a downloaded area there is none.
- * It has no credits, so whoever shows it must name the source of the map.
+ * It has no credits. The large map that opens from it names the source.
  */
 @Composable
 fun mapPicture(square: MapSquare?): ImageBitmap? {

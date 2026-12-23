@@ -2,8 +2,6 @@
 <resources>
     <string name="empty_title">No treks yet</string>
     <string name="empty_text">After your first trek, its route, distance and climb are kept here.</string>
-    <!-- The names must stay as they are. The terms of the map ask for them. -->
-    <string name="map_credits">Maps: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</string>
     <string name="go_to_trek">Go to the Trek tab</string>
     <!-- The weekday and the day of the month, such as Sunday 20 -->
     <string name="day_in_month">%1$s %2$s</string>
@@ -22,6 +20,31 @@
     <string name="performance">Performance</string>
     <string name="start_and_mode">%1$s, %2$s</string>
     <string name="climb_chart">Climb. Highest %1$s, lowest %2$s.</string>
-    <string name="place_spoken">%1$s high, %2$s from the start</string>
-    <string name="slide_along">Slide along the climb to look at a place.</string>
+    <!-- A height, a distance and a time of day -->
+    <string name="place_spoken">%1$s high, %2$s from the start, at %3$s</string>
+    <string name="place_high">%1$s high</string>
+    <!-- A distance and a time of day, such as 3.03 km, 8:01 AM -->
+    <string name="place_when">%1$s, %2$s</string>
+    <!-- How many metres somebody went up and down in all -->
+    <string name="up">Up</string>
+    <string name="down">Down</string>
+    <!-- The highest place of a trek -->
+    <string name="highest">Highest</string>
+    <string name="flat">Flat</string>
+    <string name="sloping">Sloping</string>
+    <string name="steep">Steep</string>
+    <string name="each_kilometer">Each kilometre</string>
+    <!-- After the pace of a kilometre, such as 26:02 /km, fastest -->
+    <string name="fastest">%1$s, fastest</string>
+    <!-- The pace and the length of the last piece, such as 26:02 /km, 0.40 km -->
+    <string name="last_piece">%1$s, %2$s</string>
+    <string name="kilometer_spoken">Kilometre %1$d</string>
+    <string name="last_piece_spoken">Last piece, %1$s</string>
+    <string name="pace_spoken">%1$s per kilometre</string>
+    <string name="fastest_spoken">fastest</string>
+    <string name="higher">%1$s higher</string>
+    <string name="lower">%1$s lower</string>
+    <string name="details">Details</string>
+    <string name="more_map">Show more of the map</string>
+    <string name="more_details">Show more details</string>
 </resources>

@@ -1,7 +1,7 @@
 package com.trektalk.shared.domain.trek
 
-/** A place on the way: how far from the start, how high, and where. */
-data class ClimbPoint(val meters: Double, val altitude: Double, val latitude: Double, val longitude: Double)
+/** A place on the way: how far from the start, how high, and when. */
+data class ClimbPoint(val meters: Double, val altitude: Double, val time: Long)
 
 /** A phone is not wide enough to show more. */
 private const val MAX_CLIMB_POINTS = 240
@@ -36,8 +36,7 @@ fun climb(points: List<TrackPoint>): List<ClimbPoint> {
         if (!isFarEnough && kept.size > 1) kept.removeAt(kept.lastIndex)
         val from = maxOf(0, i - NEIGHBOURS)
         val to = minOf(known.size, i + NEIGHBOURS + 1)
-        val place = usable[index]
-        kept += ClimbPoint(walked[index], (sums[to] - sums[from]) / (to - from), place.latitude, place.longitude)
+        kept += ClimbPoint(walked[index], (sums[to] - sums[from]) / (to - from), usable[index].time)
     }
     return kept
 }

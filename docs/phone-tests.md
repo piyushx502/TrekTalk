@@ -40,6 +40,14 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Open a trek and watch the route draw itself. Go back with the arrow, and once by swiping from the edge.
 - [ ] Look at the list in bright sun, then in dark mode.
 
+## The new trek page (about 10 minutes)
+
+- [ ] Open a trek in **History** and watch the opening. Open it again and skip it with a touch.
+- [ ] Drag the sheet up and down, slowly and fast.
+- [ ] Scroll the details. Is the folding smooth under your thumb?
+- [ ] Slide along the climb slowly and fast. Does the mark on the climb and on the map glide with your finger, without jumps? Then tap some kilometres.
+- [ ] Look at the map in bright sun. Can you tell the three greens apart?
+
 ## Outdoors
 
 - [ ] Walk for 30 minutes with both phones recording and locked. The routes look right and have no gaps.

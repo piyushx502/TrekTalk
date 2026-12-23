@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.theme.LocalDeckColors
-import kotlin.math.abs
 import kotlin.math.ceil
 
 /** How high it was after so many metres of the way. */
@@ -91,7 +90,7 @@ fun ClimbChart(
                 contentDescription = description
                 if (chosenText != null) stateDescription = chosenText
             }
-            .then(if (onChoose != null) Modifier.choosesPlace(heights, chosen, onChoose) else Modifier)
+            .then(if (onChoose != null) Modifier.choosesPlace(heights, chosen, onChoose = onChoose) else Modifier)
             .drawWithCache {
                 val end = heights.last().meters
                 val lowest = heights.minOf { it.altitude }
@@ -155,14 +154,18 @@ private fun DrawScope.drawKilometers(kilometers: Double, mark: Double, base: Flo
 
 /**
  * A tap or a slide along the climb chooses the nearest place. Sliding up or down still scrolls. With a screen reader,
- * the volume keys or a swipe move the mark.
+ * the volume keys or a swipe move the mark. [onSlide] says exactly where on the way a finger is, from 0 to 1, and null
+ * once it has left.
  */
 @Composable
-fun Modifier.choosesPlace(heights: List<HeightPoint>, chosen: Int?, onChoose: (Int) -> Unit): Modifier {
+fun Modifier.choosesPlace(
+    heights: List<HeightPoint>, chosen: Int?, onSlide: (Float?) -> Unit = {}, onChoose: (Int) -> Unit,
+): Modifier {
     val haptics = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(chosen)
     val choose by rememberUpdatedState(onChoose)
+    val slide by rememberUpdatedState(onSlide)
     return this
         .semantics {
             progressBarRangeInfo = ProgressBarRangeInfo(
@@ -174,30 +177,46 @@ fun Modifier.choosesPlace(heights: List<HeightPoint>, chosen: Int?, onChoose: (I
             }
         }
         .pointerInput(heights, isRtl) {
+            fun part(x: Float) = ((if (isRtl) size.width - x else x) / size.width).coerceIn(0f, 1f)
             fun chooseAt(x: Float) {
-                val along = (if (isRtl) size.width - x else x) / size.width
-                val meters = along.coerceIn(0f, 1f) * heights.last().meters
-                val nearest = heights.indices.minBy { abs(heights[it].meters - meters) }
+                val nearest = heights.nearest(part(x) * heights.last().meters)
                 val before = current?.let(heights::getOrNull)
                 if (before != null && (before.meters / 1000).toInt() != (heights[nearest].meters / 1000).toInt()) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 }
                 if (nearest != current) choose(nearest)
             }
+            fun slideTo(x: Float) {
+                slide(part(x))
+                chooseAt(x)
+            }
             awaitEachGesture {
                 val down = awaitFirstDown()
-                val slide = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                if (slide != null) {
-                    chooseAt(slide.position.x)
-                    horizontalDrag(slide.id) {
-                        chooseAt(it.position.x)
-                        it.consume()
+                val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                if (first != null) {
+                    try {
+                        slideTo(first.position.x)
+                        horizontalDrag(first.id) {
+                            slideTo(it.position.x)
+                            it.consume()
+                        }
+                    } finally {
+                        slide(null)
                     }
                 } else if (currentEvent.changes.none { it.isConsumed }) {
                     chooseAt(down.position.x)
                 }
             }
         }
+}
+
+/** The place that is nearest to so many [meters] of the way. */
+internal fun List<HeightPoint>.nearest(meters: Double): Int {
+    val found = binarySearchBy(meters) { it.meters }
+    if (found >= 0) return found
+    val after = (-found - 1).coerceIn(0, lastIndex)
+    val before = (after - 1).coerceAtLeast(0)
+    return if (meters - this[before].meters <= this[after].meters - meters) before else after
 }
 
 /** So many places can be reached with a screen reader. */

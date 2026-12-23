@@ -153,12 +153,6 @@ private fun TrekLog(
                 )
             }
         }
-        item("credits") {
-            Text(
-                stringResource(R.string.map_credits), inList.padding(vertical = Space.m), LocalPageColors.current.quiet,
-                style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
-            )
-        }
     }
 }
 

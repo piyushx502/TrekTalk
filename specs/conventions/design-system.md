@@ -38,13 +38,18 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 
 ## The new look: History
 
-History is the first whole screen in the look of the tabs. The reasons are in [the spec](../features/0011-history-screen.md). Until the other screens follow, the deck rules above do not apply to it.
+History is the first whole screen in the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md) and of [the trek page](../features/0012-trek-page.md). Until the other screens follow, the deck rules above do not apply to it.
 
 - Its colours are in `PageColors` (`LocalPageColors`): cream or very dark green pages, cards without a line or a shadow, and dark green or mint for routes and the main button.
 - `PillButton` is its main button and `PillSign` a sign on a map. A press changes the colour a little. There is no ripple.
 - A list is made of rounded cards that fold at the line below the month and at the line above the tabs. `Fold` and `monthPlace` hold this as plain numbers.
 - A page grows out of its card (`TrekPage`, `OpenCard`). This map is drawn as part of the page (`canMove`), so it can move. All other maps cannot.
-- `mapPicture` draws a small still map without credits. The screen that shows it must name the source.
+- `RouteMap` is the map of a finished trek. `RouteLook` says what it shows at a moment: how much of the route is drawn, a mark, one kilometre, and what lies over the map. The map moves there by itself, unless a finger has moved it. `RouteSigns` draws the start, the end, the highest place and the mark. `MapSurface` is the empty map below both `RouteMap` and `TrackMap`.
+- The sheet of a trek has three stops (`SheetState`, `SheetStop`). Its date and distance always stay in sight. In a wide window it stands beside the map and does not move.
+- The details in the sheet fold like the cards (`Folding`, `FoldingBox`). Words get smaller and fade, but are never squeezed. The first tap on something folded only brings it out.
+- Steepness has three colours, on the page in `PageColors.steepness` and `steepGround`, on the map in `MapColors.Steepness`. On a dark page steep is the lightest, because dark green could not be seen. The map stays light, so there steep is always the darkest.
+- The numbers of a trek page are worked out in `TrekWay` in `:shared`: the climb, the slopes, the kilometres and the highest place.
+- `mapPicture` draws a small still map without credits. The source must be named one tap away, as the **i** on the large map does.
 
 ## Text, sizes and shapes
 
@@ -57,7 +62,7 @@ History is the first whole screen in the look of the tabs. The reasons are in [t
 
 ## Movement and vibration
 
-- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, a card of History grows into its page in 0.85 seconds and its route is drawn in 1.7, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
+- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, a card of History grows into its page in 0.85 seconds, the map of a trek then follows its route for about 4 seconds, which any touch ends, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
 - A key goes down in 60 ms and comes up a little softer (`keyTravel`). Its touch area never moves.
 - The map (except on the page of a trek in History), running numbers and everything about an SOS do not move or fade, apart from the keys.
 - With the phone's animations off, everything still works. A time that is a rule, such as the 3 seconds of the SOS button, uses `RealTime`, so that the phone's animation speed cannot change it.
@@ -81,7 +86,8 @@ History is the first whole screen in the look of the tabs. The reasons are in [t
 | `TrekTalkDialog`, `Question` | A dialog that scrolls, and one that asks before something important |
 | `mapPicture` | A small still map |
 | `PillButton`, `PillSign` | What is pressed in the new look |
-| `TrackMap` | The map with a route, this phone's position, the other members and a chosen place |
+| `TrackMap` | The map with a route, this phone's position and the other members |
+| `RouteMap` | The map of a finished trek, with its signs and its steepness |
 | `FramedMap` | The map with a frame, to choose an area |
 | `TrekFigures` | Distance, time, average pace and elevation gain |
 | `formatDistance`, `formatDuration`, `formatPace`, `formatElevation`, `formatAway`, `agoText` | Numbers and times in the phone's own style |

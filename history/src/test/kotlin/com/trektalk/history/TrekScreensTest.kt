@@ -1,5 +1,6 @@
 package com.trektalk.history
 
+import android.animation.ValueAnimator
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,14 +10,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -24,6 +30,9 @@ import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.history.view.components.OpenCard
+import com.trektalk.history.view.components.SheetState
+import com.trektalk.history.view.components.SheetStop
+import com.trektalk.history.view.components.clockText
 import com.trektalk.history.view.screens.HistoryScreen
 import com.trektalk.history.view.screens.TrekDetailsScreen
 import com.trektalk.shared.domain.trek.FinishedTrek
@@ -117,10 +126,9 @@ class TrekScreensTest {
         val view = walk(long)
         val place = climb(view.points)[100]
         showDetails(view)
-        rule.onNodeWithText("Slide along the climb to look at a place.").assertIsDisplayed()
         rule.onNode(chart).performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
-        val words = "${formatElevation(place.altitude)} high, ${formatDistance(place.meters)} from the start"
-        rule.onNodeWithText(words).assertIsDisplayed()
+        val words = "${formatElevation(place.altitude)} high, ${formatDistance(place.meters)} from the start, " +
+            "at ${clockText(place.time)}"
         assertEquals(words, rule.onNode(chart).fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
@@ -129,7 +137,7 @@ class TrekScreensTest {
         showDetails(walk(long))
         val before = rule.onNode(chart).fetchSemanticsNode().boundsInRoot
         rule.onNode(chart).performTouchInput { click(center) }
-        rule.onNodeWithText("from the start", substring = true).assertIsDisplayed()
+        assertTrue(rule.onNode(chart).fetchSemanticsNode().config.contains(SemanticsProperties.StateDescription))
         assertEquals(before, rule.onNode(chart).fetchSemanticsNode().boundsInRoot)
     }
 
@@ -137,7 +145,178 @@ class TrekScreensTest {
     fun `without heights there is no climb, and the page does not claim that it was flat`() {
         showDetails(walk(long) { null })
         rule.onAllNodes(chart).assertCountEquals(0)
-        rule.onNode(hasText("Elevation gain") and hasText("–")).assertIsDisplayed()
+        for (name in listOf("Up", "Down", "Highest")) {
+            rule.onNode(hasText(name) and hasText("–")).assertIsDisplayed()
+        }
+        rule.onAllNodes(hasText("Steep")).assertCountEquals(0)
+        details.performScrollToNode(hasText("Export GPX"))
+        rule.onNodeWithText("Export GPX").assertIsDisplayed()
+        rule.onAllNodes(hasContentDescription(" higher", substring = true)).assertCountEquals(0)
+    }
+
+    private val details get() = rule.onNode(hasScrollAction())
+    private val head get() = rule.onNodeWithText("Sunday, September 27")
+    private fun top() = head.fetchSemanticsNode().boundsInRoot.top
+
+    private fun showSheet(place: SheetState, view: TrekView = walk(long), onExport: () -> Unit = {}) = show {
+        TrekDetailsScreen(TrekDetailsState(view), onExport, Dispatchers.Unconfined, place = place)
+    }
+
+    @Test
+    fun `the sheet follows the finger and rests at its three stops`() {
+        val place = SheetState()
+        showSheet(place)
+        val middle = top()
+        head.performTouchInput { swipe(center, center - Offset(0f, 250f), 600) }
+        rule.waitForIdle()
+        assertEquals(SheetStop.High, place.stop)
+        assertTrue(top() < middle - 100)
+        head.performTouchInput { swipe(center, center + Offset(0f, 700f), 900) }
+        rule.waitForIdle()
+        assertEquals(SheetStop.Low, place.stop)
+        assertTrue(top() > middle + 100)
+        head.assertIsDisplayed()
+    }
+
+    @Test
+    fun `a sheet that begins at its lowest stop shows the day and the distance`() {
+        showSheet(SheetState(SheetStop.Low))
+        head.assertIsDisplayed()
+        rule.onNodeWithText("12.61", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tap on the handle and a screen reader move the sheet too`() {
+        val place = SheetState()
+        showSheet(place)
+        val handle = rule.onNodeWithContentDescription("Details")
+        handle.performClick()
+        rule.waitForIdle()
+        assertEquals(SheetStop.High, place.stop)
+        val actions = handle.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Show more of the map"), actions.map { it.label })
+        rule.runOnIdle { actions.single().action() }
+        rule.waitForIdle()
+        assertEquals(SheetStop.Low, place.stop)
+    }
+
+    @Test
+    fun `a kilometre is shown on the map with its row in sight, and a second tap ends it`() {
+        val place = SheetState(SheetStop.High)
+        showSheet(place)
+        val row = rule.onNode(hasContentDescription("Kilometre 2,", substring = true))
+        details.performScrollToNode(hasContentDescription("Kilometre 4,", substring = true))
+        row.performClick()
+        rule.waitForIdle()
+        assertEquals(SheetStop.Middle, place.stop)
+        row.assertIsSelected().assertIsDisplayed()
+        row.performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        row.assertIsNotSelected()
+    }
+
+    @Test
+    fun `a place on the climb and a kilometre are never marked together`() {
+        showSheet(SheetState(SheetStop.High))
+        val row = rule.onNode(hasContentDescription("Kilometre 1,", substring = true))
+        row.performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        row.assertIsSelected()
+        details.performScrollToNode(chart)
+        rule.onNode(chart).performSemanticsAction(SemanticsActions.SetProgress) { it(50f) }
+        rule.waitForIdle()
+        rule.onAllNodes(isSelected()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a folded button first comes out and only then exports`() {
+        var exports = 0
+        val place = SheetState(SheetStop.High)
+        // Without heights the details are short, so the button stands near the lower line.
+        showSheet(place, onExport = { exports++ })
+        details.performScrollToNode(hasContentDescription("Kilometre 1,", substring = true))
+        details.performTouchInput { swipe(center, center - Offset(0f, 3000f), 300) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Export GPX").performClick()
+        rule.waitForIdle()
+        assertEquals(1, exports)
+        details.performTouchInput { swipe(center, center + Offset(0f, 34f + viewConfiguration.touchSlop), 900) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Export GPX").performClick()
+        rule.waitForIdle()
+        assertEquals("it was folded", 1, exports)
+        rule.onNodeWithText("Export GPX").performClick()
+        rule.waitForIdle()
+        assertEquals(2, exports)
+    }
+
+    @Test
+    fun `the way back and the details can be used at once`() {
+        rule.mainClock.autoAdvance = false
+        showSheet(SheetState())
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithContentDescription("Details").performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(1_000)
+        // The opening takes about three seconds. A touch has ended it.
+        assertTrue(rule.onNode(chart).fetchSemanticsNode().boundsInRoot.height > 0)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.onNode(chart).performTouchInput { click(center) }
+        assertTrue(rule.onNode(chart).fetchSemanticsNode().config.contains(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h560dp")
+    fun `on a small phone every kilometre stays in sight below the map`() {
+        for (number in listOf(4, 9)) {
+            val row = hasContentDescription("Kilometre $number,", substring = true)
+            if (number == 4) showSheet(SheetState(SheetStop.High))
+            details.performScrollToNode(row)
+            rule.onNode(row).performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
+            val place = rule.onNode(row).assertIsSelected().fetchSemanticsNode().boundsInRoot
+            val whole = rule.onNode(row).fetchSemanticsNode().size.height
+            assertEquals("nothing of it is cut off, $place", whole.toFloat(), place.height, 1f)
+            assertTrue("$place", whole >= 48 && place.bottom <= rule.onRoot().fetchSemanticsNode().size.height)
+        }
+    }
+
+    /** A trek whose details all fit at the highest stop, so the list can scroll only once the sheet comes down. */
+    private fun tapsFourth() {
+        val place = SheetState(SheetStop.High)
+        showSheet(place, walk(long, points = 440))
+        val row = rule.onNode(hasContentDescription("Kilometre 4,", substring = true))
+        row.performClick()
+        rule.waitForIdle()
+        assertEquals(SheetStop.Middle, place.stop)
+        val shown = row.assertIsSelected().fetchSemanticsNode()
+        assertEquals("nothing is cut off", shown.size.height.toFloat(), shown.boundsInRoot.height, 1f)
+        val room = details.fetchSemanticsNode().boundsInRoot
+        assertTrue("${shown.boundsInRoot} in $room", shown.boundsInRoot.bottom <= room.bottom)
+    }
+
+    @Test
+    fun `a tapped kilometre comes into sight while the sheet goes down`() = tapsFourth()
+
+    @Test
+    fun `without animations a tapped kilometre is in sight at once`() = withoutAnimations { tapsFourth() }
+
+    /** What the phone's setting for its animations does. Tests have no other way to it. */
+    private fun withoutAnimations(test: () -> Unit) {
+        val scale = ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType)
+        scale.invoke(null, 0f)
+        try {
+            assertTrue(!ValueAnimator.areAnimatorsEnabled())
+            test()
+        } finally {
+            scale.invoke(null, 1f)
+        }
+    }
+
+    @Test
+    fun `a trek of a few metres has no kilometres`() {
+        showSheet(SheetState(SheetStop.High), walk(trek(5, "2026-09-27T06:10", 0, 5), points = 8))
+        rule.onAllNodes(hasText("Each kilometre")).assertCountEquals(0)
         rule.onNodeWithText("Export GPX").assertIsDisplayed()
     }
 }
