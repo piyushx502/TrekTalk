@@ -14,6 +14,12 @@ interface SquadListener {
 
     /** The server will never take this message. */
     fun notSent(type: MessageType)
+
+    /**
+     * The user leaves this squad, but messages can still be sent to it. Returns false if something that the squad
+     * should know could not be told.
+     */
+    suspend fun leaving(roomId: String): Boolean = true
 }
 
 class SquadListeners(private vararg val all: SquadListener) : SquadListener {
@@ -22,4 +28,5 @@ class SquadListeners(private vararg val all: SquadListener) : SquadListener {
 
     override fun sent(message: OutboxMessage) = all.forEach { it.sent(message) }
     override fun notSent(type: MessageType) = all.forEach { it.notSent(type) }
+    override suspend fun leaving(roomId: String): Boolean = all.map { it.leaving(roomId) }.all { it }
 }

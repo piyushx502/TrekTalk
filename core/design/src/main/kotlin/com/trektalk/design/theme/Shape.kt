@@ -15,7 +15,7 @@ object Corner {
     val large = 12.dp
 }
 
-/** Only the SOS button is a circle, so it is found by its shape. */
+/** Nothing on the deck is as round as the SOS button, so it is found by its shape. */
 internal val TrekTalkShapes = Shapes(
     extraSmall = RoundedCornerShape(Corner.tight),
     small = RoundedCornerShape(Corner.small),

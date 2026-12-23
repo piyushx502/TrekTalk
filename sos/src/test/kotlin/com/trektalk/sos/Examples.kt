@@ -4,8 +4,10 @@ import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
+import com.trektalk.shared.domain.sos.SosSquad
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.presentation.sos.SosState
+import com.trektalk.sos.view.screens.OwnActions
 
 // The same people and places for the pictures and the tests.
 
@@ -16,11 +18,39 @@ internal val here = TrackPoint(1, 1, (NOW - 130) * 1000, 30.13673, 79.194, 6f, 2
 
 /** Started a moment ago, and not on the server yet. */
 internal val justStarted = OwnSos(1, startedAt = NOW - 5)
-internal val notSent = SosState(justStarted, roomId = "room", whereabouts = Whereabouts(NOW, here))
-internal val stillNotSent = notSent.copy(own = justStarted.copy(startedAt = NOW - 95))
-internal val sent = notSent.copy(own = justStarted.copy(sentAt = NOW - 3, sentRoomId = "room"))
-internal val answered = sent.copy(answers = answers("Meera"))
-internal val noSquad = notSent.copy(roomId = null)
+internal val notSent = sosTo(squad("room", listOf("Meera")))
+internal val stillNotSent = notSent.copy(own = notSent.own?.copy(startedAt = NOW - 95))
+internal val sent = sosTo(squad("room", listOf("Meera"), sentAt = NOW - 3))
+internal val answered = sosTo(squad("room", listOf("Meera"), sentAt = NOW - 3, answers("Meera")))
+internal val noSquad = sosTo()
+
+private val family = squad("family", listOf("Ravi", "Noor"), sentAt = NOW - 3, answers("Ravi"))
+private val walkers = squad("walkers", listOf("Tenzin", "Dev", "Asha", LONG_NAME, "Li", "Jo"), sentAt = NOW - 4)
+private val office = squad("office", listOf("Sam"))
+
+/** Without a trek, to squads of which not all have it. */
+internal val partlySent = sosTo(family, walkers, office)
+internal val sentToAll = sosTo(family.copy(answers = emptyList()), walkers)
+internal val sentToNone = sosTo(office, squad("empty", emptyList()))
+
+/** On a trek with "Only me". */
+internal val onlyContact = notSent.copy(
+    own = justStarted.copy(onlyContact = true), squadCount = 3, emergencyNumber = "98765 43210",
+)
+internal val onlyContactNoNumber = onlyContact.copy(emergencyNumber = "")
+
+internal val noActions = OwnActions({}, {}, {}, {}, {}, {})
+
+private fun sosTo(vararg squads: SosSquad) = SosState(
+    justStarted.copy(squads = squads.toList()), squadCount = squads.size, whereabouts = Whereabouts(NOW, here),
+)
+
+private fun squad(
+    roomId: String, people: List<String>, sentAt: Long? = null, answers: List<SosAnswer> = emptyList(),
+) = SosSquad(roomId, sentAt, people, answers)
+
+/** Answers to an SOS that went to one squad. */
+internal fun answeredBy(vararg names: String?) = sosTo(squad("room", listOf("Meera"), NOW - 3, answers(*names)))
 
 internal fun answers(vararg names: String?) = names.mapIndexed { id, name -> SosAnswer(1, id.toLong(), name) }
 

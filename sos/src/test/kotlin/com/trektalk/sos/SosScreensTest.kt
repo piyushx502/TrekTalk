@@ -24,6 +24,7 @@ import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.toLines
 import com.trektalk.sos.view.screens.AlertPage
 import com.trektalk.sos.view.screens.AlertScreen
+import com.trektalk.sos.view.screens.OwnActions
 import com.trektalk.sos.view.screens.OwnSosPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,10 +51,11 @@ class SosScreensTest {
 
     private fun showOwn() = rule.setContent {
         TrekTalkTheme {
-            OwnSosPage(
-                own, checkNotNull(own.own), mayLocate, onCall = { done += "call" }, onText = { done += "text" },
+            val actions = OwnActions(
+                onCall = { done += "call" }, onText = { done += "text" }, onTellSquads = { done += "tell" },
                 onAllowLocation = {}, onHide = {}, onEnd = {},
             )
+            OwnSosPage(own, checkNotNull(own.own), mayLocate, actions)
         }
     }
 
@@ -78,8 +80,9 @@ class SosScreensTest {
     }
 
     private val ownStates: List<SosState> = listOf(
-        notSent, stillNotSent, sent, answered, noSquad, sent.copy(answers = answers("Meera", LONG_NAME, null)),
+        notSent, stillNotSent, sent, answered, noSquad, answeredBy("Meera", LONG_NAME, null),
         notSent.copy(whereabouts = notSent.whereabouts.copy(position = null)),
+        partlySent, sentToAll, sentToNone, onlyContact, onlyContactNoNumber, onlyContact.copy(squadCount = 0),
     )
 
     private val alertStates = listOf(
@@ -140,6 +143,8 @@ class SosScreensTest {
             notSent to "NOT SENT, still trying",
             sent to "Sent. Nobody has answered yet",
             answered to "Meera has seen it",
+            onlyContact to "Your text is ready to send",
+            partlySent to "Sent to 2 of 3 squads",
             noSquad to "Nobody will receive this. You are not in a squad.",
         )) {
             own = state
@@ -159,9 +164,13 @@ class SosScreensTest {
         assertFalse(isThere("Last sent"))
         assertFalse(isThere("has seen it"))
 
-        own = sent.copy(roomId = "another squad")
-        assertTrue("sent to a squad that was left", isThere("NOT SENT, still trying"))
+        own = partlySent
+        assertTrue(isThere("Sent to 2 of 3 squads"))
+        assertFalse("not all have it", isThere("Sent. Nobody has answered yet"))
         assertFalse(isThere("Last sent"))
+
+        own = sentToNone
+        assertFalse(isThere("Sent"))
 
         own = sent
         assertTrue(isThere("Sent. Nobody has answered yet"))
@@ -202,6 +211,84 @@ class SosScreensTest {
         assertEquals(listOf("call", "text"), done)
     }
 
+    @Test
+    fun `every squad says how far the SOS got there`() {
+        showOwn()
+        own = partlySent
+        rule.waitForIdle()
+        fun row(people: String, state: String) =
+            rule.onNode(hasText(people, substring = true) and hasText(state)).assertExists()
+        row("Ravi, Noor", "Seen by Ravi")
+        row("Tenzin, Dev", "Sent, nobody has answered")
+        row("Sam", "NOT SENT, still trying")
+        own = sentToNone
+        rule.waitForIdle()
+        row("Squad 2", "NOT SENT, still trying")
+        own = sentToAll
+        assertTrue(isThere("Sent. Nobody has answered yet"))
+        assertFalse(isThere("NOT SENT"))
+        own = sent
+        assertFalse("one squad needs no list", isThere("Sent, nobody has answered"))
+    }
+
+    @Test
+    fun `on a trek with only me, the text comes first and no squad is promised`() {
+        showOwn()
+        own = onlyContact
+        for (text in listOf(
+            "Your text is ready to send", "You are trekking alone, so no squad gets this SOS.", "98765 43210",
+            "TrekTalk cannot see whether the text was sent.", "This does not replace emergency services.",
+        )) {
+            assertTrue(text, isThere(text))
+        }
+        for (text in listOf("NOT SENT", "Nobody will receive this", "Last sent")) assertFalse(text, isThere(text))
+        assertTrue(placeOf("Text my emergency contact").height > placeOf("Call 112").height)
+        rule.onNodeWithText("Also tell my squads").performClick()
+        assertEquals(listOf("tell"), done)
+        own = onlyContact.copy(squadCount = 0)
+        assertFalse(isThere("Also tell"))
+    }
+
+    @Test
+    fun `without a saved number, call 112 is the largest button`() {
+        showOwn()
+        own = onlyContactNoNumber
+        assertTrue(placeOf("Call 112").height > placeOf("Text my emergency contact").height)
+        assertTrue(isThere("No number is saved"))
+        rule.onNodeWithText("Text my emergency contact").performClick()
+        assertEquals(listOf("text"), done)
+    }
+
+    @Test
+    fun `a key that grows or goes never brings call 112 under the finger`() {
+        showOwn()
+        val text = placeOf("Text my emergency contact")
+        own = stillNotSent
+        assertTrue("it has grown", placeOf("Call 112").height > text.height)
+        assertFalse(placeOf("Call 112").overlaps(text))
+        own = onlyContact
+        val tell = placeOf("Also tell my squads")
+        own = notSent
+        for (key in listOf("Call 112", "Text my emergency contact")) assertFalse(key, placeOf(key).overlaps(tell))
+    }
+
+    @Test
+    fun `a bar never says sent if only some squads have it`() {
+        var state by mutableStateOf(partlySent)
+        rule.setContent { TrekTalkTheme { SosBars(state.toLines(), {}, {}, {}) } }
+        assertTrue(isThere("Your SOS: Sent to 2 of 3 squads. Seen by Ravi"))
+        state = sentToNone
+        assertTrue(isThere("Your SOS: NOT SENT, still trying"))
+        state = onlyContact
+        assertTrue(isThere("Your SOS: No squad gets it. Text your emergency contact"))
+        state = noSquad
+        assertTrue(isThere("Your SOS: Nobody receives it"))
+        state = sentToAll
+        assertTrue(isThere("Your SOS: Sent. Nobody has answered yet"))
+        state = answered
+        assertTrue(isThere("Your SOS: Meera has seen it"))
+    }
+
     // The same in windows with little room.
 
     @Test
@@ -225,7 +312,7 @@ class SosScreensTest {
         rule.setContent {
             TrekTalkTheme {
                 if (isOwn) {
-                    OwnSosPage(own, checkNotNull(own.own), mayLocate, {}, {}, {}, {}, {})
+                    OwnSosPage(own, checkNotNull(own.own), mayLocate, noActions)
                 } else {
                     AlertPage(alertState, shown, onSeen = {}, onHide = {}, onShowMap = {})
                 }

@@ -87,9 +87,13 @@ abstract class PhonesTest {
     @After
     fun close() = databases.forEach { it.close() }
 
-    protected inner class Phone(private val scope: TestScope, server: FakeServer, private val name: String) {
+    protected inner class Phone(
+        private val scope: TestScope, server: FakeServer, private val name: String,
+        private val mayJoinSeveral: Boolean = false,
+    ) {
         val now = { start + scope.currentTime / 1000 }
         val active = MutableStateFlow(true)
+        val isRecording = MutableStateFlow(false)
         val server = server.Phone("user-$name")
 
         // Every phone needs its own preferences.
@@ -123,11 +127,12 @@ abstract class PhonesTest {
             )
             map = SquadMap(database, { squads }, app, { 50 })
             sos = SosCenter(
-                database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 }, now,
+                database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 },
+                isRecording, now,
             )
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos), now,
+                SquadListeners(voice, map, sos), now, mayJoinSeveral,
             )
         }
 
@@ -150,7 +155,8 @@ abstract class PhonesTest {
         suspend fun ownRole() = squads.role.first()
         suspend fun link() = squads.state.first()
         suspend fun requests() = squads.requests.first()
-        fun key() = checkNotNull(store.load()).squadKeys.maxBy { it.key }.value
+        fun squad() = store.loadAll().singleOrNull()
+        fun key() = checkNotNull(squad()).squadKeys.maxBy { it.key }.value
     }
 
     protected fun TestScope.server() = FakeServer { currentTime / 1000 }

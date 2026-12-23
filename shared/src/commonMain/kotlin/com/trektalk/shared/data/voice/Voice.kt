@@ -146,13 +146,15 @@ class Voice(
 
     private suspend fun talk() {
         val squads = squads() ?: return
+        // Fixed for the whole talk, so that the rest of it never reaches another squad.
+        val roomId = squads.trekRoomId ?: return
         val startedAt = now()
         val cutter = TalkCutter(Random.nextLong())
         setStatus(null)
         try {
             microphone.record { isHeld && !cutter.isFull }.collect { packet ->
                 // Without signal this fails, and the others get the recording later.
-                cutter.add(packet)?.let { squads.sendLive(it) }
+                cutter.add(packet)?.let { squads.sendLive(roomId, it) }
                 // Set by the first packet, so the button changes and vibrates when it really records.
                 mutableSecondsLeft.value = ((MAX_TALK_PACKETS - cutter.size) * OPUS_PACKET_MILLIS + 999) / 1000
             }
@@ -165,9 +167,9 @@ class Voice(
         }
         if (!cutter.isLongEnough) return
         mutableSecondsLeft.value = null
-        squads.sendLive(cutter.finish())
+        squads.sendLive(roomId, cutter.finish())
         setStatus(TalkStatus.Waiting)
-        if (squads.queue(cutter.recording, startedAt) == null) setStatus(TalkStatus.NotSent)
+        if (squads.queue(roomId, cutter.recording, startedAt) == null) setStatus(TalkStatus.NotSent)
     }
 
     // Listening

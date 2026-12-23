@@ -61,9 +61,7 @@ internal fun EmergencyContactRow(number: String, onSave: (String) -> Unit, modif
             if (number.isEmpty()) {
                 Text(change, style = type.bodyLarge.copy(textDecoration = TextDecoration.Underline))
             } else {
-                // The plus of a number stays in front also where people read from right to left.
-                val shown = BidiFormatter.getInstance().unicodeWrap(number, TextDirectionHeuristics.LTR)
-                Text(shown, style = type.headlineSmall)
+                Text(leftToRight(number), style = type.headlineSmall)
             }
         }
         Chevron()
@@ -73,6 +71,10 @@ internal fun EmergencyContactRow(number: String, onSave: (String) -> Unit, modif
         ContactDialog(number, onSave, onClose = { editing = false })
     }
 }
+
+/** The plus of a number stays in front also where people read from right to left. */
+internal fun leftToRight(number: String): String =
+    BidiFormatter.getInstance().unicodeWrap(number, TextDirectionHeuristics.LTR)
 
 /** A list drops the rows that are pushed out of sight, and an open dialog would close together with its row. */
 @Composable

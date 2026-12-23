@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,13 +16,18 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
 import com.trektalk.design.components.Deck
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.SosAlert
+import com.trektalk.shared.domain.sos.SosAudience
 import com.trektalk.shared.presentation.sos.SosState
+import com.trektalk.sos.view.components.CardFace
 import com.trektalk.sos.view.components.EmergencyContactRow
 import com.trektalk.sos.view.components.SosBars
+import com.trektalk.sos.view.components.SosHold
 import com.trektalk.sos.view.components.SosLabel
-import com.trektalk.sos.view.components.sosKey
+import com.trektalk.sos.view.components.cardWords
+import com.trektalk.sos.view.components.sosPill
 import com.trektalk.sos.view.components.toLines
 import com.trektalk.sos.view.screens.AlertPage
 import com.trektalk.sos.view.screens.OwnSosPage
@@ -29,7 +36,7 @@ import org.junit.Test
 class SosPictures : Pictures() {
     private fun own(name: String, state: SosState, look: Look = Look.Light, mayLocate: Boolean = true) =
         picture("own-$name", look) {
-            OwnSosPage(state, checkNotNull(state.own), mayLocate, {}, {}, {}, {}, {})
+            OwnSosPage(state, checkNotNull(state.own), mayLocate, noActions)
         }
 
     private fun alert(name: String, alert: SosAlert, look: Look = Look.Light, state: SosState = watching) =
@@ -62,13 +69,56 @@ class SosPictures : Pictures() {
     @Test
     fun ownAnsweredByMany() = own(
         "answered-by-many",
-        sent.copy(
-            answers = answers("Meera", LONG_NAME, "Tenzin", null, "Asha", "Dev", "Ravi", "Noor", "Li", "Jo", "Sam"),
-        ),
+        answeredBy("Meera", LONG_NAME, "Tenzin", null, "Asha", "Dev", "Ravi", "Noor", "Li", "Jo", "Sam"),
     )
 
     @Test
     fun ownNoSquad() = own("no-squad", noSquad)
+
+    @Test
+    fun ownPartly() = own("partly", partlySent)
+
+    @Test
+    fun ownPartlyDark() = own("partly", partlySent, Look.Dark)
+
+    @Test
+    fun ownPartlyLargeText() = own("partly", partlySent, Look.LargeText)
+
+    @Test
+    fun ownPartlySideways() = own("partly", partlySent, Look.Sideways)
+
+    @Test
+    fun ownOnlyContact() = own("only-contact", onlyContact)
+
+    @Test
+    fun ownOnlyContactDark() = own("only-contact", onlyContact, Look.Dark)
+
+    @Test
+    fun ownOnlyContactLargeText() = own("only-contact", onlyContact, Look.LargeText)
+
+    @Test
+    fun ownOnlyContactSideways() = own("only-contact", onlyContact, Look.Sideways)
+
+    @Test
+    fun ownOnlyContactNoNumber() = own("only-contact-no-number", onlyContactNoNumber)
+
+    private fun card(look: Look, isWide: Boolean = false) = picture("hold-card", look) {
+        val hold = SosHold(SosAudience.AllSquads, squadCount = 5)
+        val width = if (isWide) 480.dp else 320.dp
+        CardFace(hold, { 0.6f }, cardWords(hold.squadCount), isWide, Modifier.width(width))
+    }
+
+    @Test
+    fun cardLight() = card(Look.Light)
+
+    @Test
+    fun cardDark() = card(Look.Dark)
+
+    @Test
+    fun cardLargeText() = card(Look.LargeText)
+
+    @Test
+    fun cardSideways() = card(Look.Sideways, isWide = true)
 
     @Test
     fun ownNoPermission() = own(
@@ -136,7 +186,7 @@ class SosPictures : Pictures() {
     @Test
     fun smallOwn() = small("own") {
         val state = stillNotSent.withOldPlace()
-        OwnSosPage(state, checkNotNull(state.own), mayLocate = false, {}, {}, {}, {}, {})
+        OwnSosPage(state, checkNotNull(state.own), mayLocate = false, noActions)
     }
 
     @Test
@@ -153,11 +203,11 @@ class SosPictures : Pictures() {
                 EmergencyContactRow("+91 98765 43210", onSave = {})
             }
             Deck {
-                Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) {
                     for (held in listOf(0f, 0.5f, 0.99f)) SosFace(held)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) {
                 for (held in listOf(0f, 0.2f, 0.7f)) SosFace(held)
             }
         }
@@ -166,5 +216,6 @@ class SosPictures : Pictures() {
 
 @Composable
 private fun SosFace(held: Float) = Box(
-    Modifier.size(TouchSize.sos).sosKey({ held }, { if (held > 0) 1f else 0f }), Alignment.Center,
-) { SosLabel(Modifier) }
+    Modifier.sizeIn(TouchSize.sos, TouchSize.sosHeight).sosPill(LocalPageColors.current.sosOutline) { held },
+    Alignment.Center,
+) { SosLabel() }

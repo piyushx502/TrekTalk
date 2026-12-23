@@ -22,11 +22,11 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SosTest : PhonesTest() {
-    private fun Phone.isSent() = sos.own.value?.sentRoomId != null
-    private suspend fun Phone.answers() = sos.answers.first().map { it.name }
+    private fun Phone.isSent() = sos.own.value?.squads.orEmpty().any { it.sentAt != null }
+    private fun Phone.answers() = sos.own.value?.squads.orEmpty().flatMap { it.answers }.map { it.name }
     private suspend fun Phone.rings() = sos.alarm.first()
     private fun Phone.alert(): SosAlert = sos.alerts.value.single()
-    private fun Phone.waitingSos() = database.messageDao().outbox(checkNotNull(squads.roomId)).count {
+    private fun Phone.waitingSos() = database.messageDao().outbox(squads.roomIds.single()).count {
         it.type == MessageType.Sos.code
     }
     private suspend fun Phone.markers() =
@@ -249,6 +249,7 @@ class SosTest : PhonesTest() {
         asha.server.goOffline()
         repeat(5) {
             asha.squads.queue(
+                asha.squads.roomIds.single(),
                 Content.VoiceClip(
                     it.toLong(),
                     List(50) {
@@ -260,7 +261,7 @@ class SosTest : PhonesTest() {
         }
         asha.sos.start()
         seconds(1)
-        val room = checkNotNull(asha.squads.roomId)
+        val room = asha.squads.roomIds.single()
         assertEquals(MessageType.Sos.code, asha.database.messageDao().nextInOutbox(room, urgent = true)?.type)
         assertEquals(MessageType.VoiceClip.code, asha.database.messageDao().nextInOutbox(room, urgent = false)?.type)
         asha.server.goOnline()
@@ -308,7 +309,7 @@ class SosTest : PhonesTest() {
         assertEquals(MarkerLook.Grey, ravi.markers().single().look)
 
         // Positions are never kept on the server or in the outbox, and are gone after leaving.
-        assertEquals(0, asha.database.messageDao().outbox(checkNotNull(asha.squads.roomId)).size)
+        assertEquals(0, asha.database.messageDao().outbox(asha.squads.roomIds.single()).size)
         ravi.squads.leave()
         seconds(1)
         assertEquals(0, ravi.markers().size)

@@ -1,8 +1,8 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in three files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all three files.
+The server is a Supabase project. Its side is in four files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all four files.
 
-> `storage-limits.sql` has been tested only on a local database and has not been run on the real project yet. The app works with and without it.
+> `storage-limits.sql` and `leaving-and-new-members.sql` have been tested only on a local database and have not been run on the real project yet. The app works with and without them. The last one stops without a change if the other three are missing.
 
 ## Signing in
 
@@ -28,11 +28,12 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `create_squad` | `p_squad_id`, `p_join_secret`, `p_card`, `p_key` | Anyone | Makes a squad with the caller as creator |
 | `request_join` | `p_squad_id`, `p_join_secret`, `p_card` | Anyone with the invite | Asks to join. Replaces an earlier request, and gives up a place the caller still has |
 | `request_state` | `p_squad_id`, `p_join_secret` | Anyone with the invite | Answers `accepted`, `waiting` or `none` |
-| `leave_squad` | `p_squad_id` | Anyone | Gives up the place and takes back a request. If the creator leaves, the longest-serving admin takes over, or else the longest-serving member. The last one to leave deletes the squad and its messages |
+| `leave_squad` | `p_squad_id` | Anyone | Gives up the place and takes back a request. If the creator leaves, the longest-serving admin takes over, or else the longest-serving member. The last one to leave deletes the squad and its messages. If others stay, a new key is due |
 | `squad_state` | `p_squad_id` | Members | See below |
 | `accept_request` | `p_squad_id`, `p_request_id`, `p_key_version`, `p_key` | Creator, admins | Lets someone in and hands over their locked key |
 | `decline_request` | `p_squad_id`, `p_request_id` | Creator, admins | Deletes the request |
 | `remove_member` | `p_squad_id`, `p_user_id`, `p_key_version`, `p_keys` | Creator; admins only for ordinary members | Removes someone and saves a new key for everyone else. `p_keys` is `{"user id": "locked key", …}` |
+| `renew_key` | `p_squad_id`, `p_key_version`, `p_keys` | Creator, admins | Saves a new key for everyone after somebody left. Answers `already answered` if none is due |
 | `set_admin` | `p_squad_id`, `p_user_id`, `p_admin` | Creator | Makes someone an admin, or undoes it |
 
 `squad_state` answers:
@@ -43,11 +44,12 @@ Changes to a squad go only through these functions. Only signed-in users can cal
   "key_version": 1,
   "key": "squad key, locked for this phone",
   "members": [{ "user_id": "…", "role": "creator | admin | member", "card": "…" }],
-  "requests": [{ "id": "…", "card": "…" }]
+  "requests": [{ "id": "…", "card": "…" }],
+  "key_due": false
 }
 ```
 
-`requests` is always empty for ordinary members.
+`requests` is always empty for ordinary members. `key_due` is true after somebody left, until the squad has a new key. The first connected phone of the creator or an admin then calls `renew_key`. Versions up to 0.8.0 do not know it.
 
 `p_key_version` is the version the phone knew when it made the keys. If the squad has a newer one, the server answers `squad changed`. The phone then asks for the new state and tries again, up to three times.
 
@@ -55,10 +57,10 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 
 | Table | Columns | Access for phones |
 |---|---|---|
-| `squads` | `id`, `join_secret_hash`, `created_at`, `key_version` | None |
+| `squads` | `id`, `join_secret_hash`, `created_at`, `key_version`, `key_due` | None |
 | `squad_members` | `squad_id`, `user_id`, `joined_at`, `role`, `card`, `key_grant` | A phone can read its own rows |
 | `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
-| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent` | Members can read, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
+| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
 
 The server stores only a hash of the join secret.
 

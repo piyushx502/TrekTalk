@@ -49,6 +49,9 @@ const val ONLINE_SECONDS = 90L
 /** While the Squad tab is open. Otherwise the phone looks for changes as often as it reports. */
 const val WATCHING_SECONDS = 5L
 
+/** For squads that are neither on the trek nor on screen, to save the free limit. An SOS still arrives at once. */
+private const val QUIET_SECONDS = 5 * 60L
+
 /**
  * After a new squad key arrives, live messages with an older one are still accepted for this long, because other
  * members may not have the new key yet. After that, a removed person cannot send anything that is believed.
@@ -70,6 +73,7 @@ class SquadSession(
     private val watching: StateFlow<Boolean>,
     private val listener: SquadListener,
     private val now: () -> Long,
+    private val isQuiet: () -> Boolean = { false },
 ) {
     /** What was made from one version of the squad key. */
     private inner class Keyed(val version: Int, val squadKey: ByteArray) {
@@ -149,8 +153,13 @@ class SquadSession(
             fetchMissed(connection)
             withContext(io) { accepted.forgetOld(now()) }
             mutableState.value = LinkState.Connected
+            var lastReport: Long? = null
             while (true) {
-                sendPresence(connection)
+                val time = now()
+                if (!isQuiet() || lastReport == null || time - lastReport !in 0 until QUIET_SECONDS) {
+                    sendPresence(connection)
+                    lastReport = time
+                }
                 delay(REPORT_SECONDS * 1000)
                 connection.keepAlive()
             }
@@ -168,8 +177,11 @@ class SquadSession(
             }
         }
         val checking = launch {
-            fun nextCheck() = lastRefresh +
-                if (watching.value && role.value.isInCharge) WATCHING_SECONDS else REPORT_SECONDS
+            fun nextCheck() = lastRefresh + when {
+                isQuiet() -> QUIET_SECONDS
+                watching.value && role.value.isInCharge -> WATCHING_SECONDS
+                else -> REPORT_SECONDS
+            }
             while (true) {
                 // Short waits, to notice when the Squad tab is opened.
                 delay((nextCheck() - now()).coerceIn(1, WATCHING_SECONDS) * 1000)
@@ -185,6 +197,36 @@ class SquadSession(
     /** Asks the server who is in the squad, who wants to join, and for the newest squad key. */
     private suspend fun refresh() = refreshLock.withLock {
         val state = server.state(roomId)
+        update(state)
+        if (state.isKeyDue && mutableRole.value.isInCharge && renewKey(state)) {
+            update(server.state(roomId))
+            connection?.announceChange()
+        }
+    }
+
+    /** Returns false if another phone was faster, or if it cannot be done now. It is tried again with each refresh. */
+    private suspend fun renewKey(state: SquadInfo): Boolean {
+        val lockedKeys = lockNewKey(state.keyVersion + 1, state.members) ?: return false
+        return try {
+            server.renewKey(roomId, state.keyVersion, lockedKeys)
+            true
+        } catch (_: AppError.Conflict) {
+            false
+        } catch (_: AppError.Forbidden.NotAllowed) {
+            false
+        }
+    }
+
+    /** A new squad key, locked for each of the [members]. Null if one of their cards cannot be opened. */
+    private fun lockNewKey(version: Int, members: List<SquadMember>): Map<String, ByteArray>? {
+        val key = createSquadKey()
+        return members.associate { member ->
+            val card = lock.openCard(member.card) ?: return null
+            member.userId to lock.sealSquadKey(key, version, card.publicKey)
+        }
+    }
+
+    private suspend fun update(state: SquadInfo) {
         lastRefresh = now()
         if (state.keyVersion > (keys.firstOrNull()?.version ?: 0)) {
             val key = lock.openSquadKey(state.lockedKey, state.keyVersion, squad.phoneKeys)
@@ -257,7 +299,7 @@ class SquadSession(
     private suspend fun fetchMissed(connection: Connection) {
         // The overlap covers messages that were being stored during the last sync. Copies are ignored.
         // If the time cannot be read, everything is fetched again.
-        val since = store.syncedUntil?.let(Instant::parseOrNull)?.minus(1.minutes)?.toString()
+        val since = store.syncedUntil(roomId)?.let(Instant::parseOrNull)?.minus(1.minutes)?.toString()
         var offset = 0
         while (true) {
             val page = connection.fetchStored(since, offset)
@@ -266,7 +308,7 @@ class SquadSession(
             withContext(io) {
                 for (stored in page) stored.message?.let { open(it, keys, live = false) }
             }
-            store.syncedUntil = page.last().storedAt
+            store.setSyncedUntil(roomId, page.last().storedAt)
             offset += page.size
         }
     }
@@ -402,11 +444,8 @@ class SquadSession(
     /** Everyone else gets a new squad key, so the removed person cannot read what is sent from now on. */
     suspend fun remove(userId: String) = change {
         val state = server.state(roomId)
-        val key = createSquadKey()
-        val lockedKeys = state.members.filter { it.userId != userId }.associate { member ->
-            val card = lock.openCard(member.card) ?: throw AppError.Unknown("Could not open a card")
-            member.userId to lock.sealSquadKey(key, state.keyVersion + 1, card.publicKey)
-        }
+        val lockedKeys = lockNewKey(state.keyVersion + 1, state.members.filter { it.userId != userId })
+            ?: throw AppError.Unknown("Could not open a card")
         server.remove(roomId, userId, state.keyVersion, lockedKeys)
     }
 

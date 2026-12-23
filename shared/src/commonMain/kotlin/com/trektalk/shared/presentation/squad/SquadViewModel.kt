@@ -111,7 +111,7 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
         val found = Invite.find(text)
         when {
             found == null -> show(SquadEffect.InviteNotValid)
-            found.roomId == squads?.roomId -> show(SquadEffect.AlreadyInSquad)
+            squads != null && found.roomId in squads.roomIds -> show(SquadEffect.AlreadyInSquad)
             else -> offered.value = found
         }
     }

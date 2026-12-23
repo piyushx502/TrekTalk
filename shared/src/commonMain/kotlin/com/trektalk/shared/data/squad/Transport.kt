@@ -15,6 +15,8 @@ class SquadInfo(
     val members: List<SquadMember>,
     /** Request IDs with their cards. Empty for people who may not answer them. */
     val requests: Map<String, ByteArray>,
+    /** Somebody left who still has the squad key, so an admin's phone should make a new one. */
+    val isKeyDue: Boolean = false,
 )
 
 class SquadMember(val userId: String, val role: Role, val card: ByteArray)
@@ -38,6 +40,9 @@ interface SquadServer {
 
     /** [lockedKeys] holds the new squad key for each remaining member, by user ID. */
     suspend fun remove(roomId: String, userId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>)
+
+    /** Like [remove], after somebody left by themselves. */
+    suspend fun renewKey(roomId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>)
     suspend fun setAdmin(roomId: String, userId: String, isAdmin: Boolean)
 }
 

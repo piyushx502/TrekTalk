@@ -91,7 +91,7 @@ class SosRinger(private val context: Context) {
     fun show(alerts: List<SosAlert>) {
         val unseen = alerts.filter {
             !it.seen && it.endedAt == null
-        }.associateBy { "${it.senderId} ${it.sosId}" }
+        }.associateBy { it.key }
         for (key in shown - unseen.keys) notifications.cancel(key, NOTIFICATION_ID)
         for ((key, alert) in unseen - shown) {
             attempt {
