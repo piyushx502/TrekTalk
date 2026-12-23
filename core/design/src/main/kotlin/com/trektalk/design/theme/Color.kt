@@ -22,6 +22,12 @@ object MapColors {
 
     /** A route in History. */
     val PastTrail = Color(0xFF18382A)
+
+    /** The rest of a route in History while a part of it is marked. */
+    val PaleTrail = Color(0xFF8FB59C)
+
+    /** A flat, a sloping and a steep part of a route in History. */
+    val Steepness = listOf(Color(0xFF3F8A5F), Color(0xFF235A3D), Color(0xFF0E1F17))
     val Edge = Color.White
     val Frame = Indigo
     val Person = Ink
@@ -163,6 +169,11 @@ data class PageColors(
     val key: Color,
     val onKey: Color,
     val hills: HillColors,
+    /** The line of a climb where it is flat, sloping and steep, and the ground under it. */
+    val steepness: List<Color>,
+    val steepGround: List<Color>,
+    /** The bar of a kilometre. */
+    val bar: Color,
 )
 
 internal val LightPage = PageColors(
@@ -177,6 +188,9 @@ internal val LightPage = PageColors(
     hills = HillColors(
         Color(0xFFCFEAD6), Color(0xFFA9D9B6), Color(0xFF6FAF8A), Color(0xFF2F6049), Color(0xFFFBF6E7),
     ),
+    steepness = MapColors.Steepness,
+    steepGround = listOf(Color(0xFFCFEAD6), Color(0xFFA3D3B3), Color(0xFF74B48E)),
+    bar = Color(0xFFA9D9B6),
 )
 
 internal val DarkPage = PageColors(
@@ -191,6 +205,10 @@ internal val DarkPage = PageColors(
     hills = HillColors(
         Color(0xFF1C3529), Color(0xFF24483A), Color(0xFF2F5C49), Color(0xFF3B7059), Color(0xFFA9DDB8),
     ),
+    // Dark green could not be seen here, so steep is the lightest.
+    steepness = listOf(Color(0xFF5E9A7A), Color(0xFF9AD3AC), Color(0xFFF1FFF6)),
+    steepGround = listOf(Color(0xFF25412F), Color(0xFF35604A), Color(0xFF4E8A6A)),
+    bar = Color(0xFF3F7058),
 )
 
 val LocalPageColors = staticCompositionLocalOf { LightPage }

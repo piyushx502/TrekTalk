@@ -8,11 +8,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
+import com.trektalk.history.view.components.SheetState
+import com.trektalk.history.view.components.SheetStop
 import com.trektalk.history.view.screens.HistoryScreen
 import com.trektalk.history.view.screens.TrekDetailsScreen
 import com.trektalk.shared.domain.trek.FinishedTrek
@@ -46,6 +54,13 @@ class HistoryPictures : Pictures() {
         name: String, look: Look, view: TrekView?, from: Rect? = null, part: () -> Float = { 1f },
     ) = picture(name, look) {
         InApp(look) { TrekDetailsScreen(TrekDetailsState(view), {}, Dispatchers.Unconfined, from, part) }
+    }.also { opened(name, look) }
+
+    /** The route and the climb first draw themselves. */
+    private fun opened(name: String, look: Look) {
+        rule.mainClock.advanceTimeBy(6_000)
+        rule.waitForIdle()
+        save(name, look)
     }
 
     @Test
@@ -84,6 +99,58 @@ class HistoryPictures : Pictures() {
     @Test
     fun detailsSideways() = details("details", Look.Sideways, walk(long))
 
+    private fun sheet(name: String, look: Look, stop: SheetStop, index: Int = 0, offset: Int = 0) =
+        picture(name, look) {
+            InApp(look) {
+                TrekDetailsScreen(
+                    TrekDetailsState(walk(long)), {}, Dispatchers.Unconfined, place = SheetState(stop),
+                    list = rememberLazyListState(index, offset),
+                )
+            }
+        }.also { opened(name, look) }
+
+    @Test
+    fun detailsHigh() = sheet("details-high", Look.Light, SheetStop.High)
+
+    @Test
+    fun detailsHighDark() = sheet("details-high", Look.Dark, SheetStop.High)
+
+    @Test
+    fun detailsHighLargeText() = sheet("details-high", Look.LargeText, SheetStop.High, index = 5)
+
+    @Test
+    fun detailsLow() = sheet("details-low", Look.Light, SheetStop.Low)
+
+    @Test
+    fun detailsLowLargeText() = sheet("details-low", Look.LargeText, SheetStop.Low)
+
+    @Test
+    fun detailsFolding() = sheet("details-folding", Look.Light, SheetStop.High, index = 0, offset = 80)
+
+    @Test
+    fun detailsFoldingClimb() = sheet("details-climb", Look.Light, SheetStop.Middle, index = 2, offset = 60)
+
+    @Test
+    fun detailsEnd() = sheet("details-end", Look.Light, SheetStop.High, index = 30)
+
+    @Test
+    fun detailsMarked() {
+        details("details-marked", Look.Light, walk(long))
+        rule.onNode(hasContentDescription("Climb.", substring = true)).performTouchInput { click(center) }
+        rule.waitForIdle()
+        save("details-marked", Look.Light)
+    }
+
+    @Test
+    fun detailsKilometer() {
+        details("details-kilometer", Look.Light, walk(long))
+        val row = hasContentDescription("Kilometre 3,", substring = true)
+        rule.onNode(hasScrollAction()).performScrollToNode(row)
+        rule.onNode(row).performClick()
+        rule.waitForIdle()
+        save("details-kilometer", Look.Light)
+    }
+
     @Test
     fun detailsWithoutHeights() = details("details-no-heights", Look.Light, walk(long) { null })
 
@@ -99,21 +166,21 @@ class HistoryPictures : Pictures() {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             TrekDetailsScreen(TrekDetailsState(walk(long)), onExport = {}, Dispatchers.Unconfined)
         }
-    }
+    }.also { opened("details-rtl", Look.Light) }
 
     @Test
     fun detailsOnSmallPhone() = picture("details-small", Look.Light) {
         Box(Modifier.size(360.dp, 510.dp)) {
             TrekDetailsScreen(TrekDetailsState(walk(long)), onExport = {}, Dispatchers.Unconfined)
         }
-    }
+    }.also { opened("details-small", Look.Light) }
 
     @Test
     fun detailsOnMediumPhone() = picture("details-medium", Look.Light) {
         Box(Modifier.size(360.dp, 640.dp)) {
             TrekDetailsScreen(TrekDetailsState(walk(long)), onExport = {}, Dispatchers.Unconfined)
         }
-    }
+    }.also { opened("details-medium", Look.Light) }
 
     @Test
     fun notYetKnown() = picture("history-unknown", Look.Light) {

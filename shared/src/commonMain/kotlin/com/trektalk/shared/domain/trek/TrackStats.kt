@@ -8,7 +8,9 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-data class TrackStats(val distanceMeters: Double, val elevationGainMeters: Double)
+data class TrackStats(
+    val distanceMeters: Double, val elevationGainMeters: Double, val elevationLossMeters: Double = 0.0,
+)
 
 /** Every point is saved, but points less exact than this do not count towards distance. */
 private const val MAX_ACCURACY_METERS = 50f
@@ -58,7 +60,9 @@ private fun isReachable(from: TrackPoint, to: TrackPoint): Boolean {
 
 fun trackStats(points: List<TrackPoint>): TrackStats {
     val usable = usablePoints(points)
-    return TrackStats(distance(usable), elevationGain(usable.mapNotNull { it.altitude }))
+    val altitudes = usable.mapNotNull { it.altitude }
+    // Going down is going up on the way back.
+    return TrackStats(distance(usable), elevationGain(altitudes), elevationGain(altitudes.map { -it }))
 }
 
 private fun distance(points: List<TrackPoint>): Double = walkedAt(points).lastOrNull() ?: 0.0

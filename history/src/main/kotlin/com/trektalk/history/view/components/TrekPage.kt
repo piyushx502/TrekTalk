@@ -1,10 +1,12 @@
 package com.trektalk.history.view.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +30,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
@@ -43,6 +44,7 @@ import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.ShapePoint
+import kotlin.math.roundToInt
 
 /** So much of the map lies under the sheet. */
 internal val SheetOverlap = 56.dp
@@ -51,9 +53,12 @@ internal val SheetOverlap = 56.dp
 internal val MapTop = 40.dp
 internal val SheetRadius = 32.dp
 
-/** The sheet never takes more of the page than this, and leaves the map at least [MapLeast]. */
-private const val SHEET_PART = 0.68f
-private val MapLeast = 120.dp
+/** The highest stop of the sheet is just below the way back. */
+private val HighestSheet = 76.dp
+
+/** In the middle, the sheet begins here, but it always takes at least half of the page above the tabs. */
+private const val MIDDLE_SHEET = 0.41f
+private const val MIDDLE_LEAST = 0.5f
 
 /** Where the parts of the page are once it is open. */
 private data class Frame(val size: Size, val map: Rect, val sheet: Rect, val covered: Float)
@@ -108,14 +113,16 @@ private class Growth(private val frame: Frame, private val from: Rect, at: Float
 }
 
 /**
- * The page of a trek: a [map], and a [sheet] over its lower edge, or beside it in a wide window. [part] goes from 0,
- * where the page is the card [from] the list, to 1, where it is open. Without a card it only fades. [loaded] is how
- * much of the map can be seen. Both are read only while drawing.
+ * The page of a trek: a [map], and a sheet over it that stands where [place] says, or beside it in a wide window. The
+ * [head] of the sheet always stays in sight, and the [body] gets what is left.
+ * [part] goes from 0, where the page is the card [from] the list, to 1, where it is open. Without a card it only fades.
+ * [loaded] is how much of the map can be seen. Both are read only while drawing.
  */
 @Composable
 internal fun TrekPage(
     trek: FinishedTrek?, from: Rect?, part: () -> Float, loaded: () -> Float,
-    map: @Composable (covered: Dp) -> Unit, sheet: @Composable (isBeside: Boolean) -> Unit,
+    place: SheetState, map: @Composable (isBeside: Boolean) -> Unit,
+    head: @Composable (isBeside: Boolean) -> Unit, body: @Composable () -> Unit,
     back: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -149,6 +156,12 @@ internal fun TrekPage(
             .drawBehind { drawRect(lerp(page.card, page.ground, if (from == null) 1f else calm(part()))) },
     ) {
         val isBeside = isPanelBeside(maxWidth, maxHeight)
+        val onSheet = Modifier.graphicsLayer {
+            val now = growth() ?: return@graphicsLayer
+            alpha = now.sheetAlpha
+            translationX = now.sheetShift.x
+            translationY = now.sheetShift.y
+        }
         Layout(
             contents = listOf(
                 {
@@ -179,9 +192,11 @@ internal fun TrekPage(
                             alpha = now.mapAlpha * loaded()
                             if (part() >= 1f) return@graphicsLayer
                             val scale = now.mapScale
-                            val at = frame?.map?.topLeft ?: Offset.Zero
+                            // The map goes on below the sheet. Only what is above it grows out of the card.
+                            val free = frame?.map ?: return@graphicsLayer
+                            val at = free.topLeft
                             val shown = now.picture.size / scale
-                            val middle = Offset(this.size.width / 2, this.size.height / 2)
+                            val middle = Offset(free.width / 2, free.height / 2)
                             transformOrigin = TransformOrigin(0f, 0f)
                             scaleX = scale
                             scaleY = scale
@@ -193,7 +208,7 @@ internal fun TrekPage(
                             )
                             clip = true
                         },
-                    ) { map(if (isBeside) 0.dp else SheetOverlap) }
+                    ) { map(isBeside) }
                 },
                 {
                     Canvas(Modifier.fillMaxSize()) {
@@ -211,15 +226,13 @@ internal fun TrekPage(
                     }
                 },
                 {
-                    Box(
-                        Modifier.graphicsLayer {
-                            val now = growth() ?: return@graphicsLayer
-                            alpha = now.sheetAlpha
-                            translationX = now.sheetShift.x
-                            translationY = now.sheetShift.y
-                        },
-                    ) { sheet(isBeside) }
+                    val end = if (isBeside) SheetRadius else 0.dp
+                    val shape = RoundedCornerShape(SheetRadius, if (isBeside) 0.dp else SheetRadius, 0.dp, end)
+                    // Nothing below the sheet can be touched through it.
+                    Box(onSheet.pointerInput(Unit) { }.background(page.ground, shape))
                 },
+                { Box(onSheet) { head(isBeside) } },
+                { Box(onSheet) { body() } },
                 {
                     Box(
                         Modifier.graphicsLayer { alpha = growth()?.backAlpha ?: 0f }.padding(Space.m),
@@ -239,36 +252,42 @@ internal fun TrekPage(
                 },
             ),
         ) { parts, limits ->
-            val (tiles, maps, routes, sheets, backs) = parts
-            val words = parts.last()
+            val (tiles, maps, routes, grounds, heads) = parts
+            val (bodies, backs, words) = parts.drop(HEAD + 1)
             val width = limits.maxWidth
             val height = limits.maxHeight
             val whole = Constraints.fixed(width, height)
             val overlap = SheetOverlap.roundToPx()
-            val placedSheet = if (isBeside) {
-                sheets.first().measure(Constraints.fixed(panelWidth(width.toDp()).roundToPx(), height))
+            // The sheet goes on behind the tabs. That part of it cannot be used, so it does not count.
+            val free = (height - tabs.getBottom(this)).coerceIn(0, height)
+            val sheetWidth = if (isBeside) panelWidth(width.toDp()).roundToPx() else width
+            val placedHead = heads.first().measure(Constraints(sheetWidth, sheetWidth))
+            val low = (free - placedHead.height).coerceAtLeast(0).toFloat()
+            val middle = minOf(height * MIDDLE_SHEET, free * MIDDLE_LEAST, low)
+            val stops = SheetStops(minOf(HighestSheet.toPx(), middle), middle, low)
+            val sheetTop = if (isBeside) 0 else stops.top(place.position).roundToInt()
+            if (isBeside) {
+                place.placed(stops, 0f, 0f, middleRoom = (free - placedHead.height).toFloat())
             } else {
-                // The sheet goes on behind the tabs. That part of it cannot be used, so it does not count.
-                val behindTabs = tabs.getBottom(this).coerceIn(0, height)
-                val free = height - behindTabs
-                val most = minOf((free * SHEET_PART).toInt(), free - MapLeast.roundToPx()).coerceAtLeast(0)
-                sheets.first().measure(Constraints(width, width, 0, most + behindTabs))
+                place.placed(stops, (height - sheetTop).toFloat(), height - middle, middleRoom = low - middle)
             }
-            val mapSize = if (isBeside) {
-                Constraints.fixed(width - placedSheet.width + SheetRadius.roundToPx(), height)
-            } else {
-                Constraints.fixed(width, height - placedSheet.height + overlap)
-            }
+            val placedSheet = grounds.first().measure(Constraints.fixed(sheetWidth, height - sheetTop))
+            val bodyTop = sheetTop + placedHead.height
+            val placedBody = bodies.first().measure(
+                Constraints.fixed(sheetWidth, (free - bodyTop).coerceAtLeast(0)),
+            )
+            val mapSize = Constraints.fixed(
+                if (isBeside) width - placedSheet.width + SheetRadius.roundToPx() else width, height,
+            )
             val isRtl = layoutDirection == LayoutDirection.Rtl
-            fun place(x: Int, y: Int, w: Int, h: Int) =
+            fun at(x: Int, y: Int, w: Int, h: Int) =
                 Rect(Offset(x.toFloat(), y.toFloat()), Size(w.toFloat(), h.toFloat()))
             val mapX = if (isRtl) width - mapSize.maxWidth else 0
             val sheetX = if (isRtl) 0 else width - placedSheet.width
-            val sheetY = height - placedSheet.height
             frame = Frame(
                 Size(width.toFloat(), height.toFloat()),
-                place(mapX, 0, mapSize.maxWidth, mapSize.maxHeight),
-                place(sheetX, sheetY, placedSheet.width, placedSheet.height),
+                at(mapX, 0, mapSize.maxWidth, if (isBeside) height else sheetTop + overlap),
+                at(sheetX, sheetTop, placedSheet.width, placedSheet.height),
                 if (isBeside) 0f else overlap.toFloat(),
             )
             val placedTile = tiles.first().measure(whole)
@@ -282,13 +301,18 @@ internal fun TrekPage(
                 placedTile.place(0, 0)
                 placedMap.place(mapX, 0)
                 placedRoute.place(0, 0)
-                placedSheet.place(sheetX, sheetY)
+                placedSheet.place(sheetX, sheetTop)
+                placedBody.place(sheetX, bodyTop)
+                placedHead.place(sheetX, sheetTop)
                 placedBack.placeRelative(0, 0)
                 placedWords?.place(0, 0)
             }
         }
     }
 }
+
+/** The place of the head among the parts of the page. */
+private const val HEAD = 4
 
 /** The words of the card are gone by then, and need not be there for screen readers either. */
 private const val WORDS_GONE = 0.28f

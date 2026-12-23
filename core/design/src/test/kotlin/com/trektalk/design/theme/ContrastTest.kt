@@ -89,6 +89,14 @@ class ContrastTest {
         }
         check("text on the climb", page.content, page.tile, TEXT)
         check("route", page.route, page.tile, SIGN)
+        page.steepness.zip(page.steepGround).forEach { (line, ground) ->
+            check("line of the climb on the page", line, page.ground, SIGN)
+            // The ground is only an area. The line itself is what must be seen.
+            assertTrue(contrast(line, ground) > 1.5)
+        }
+        page.steepness.zipWithNext { a, b -> assertTrue("two steps can be told apart", contrast(a, b) > 1.6) }
+        check("pace on its bar", page.content, page.bar, TEXT)
+        check("chosen kilometre", page.content, page.tile, TEXT)
         check("text on the main button", page.onKey, page.key, TEXT)
         check("path over the hills", page.hills.way, page.hills.near, SIGN)
     }
@@ -98,6 +106,7 @@ class ContrastTest {
         checkPage(LightPage)
         checkPage(DarkPage)
         check("route on its white edge", MapColors.PastTrail, MapColors.Edge, SIGN)
+        for (color in MapColors.Steepness) check("steepness on the white edge", color, MapColors.Edge, SIGN)
     }
 
     /** The red itself is hardly visible on the dark deck, so its white ring must be. */
