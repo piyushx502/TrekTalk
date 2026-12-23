@@ -5,6 +5,7 @@ import com.trektalk.shared.data.phone.KnownPlaces
 import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.summary
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -68,6 +69,25 @@ class TrekRepositoryTest : PhonesTest() {
         treks.finishInterrupted()
         assertNull(treks.unfinished.first())
         assertNull(recorder.begin(null))
-        assertEquals(listOf(60_500L), treks.finished.first().map { it.durationMillis })
+        assertEquals(listOf(60_500L), treks.finished.first().map { it.trek.durationMillis })
+    }
+
+    @Test
+    fun `the list gets the same numbers as the page of a trek, and remembers them`() = runTest {
+        val asha = asha()
+        val treks = asha.treks()
+        val recorder = TrekRecorder(asha.database.trekDao(), asha.map) { asha.now() * 1000 }
+        val trek = checkNotNull(recorder.begin(TrackingMode.Endurance))
+        repeat(20) {
+            recorder.add(asha.at(29.0 + it * 0.001).copy(trekId = trek.id, time = trek.startedAt + it * 60_000))
+        }
+        treks.finishInterrupted()
+        assertNull(treks.known(trek.id))
+        val listed = treks.finished.first { all -> all.isNotEmpty() && all.all { it.summary != null } }.single()
+        val page = checkNotNull(treks.trek(trek.id).first())
+        assertEquals(page.stats.distanceMeters, checkNotNull(listed.summary).distanceMeters, 0.0)
+        assertEquals(page.summary(), listed.summary)
+        assertEquals(listed, treks.known(trek.id))
+        assertEquals("known at once", listed, treks.finished.first().single())
     }
 }

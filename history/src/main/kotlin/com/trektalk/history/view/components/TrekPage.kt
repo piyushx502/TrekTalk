@@ -1,0 +1,294 @@
+package com.trektalk.history.view.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.roundToIntSize
+import androidx.compose.ui.util.lerp
+import com.trektalk.design.components.LocalTabRoom
+import com.trektalk.design.components.ROUTE_EDGE
+import com.trektalk.design.components.isPanelBeside
+import com.trektalk.design.components.panelWidth
+import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.MapColors
+import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.trek.FinishedTrek
+import com.trektalk.shared.domain.trek.ShapePoint
+
+/** So much of the map lies under the sheet. */
+internal val SheetOverlap = 56.dp
+
+/** Room above a route on the map, so that the way back does not cover it. */
+internal val MapTop = 40.dp
+internal val SheetRadius = 32.dp
+
+/** The sheet never takes more of the page than this, and leaves the map at least [MapLeast]. */
+private const val SHEET_PART = 0.68f
+private val MapLeast = 120.dp
+
+/** Where the parts of the page are once it is open. */
+private data class Frame(val size: Size, val map: Rect, val sheet: Rect, val covered: Float)
+
+/** How far each part of the page has come when it is [at] a point of its way from the card, from 0 to 1. */
+private class Growth(private val frame: Frame, private val from: Rect, at: Float, density: Density, isRtl: Boolean) {
+    private val whole = calm(at)
+    private val inner = calm(part(at, 0f, 0.8f))
+    val box = lerp(from, Rect(Offset.Zero, frame.size), whole)
+    val boxRadius = with(density) { CardRadius.toPx() } * (1 - whole)
+    val picture: Rect = run {
+        val edge = with(density) { Space.m.toPx() }
+        val tile = with(density) { TileSize.toPx() }
+        val left = if (isRtl) from.width - edge - tile else edge
+        val small = Rect(Offset(left, (from.height - tile) / 2), Size(tile, tile))
+        lerp(small, frame.map, inner).translate(box.topLeft)
+    }
+    val pictureRadius = with(density) { TileRadius.toPx() } * (1 - inner)
+    val mapScale = maxOf(picture.width / frame.map.width, picture.height / frame.map.height)
+    val mapAlpha = soft(part(at, 0.3f, 0.75f))
+    val smallRouteAlpha = 1 - soft(part(at, 0.45f, 0.95f))
+    val wordsAlpha = 1 - soft(part(at, 0f, 0.28f))
+    val sheetAlpha = soft(part(at, 0.3f, 0.8f))
+    val backAlpha = soft(part(at, 0.7f, 1f))
+    val routeWidth = with(density) { lerp(RouteWidth.toPx(), 5.dp.toPx(), inner) }
+
+    /** The sheet hangs at the lower edge of the map, in the middle of what has grown so far. */
+    val sheetShift = Offset(
+        box.center.x - frame.size.width / 2,
+        if (frame.covered > 0f) picture.bottom - frame.map.bottom else 0f,
+    )
+
+    /** The small route is first the one of the tile, and lies exactly on that of the map before it fades. */
+    private val onMap = soft(part(at, 0f, 0.45f))
+
+    fun routeUnit(route: Size, top: Float): Float {
+        val free = Size(
+            (frame.map.width - 2 * ROUTE_EDGE).coerceAtLeast(1f),
+            (frame.map.height - 2 * ROUTE_EDGE - top - frame.covered).coerceAtLeast(1f),
+        )
+        val fits = minOf(
+            if (route.width > 0f) free.width / route.width else Float.MAX_VALUE,
+            if (route.height > 0f) free.height / route.height else Float.MAX_VALUE,
+        ).let { if (it == Float.MAX_VALUE) free.minDimension else it }
+        return lerp(minOf(picture.width, picture.height) * ROUTE_PART, fits * mapScale, onMap)
+    }
+
+    fun routeMiddle(top: Float): Offset {
+        val offCentre = (top - frame.covered) / 2 * mapScale
+        return lerp(picture.center, picture.center + Offset(0f, offCentre), onMap)
+    }
+}
+
+/**
+ * The page of a trek: a [map], and a [sheet] over its lower edge, or beside it in a wide window. [part] goes from 0,
+ * where the page is the card [from] the list, to 1, where it is open. Without a card it only fades. [loaded] is how
+ * much of the map can be seen. Both are read only while drawing.
+ */
+@Composable
+internal fun TrekPage(
+    trek: FinishedTrek?, from: Rect?, part: () -> Float, loaded: () -> Float,
+    map: @Composable (covered: Dp) -> Unit, sheet: @Composable (isBeside: Boolean) -> Unit,
+    back: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val page = LocalPageColors.current
+    val tabs = LocalTabRoom.current
+    val direction = LocalLayoutDirection.current
+    var frame by remember { mutableStateOf<Frame?>(null) }
+    val route = trek?.summary?.route ?: emptyList()
+    val sides = remember(route) { extent(route) }
+    val picture = trek?.picture()
+
+    fun Density.growth(): Growth? = frame?.let {
+        val whole = Rect(Offset.Zero, it.size)
+        Growth(it, from ?: whole, if (from == null) 1f else part(), this, direction == LayoutDirection.Rtl)
+    }
+    BoxWithConstraints(
+        // Nothing below the page can be touched, also while it is still small.
+        modifier.fillMaxSize().pointerInput(Unit) { }
+            .graphicsLayer {
+                val now = growth()
+                alpha = when {
+                    now == null || part() <= 0f -> 0f
+                    from == null -> part()
+                    else -> 1f
+                }
+                if (now != null && part() < 1f) {
+                    shape = Cutout(now.box, now.boxRadius)
+                    clip = true
+                }
+            }
+            .drawBehind { drawRect(lerp(page.card, page.ground, if (from == null) 1f else calm(part()))) },
+    ) {
+        val isBeside = isPanelBeside(maxWidth, maxHeight)
+        Layout(
+            contents = listOf(
+                {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val now = growth() ?: return@Canvas
+                        if (part() >= 1f && loaded() >= 1f) return@Canvas
+                        drawRoundRect(
+                            page.tile, now.picture.topLeft, now.picture.size, CornerRadius(now.pictureRadius),
+                        )
+                        if (picture == null) return@Canvas
+                        // The still picture of the card grows with the route until the real map covers it.
+                        val side = now.routeUnit(sides, MapTop.toPx()) / ROUTE_PART
+                        val corner = now.routeMiddle(MapTop.toPx()) - Offset(side / 2, side / 2)
+                        val shown = Path().apply {
+                            addRoundRect(RoundRect(now.picture, CornerRadius(now.pictureRadius)))
+                        }
+                        clipPath(shown) {
+                            drawImage(
+                                picture, dstOffset = corner.round(), dstSize = Size(side, side).roundToIntSize(),
+                            )
+                        }
+                    }
+                },
+                {
+                    Box(
+                        Modifier.graphicsLayer {
+                            val now = growth() ?: return@graphicsLayer
+                            alpha = now.mapAlpha * loaded()
+                            if (part() >= 1f) return@graphicsLayer
+                            val scale = now.mapScale
+                            val at = frame?.map?.topLeft ?: Offset.Zero
+                            val shown = now.picture.size / scale
+                            val middle = Offset(this.size.width / 2, this.size.height / 2)
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = now.picture.center.x - middle.x * scale - at.x
+                            translationY = now.picture.center.y - middle.y * scale - at.y
+                            shape = Cutout(
+                                Rect(middle - Offset(shown.width / 2, shown.height / 2), shown),
+                                now.pictureRadius / scale,
+                            )
+                            clip = true
+                        },
+                    ) { map(if (isBeside) 0.dp else SheetOverlap) }
+                },
+                {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val now = growth() ?: return@Canvas
+                        val alpha = 1 - (1 - now.smallRouteAlpha) * loaded()
+                        if (alpha <= 0f) return@Canvas
+                        val top = MapTop.toPx()
+                        val middle = now.routeMiddle(top)
+                        val unit = now.routeUnit(sides, top)
+                        if (picture != null) {
+                            drawRoute(route, middle, unit, now.routeWidth * 2, MapColors.Edge, alpha)
+                        }
+                        val color = if (picture == null) page.route else MapColors.PastTrail
+                        drawRoute(route, middle, unit, now.routeWidth, color, alpha)
+                    }
+                },
+                {
+                    Box(
+                        Modifier.graphicsLayer {
+                            val now = growth() ?: return@graphicsLayer
+                            alpha = now.sheetAlpha
+                            translationX = now.sheetShift.x
+                            translationY = now.sheetShift.y
+                        },
+                    ) { sheet(isBeside) }
+                },
+                {
+                    Box(
+                        Modifier.graphicsLayer { alpha = growth()?.backAlpha ?: 0f }.padding(Space.m),
+                    ) { back() }
+                },
+                {
+                    if (trek != null && from != null) {
+                        Box(
+                            Modifier.graphicsLayer {
+                                val now = growth() ?: return@graphicsLayer
+                                alpha = now.wordsAlpha
+                                translationX = now.box.left
+                                translationY = now.box.top
+                            },
+                        ) { if (part() < WORDS_GONE) CardFace(trek, hasTile = false) }
+                    }
+                },
+            ),
+        ) { parts, limits ->
+            val (tiles, maps, routes, sheets, backs) = parts
+            val words = parts.last()
+            val width = limits.maxWidth
+            val height = limits.maxHeight
+            val whole = Constraints.fixed(width, height)
+            val overlap = SheetOverlap.roundToPx()
+            val placedSheet = if (isBeside) {
+                sheets.first().measure(Constraints.fixed(panelWidth(width.toDp()).roundToPx(), height))
+            } else {
+                // The sheet goes on behind the tabs. That part of it cannot be used, so it does not count.
+                val behindTabs = tabs.getBottom(this).coerceIn(0, height)
+                val free = height - behindTabs
+                val most = minOf((free * SHEET_PART).toInt(), free - MapLeast.roundToPx()).coerceAtLeast(0)
+                sheets.first().measure(Constraints(width, width, 0, most + behindTabs))
+            }
+            val mapSize = if (isBeside) {
+                Constraints.fixed(width - placedSheet.width + SheetRadius.roundToPx(), height)
+            } else {
+                Constraints.fixed(width, height - placedSheet.height + overlap)
+            }
+            val isRtl = layoutDirection == LayoutDirection.Rtl
+            fun place(x: Int, y: Int, w: Int, h: Int) =
+                Rect(Offset(x.toFloat(), y.toFloat()), Size(w.toFloat(), h.toFloat()))
+            val mapX = if (isRtl) width - mapSize.maxWidth else 0
+            val sheetX = if (isRtl) 0 else width - placedSheet.width
+            val sheetY = height - placedSheet.height
+            frame = Frame(
+                Size(width.toFloat(), height.toFloat()),
+                place(mapX, 0, mapSize.maxWidth, mapSize.maxHeight),
+                place(sheetX, sheetY, placedSheet.width, placedSheet.height),
+                if (isBeside) 0f else overlap.toFloat(),
+            )
+            val placedTile = tiles.first().measure(whole)
+            val placedMap = maps.first().measure(mapSize)
+            val placedRoute = routes.first().measure(whole)
+            val placedBack = backs.first().measure(Constraints())
+            val placedWords = words.firstOrNull()?.measure(
+                Constraints.fixed(from?.width?.toInt() ?: 0, from?.height?.toInt() ?: 0),
+            )
+            layout(width, height) {
+                placedTile.place(0, 0)
+                placedMap.place(mapX, 0)
+                placedRoute.place(0, 0)
+                placedSheet.place(sheetX, sheetY)
+                placedBack.placeRelative(0, 0)
+                placedWords?.place(0, 0)
+            }
+        }
+    }
+}
+
+/** The words of the card are gone by then, and need not be there for screen readers either. */
+private const val WORDS_GONE = 0.28f

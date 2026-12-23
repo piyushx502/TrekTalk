@@ -33,6 +33,13 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Try Talk with gloves. It is smaller than the old key.
 - [ ] Leave the squad and tap the middle button. Is it clear what the person with a plus means?
 
+## The new History (about 10 minutes)
+
+- [ ] Scroll slowly and fast. Do the cards fold smoothly under your thumb, and does the month stay until its last card is gone?
+- [ ] Look at the small maps on the cards. Do you recognise your treks?
+- [ ] Open a trek and watch the route draw itself. Go back with the arrow, and once by swiping from the edge.
+- [ ] Look at the list in bright sun, then in dark mode.
+
 ## Outdoors
 
 - [ ] Walk for 30 minutes with both phones recording and locked. The routes look right and have no gaps.

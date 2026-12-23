@@ -2,21 +2,26 @@ package com.trektalk.shared.data.trek
 
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.domain.millisNow
+import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.domain.trek.trackStats
+import com.trektalk.shared.domain.trek.trekSummary
 import com.trektalk.shared.domain.trek.usablePoints
 import com.trektalk.shared.storage.TrekDao
 import com.trektalk.shared.storage.TrekEntity
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** A place from GPS is preferred unless another one is this much newer, because GPS is far more exact. */
@@ -34,9 +39,24 @@ class TrekRepository(
     /** The trek being recorded, or one that was interrupted. */
     val unfinished: Flow<TrekView?> = dao.observeUnfinished().withPoints()
 
-    val finished: Flow<List<Trek>> = dao.observeFinished().map { treks ->
-        treks.map { it.toTrek() }
-    }
+    /** A finished trek never changes, so what was worked out once is kept. */
+    private val known = MutableStateFlow<Map<Long, FinishedTrek>>(emptyMap())
+
+    /** The newest first. They are there at once, and get their summaries one after the other. */
+    val finished: Flow<List<FinishedTrek>> = dao.observeFinished().transformLatest { saved ->
+        val treks = saved.map { it.toTrek() }
+        fun now() = treks.map { known.value[it.id] ?: FinishedTrek(it) }
+        emit(now())
+        for (trek in treks) {
+            if (trek.id in known.value) continue
+            val points = withContext(io) { dao.points(trek.id) }.map { it.toPoint() }
+            known.update { it + (trek.id to FinishedTrek(trek, trekSummary(points))) }
+            emit(now())
+        }
+    }.conflate().flowOn(background)
+
+    /** What the list already knew about a trek. */
+    fun known(trekId: Long): FinishedTrek? = known.value[trekId]
 
     fun trek(trekId: Long): Flow<TrekView?> = dao.observeTrek(trekId).withPoints()
 

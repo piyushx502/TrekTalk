@@ -1,9 +1,11 @@
 package com.trektalk.history
 
+import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.domain.trek.summary
 import com.trektalk.shared.domain.trek.trackStats
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -17,6 +19,9 @@ internal fun trek(
     val begin = LocalDateTime.parse(start).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     return Trek(id, begin, begin + ((hours * 60L + minutes) * 60 + seconds) * 1000, mode)
 }
+
+/** The same as the list shows it, once it is worked out. */
+internal fun Trek.finished(points: Int = 300): FinishedTrek = FinishedTrek(this, walk(this, points).summary())
 
 /** Up to a pass, with a dip on the way. [altitude] gives null where the phone did not know the height. */
 internal fun walk(trek: Trek, points: Int = 1_100, altitude: (Int) -> Double? = ::passHeight): TrekView {

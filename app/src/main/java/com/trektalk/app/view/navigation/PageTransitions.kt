@@ -4,25 +4,33 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.material3.MotionScheme
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
+import com.trektalk.history.view.components.GROW_MILLIS
+import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.trek.view.navigation.TrekHome
 import kotlin.reflect.KClass
 
-/** The screens with a map. Android draws it apart from the rest of the app, so it cannot fade or move with a page. */
+/**
+ * The screens with a map. Android draws it apart from the rest of the app, so it cannot fade or move with a page. Only
+ * the map of a trek in History can.
+ */
 private val MapScreens = setOf(TrekHome::class, TrekDetails::class, NewArea::class)
 
 private const val SLIDE_PART = 6
 
-internal enum class PageChange { Tab, Page, WithMap }
+internal enum class PageChange { Tab, Page, WithMap, Card }
 
 internal fun pageChange(from: KClass<*>?, to: KClass<*>?): PageChange = when {
+    // Before the others, because this map can move.
+    setOf(from, to) == setOf(HistoryHome::class, TrekDetails::class) -> PageChange.Card
     from in MapScreens || to in MapScreens -> PageChange.WithMap
     tabOf(from) == tabOf(to) -> PageChange.Page
     else -> PageChange.Tab
@@ -41,7 +49,7 @@ private fun Pages.change() = pageChange(initialState.screen(), targetState.scree
 /** How one screen makes way for another. Tabs only fade. A page comes from the end, and leaves the same way. */
 internal class PageTransitions(private val motion: MotionScheme) {
     fun enter(pages: Pages): EnterTransition = when (pages.change()) {
-        PageChange.WithMap -> EnterTransition.None
+        PageChange.WithMap, PageChange.Card -> EnterTransition.None
 
         PageChange.Tab -> appear()
 
@@ -50,14 +58,20 @@ internal class PageTransitions(private val motion: MotionScheme) {
         }
     }
 
-    fun exit(pages: Pages): ExitTransition =
-        if (pages.change() == PageChange.WithMap) ExitTransition.None else disappear()
+    fun exit(pages: Pages): ExitTransition = when (pages.change()) {
+        PageChange.WithMap -> ExitTransition.None
+
+        // The page moves by itself. The list stays below it until it covers everything.
+        PageChange.Card -> fadeOut(tween(GROW_MILLIS, easing = { if (it < 1f) 0f else 1f }))
+
+        else -> disappear()
+    }
 
     fun popEnter(pages: Pages): EnterTransition =
-        if (pages.change() == PageChange.WithMap) EnterTransition.None else appear()
+        if (pages.change() in setOf(PageChange.WithMap, PageChange.Card)) EnterTransition.None else appear()
 
     fun popExit(pages: Pages): ExitTransition = when (pages.change()) {
-        PageChange.WithMap -> ExitTransition.None
+        PageChange.WithMap, PageChange.Card -> ExitTransition.None
 
         PageChange.Tab -> disappear()
 
