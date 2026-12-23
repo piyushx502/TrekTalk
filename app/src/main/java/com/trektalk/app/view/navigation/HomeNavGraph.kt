@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.trektalk.history.view.components.OpenCard
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.history.view.navigation.historyScreens
 import com.trektalk.maps.view.navigation.NewArea
@@ -39,6 +40,7 @@ fun HomeNavGraph(
     val sosButton: @Composable (Modifier) -> Unit = { SosButton(sosViewModel, onMessage, it) }
     val emergencyContact: @Composable (Modifier) -> Unit = { EmergencyContact(sosViewModel, it) }
     val motion = MaterialTheme.motionScheme
+    val card = remember { OpenCard() }
     val transitions = remember(motion) { PageTransitions(motion) }
     NavHost(
         navController,
@@ -62,6 +64,11 @@ fun HomeNavGraph(
             onDone = { navController.popBackStack(OfflineMapsHome, inclusive = false) },
         )
         squadScreens(squadViewModel, voiceViewModel, sosButton, emergencyContact, onMessage)
-        historyScreens(onOpen = { navController.navigate(TrekDetails(it)) })
+        historyScreens(
+            card,
+            onOpen = { navController.navigate(TrekDetails(it)) },
+            onStart = { navController.open(BottomNavOptions.Trek) },
+            isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.History) },
+        )
     }
 }

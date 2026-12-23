@@ -307,7 +307,7 @@ class ViewModelsTest : PhonesTest() {
         recorder.finish()
         val history = HistoryViewModel(asha.treks()).used()
         show(history.state)
-        assertEquals(listOf(trek.id), history.state.value.treks?.map { it.id })
+        assertEquals(listOf(trek.id), history.state.value.treks?.map { it.trek.id })
         val details = TrekDetailsViewModel(trek.id, asha.treks(), EmptyCoroutineContext).used()
         val effects = show(details.effects)
         details.export()

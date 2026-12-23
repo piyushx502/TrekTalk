@@ -1,18 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="history_empty">No treks yet. Start one on the Trek tab.</string>
+    <string name="empty_title">No treks yet</string>
+    <string name="empty_text">After your first trek, its route, distance and climb are kept here.</string>
+    <!-- The names must stay as they are. The terms of the map ask for them. -->
+    <string name="map_credits">Maps: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</string>
+    <string name="go_to_trek">Go to the Trek tab</string>
+    <!-- The weekday and the day of the month, such as Sunday 20 -->
+    <string name="day_in_month">%1$s %2$s</string>
+    <!-- The height that somebody went up, such as 732 m up -->
+    <string name="climbed">%1$s up</string>
+    <plurals name="treks">
+        <item quantity="one">%1$d trek</item>
+        <item quantity="other">%1$d treks</item>
+    </plurals>
+    <!-- The number of treks and the distance, such as 3 treks, 14.23 km -->
+    <string name="month_total">%1$s, %2$s</string>
     <string name="export_gpx">Export GPX</string>
     <string name="history_title">History</string>
     <string name="duration_spoken">Duration %1$s</string>
-    <string name="hours">%1$d h</string>
     <string name="endurance">Endurance</string>
     <string name="performance">Performance</string>
     <string name="start_and_mode">%1$s, %2$s</string>
     <string name="climb_chart">Climb. Highest %1$s, lowest %2$s.</string>
     <string name="place_spoken">%1$s high, %2$s from the start</string>
-    <string name="highest">Highest</string>
-    <string name="lowest">Lowest</string>
-    <string name="height_here">Height here</string>
-    <string name="from_the_start">From the start</string>
     <string name="slide_along">Slide along the climb to look at a place.</string>
 </resources>

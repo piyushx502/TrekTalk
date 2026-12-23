@@ -10,6 +10,8 @@ import com.trektalk.history.R
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import java.text.DateFormat
+import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
@@ -21,11 +23,15 @@ private fun Date.text(parts: String): String =
 
 private fun Trek.start(parts: String): String = Date(startedAt).text(parts)
 
-internal fun Trek.dayText(): String = start("d")
+/** Such as Sunday 20. The month stands above. */
+@Composable
+internal fun Trek.dayText(): String = stringResource(R.string.day_in_month, start("EEEE"), start("d"))
 
-internal fun Trek.weekdayText(): String = start("EEE")
-
-internal fun Trek.dateText(): String = start("yMMMEd")
+/** The year only if it is another one. */
+internal fun Trek.dateText(now: LocalDate = LocalDate.now()): String {
+    val year = Instant.ofEpochMilli(startedAt).atZone(ZoneId.systemDefault()).year
+    return start(if (year == now.year) "MMMMEEEEd" else "yMMMMEEEEd")
+}
 
 internal fun Trek.timeText(): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(startedAt))
 

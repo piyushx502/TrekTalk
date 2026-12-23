@@ -12,6 +12,7 @@ fun TrekTalkTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalDeckColors provides if (isDark) DarkDeck else LightDeck,
         LocalBarColors provides if (isDark) DarkBar else LightBar,
+        LocalPageColors provides if (isDark) DarkPage else LightPage,
     ) {
         MaterialTheme(
             colorScheme = if (isDark) DarkColors else LightColors,

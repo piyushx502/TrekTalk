@@ -27,7 +27,7 @@ Record a trek with the phone in your pocket, watch the route while you walk, and
 
 **History tab**
 
-- All finished treks, newest first, with start time and duration.
+- All finished treks, newest first. How they look and move is described in [0011](0011-history-screen.md).
 - Tapping one opens the map with the whole route, the same four numbers and **Export GPX** (see [0007](0007-offline-maps-and-export.md)).
 
 ## The rules

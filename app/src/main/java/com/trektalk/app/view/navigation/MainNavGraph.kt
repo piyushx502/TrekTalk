@@ -1,6 +1,7 @@
 package com.trektalk.app.view.navigation
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -11,10 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -24,6 +27,7 @@ import com.trektalk.app.map.PhoneOfflineMaps
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.design.components.LocalMapStyle
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.maps.view.components.OfflineMapMessages
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -95,6 +99,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
             sosBars = { SosBars(sosViewModel) },
             tabs = { areBeside -> Tabs(navController, squadViewModel, talk, areBeside) },
             messageEdges = { messageEdges(navController) },
+            ground = ground(navController),
         ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
@@ -129,7 +134,18 @@ private fun Tabs(navController: NavHostController, squadViewModel: SquadViewMode
     TalkTabs(selected, squad.requests.isNotEmpty(), talk, navController::open, areBeside)
 }
 
-private fun NavHostController.open(option: BottomNavOptions) = navigate(option.home) {
+internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
+    this != null && option.screens.any { hasRoute(it) }
+
+/** History already has the new look, also behind the bar of the phone. */
+@Composable
+private fun ground(navController: NavHostController): Color {
+    val entry by navController.currentBackStackEntryAsState()
+    val isNew = entry?.destination.isIn(BottomNavOptions.History)
+    return if (isNew) LocalPageColors.current.ground else MaterialTheme.colorScheme.background
+}
+
+internal fun NavHostController.open(option: BottomNavOptions) = navigate(option.home) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
     restoreState = true
