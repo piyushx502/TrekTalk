@@ -78,7 +78,7 @@ class PlaceGlideTest {
         corners.zipWithNext { a, b -> assertTrue("$a $b", abs(a.x - b.x) < 12 && abs(a.y - b.y) <= 1) }
         assertEquals("over the mark", 135f, corner(100f).x)
         assertEquals("beside it", 216f, corner(40f).x)
-        assertEquals(0f, corner(40f).y)
+        assertEquals(0f, corner(40f).y, 0f)
     }
 
     @Test
