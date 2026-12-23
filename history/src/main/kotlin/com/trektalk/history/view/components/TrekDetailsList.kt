@@ -141,6 +141,7 @@ private fun LazyListScope.climb(
     if (way.climb.size < 2) return
     folds(folding, CLIMB, ClimbGap) { fold ->
         val unfold = rememberUnfold(folding, CLIMB, ClimbGap) { }
+
         // Nobody can choose a place on a strip. It first comes out.
         fun isStrip() = (fold()?.left ?: 1f) < LEAST_CLIMB
         ClimbView(
