@@ -4,7 +4,7 @@ The server is a Supabase project. Its side is in six files, run once each by the
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
-> `indexes-and-checks.sql` and `squad-looks.sql` were **not run yet** (2026-12-24). `squad-looks.sql` was tested on a local PostgreSQL only. Without it everything works, except that names and pictures of squads cannot be saved. It stops without a change if the first four are missing or if it was run before.
+> The owner reported running `indexes-and-checks.sql` and `squad-looks.sql` on the real project (2026-12-24). Both passed on a local PostgreSQL before. Names and pictures were **not checked on the real project yet**. Without `squad-looks.sql` everything works, except that names and pictures of squads cannot be saved. It stops without a change if the first four are missing or if it was run before.
 
 ## Signing in
 
