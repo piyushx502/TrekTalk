@@ -111,6 +111,8 @@ Nothing you do here needs a secret in a chat. The database and the program agree
    send-notifications
    ```
 
+   If Supabase gives it another name, such as `dynamic-endpoint`, that works too. Then use that name and its address in the steps below.
+
 10. Choose **Deploy function** and wait until it is finished, about half a minute.
 11. Open the function `send-notifications` and look in its details for the switch about **JWT verification**. **Switch it off** and save. Otherwise Supabase turns the database away. The program checks its own password instead, so strangers still cannot use it.
 
