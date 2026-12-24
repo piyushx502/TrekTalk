@@ -30,9 +30,6 @@ import com.trektalk.design.components.LocalMapStyle
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.maps.view.components.OfflineMapMessages
-import com.trektalk.maps.view.navigation.NewArea
-import com.trektalk.maps.view.navigation.OfflineMapsHome
-import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -46,6 +43,8 @@ import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
 import com.trektalk.squad.view.navigation.SquadHome
+import com.trektalk.trek.view.navigation.Privacy
+import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -144,8 +143,8 @@ internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
 /** The screens that already have the new look, also behind the bar of the phone. */
-private val NewScreens = BottomNavOptions.History.screens +
-    setOf(ProfileHome::class, About::class, OfflineMapsHome::class, NewArea::class)
+private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens +
+    setOf(TrekCheck::class, Privacy::class)
 
 @Composable
 private fun ground(navController: NavHostController): Color {

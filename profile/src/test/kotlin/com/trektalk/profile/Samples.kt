@@ -13,8 +13,8 @@ import java.time.ZoneId
 internal fun time(text: String): Long =
     LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-internal val longest = TrekRecord(18_400.0, time("2026-10-11T07:05"))
-internal val highest = TrekRecord(2_875.0, time("2026-05-23T06:10"))
+internal val longest = TrekRecord(18_400.0, time("2026-10-11T07:05"), trekId = 7)
+internal val highest = TrekRecord(2_875.0, time("2026-05-23T06:10"), trekId = 4)
 
 /** 148.6 km in all, most of them in October. It is December. */
 internal val year = TrekYear(

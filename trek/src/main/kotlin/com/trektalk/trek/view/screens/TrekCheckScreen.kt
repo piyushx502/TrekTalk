@@ -4,52 +4,45 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.Chevron
-import com.trektalk.design.components.Deck
-import com.trektalk.design.components.InfoRow
-import com.trektalk.design.components.Rule
-import com.trektalk.design.components.RulerBar
+import com.trektalk.design.components.CardPage
+import com.trektalk.design.components.PageRow
+import com.trektalk.design.components.PillBar
+import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.ScreenTitle
-import com.trektalk.design.components.SecondButton
-import com.trektalk.design.components.SectionTitle
-import com.trektalk.design.components.aboveTabs
-import com.trektalk.design.components.alongRuler
-import com.trektalk.design.components.scrollsVisibly
-import com.trektalk.design.theme.Line
-import com.trektalk.design.theme.LocalDeckColors
-import com.trektalk.design.theme.MaxWidth
+import com.trektalk.design.components.card
+import com.trektalk.design.theme.LocalBarColors
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.theme.head
+import com.trektalk.design.theme.onHead
+import com.trektalk.design.theme.quietOnHead
 import com.trektalk.trek.R
 import com.trektalk.trek.view.components.Check
 import com.trektalk.trek.view.components.largeFigure
@@ -61,127 +54,124 @@ fun TrekCheckRoute(onPrivacy: () -> Unit) {
     TrekCheckScreen(rememberChecks(), onSettings = context::openSettings, onPrivacy)
 }
 
-/** The open points come first and stand on the deck, because they have keys. What is done needs only a glance. */
+private val CardPadding = PaddingValues(18.dp)
+
+/** Each open point has a card of its own, because something has to be done. What is ready needs only a glance. */
 @Composable
-fun TrekCheckScreen(checks: List<Check>, onSettings: (Intent) -> Unit, onPrivacy: () -> Unit) {
+fun TrekCheckScreen(
+    checks: List<Check>, onSettings: (Intent) -> Unit, onPrivacy: () -> Unit,
+    list: LazyListState = rememberLazyListState(),
+) {
     val (ready, open) = checks.partition { it.isReady }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        ScreenTitle(stringResource(R.string.trek_check), Modifier.widthIn(max = MaxWidth.text), hasBack = true)
-        Column(
-            Modifier.weight(1f).scrollsVisibly(MaterialTheme.colorScheme.outline).fillMaxWidth().aboveTabs(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Summary(ready.size, checks.size)
-            if (open.isNotEmpty()) {
-                Deck(isAtBottom = false) {
-                    Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = MaxWidth.text)) {
-                        open.forEachIndexed { i, check ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = Space.l), color = lineOnDeck())
-                            OpenPoint(check, onSettings)
-                        }
-                    }
-                    // Here the deck is not at the bottom of the screen, so it needs an end too.
-                    HorizontalDivider(thickness = Line.strong, color = lineOnDeck())
-                }
-            }
-            Column(Modifier.widthIn(max = MaxWidth.text).padding(top = Space.l)) {
-                for (check in ready) ReadyPoint(check)
-                BeforeYouGo()
-                Rule()
-                InfoRow(
-                    stringResource(R.string.privacy), Modifier.clickable(role = Role.Button, onClick = onPrivacy),
-                    trailing = { Chevron() },
-                )
-            }
+    CardPage(stringResource(R.string.trek_check), hasBack = true, list = list) {
+        card(list, "summary", { LocalPageColors.current.head }, CardPadding) { Summary(ready.size, checks.size) }
+        for (check in open) {
+            card(list, "open ${check.title}", padding = CardPadding) { OpenPoint(check, onSettings) }
         }
-    }
-}
-
-@Composable
-private fun lineOnDeck() = LocalDeckColors.current.line
-
-/** How many points are still open, and a ruler that is full once all are ready. */
-@Composable
-private fun Summary(ready: Int, all: Int) {
-    val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    // Moves when a point was just fixed in Android's settings.
-    val done by animateFloatAsState(
-        ready.toFloat() / all.coerceAtLeast(1), MaterialTheme.motionScheme.slowEffectsSpec(), label = "ready",
-    )
-    Column(
-        Modifier.widthIn(max = MaxWidth.text).fillMaxWidth()
-            .padding(start = Space.l, end = Space.l, bottom = Space.l),
-        Arrangement.spacedBy(Space.xs),
-    ) {
-        if (ready == all) {
-            Text(stringResource(R.string.check_ready), style = type.displaySmall)
-        } else {
-            val count = (all - ready).toString()
-            Text(
-                largeFigure(stringResource(R.string.check_count, all - ready), count, type.displayMedium),
-                style = type.titleLarge,
+        if (ready.isNotEmpty()) card(list, "ready", padding = CardPadding) { ReadyPoints(ready) }
+        card(list, "before", padding = CardPadding) { BeforeYouGo() }
+        card(list, "privacy", padding = PaddingValues(horizontal = 14.dp, vertical = Space.s)) {
+            PageRow(
+                R.drawable.ic_trek_lock, stringResource(R.string.privacy), stringResource(R.string.check_privacy_text),
+                onPrivacy,
             )
         }
-        RulerBar({ done }, all.coerceAtLeast(1), longEvery = 1, colors.onSurface, colors.onSurfaceVariant)
     }
 }
 
-/** Something to fix. The key is below the text, because beside it large text would have no room. */
+/** How many points are ready. The bar moves when one was just fixed in Android's settings. */
+@Composable
+private fun Summary(ready: Int, all: Int) {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    val isDone = ready == all
+    Column(Modifier.semantics(mergeDescendants = true) { }, Arrangement.spacedBy(Space.xs)) {
+        if (isDone) {
+            Text(stringResource(R.string.check_all_ready), color = page.onHead, style = type.displaySmall)
+        } else {
+            val words = stringResource(R.string.check_count, ready, all)
+            Text(largeFigure(words, ready.toString(), type.displayMedium), color = page.onHead, style = type.titleLarge)
+        }
+        Text(
+            stringResource(if (isDone) R.string.check_all_ready_text else R.string.check_some_open_text),
+            color = page.quietOnHead, style = type.bodyLarge,
+        )
+        PillBar(
+            ready.toFloat() / all.coerceAtLeast(1), Modifier.padding(top = Space.m),
+            color = LocalBarColors.current.mark, track = page.onHead.copy(alpha = 0.2f),
+        )
+    }
+}
+
+/** Something to fix. The button is below the text, because beside it large text would have no room. */
 @Composable
 private fun OpenPoint(check: Check, onSettings: (Intent) -> Unit) {
+    val page = LocalPageColors.current
     val type = MaterialTheme.typography
     val title = stringResource(check.title)
     val state = stringResource(R.string.check_open)
-    Row(Modifier.fillMaxWidth().padding(Space.l), Arrangement.spacedBy(Space.m)) {
-        Icon(painterResource(DesignR.drawable.ic_warning), null, tint = MaterialTheme.colorScheme.error)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(Space.m)) {
-            Column(
-                Modifier.semantics(mergeDescendants = true) { stateDescription = state },
-                Arrangement.spacedBy(Space.xs),
-            ) {
-                Text(title, style = type.titleLarge)
-                Text(stringResource(check.advice), style = type.bodyLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.semantics(mergeDescendants = true) { stateDescription = state }, Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(
+                painterResource(DesignR.drawable.ic_warning), null, Modifier.size(26.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Column(Modifier.weight(1f), Arrangement.spacedBy(Space.xs)) {
+                Text(title, color = page.content, style = type.titleMedium)
+                Text(stringResource(check.advice), color = page.quiet, style = type.bodyLarge)
             }
-            check.settings?.let { settings ->
-                SecondButton(
-                    stringResource(DesignR.string.open_settings), onClick = { onSettings(settings) }, isWide = false,
-                    description = stringResource(R.string.open_settings_for, title),
-                )
-            }
+        }
+        check.settings?.let { settings ->
+            PillButton(
+                stringResource(DesignR.string.open_settings), { onSettings(settings) }, Modifier.fillMaxWidth(),
+                description = stringResource(R.string.open_settings_for, title),
+            )
         }
     }
 }
 
 @Composable
-private fun ReadyPoint(check: Check) {
+private fun CardTitle(text: String) = Text(
+    text, Modifier.semantics { heading() }, LocalPageColors.current.content,
+    style = MaterialTheme.typography.titleMedium,
+)
+
+@Composable
+private fun ReadyPoints(checks: List<Check>) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+    val sign = LocalBarColors.current
     val state = stringResource(R.string.check_ready)
-    Row(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state }
-            .padding(horizontal = Space.l, vertical = Space.xs),
-        Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
-    ) {
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(painterResource(DesignR.drawable.ic_check), null, tint = color)
-        Text(stringResource(check.title), color = color, style = MaterialTheme.typography.bodyLarge)
+    CardTitle(state)
+    for (check in checks) {
+        Row(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state },
+            Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(26.dp).background(sign.mark, CircleShape), Alignment.Center) {
+                Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(18.dp), tint = sign.onMark)
+            }
+            Text(
+                stringResource(check.title), color = LocalPageColors.current.content,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
 }
 
 /** What the app cannot check by itself. */
 @Composable
-private fun BeforeYouGo() = Column(Modifier.padding(Space.l), Arrangement.spacedBy(Space.s)) {
-    SectionTitle(stringResource(R.string.check_more), Modifier.padding(top = Space.s))
-    val color = MaterialTheme.colorScheme.onSurface
-    for (text in listOf(R.string.check_more_map, R.string.check_more_squad, R.string.check_more_tell)) {
-        Text(
-            stringResource(text),
-            Modifier.drawBehind {
-                val size = Space.s.toPx()
-                val x = (Space.xl.toPx() - size) / 2
-                drawRect(color, Offset(alongRuler(x, size), 8.sp.toPx()), Size(size, size))
-            }.padding(start = Space.xl + Space.m),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+private fun BeforeYouGo() = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+    val page = LocalPageColors.current
+    CardTitle(stringResource(R.string.check_more))
+    for ((icon, text) in listOf(
+        R.drawable.ic_trek_map to R.string.check_more_map, R.drawable.ic_trek_squad to R.string.check_more_squad,
+        R.drawable.ic_trek_phone to R.string.check_more_tell,
+    )) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(painterResource(icon), null, Modifier.size(26.dp), tint = page.content)
+            Text(stringResource(text), color = page.quiet, style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
@@ -196,14 +186,12 @@ private fun Context.openSettings(intent: Intent) {
 @ScreenPreviews
 @Composable
 private fun TrekCheckPreview() = TrekTalkTheme {
-    Surface {
-        TrekCheckScreen(
-            listOf(
-                Check(R.string.check_battery_setting, false, R.string.check_battery_setting_advice, Intent()),
-                Check(R.string.check_location, true, R.string.check_location_advice, null),
-                Check(R.string.check_battery_level, false, R.string.check_battery_level_advice, null),
-            ),
-            onSettings = {}, onPrivacy = {},
-        )
-    }
+    TrekCheckScreen(
+        listOf(
+            Check(R.string.check_battery_setting, false, R.string.check_battery_setting_advice, Intent()),
+            Check(R.string.check_location, true, R.string.check_location_advice, null),
+            Check(R.string.check_battery_level, false, R.string.check_battery_level_advice, null),
+        ),
+        onSettings = {}, onPrivacy = {},
+    )
 }

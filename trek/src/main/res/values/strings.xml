@@ -41,12 +41,16 @@
     <string name="check_notifications_advice">Allow them, so that you see an SOS and that a trek is being recorded.</string>
     <string name="check_battery_level">Battery level</string>
     <string name="check_battery_level_advice">Below 50%. Charge the phone or take a power bank.</string>
-    <string name="check_count">%1$d to fix</string>
+    <string name="check_count">%1$d of %2$d ready</string>
+    <string name="check_all_ready">Ready to go</string>
+    <string name="check_all_ready_text">Everything the app can check is in order.</string>
+    <string name="check_some_open_text">Fix the points below before you start.</string>
     <string name="check_more">Also before you go</string>
     <string name="check_more_map">Download the offline map.</string>
     <string name="check_more_squad">Open the app once with your squad the day before.</string>
     <string name="check_more_tell">Tell someone who is not coming where you are going.</string>
     <string name="privacy">Privacy</string>
+    <string name="check_privacy_text">Who sees what</string>
     <string name="privacy_never">What TrekTalk does not do</string>
     <string name="privacy_no_account">No account</string>
     <string name="privacy_no_ads">No advertising</string>

@@ -62,7 +62,8 @@ class ProfileScreenTest {
             ProfileScreen(
                 state, name, canRename, number, openPoints, maps, "0.8.0",
                 ProfileWays(
-                    onStart = { done += "start" }, onMaps = { done += "maps" }, onCheck = { done += "check" },
+                    onStart = { done += "start" }, onTrek = { done += "trek $it" }, onMaps = { done += "maps" },
+                    onCheck = { done += "check" },
                     onPrivacy = { done += "privacy" }, onAbout = { done += "about" },
                 ),
                 ProfileChanges(
@@ -99,6 +100,22 @@ class ProfileScreenTest {
         find(both("Longest trek", "18.4 km") and hasText(dayText(longest.startedAt)))
         find(both("Most climb", "1,140 m"))
         find(both("Highest place", "2,875 m") and hasText(dayText(highest.startedAt)))
+    }
+
+    @Test
+    fun `a record opens its trek`() {
+        show()
+        find(both("Longest trek", "18.4 km")).performClick()
+        find(both("Highest place", "2,875 m")).performClick()
+        assertEquals(listOf("trek 7", "trek 4"), done)
+    }
+
+    @Test
+    fun `a record that is not known opens nothing`() {
+        state = ProfileState(totals.copy(sums = null))
+        show()
+        find(both("Longest trek", UNKNOWN)).performClick()
+        assertEquals(emptyList<String>(), done)
     }
 
     @Test

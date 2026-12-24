@@ -81,19 +81,25 @@ fun PageRow(
     }
 }
 
-/** How far something is. It glides to its new value. Say the number in words beside it, because this has none. */
+/**
+ * How far something is. It glides to its new value. Say the number in words beside it, because this has none. On a dark
+ * green card it needs another [color] and [track].
+ */
 @Composable
-fun PillBar(part: Float, modifier: Modifier = Modifier, isMoving: Boolean = true) {
-    val page = LocalPageColors.current
+fun PillBar(
+    part: Float, modifier: Modifier = Modifier, isMoving: Boolean = true,
+    color: Color = LocalPageColors.current.run { if (isMoving) key else bar },
+    track: Color = LocalPageColors.current.tile,
+) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val progress = animateFloatAsState(part, ProgressIndicatorDefaults.ProgressAnimationSpec, label = "progress")
     Box(
         modifier.fillMaxWidth().height(8.dp).drawBehind {
             val round = CornerRadius(size.height / 2)
-            drawRoundRect(page.tile, cornerRadius = round)
+            drawRoundRect(track, cornerRadius = round)
             val width = size.width * progress.value.coerceIn(0f, 1f)
             val left = if (isRtl) size.width - width else 0f
-            drawRoundRect(if (isMoving) page.key else page.bar, Offset(left, 0f), Size(width, size.height), round)
+            drawRoundRect(color, Offset(left, 0f), Size(width, size.height), round)
         },
     )
 }

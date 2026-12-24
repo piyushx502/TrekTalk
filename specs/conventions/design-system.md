@@ -40,11 +40,12 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 
 ## The new look: History, Profile and the offline maps
 
-These screens have the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md), of [the trek page](../features/0012-trek-page.md) and of [Profile](../features/0013-profile-screen.md). The deck rules above do not apply to them. Trek, Squad, Trek check and Privacy still have the Handset look, also when Trek check and Privacy are opened from Profile.
+These screens have the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md), of [the trek page](../features/0012-trek-page.md) and of [Profile](../features/0013-profile-screen.md). The deck rules above do not apply to them. Trek check and Privacy have it as well. The Trek and Squad tabs still have the Handset look.
 
 **For every page**
 
 - Its colours are in `PageColors` (`LocalPageColors`): cream or very dark green pages, cards without a line or a shadow, and dark green or mint for routes and the main button.
+- The most important card stands at the top and is dark green: `head`, with `onHead` and `quietOnHead` for what is on it.
 - `PillButton` is the main button, and with `isQuiet` the other choice beside it. `PillSign` is a sign on a map, and the arrow back beside a title. A press changes the colour of both a little. There is no ripple.
 - `CardPage` is a page of cards: the title (`PageTitle`) stands still, and each `card` folds below it and above the tabs. `plain` is for words between the cards, which do not fold.
 - A card folds at a line, and `Fold` holds this as plain numbers. What is almost closed cannot be tapped.
@@ -91,7 +92,7 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 | `QuietButton`, `IconAction` | The third choice, and a sign that can be touched |
 | `RulerBar`, `drawRuler` | The ruler, and a bar that fills up on it |
 | `ClimbChart` | The climb of a trek. A finger can choose a place on it |
-| `ScreenTitle`, `SectionTitle`, `Rule`, `InfoRow` | Titles, lines and rows |
+| `SectionTitle`, `Rule`, `InfoRow` | Titles, lines and rows |
 | `StateLine`, `Notice` | A state in a few words, and something the user should know. Screen readers hear changes |
 | `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
 | `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |

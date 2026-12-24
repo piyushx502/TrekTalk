@@ -22,6 +22,7 @@ import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.theme.head
 import com.trektalk.profile.R
 import com.trektalk.profile.view.components.AllDistance
 import com.trektalk.profile.view.components.AppCard
@@ -36,7 +37,6 @@ import com.trektalk.profile.view.components.RecordsCard
 import com.trektalk.profile.view.components.SafetyCard
 import com.trektalk.profile.view.components.TotalTiles
 import com.trektalk.profile.view.components.YearCard
-import com.trektalk.profile.view.components.head
 import com.trektalk.profile.view.components.tiles
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.domain.maps.Area
@@ -57,8 +57,8 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Where the page leads to. */
 @Immutable
 class ProfileWays(
-    val onStart: () -> Unit = {}, val onMaps: () -> Unit = {}, val onCheck: () -> Unit = {},
-    val onPrivacy: () -> Unit = {}, val onAbout: () -> Unit = {},
+    val onStart: () -> Unit = {}, val onTrek: (Long) -> Unit = {}, val onMaps: () -> Unit = {},
+    val onCheck: () -> Unit = {}, val onPrivacy: () -> Unit = {}, val onAbout: () -> Unit = {},
 )
 
 /** What can be changed on the page. */
@@ -121,7 +121,7 @@ fun ProfileScreen(
             card(list, "year", padding = PaddingValues(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 12.dp)) {
                 YearCard(totals?.sums?.year)
             }
-            card(list, "records", padding = RowPadding) { RecordsCard(totals?.sums) }
+            card(list, "records", padding = RowPadding) { RecordsCard(totals?.sums, ways.onTrek) }
         } else {
             card(list, "empty") { NoTreksCard(ways.onStart) }
         }
@@ -154,7 +154,7 @@ fun ProfileScreen(
 @ScreenPreviews
 @Composable
 private fun ProfilePreview() = TrekTalkTheme {
-    val day = TrekRecord(18_400.0, 1_791_700_000_000)
+    val day = TrekRecord(18_400.0, 1_791_700_000_000, trekId = 1)
     val year = TrekYear(2026, 11, List(12) { it * 7 % 12 * 2_900.0 })
     val sums = TrekSums(214_300.0, 8_420.0, day, day.copy(value = 1_140.0), day.copy(value = 2_875.0), year)
     val area = Area(1, "Triund", AreaState.Downloading, percent = 46, bytes = 17_000_000)

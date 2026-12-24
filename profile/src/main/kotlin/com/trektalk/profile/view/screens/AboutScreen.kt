@@ -26,11 +26,11 @@ import com.trektalk.design.components.card
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.theme.head
 import com.trektalk.profile.R
 import com.trektalk.profile.view.components.HeadRow
 import com.trektalk.profile.view.components.Licence
 import com.trektalk.profile.view.components.LicencesSheet
-import com.trektalk.profile.view.components.head
 import com.trektalk.profile.view.components.readLicences
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

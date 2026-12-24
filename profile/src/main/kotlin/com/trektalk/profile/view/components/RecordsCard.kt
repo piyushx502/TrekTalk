@@ -1,6 +1,7 @@
 package com.trektalk.profile.view.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
@@ -25,34 +27,44 @@ import com.trektalk.profile.R
 import com.trektalk.shared.domain.trek.TrekRecord
 import com.trektalk.shared.domain.trek.TrekSums
 
-/** The best treks. [sums] is null until every trek is worked out. */
+/** The best treks. Each one opens its page. [sums] is null until every trek is worked out. */
 @Composable
-internal fun RecordsCard(sums: TrekSums?) = Column {
+internal fun RecordsCard(sums: TrekSums?, onTrek: (Long) -> Unit) = Column {
     CardHead(stringResource(R.string.profile_records), Modifier.padding(bottom = 6.dp))
     val longest = sums?.longest
     RecordRow(
         R.drawable.ic_profile_way, stringResource(R.string.profile_longest_trek), longest,
-        longest?.let { kilometersText(it.value) },
+        longest?.let { kilometersText(it.value) }, onTrek,
     )
     val climb = sums?.mostClimb
     RecordRow(
         DesignR.drawable.ic_up, stringResource(R.string.profile_most_climb), climb,
-        climb?.let { metersText(it.value) },
+        climb?.let { metersText(it.value) }, onTrek,
     )
     val highest = sums?.highest
     RecordRow(
         DesignR.drawable.ic_top, stringResource(R.string.profile_highest_place), highest,
-        highest?.let { metersText(it.value) },
+        highest?.let { metersText(it.value) }, onTrek,
     )
 }
 
 /** Screen readers get all of it together. */
 @Composable
-private fun RecordRow(@DrawableRes icon: Int, title: String, record: TrekRecord?, value: String?) {
+private fun RecordRow(
+    @DrawableRes icon: Int, title: String, record: TrekRecord?, value: String?, onTrek: (Long) -> Unit,
+) {
     val page = LocalPageColors.current
     val isLarge = isLargeText()
+    val touch = if (record == null) {
+        Modifier.semantics(mergeDescendants = true) { }
+    } else {
+        Modifier.clickable(
+            interactionSource = null, indication = null, role = Role.Button,
+            onClickLabel = stringResource(R.string.profile_open_trek),
+        ) { onTrek(record.trekId) }
+    }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 62.dp).semantics(mergeDescendants = true) { }
+        Modifier.fillMaxWidth().heightIn(min = 62.dp).then(touch)
             .padding(horizontal = Space.xs, vertical = Space.xs),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
@@ -65,5 +77,8 @@ private fun RecordRow(@DrawableRes icon: Int, title: String, record: TrekRecord?
             if (isLarge) Figure(value)
         }
         if (!isLarge) Figure(value)
+        if (record != null) {
+            Icon(painterResource(DesignR.drawable.ic_chevron), null, Modifier.size(20.dp), tint = page.quiet)
+        }
     }
 }
