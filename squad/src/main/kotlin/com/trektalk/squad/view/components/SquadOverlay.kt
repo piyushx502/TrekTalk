@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.trektalk.design.components.keptDuringSos
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.domain.voice.TalkStatus
 import com.trektalk.shared.presentation.squad.SquadEffect
@@ -38,7 +39,9 @@ fun SquadOverlay(
     isSquadOpen: () -> Boolean,
     sosButton: @Composable (Modifier) -> Unit,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val newest by viewModel.state.collectAsStateWithLifecycle()
+    // An invite or an answer that comes during an SOS waits, because it opens another page or takes a sheet away.
+    val state = keptDuringSos(newest)
     val message by rememberUpdatedState(onMessage)
     val openSquad by rememberUpdatedState(onOpenSquad)
     val resources by rememberUpdatedState(LocalResources.current)
