@@ -16,6 +16,7 @@ import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.maps.SizeCheck
 import com.trektalk.shared.domain.maps.expectedBytes
+import com.trektalk.shared.domain.sos.TextReadiness
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.domain.squad.TrekCompany
@@ -104,7 +105,7 @@ class ViewModelsTest : PhonesTest() {
         }
     private fun Phone.whereabouts() = WhereaboutsSource(squads, sos, treks(), EmptyCoroutineContext, now)
     private fun Phone.sosModel(recorder: TrekRecorder = recorder()) =
-        SosViewModel(sos, squads, store, recorder, control, whereabouts()).used()
+        SosViewModel(sos, squads, store, recorder, control, whereabouts(), texts).used()
 
     @Test
     fun `the squad screen creates a squad, offers invites and shows problems`() = runModels {
@@ -298,6 +299,59 @@ class ViewModelsTest : PhonesTest() {
         model.close(ended)
         seconds(1)
         assertEquals(listOf("Ravi"), model.state.value.alerts.map { it.name })
+    }
+
+    @Test
+    fun `the question about texts comes once in calm times and never during an SOS`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val model = asha.sosModel()
+        show(model.state)
+        fun isAsking() = runCurrent().let { model.state.value.isAskingToText }
+
+        model.trekStarted()
+        assertFalse("nobody could get a text", isAsking())
+        model.start()
+        runCurrent()
+        model.setEmergencyNumber("98765 43210")
+        model.trekStarted()
+        model.askToText()
+        assertFalse("during an SOS", isAsking())
+        model.end()
+        assertFalse("not by itself after it either", isAsking())
+
+        model.trekStarted()
+        assertTrue(isAsking())
+        model.start()
+        assertFalse("an SOS takes it away", isAsking())
+        model.end()
+        assertFalse(isAsking())
+
+        model.setEmergencyNumber("98765 43211")
+        assertTrue("it was not answered yet", isAsking())
+        model.textQuestionAnswered()
+        assertFalse(isAsking())
+        model.trekStarted()
+        model.setEmergencyNumber("98765 43212")
+        assertFalse("asked once", isAsking())
+        model.askToText()
+        assertTrue("the user wants it", isAsking())
+
+        assertTrue(asha.textSender.given.isEmpty())
+    }
+
+    @Test
+    fun `nobody is asked who has allowed it, or whose phone cannot text`() = runModels {
+        for (readiness in listOf(TextReadiness.Ready, TextReadiness.Impossible)) {
+            val phone = Phone(this, server(), "Asha $readiness")
+            phone.textSender.readiness = readiness
+            phone.texts.checkAbility()
+            val model = phone.sosModel()
+            show(model.state)
+            model.setEmergencyNumber("98765 43210")
+            model.trekStarted()
+            runCurrent()
+            assertFalse("$readiness", model.state.value.isAskingToText)
+        }
     }
 
     @Test
