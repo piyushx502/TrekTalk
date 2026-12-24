@@ -1,5 +1,7 @@
 package com.trektalk.maps.view.screens
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,9 +15,6 @@ import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,26 +31,31 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.FramedMap
-import com.trektalk.design.components.MainButton
-import com.trektalk.design.components.MapAndPanel
 import com.trektalk.design.components.MapPoint
+import com.trektalk.design.components.PageField
+import com.trektalk.design.components.PillButton
+import com.trektalk.design.components.PillSign
+import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.ScreenTitle
-import com.trektalk.design.components.StateLine
-import com.trektalk.design.components.StateLook
 import com.trektalk.design.components.isPanelBeside
 import com.trektalk.design.components.tabRoom
-import com.trektalk.design.theme.LocalDeckColors
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.maps.R
-import com.trektalk.maps.view.components.SizeCheckDialog
+import com.trektalk.maps.view.components.MapWithPanel
+import com.trektalk.maps.view.components.SizeCheckSheet
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.MAX_AREA_TILES
 import com.trektalk.shared.domain.maps.tileCount
@@ -61,9 +65,6 @@ import kotlinx.coroutines.delay
 
 /** Height for the title, some map, the field and the button together. */
 private val ROOM_FOR_ALL = 280.dp
-
-/** Beside the map, a lower window needs a smaller key, so that nothing above it must be scrolled. */
-private val HeightForWideKey = 400.dp
 
 @Composable
 internal fun NewAreaRoute(viewModel: OfflineMapsViewModel, onDone: () -> Unit) {
@@ -103,76 +104,66 @@ internal fun NewAreaScreen(
 
     val tiles = bounds?.tileCount()
     val hint = @Composable { FrameHint(isTooLarge = tiles != null && tiles > MAX_AREA_TILES) }
-    val checkButton = @Composable { modifier: Modifier, isWide: Boolean ->
-        MainButton(
+    val checkButton = @Composable { modifier: Modifier ->
+        PillButton(
             stringResource(R.string.check_size),
             onClick = {
                 focusManager.clearFocus()
                 wantsCheck = true
             },
             modifier = modifier,
-            isWide = isWide,
             enabled = tiles != null && tiles <= MAX_AREA_TILES && name.isNotBlank() && check == null && !wantsCheck,
         )
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(LocalPageColors.current.ground)) {
         val height = maxHeight - tabRoom()
         val isTight = isKeyboardTight(with(LocalDensity.current) { height.roundToPx() })
         val isBeside = isPanelBeside(maxWidth, maxHeight)
-        // Above the map, unless it would take too much from the map or from the field.
+        // Above the field, unless that would hide the field in a low window or with large text.
         val hasNormalText = LocalDensity.current.fontScale < 1.3f
         val isHintAbove = !isTight && !isBeside && hasNormalText
-        // Beside the field, the key can be pressed while the keyboard is open.
-        val isKeyInRow = isTight && !isBeside && hasNormalText
-        val isWide = !isBeside || height >= HeightForWideKey
-        Column {
-            if (!isTight) ScreenTitle(stringResource(R.string.new_area), hasBack = true)
-            MapAndPanel(
-                map = {
-                    FramedMap(
-                        start = state.position?.let { MapPoint(it.latitude, it.longitude) },
-                        onBounds = { frame -> bounds = frame?.run { Bounds(south, west, north, east) } },
-                    )
-                },
-                readout = if (isHintAbove) {
-                    { hint() }
-                } else {
-                    null
-                },
-                panel = {
-                    // The field comes first, so that it is in sight on a small phone and above the keyboard.
+        // Beside the field, the button can be pressed while the keyboard is open.
+        val isButtonInRow = isTight && !isBeside && hasNormalText
+        val wide = Modifier.widthIn(max = MaxWidth.action).fillMaxWidth()
+        MapWithPanel(
+            isBeside,
+            map = {
+                FramedMap(
+                    start = state.position?.let { MapPoint(it.latitude, it.longitude) },
+                    onBounds = { frame -> bounds = frame?.run { Bounds(south, west, north, east) } },
+                )
+            },
+            sign = { if (!isTight) BackSign() },
+            title = { if (!isTight) Title(wide) },
+            body = {
+                if (isHintAbove) Box(wide) { hint() }
+                Column(wide) {
                     // Always in this row, because a field that moves elsewhere loses the keyboard.
-                    Row(
-                        Modifier.align(Alignment.CenterHorizontally),
-                        horizontalArrangement = Arrangement.spacedBy(Space.m),
-                    ) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it.take(40) },
-                            label = { Text(stringResource(R.string.area_name)) },
-                            // Says why the button is grey. The line stays, or the map would be resized while typing.
-                            supportingText = {
-                                Text(if (name.isBlank()) stringResource(R.string.area_name_first) else "")
-                            },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.small,
-                            colors = fieldColors(),
-                            modifier = Modifier.weight(1f, fill = false).widthIn(max = MaxWidth.action).fillMaxWidth(),
-                        )
-                        // In the middle of the field, which begins below the room for its label.
-                        if (isKeyInRow) checkButton(Modifier.padding(top = Space.m), false)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.Bottom) {
+                        PageField(name, { name = it.take(40) }, stringResource(R.string.area_name), Modifier.weight(1f))
+                        // The field is a little higher than the button.
+                        if (isButtonInRow) checkButton(Modifier.padding(bottom = 2.dp))
                     }
-                    if (isTight && !isKeyInRow) checkButton(Modifier.align(Alignment.CenterHorizontally), false)
-                    if (!isHintAbove) hint()
-                },
-                actions = { if (!isTight) checkButton(Modifier.align(Alignment.CenterHorizontally), isWide) },
-            )
-        }
+                    NameFirst(isShown = name.isBlank())
+                }
+                if (isTight && !isButtonInRow) checkButton(wide)
+                if (!isHintAbove) Box(wide) { hint() }
+                // The panel covers the lower edge of the map, where the map itself names its source.
+                if (!isBeside) Credits(wide)
+            },
+            action = {
+                if (!isTight) {
+                    checkButton(
+                        Modifier.padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.l).then(wide),
+                    )
+                }
+            },
+        )
     }
 
     if (check != null) {
-        SizeCheckDialog(
+        SizeCheckSheet(
             name.trim(), check, onDownload = { onDownload(name.trim(), it) }, onCancel = onCancelCheck,
         )
     }
@@ -193,17 +184,28 @@ private fun isKeyboardTight(height: Int): Boolean {
     return isTight
 }
 
-/** A field on the deck lies a little lower, so that it does not look like the grey key below it. */
+/** Does the same as the phone's own way back. */
 @Composable
-private fun fieldColors() = LocalDeckColors.current.run {
-    OutlinedTextFieldDefaults.colors(
-        focusedTextColor = content, unfocusedTextColor = content,
-        focusedContainerColor = recess, unfocusedContainerColor = recess,
-        focusedBorderColor = content, unfocusedBorderColor = content, cursorColor = content,
-        focusedLabelColor = content, unfocusedLabelColor = content,
-        focusedSupportingTextColor = quietContent, unfocusedSupportingTextColor = quietContent,
-    )
+private fun BackSign() {
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    PillSign(DesignR.drawable.ic_back, stringResource(DesignR.string.back), onClick = { back?.onBackPressed() })
 }
+
+@Composable
+private fun Title(modifier: Modifier) = Text(
+    stringResource(R.string.new_area),
+    Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s).then(modifier).semantics { heading() },
+    LocalPageColors.current.content, style = MaterialTheme.typography.titleLarge,
+)
+
+/** Says why the button is grey. It keeps its place, or the map would be resized while typing. */
+@Composable
+private fun NameFirst(isShown: Boolean) = Text(
+    stringResource(R.string.area_name_first),
+    Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s)
+        .then(if (isShown) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }),
+    LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
+)
 
 /**
  * What to do with the frame. Both texts always take their place: the frame would otherwise change its height with
@@ -213,14 +215,15 @@ private fun fieldColors() = LocalDeckColors.current.run {
 private fun FrameHint(isTooLarge: Boolean) = Box {
     val hidden = Modifier.alpha(0f).clearAndSetSemantics { }
     Text(
-        stringResource(R.string.area_fits), if (isTooLarge) hidden else Modifier,
-        style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading),
+        stringResource(R.string.area_fits), if (isTooLarge) hidden else Modifier, LocalPageColors.current.quiet,
+        style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
     )
-    StateLine(stringResource(R.string.area_too_large), StateLook.Problem, if (isTooLarge) Modifier else hidden)
+    val spoken = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    ProblemLine(stringResource(R.string.area_too_large), if (isTooLarge) spoken else hidden)
 }
 
 @ScreenPreviews
 @Composable
 private fun NewAreaPreview() = TrekTalkTheme {
-    Surface { NewAreaScreen(OfflineMapsState(), onCheck = {}, onCancelCheck = {}, onDownload = { _, _ -> }) }
+    NewAreaScreen(OfflineMapsState(), onCheck = {}, onCancelCheck = {}, onDownload = { _, _ -> })
 }

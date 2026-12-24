@@ -4,19 +4,28 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 
 ## Before the trek
 
-1. On the **Trek** tab, tap **Trek check** and fix everything it lists at the top. The battery setting matters most: without it, the phone may stop the recording.
-2. On the **Maps** tab, tap **Add an area**, and download the area while you have Wi-Fi.
+1. On the **Trek** tab or in **Profile**, tap **Trek check** and fix everything it lists at the top. The battery setting matters most: without it, the phone may stop the recording.
+2. In **Profile**, at the far right of the tabs, tap **Offline maps**, then **Add an area**, and download the area while you have Wi-Fi.
 3. Open the app with your squad the day before, and check that everyone shows as online.
-4. Set an emergency contact on the **Squad** tab, so that a text to them is ready during an SOS.
+4. Set an emergency contact in **Profile** or on the **Squad** tab, so that a text to them is ready during an SOS.
 5. Tell someone who is not coming where you are going and when you will be back.
 
 ## Recording
 
-- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery.
+- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Usual recording mode** from **Profile**. You can still choose the other one there for a single trek.
 - Tap **Start trek**. You can lock the screen. Tap **Finish trek** at the end.
 - If the phone switches off, open TrekTalk again and tap **Continue**.
 - Heights come from GPS and can be tens of metres wrong. The map has no contour lines.
 - **History** keeps all treks. In a trek, slide a finger along the climb to see the height at a place and where it is on the map. **Export GPX** makes a file that other map apps can open.
+
+## Profile
+
+- At the top are your name and the distance of all your treks. Below are your totals, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek, or **Treks** to see them all in History.
+- Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
+- **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
+- **Usual recording mode** is what the Trek tab starts with. An SOS always records in Endurance.
+- **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
+- **Emergency contact**, **Trek check**, **Privacy** and **About TrekTalk** are here too.
 
 ## Your squad
 
@@ -53,5 +62,5 @@ An SOS needs mobile signal or Wi-Fi. Without either, nobody receives it. It is s
 | The route has gaps | Check the battery setting in **Trek check** |
 | A person's position is old | They may have no signal, or they are not recording |
 | No connection, although there is signal | Open the **Squad** tab and wait a minute. The app keeps trying by itself |
-| The map is grey | That area was not downloaded and there is no signal |
+| The map is grey | That area was not downloaded and there is no signal. See **Offline maps** in **Profile** |
 | You lost your phone | Ask an admin to remove it from the squad. The squad then gets a new key |

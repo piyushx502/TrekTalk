@@ -3,7 +3,7 @@
     <style name="Theme.TrekTalk" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <!-- The same ground as the first screen, so that nothing flashes when the app starts. -->
+        <!-- The same ground as the first screen. It follows the phone, also if the user chose light or dark. -->
         <item name="android:windowBackground">@color/ground</item>
     </style>
     <color name="ground">#EDEEE9</color>

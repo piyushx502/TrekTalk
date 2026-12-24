@@ -11,6 +11,7 @@ import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.maps.Area
+import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.maps.SizeCheck
@@ -334,6 +335,25 @@ class ViewModelsTest : PhonesTest() {
 
         override fun resume(id: Long) = Unit
         override fun delete(id: Long) = Unit
+    }
+
+    @Test
+    fun `the overview leaves out steps of a download that nobody can see`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val maps = FakeMaps()
+        val model = OfflineMapsViewModel(maps, asha.whereabouts()).used()
+        val seen = show(model.overview)
+        fun step(percent: Int, bytes: Long) {
+            maps.areas.value = listOf(Area(1, "Triund", AreaState.Downloading, percent, bytes))
+            runCurrent()
+        }
+        step(percent = 10, bytes = 2_000_000)
+        val before = seen.size
+        step(percent = 10, bytes = 2_100_000)
+        assertEquals(before, seen.size)
+        step(percent = 11, bytes = 2_100_000)
+        step(percent = 11, bytes = 3_000_000)
+        assertEquals(before + 2, seen.size)
     }
 
     @Test

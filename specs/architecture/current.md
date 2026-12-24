@@ -1,6 +1,6 @@
 # How the app is built
 
-TrekTalk is one Android app made of eight modules. The server is a Supabase project; the app has no server program of its own. See [api-contract.md](api-contract.md) for how the two talk, and [target.md](target.md) for the rules this layout must keep.
+TrekTalk is one Android app made of nine modules. The server is a Supabase project; the app has no server program of its own. See [api-contract.md](api-contract.md) for how the two talk, and [target.md](target.md) for the rules this layout must keep.
 
 ## Modules
 
@@ -14,17 +14,18 @@ TrekTalk is one Android app made of eight modules. The server is a Supabase proj
 | `:sos` | `com.trektalk.sos` | SOS button, SOS screens, emergency contact | `:core:design`, `:shared` |
 | `:history` | `com.trektalk.history` | List of treks, trek details, export | `:core:design`, `:shared` |
 | `:maps` | `com.trektalk.maps` | Offline areas | `:core:design`, `:shared` |
+| `:profile` | `com.trektalk.profile` | Profile tab: name, totals, records, settings, and About TrekTalk | `:core:design`, `:shared` |
 
 ```mermaid
 graph TD
-    app[":app"] --> trek[":trek"] & squad[":squad"] & sos[":sos"] & history[":history"] & maps[":maps"]
-    trek & squad & sos & history & maps --> design[":core:design"]
-    trek & squad & sos & history & maps --> shared[":shared"]
+    app[":app"] --> trek[":trek"] & squad[":squad"] & sos[":sos"] & history[":history"] & maps[":maps"] & profile[":profile"]
+    trek & squad & sos & history & maps & profile --> design[":core:design"]
+    trek & squad & sos & history & maps & profile --> shared[":shared"]
 ```
 
 `:app` also uses `:core:design` and `:shared` directly.
 
-Feature modules do not know each other. When one shows a part of another, `:app` hands it over. The SOS button on the Trek tab is an example: `:trek` only leaves a place for it.
+Feature modules do not know each other. When one shows a part of another, `:app` hands it over. The SOS button on the Trek tab is an example: `:trek` only leaves a place for it. In the same way, `:app` opens the offline maps, Trek check and Privacy from Profile.
 
 `build-logic/` holds the settings that all modules share: `trektalk.kmp.library` for `:shared`, `trektalk.android.compose` for `:core:design`, `trektalk.android.feature` for the features. Library versions are only in `gradle/libs.versions.toml`.
 
@@ -34,12 +35,14 @@ A Kotlin Multiplatform module with one target, Android. Nearly everything is in 
 
 | Package | Holds | Main names |
 |---|---|---|
-| `domain` | The rules. No storage, no network | `Trek`, `trackStats`, `gpx`, `MessageReceiver`, `MessageCrypto`, `Invite`, `InviteLock`, `LiveTalks`, `TalkCutter`, `markers` |
+| `domain` | The rules. No storage, no network | `Trek`, `trackStats`, `gpx`, `MessageReceiver`, `MessageCrypto`, `Invite`, `InviteLock`, `LiveTalks`, `TalkCutter`, `markers`, `TrekTotals` |
 | `storage` | The database and small settings | `TrekDatabase`, `LocalSettings`, `SecretBox` |
 | `network` | The server and its errors | `SupabaseTransport`, `AppError` |
-| `data` | Brings rules, storage and network together | `TrekRepository`, `TrekRecorder`, `SquadRepository`, `SquadSession`, `SquadMap`, `Voice`, `SosCenter` |
-| `presentation` | One view model for each screen or part of it | `TrekViewModel`, `HistoryViewModel`, `TrekDetailsViewModel`, `SquadViewModel`, `VoiceViewModel`, `SosViewModel`, `OfflineMapsViewModel` |
+| `data` | Brings rules, storage and network together | `TrekRepository`, `TrekRecorder`, `SquadRepository`, `SquadSession`, `SquadMap`, `Voice`, `SosCenter`, `AppSettings` |
+| `presentation` | One view model for each screen or part of it | `TrekViewModel`, `HistoryViewModel`, `TrekDetailsViewModel`, `SquadViewModel`, `VoiceViewModel`, `SosViewModel`, `OfflineMapsViewModel`, `ProfileViewModel` |
 | `di` | Connects the parts with Koin | `sharedModule`, `androidSharedModule`, `SharedConfig` |
+
+`TrekTotals` (in `domain/trek`) has the totals, the months of this year and the records of all finished treks. It is worked out from the same numbers as History and not saved. `AppSettings` (in `data/settings`) has the usual recording mode and the choice of light or dark.
 
 `domain` uses none of the others. `presentation` uses `data` and `domain`, never the server directly.
 
@@ -108,7 +111,7 @@ The database file is `treks.db`, version 5. Its tables, with the layout of every
 | `voice_messages` | Received talks, for 24 hours |
 | `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |
 
-The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock. Downloaded maps are kept by the map library.
+The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode and the choice of light or dark. Downloaded maps are kept by the map library.
 
 The names of the database file and of the settings must never change. An update would otherwise start empty.
 

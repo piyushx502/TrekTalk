@@ -91,18 +91,18 @@ class TalkTabsTest {
     @Test
     fun `two tabs stand on each side of Talk, and each opens its page`() {
         show()
-        val inOrder = listOf("Trek", "Squad", "Hold to talk", "Maps", "History").map { bounds(it).left }
+        val inOrder = listOf("Trek", "Squad", "Hold to talk", "History", "Profile").map { bounds(it).left }
         assertEquals(inOrder.sorted(), inOrder)
         node("Trek").assertIsSelected()
-        for (tab in listOf("Squad", "Maps", "History")) node(tab).performClick()
-        assertEquals(listOf(BottomNavOptions.Squad, BottomNavOptions.Maps, BottomNavOptions.History), opened)
+        for (tab in listOf("Squad", "History", "Profile")) node(tab).performClick()
+        assertEquals(listOf(BottomNavOptions.Squad, BottomNavOptions.History, BottomNavOptions.Profile), opened)
         val role = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
         assertEquals(4, rule.onAllNodes(role).fetchSemanticsNodes().size)
     }
 
     private fun assertLargeEnough() {
         val window = rule.onRoot().getBoundsInRoot()
-        for (part in listOf("Trek", "Squad", "Hold to talk", "Maps", "History")) {
+        for (part in listOf("Trek", "Squad", "Hold to talk", "History", "Profile")) {
             val area = bounds(part)
             assertTrue("$part: $area", area.width >= 47.9.dp && area.height >= 47.9.dp)
             assertTrue("$part: $area", area.left >= 0.dp && area.right <= window.right && area.bottom <= window.bottom)
@@ -130,12 +130,12 @@ class TalkTabsTest {
     fun `on its side the tabs stand below each other`() {
         show()
         assertLargeEnough()
-        val inOrder = listOf("Trek", "Squad", "Hold to talk", "Maps", "History").map { bounds(it).top }
+        val inOrder = listOf("Trek", "Squad", "Hold to talk", "History", "Profile").map { bounds(it).top }
         assertEquals(inOrder.sorted(), inOrder)
         // Talk stands out towards the page.
         assertTrue(bounds("Hold to talk").right > bounds("Trek").right)
-        node("Maps").performClick()
-        assertEquals(listOf(BottomNavOptions.Maps), opened)
+        node("Profile").performClick()
+        assertEquals(listOf(BottomNavOptions.Profile), opened)
     }
 
     @Test
@@ -143,7 +143,7 @@ class TalkTabsTest {
         direction = LayoutDirection.Rtl
         show()
         assertLargeEnough()
-        val inOrder = listOf("History", "Maps", "Hold to talk", "Squad", "Trek").map { bounds(it).left }
+        val inOrder = listOf("Profile", "History", "Hold to talk", "Squad", "Trek").map { bounds(it).left }
         assertEquals(inOrder.sorted(), inOrder)
     }
 

@@ -2,6 +2,7 @@ package com.trektalk.shared.di
 
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
+import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadListeners
 import com.trektalk.shared.data.squad.SquadMap
@@ -16,6 +17,7 @@ import com.trektalk.shared.network.SupabaseTransport
 import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
+import com.trektalk.shared.presentation.profile.ProfileViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
@@ -42,6 +44,7 @@ val BACKGROUND = named("background")
 fun sharedModule(config: SharedConfig): Module = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     single { SquadStore(get(), get()) }
+    single { AppSettings(get()) }
     single { get<TrekDatabase>().trekDao() }
 
     // These three need the squads, which need them. They ask for the squads only when something happens.
@@ -88,4 +91,5 @@ fun sharedModule(config: SharedConfig): Module = module {
     viewModel { VoiceViewModel(get()) }
     viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get()) }
     viewModel { OfflineMapsViewModel(get(), get()) }
+    viewModel { ProfileViewModel(get(), get()) }
 }

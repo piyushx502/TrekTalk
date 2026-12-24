@@ -10,7 +10,7 @@ What protects the squad, and the rules for changing it. **No independent expert 
 | That a phone is in a squad, and its role | Yes | Yes | No |
 | Type, time and size of each message | Yes | Yes | No |
 | A person's internet address | No | Yes | No |
-| Your treks, emergency contact, downloaded areas | No | No | No |
+| Your treks with their totals and records, emergency contact, downloaded areas, settings of the app | No | No | No |
 
 The map server, OpenFreeMap, sees the internet address and which parts of the map are loaded.
 
@@ -48,6 +48,7 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 
 - Android's backup and transfer to a new phone are off, so treks and keys stay where they are.
 - Treks, received talks, names of members and the emergency contact are in the app's private storage. Other apps cannot read it, but it has no extra lock. Only the squad's keys and invite have one.
+- Totals and records are worked out on the phone. They, the usual recording mode and the choice of light or dark go neither to the squad nor to the server. Of everything in Profile, the squad gets only the name.
 - An exported GPX file has the route, times and heights. It has no names and nothing about the squad or phone.
 - An invite link that opens the app is only an offer. The user must confirm it.
 

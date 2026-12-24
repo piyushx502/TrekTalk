@@ -109,6 +109,24 @@ class ContrastTest {
         for (color in MapColors.Steepness) check("steepness on the white edge", color, MapColors.Edge, SIGN)
     }
 
+    @Test
+    fun `the name card and the sheets of Profile can be read`() {
+        checkNameCard(LightPage.key, LightPage.onKey, LightBar)
+        checkNameCard(DarkPage.tile, DarkPage.content, DarkBar)
+        for ((page, scheme) in listOf(LightPage to LightColors, DarkPage to DarkColors)) {
+            for (ground in listOf(page.ground, page.card)) check("problem", scheme.error, ground, TEXT)
+            check("quiet button", page.content, page.tile, TEXT)
+            check("chosen month", page.key, page.card, SIGN)
+        }
+    }
+
+    private fun checkNameCard(ground: Color, text: Color, bar: BarColors) {
+        check("name", text, ground, TEXT)
+        check("quiet text", text.copy(alpha = 0.8f).compositeOver(ground), ground, TEXT)
+        check("letter", bar.onMark, bar.mark, TEXT)
+        check("square of the letter", bar.mark, ground, SIGN)
+    }
+
     /** The red itself is hardly visible on a dark ground, so its outline must be. */
     @Test
     fun `the SOS button can be found`() {

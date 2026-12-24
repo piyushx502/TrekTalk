@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -25,8 +26,21 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.Style
 import org.maplibre.android.snapshotter.MapSnapshotter
 
-/** A square piece of the map around a place. Its side is [side] dp long, and [metersPerDp] says how much it shows. */
-data class MapSquare(val latitude: Double, val longitude: Double, val metersPerDp: Double, val side: Int)
+/**
+ * A square piece of the map around a place. Its side is [side] dp long, and [metersPerDp] says how much it shows. If
+ * only a strip in its middle is seen, it is as [high] as this, and nothing else is drawn or kept.
+ */
+data class MapSquare(
+    val latitude: Double, val longitude: Double, val metersPerDp: Double, val side: Int, val high: Int = side,
+)
+
+/** The square that shows all of an area, and a little around its shorter side. */
+fun squareAround(south: Double, west: Double, north: Double, east: Double, side: Int): MapSquare {
+    val middle = (south + north) / 2
+    val degree = EARTH_METERS / 360
+    val meters = maxOf((north - south) * degree, (east - west) * degree * cos(middle * PI / 180), 1.0)
+    return MapSquare(middle, (west + east) / 2, meters / side, side)
+}
 
 private const val EARTH_METERS = 40_075_017.0
 private const val TILE_DP = 512
@@ -36,7 +50,15 @@ private const val PICTURE_WAIT_MILLIS = 10_000L
 internal fun MapSquare.zoom(): Double =
     log2(EARTH_METERS * cos(latitude * PI / 180) / (TILE_DP * metersPerDp)).coerceIn(0.0, 18.0)
 
-private val kept = LruCache<MapSquare, ImageBitmap>(40)
+/** Room for about 35 pictures of History. */
+private const val MOST_BYTES = 8 * 1024 * 1024
+
+private val kept = object : LruCache<MapSquare, ImageBitmap>(MOST_BYTES) {
+    override fun sizeOf(key: MapSquare, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+}
+
+/** For a phone that needs the memory for something else. What is on the screen stays there. */
+fun forgetMapPictures() = kept.evictAll()
 
 /** One after the other, because each one is a whole map for a moment. */
 private val oneByOne = Mutex()
@@ -65,7 +87,7 @@ private suspend fun Context.draw(square: MapSquare, style: String): ImageBitmap?
     suspendCancellableCoroutine { result ->
         val camera = CameraPosition.Builder().target(LatLng(square.latitude, square.longitude))
             .zoom(square.zoom()).build()
-        val options = MapSnapshotter.Options(square.side, square.side).withLogo(false)
+        val options = MapSnapshotter.Options(square.side, square.high).withLogo(false)
             .withPixelRatio(resources.displayMetrics.density)
             .withStyleBuilder(Style.Builder().fromUri(style)).withCameraPosition(camera)
         val drawing = MapSnapshotter(this, options)

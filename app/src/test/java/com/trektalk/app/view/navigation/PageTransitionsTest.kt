@@ -1,11 +1,15 @@
 package com.trektalk.app.view.navigation
 
 import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
+import com.trektalk.profile.view.navigation.About
+import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
+import com.trektalk.trek.view.navigation.ProfileCheck
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import org.junit.Assert.assertEquals
@@ -21,8 +25,13 @@ class PageTransitionsTest {
 
     @Test
     fun `a screen of the same tab is a page`() {
-        assertEquals(PageChange.Page, pageChange(TrekCheck::class, Privacy::class))
-        assertEquals(PageChange.Page, pageChange(Privacy::class, TrekCheck::class))
+        val pages = listOf(
+            OfflineMapsHome::class, About::class, ProfileCheck::class, Privacy::class, ProfileTrek::class,
+        )
+        for (page in pages) {
+            assertEquals(PageChange.Page, pageChange(ProfileHome::class, page))
+            assertEquals(PageChange.Page, pageChange(page, ProfileHome::class))
+        }
     }
 
     @Test
