@@ -22,7 +22,7 @@ Update this list at the end of every step.
 - [ ] Improved trek page in History: a sheet to drag, tiles, each kilometre, steepness, and a map that follows the route (built on the branch `trek-page`; not yet tested on real phones). The spec is `specs/features/0012-trek-page.md`
 - [ ] New Profile tab with name, totals, records and settings; the offline maps are opened from it and have the new look (built on the branch `profile-screen` and installed on the owner's phone; the phone tests are still open). The spec is `specs/features/0013-profile-screen.md`. It is the third part of the new look
 - [ ] Several squads and safe SOS (built and merged into `main`; automatic tests pass, and it was tried on a virtual phone, including the update from 0.8.0; not yet tested on real phones). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are ready inside but switched off (`mayJoinSeveral` in `SquadRepository`) until spec 0015
-- [ ] Squad list and choosing the squad of a trek (the spec `specs/features/0015-squad-list.md` waits for the owner's approval; nothing is built yet)
+- [ ] Squad list and choosing the squad of a trek (the spec `specs/features/0015-squad-list.md` is approved; its last drawings are not, and nothing is built yet)
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)

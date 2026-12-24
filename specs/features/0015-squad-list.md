@@ -1,6 +1,6 @@
 # Spec: Squad list and choosing the squad of a trek
 
-**Status:** waiting for the owner's approval.
+**Status:** the owner approved this text on 2026-12-24, including all five recommendations at the end. The drawings listed there still need approval before anything is built.
 
 **Changes when built:** the words "one squad" in [spec 0003](0003-squads-and-invites.md) and [spec 0004](0004-join-approval.md), and rule 2 of [spec 0014](0014-several-squads-and-safe-sos.md) (which squad a trek belongs to). Drawings: boards S1, S8, S9, S12 and S14, with the SOS button of S16.
 
@@ -56,18 +56,18 @@ You can be in many squads at once, for example family, friends and a trek group.
 11. Only the chosen squad gets your live position, your live talk and your SOS. With **Only me**, no squad gets any of them. Your other squads still see your name, battery and when you were last online.
 12. The choice belongs to one trek. It survives closing the app and restarting the phone, and ends when the trek ends.
 13. The question comes at every start, also with only one squad. Without any squad it is left out, and the trek counts as **Only me**.
-14. During a trek, the Trek map shows the people of the chosen squad.
+14. During a trek, the Trek map shows the people of the chosen squad. Without a trek, it shows people from all your squads who share their position.
 15. A recording that was started by an SOS has no chosen squad. Another SOS during it goes to all squads again, after 5 seconds of holding.
 
 **Talk**
 
-16. You can talk only during a trek with a squad. Otherwise the Talk button is dimmed, and a tap says why.
+16. You can talk only during a trek with a squad. Until spec 0017, someone with exactly one squad can also talk without a trek. Otherwise the Talk button is dimmed, and a tap says why.
 17. During a trek, only talks of the chosen squad play aloud. Talks of other squads wait in **Missed talks**.
 18. Without a trek, talks of all squads that are not muted play aloud, one after the other.
 
 **Mute**
 
-19. A muted squad plays nothing aloud, and its card shows no number for talks. Requests to join still show. **An SOS always rings, muted or not.**
+19. A muted squad plays nothing aloud, and its card shows no number for talks. Requests to join still show. **An SOS always rings, muted or not.** While you trek with a muted squad, its live talk plays aloud.
 
 ## When things go wrong
 
@@ -79,7 +79,7 @@ You can be in many squads at once, for example family, friends and a trek group.
 | The photo cannot be read | Says so. The old picture stays |
 | You were removed from a squad | The squad disappears from the list, and a message names it |
 | You leave, or are removed from, the squad of the running trek | The trek goes on, and nobody gets your position. The app asks **Who are you trekking with?** again. Until you answer, an SOS goes to all your remaining squads |
-| You choose **Only me** by mistake | See choice 2 |
+| You choose the wrong squad, or **Only me**, by mistake | A tap on the name on the Trek tab changes it, after a question. Not during an SOS |
 | The app is closed while the sheet is open | No trek has started |
 | A phone still has 0.8.0 | It stays in the squad and gets SOS and talk as before, but sees no name or picture |
 | The database file has not been run yet | Everything works, except that names and pictures cannot be saved. The app says so |
@@ -117,7 +117,9 @@ Chat, search and the last message on a card (0016), voice messages (0017), photo
 
 **Important limit, unchanged:** a closed app receives no SOS until spec 0019.
 
-## Choices that need approval
+## Choices approved with this spec
+
+The recommendation counts in each of them.
 
 1. **Who can change the squad's name and picture?** Recommended: the creator and admins, as with accepting people. The other way is everybody in the squad.
 2. **Changing the squad during a trek.** You decided that it is chosen at the start. If the wrong one is ticked, an SOS would go to the wrong people for the whole trek. Recommended: allow the change with a tap on the squad's name on the Trek tab, with a question first, but never during an SOS. The other way is to finish the trek and start a new one.
