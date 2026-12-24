@@ -59,19 +59,20 @@ internal fun YearCard(year: TrekYear?) {
 
     @Composable
     fun total(month: Int, unknown: String) = stringResource(
-        R.string.month_total, monthName(month), year?.let { kilometersText(it.monthMeters[month]) } ?: unknown,
+        R.string.profile_month_total, monthName(month), year?.let { kilometersText(it.monthMeters[month]) } ?: unknown,
     )
     Column {
         CardHead(
             stringResource(
-                R.string.year_total, shown.year.toString(), year?.let { kilometersText(it.meters) } ?: UNKNOWN,
+                R.string.profile_year_total, shown.year.toString(), year?.let { kilometersText(it.meters) } ?: UNKNOWN,
             ),
             figure = total(chosen, UNKNOWN),
         )
         Row(Modifier.fillMaxWidth().padding(top = 10.dp).selectableGroup()) {
             shown.monthMeters.forEachIndexed { month, meters ->
                 MonthBar(
-                    monthLetter(month), total(month, stringResource(R.string.not_known)), barHeight(meters, most),
+                    monthLetter(month), total(month, stringResource(R.string.profile_not_known)),
+                    barHeight(meters, most),
                     isChosen = month == chosen, onChoose = { chosen = month }, Modifier.weight(1f),
                 )
             }

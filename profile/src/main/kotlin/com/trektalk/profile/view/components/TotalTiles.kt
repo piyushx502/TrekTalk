@@ -39,12 +39,15 @@ internal class Tile(
 )
 
 internal fun tiles(totals: TrekTotals?): List<Tile> = listOf(
-    Tile(DesignR.drawable.ic_top, R.string.treks, totals?.let { String.format(Locale.getDefault(), "%,d", it.count) }),
+    Tile(
+        DesignR.drawable.ic_top, R.string.profile_treks,
+        totals?.let { String.format(Locale.getDefault(), "%,d", it.count) },
+    ),
     Tile(
         DesignR.drawable.ic_time, DesignR.string.time, totals?.let { hoursText(it.durationMillis) },
         totals?.let { spokenHours(it.durationMillis) },
     ),
-    Tile(DesignR.drawable.ic_up, R.string.climb, totals?.sums?.climbMeters?.let(::metersText)),
+    Tile(DesignR.drawable.ic_up, R.string.profile_climb, totals?.sums?.climbMeters?.let(::metersText)),
 )
 
 /** The larger the text, the fewer tiles stand beside each other. */

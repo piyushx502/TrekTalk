@@ -74,7 +74,7 @@ internal fun Figure(
     value: String?, modifier: Modifier = Modifier, spoken: String? = null,
     color: Color = LocalPageColors.current.content, style: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
-    val words = if (value == null) stringResource(R.string.not_known) else spoken
+    val words = if (value == null) stringResource(R.string.profile_not_known) else spoken
     Text(
         smallUnit(value ?: UNKNOWN),
         if (words == null) modifier else modifier.semantics { contentDescription = words },

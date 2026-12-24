@@ -29,7 +29,7 @@ internal fun readLicences(assets: AssetManager): List<Licence> = assets.list(FOL
 
 @Composable
 internal fun LicencesSheet(licences: List<Licence>, onClose: () -> Unit) =
-    PageSheet(stringResource(R.string.licences), onClose) { LicenceTexts(licences) }
+    PageSheet(stringResource(R.string.profile_licences), onClose) { LicenceTexts(licences) }
 
 @Composable
 internal fun LicenceTexts(licences: List<Licence>) {
