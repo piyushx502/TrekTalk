@@ -16,8 +16,8 @@ end $$;
 -- In a table of its own, so that reading a squad never drags its picture along.
 create table public.squad_looks (
   squad_id uuid primary key references public.squads (id) on delete cascade,
-  look text not null check (length(look) <= 400),
-  picture text check (length(picture) <= 24000),
+  look text not null check (octet_length(look) <= 400),
+  picture text check (octet_length(picture) <= 24000),
   picture_version integer not null default 0
 );
 -- No policy: phones reach it only through the functions below.
@@ -55,7 +55,8 @@ end $$;
 revoke all on function public.squad_look(uuid) from public, anon;
 grant execute on function public.squad_look(uuid) to authenticated;
 
--- Everything a member's phone needs. Only the creator and admins see requests. New: look and picture_version, without the picture itself.
+-- Everything a member's phone needs. Only the creator and admins see requests. New: look and
+-- picture_version, without the picture itself.
 create or replace function public.squad_state(p_squad_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare

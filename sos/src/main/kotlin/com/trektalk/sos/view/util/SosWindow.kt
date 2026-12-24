@@ -13,7 +13,8 @@ import androidx.core.view.WindowCompat
 internal fun WhiteStatusIcons() {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
+    val isLight = !androidx.compose.foundation.isSystemInDarkTheme()
+    DisposableEffect(window, isLight) {
         val bars = WindowCompat.getInsetsController(window, view)
         val wasDark = bars.isAppearanceLightStatusBars
         bars.isAppearanceLightStatusBars = false

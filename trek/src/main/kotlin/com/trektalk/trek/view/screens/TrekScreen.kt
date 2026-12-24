@@ -40,6 +40,7 @@ import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.TrackMap
 import com.trektalk.design.components.hasPreciseLocation
 import com.trektalk.design.components.openAppSettings
+import com.trektalk.design.components.openSettings
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
@@ -126,7 +127,7 @@ fun TrekRoute(
             text = stringResource(R.string.location_off_text),
             confirm = stringResource(DesignR.string.open_settings),
             dismiss = stringResource(DesignR.string.cancel),
-            onConfirm = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+            onConfirm = { context.openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
             onClose = { locationOff = false },
         )
     }

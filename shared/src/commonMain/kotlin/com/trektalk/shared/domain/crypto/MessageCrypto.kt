@@ -1,7 +1,6 @@
 package com.trektalk.shared.domain.crypto
 
 import com.trektalk.shared.domain.message.MessageLayout
-import com.trektalk.shared.domain.message.toBytes
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 
@@ -71,7 +70,7 @@ class MessageCrypto(squadKey: ByteArray) {
 
     /** Returns the content, or null if the message was changed or locked with another key. */
     internal fun open(message: ByteArray): ByteArray? {
-        if (message.size < MessageLayout.OVERHEAD_BYTES) return null
+        if (message.size !in MessageLayout.OVERHEAD_BYTES..MAX_MESSAGE_BYTES) return null
         val contentStart = MessageLayout.HEADER_BYTES + MessageLayout.IV_BYTES
         return aesGcmOpen(
             key,

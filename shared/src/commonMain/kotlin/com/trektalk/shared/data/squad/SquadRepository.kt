@@ -69,8 +69,10 @@ class SquadRepository(
 ) {
     private class Current(val squad: Squad, val session: SquadSession)
 
+    private val mutableWatching = MutableStateFlow(Watching())
+
     /** What the user is looking at. Requests and answers are then looked for more often. */
-    val watching = MutableStateFlow(Watching())
+    val watching: StateFlow<Watching> = mutableWatching.asStateFlow()
 
     private val trek = TrekSquad(store, isRecording)
     private val joined: MutableStateFlow<List<Current>> = MutableStateFlow(store.loadAll().map(::start))
@@ -200,6 +202,10 @@ class SquadRepository(
                 }
             }
         }
+    }
+
+    fun setWatching(watching: Watching) {
+        mutableWatching.value = watching
     }
 
     fun setName(name: String) {
@@ -433,7 +439,7 @@ class SquadRepository(
                     try {
                         // Skip it if the phone has asked to join this squad again in the meantime.
                         if (roomId in store.leaving) server.leave(roomId)
-                        store.leaving -= roomId
+                        withContext(io) { store.leaving -= roomId }
                         true
                     } catch (e: CancellationException) {
                         throw e

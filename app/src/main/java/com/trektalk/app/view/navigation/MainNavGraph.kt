@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -57,9 +58,8 @@ private const val LONG_MESSAGE = 50
 
 /** On a small phone or with large text, a message also leaves the side free where the SOS button is. */
 @Composable
-private fun messageEdges(navController: NavHostController): PaddingValues {
-    val entry by navController.currentBackStackEntryAsState()
-    val height = LocalWindowInfo.current.containerDpSize.height / LocalDensity.current.fontScale
+private fun messageEdges(entry: NavBackStackEntry?): PaddingValues {
+    val height = LocalWindowInfo.current.containerDpSize.height / LocalDensity.current.fontScale.coerceAtLeast(0.1f)
     val besideSos = if (height < 600.dp) TouchSize.sos else 0.dp
     val screen = entry?.destination
     return when {
@@ -75,6 +75,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
     // Sets up the map library, so it comes before the first map.
     val offlineMaps: PhoneOfflineMaps = koinInject()
     val navController = rememberNavController()
+    val entry by navController.currentBackStackEntryAsState()
     val trekViewModel: TrekViewModel = koinViewModel()
     val voiceViewModel: VoiceViewModel = koinViewModel()
     val sosViewModel: SosViewModel = koinViewModel()
@@ -83,7 +84,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
 
     val snackbar = remember { SnackbarHostState() }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
-    val onMessage: (String) -> Unit = { message = it }
+    val onMessage = remember { { text: String -> message = text } }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(
@@ -102,9 +103,9 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
         AppFrame(
             snackbar,
             sosBars = { SosBars(sosViewModel) },
-            tabs = { areBeside -> Tabs(navController, squadViewModel, talk, areBeside) },
-            messageEdges = { messageEdges(navController) },
-            ground = ground(navController),
+            tabs = { areBeside -> Tabs(entry, navController, squadViewModel, talk, areBeside) },
+            messageEdges = { messageEdges(entry) },
+            ground = ground(entry),
         ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
@@ -130,12 +131,15 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
 }
 
 @Composable
-private fun Tabs(navController: NavHostController, squadViewModel: SquadViewModel, talk: TalkKey, areBeside: Boolean) {
-    val entry by navController.currentBackStackEntryAsState()
+private fun Tabs(
+    entry: NavBackStackEntry?,
+    navController: NavHostController,
+    squadViewModel: SquadViewModel,
+    talk: TalkKey,
+    areBeside: Boolean,
+) {
     val squad by squadViewModel.state.collectAsStateWithLifecycle()
-    val selected = BottomNavOptions.entries.find { option ->
-        option.screens.any { entry?.destination?.hasRoute(it) == true }
-    }
+    val selected = BottomNavOptions.entries.find { entry?.destination.isIn(it) }
     TalkTabs(selected, squad.hasRequests, talk, navController::open, areBeside)
 }
 
@@ -146,8 +150,7 @@ internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
 private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + TrekCheck::class
 
 @Composable
-private fun ground(navController: NavHostController): Color {
-    val entry by navController.currentBackStackEntryAsState()
+private fun ground(entry: NavBackStackEntry?): Color {
     val isNew = NewScreens.any { entry?.destination?.hasRoute(it) == true }
     return if (isNew) LocalPageColors.current.ground else MaterialTheme.colorScheme.background
 }

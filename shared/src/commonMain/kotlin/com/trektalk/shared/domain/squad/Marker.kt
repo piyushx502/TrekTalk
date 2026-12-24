@@ -17,6 +17,7 @@ data class Marker(
     val batteryPercent: Int?,
     val time: Long,
     val look: MarkerLook,
+    val userId: String? = null,
 )
 
 /** Someone who sent an SOS stays on the map even after they were removed from the squad. */
@@ -25,6 +26,7 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
     // Somebody who shares several squads with this phone has another number in each, but is only in one place.
     val people = members.groupBy { it.userId }.values.map { same -> same.maxBy { places[it.senderId]?.time ?: 0 } }
     val names = people.associate { it.senderId to it.name }
+    val bySender = people.associateBy { it.senderId }
     val inDanger = alerts.filter {
         it.endedAt == null && it.latitude != null && it.longitude != null
     }
@@ -46,6 +48,7 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
             place.batteryPercent,
             place.time,
             look,
+            bySender[senderId]?.userId,
         )
     }
     return others + inDanger.map { (senderId, alert) ->
@@ -59,6 +62,7 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
             place?.batteryPercent ?: alert.batteryPercent,
             place?.time ?: alert.positionTime ?: alert.time,
             MarkerLook.Sos,
+            alert.userId ?: bySender[senderId]?.userId,
         )
     }
 }

@@ -1,9 +1,6 @@
 package com.trektalk.trek.view.screens
 
-import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +32,7 @@ import com.trektalk.design.components.PillBar
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
+import com.trektalk.design.components.openSettings
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
@@ -164,14 +162,6 @@ private fun BeforeYouGo() = Column(verticalArrangement = Arrangement.spacedBy(Sp
             Icon(painterResource(icon), null, Modifier.size(26.dp), tint = page.content)
             Text(stringResource(text), color = page.quiet, style = MaterialTheme.typography.bodyLarge)
         }
-    }
-}
-
-private fun Context.openSettings(intent: Intent) {
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        startActivity(Intent(Settings.ACTION_SETTINGS))
     }
 }
 

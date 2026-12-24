@@ -59,5 +59,13 @@ class DirectionTest {
         assertEquals(R.string.north_west_of_you, directionText(337.0))
         assertEquals("the ring closes at north", R.string.north_of_you, directionText(338.0))
         assertEquals(R.string.north_of_you, directionText(359.9))
+        assertEquals(R.string.west_of_you, directionText(-90.0))
+        assertEquals(R.string.north_of_you, directionText(-360.0))
+        assertEquals(R.string.north_of_you, directionText(Double.NaN))
+    }
+
+    @Test
+    fun `non-finite accuracy does not hide a clear direction`() {
+        assertNotNull(bearing(camp, Place(30.01, 79.0), accuracy = Float.NaN))
     }
 }

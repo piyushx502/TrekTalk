@@ -8,7 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,14 +23,19 @@ import com.trektalk.squad.R
 
 @Composable
 internal fun JoinDialog(onInviteText: (String) -> Unit, onCameraRefused: () -> Unit, onClose: () -> Unit) {
-    var pasted by remember { mutableStateOf("") }
+    var pasted by rememberSaveable { mutableStateOf("") }
     val scanPrompt = stringResource(R.string.scan_prompt)
     val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
         when {
-            result.contents != null -> onInviteText(result.contents)
-            result.originalIntent?.hasExtra(Intents.Scan.MISSING_CAMERA_PERMISSION) == true -> onCameraRefused()
+            result.contents != null -> {
+                onInviteText(result.contents)
+                onClose()
+            }
+            result.originalIntent?.hasExtra(Intents.Scan.MISSING_CAMERA_PERMISSION) == true -> {
+                onClose()
+                onCameraRefused()
+            }
         }
-        if (result.contents != null) onClose()
     }
     TrekTalkDialog(
         onDismiss = onClose,
@@ -60,7 +65,7 @@ internal fun JoinDialog(onInviteText: (String) -> Unit, onCameraRefused: () -> U
         )
         OutlinedTextField(
             value = pasted,
-            onValueChange = { pasted = it },
+            onValueChange = { pasted = it.take(MAX_INVITE_INPUT) },
             label = { Text(stringResource(R.string.paste_invite)) },
             maxLines = 3,
             shape = MaterialTheme.shapes.small,
@@ -68,3 +73,5 @@ internal fun JoinDialog(onInviteText: (String) -> Unit, onCameraRefused: () -> U
         )
     }
 }
+
+private const val MAX_INVITE_INPUT = 4096

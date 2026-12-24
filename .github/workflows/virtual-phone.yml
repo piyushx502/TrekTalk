@@ -52,7 +52,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$tools/sdkmanager" --install emulator "$IMAGE" > "$RUNNER_TEMP/sdk.log" || { cat "$RUNNER_TEMP/sdk.log"; exit 1; }
+          "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > "$RUNNER_TEMP/sdk.log" || { cat "$RUNNER_TEMP/sdk.log"; exit 1; }
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb="$ANDROID_HOME/platform-tools/adb"
           # Both tools must look for the phone in the same place.
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -63,7 +65,7 @@ jobs:
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           # The single quotes are right: the phone runs this, not the computer.
           # shellcheck disable=SC2016
-          timeout 420 adb -s "$PHONE" wait-for-device shell \
+          timeout 420 "$adb" -s "$PHONE" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 
       - name: Run the tests
@@ -74,7 +76,7 @@ jobs:
 
       - name: Save what the phone wrote
         if: failure()
-        run: timeout 60 adb -s "$PHONE" logcat -d > "$RUNNER_TEMP/phone.log" || true
+        run: timeout 60 "$ANDROID_HOME/platform-tools/adb" -s "$PHONE" logcat -d > "$RUNNER_TEMP/phone.log" || true
       - name: Keep the logs of a failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

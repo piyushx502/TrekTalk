@@ -20,7 +20,7 @@ class AndroidPhoneStatus(private val context: Context) : PhoneStatus {
         if (permission != PackageManager.PERMISSION_GRANTED) return KnownPlaces(gps = null, other = null)
         val manager = context.getSystemService(LocationManager::class.java)
         val known = manager.allProviders.associateWith {
-            manager.getLastKnownLocation(it)?.toPoint(0)
+            runCatching { manager.getLastKnownLocation(it)?.toPoint(0) }.getOrNull()
         }
         return KnownPlaces(
             gps = known[LocationManager.GPS_PROVIDER],

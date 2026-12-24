@@ -38,8 +38,8 @@ internal fun DeleteAreaSheet(area: Area, onDelete: () -> Unit, onClose: () -> Un
 
 @Composable
 internal fun deleteQuestion(area: Area): String {
-    val isComplete = area.state == AreaState.Complete
-    return stringResource(if (isComplete) R.string.delete_area else R.string.cancel_area, area.name)
+    val isRunning = area.state == AreaState.Downloading || area.state == AreaState.WaitingForSignal
+    return stringResource(if (isRunning) R.string.cancel_area else R.string.delete_area, area.name)
 }
 
 /** What stands below the question. */

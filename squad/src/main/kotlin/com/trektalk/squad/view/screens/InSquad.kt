@@ -32,6 +32,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.Question
 import com.trektalk.design.components.QuietButton
@@ -66,7 +69,7 @@ internal fun InSquad(state: SquadState, actions: SquadActions, emergencyContact:
     var leaving by rememberSaveable { mutableStateOf(false) }
     // Not in its row, because a request that arrives can push the row out of sight, and the code would close.
     var inviting by rememberSaveable { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Member?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val now = rememberSeconds()
     val arrival = rememberArrival()
     val list = rememberLazyListState()
@@ -102,7 +105,7 @@ internal fun InSquad(state: SquadState, actions: SquadActions, emergencyContact:
                     state.name, state.role, state.isRecording, canInvite = !isGone, onInvite = { inviting = true },
                 )
             }
-            people(state, now, arrival::value, onOpen = { selected = it })
+            people(state, now, arrival::value, onOpen = { selectedId = it.userId })
             row("contact") { emergencyContact(Modifier.padding(top = Space.m)) }
             if (!isGone) {
                 row("leave") {
@@ -116,7 +119,9 @@ internal fun InSquad(state: SquadState, actions: SquadActions, emergencyContact:
     }
 
     val invite = state.invite
-    if (inviting && invite != null) InviteDialog(invite, actions.onShareInvite, onClose = { inviting = false })
+    if (inviting && invite != null && !isGone) {
+        InviteDialog(invite, actions.onShareInvite, onClose = { inviting = false })
+    }
     if (leaving) {
         val haptics = LocalHapticFeedback.current
         Question(
@@ -131,13 +136,16 @@ internal fun InSquad(state: SquadState, actions: SquadActions, emergencyContact:
             onClose = { leaving = false },
         )
     }
+    val selected = selectedId?.let { id ->
+        state.members.find { it.userId == id && state.mayChange(it) && !isGone }
+    }
     selected?.let { member ->
         MemberDialogs(
             member,
             ownRole = state.role,
             onSetAdmin = { isAdmin -> actions.onSetAdmin(member, isAdmin) },
             onRemove = { actions.onRemove(member) },
-            onClose = { selected = null },
+            onClose = { selectedId = null },
         )
     }
 }
@@ -197,10 +205,13 @@ private fun LazyListScope.row(key: String, type: String = key, content: @Composa
 @Composable
 private fun rememberSeconds(): LongState {
     val now = remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now.longValue = System.currentTimeMillis() / 1000
-            delay(5_000)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now.longValue = System.currentTimeMillis() / 1000
+                delay(5_000)
+            }
         }
     }
     return now

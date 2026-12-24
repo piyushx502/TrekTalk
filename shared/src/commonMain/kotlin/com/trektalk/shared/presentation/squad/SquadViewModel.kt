@@ -102,7 +102,7 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
 
     /** What is on screen: the list, and the squad whose details are open. Requests are then looked for more often. */
     fun setWatching(list: Boolean, roomId: String? = null) {
-        squads?.watching?.value = Watching(list, roomId)
+        squads?.setWatching(Watching(list, roomId))
     }
 
     /** Takes any text that has an invite in it. */
@@ -136,6 +136,7 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
 
     /** Asks to join the offered squad. An earlier request to another one is taken back. */
     fun ask() {
+        if (isBusy.value) return
         val invite = offered.value ?: return
         offered.value = null
         run { ask(invite) }

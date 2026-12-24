@@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,15 +95,19 @@ internal fun NewAreaScreen(
 
     // The keyboard closes first. The frame then grows, and what is measured must be what is seen and downloaded.
     val focusManager = LocalFocusManager.current
-    var wantsCheck by remember { mutableStateOf(false) }
+    val latestOnCheck by rememberUpdatedState(onCheck)
+    var wantsCheck by rememberSaveable { mutableStateOf(false) }
+    val tiles = bounds?.tileCount()
     LaunchedEffect(wantsCheck) {
         if (!wantsCheck) return@LaunchedEffect
         delay(600)
-        bounds?.let(onCheck)
+        val currentBounds = bounds
+        if (currentBounds != null && currentBounds.tileCount() in 1..MAX_AREA_TILES && name.isNotBlank()) {
+            latestOnCheck(currentBounds)
+        }
         wantsCheck = false
     }
 
-    val tiles = bounds?.tileCount()
     val hint = @Composable { FrameHint(isTooLarge = tiles != null && tiles > MAX_AREA_TILES) }
     val checkButton = @Composable { modifier: Modifier ->
         PillButton(
@@ -141,7 +146,12 @@ internal fun NewAreaScreen(
                 Column(wide) {
                     // Always in this row, because a field that moves elsewhere loses the keyboard.
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.Bottom) {
-                        PageField(name, { name = it.take(40) }, stringResource(R.string.area_name), Modifier.weight(1f))
+                        PageField(
+                            name,
+                            { name = takeCodePoints(it, 40) },
+                            stringResource(R.string.area_name),
+                            Modifier.weight(1f),
+                        )
                         // The field is a little higher than the button.
                         if (isButtonInRow) checkButton(Modifier.padding(bottom = 2.dp))
                     }
@@ -221,6 +231,15 @@ private fun FrameHint(isTooLarge: Boolean) = Box {
     val spoken = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
     ProblemLine(stringResource(R.string.area_too_large), if (isTooLarge) spoken else hidden)
 }
+
+/** Cuts text to at most [limit] code points so emoji surrogate pairs are never split. */
+private fun takeCodePoints(text: String, limit: Int): String =
+    if (text.length <= limit) {
+        text
+    } else {
+        val count = text.codePointCount(0, text.length)
+        if (count <= limit) text else text.substring(0, text.offsetByCodePoints(0, limit))
+    }
 
 @ScreenPreviews
 @Composable

@@ -76,7 +76,8 @@ private class ClimbShape(scope: CacheDrawScope, private val climb: List<ClimbPoi
     private val first = with(scope) { 14.dp.toPx() }
     private val last = with(scope) { size.height - 16.dp.toPx() }
 
-    fun x(meters: Double): Float = (meters / end * width).toFloat().let { if (isRtl) width - it else it }
+    fun x(meters: Double): Float =
+        (if (end > 0.0) meters / end * width else 0.0).toFloat().let { if (isRtl) width - it else it }
 
     fun place(point: ClimbPoint) = place(point.meters, point.altitude)
 
@@ -129,6 +130,7 @@ internal fun ClimbView(
     onSlide: (Float?) -> Unit, drawn: () -> Float, above: () -> Float, height: Dp, modifier: Modifier = Modifier,
 ) {
     val page = LocalPageColors.current
+    if (climb.size < 2 || climb.last().meters <= 0.0) return
     val heights = remember(climb) { climb.map { HeightPoint(it.meters, it.altitude) } }
     val description = remember(climb) { climb.maxOf { it.altitude } to climb.minOf { it.altitude } }.let {
         stringResource(R.string.climb_chart, formatElevation(it.first), formatElevation(it.second))
@@ -153,9 +155,10 @@ internal fun ClimbView(
                     val until = drawn() * climb.last().meters
                     for (slope in slopes) {
                         if (slope.from >= until) break
-                        val ends = listOf(shape.x(slope.from), shape.x(minOf(slope.to, until))).sorted()
+                        val a = shape.x(slope.from)
+                        val b = shape.x(minOf(slope.to, until))
                         val kind = slope.steepness.ordinal
-                        clipRect(ends.first(), -size.height, ends.last(), size.height) {
+                        clipRect(minOf(a, b), -size.height, maxOf(a, b), size.height) {
                             drawPath(shape.ground, page.steepGround[kind])
                             drawPath(shape.line, page.steepness[kind], style = stroke)
                         }
@@ -195,7 +198,7 @@ private fun ClimbMark(
     val room = with(LocalDensity.current) { (LabelGap + LabelEdge * 2).toPx() }
     // Only where there is no room over the mark, the label stands beside it. It then changes sides softly.
     val side = remember { Animatable(1f) }
-    LaunchedEffect(isRtl, room) {
+    LaunchedEffect(glide, label, isRtl, room) {
         snapshotFlow { sideOf(if (isRtl) 1 - glide.at else glide.at, width, label.width + room, side.targetValue) }
             .collectLatest { side.animateTo(it, tween(SIDE_MILLIS, easing = FastOutSlowInEasing)) }
     }

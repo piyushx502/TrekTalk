@@ -7,7 +7,7 @@ enum class TrackingMode(val intervalMillis: Long) {
 
 /** A trek is being recorded, or was interrupted, while [endedAt] is null. Times are Unix milliseconds. */
 data class Trek(val id: Long = 0, val startedAt: Long, val endedAt: Long? = null, val mode: TrackingMode) {
-    val durationMillis: Long get() = (endedAt ?: startedAt) - startedAt
+    val durationMillis: Long get() = ((endedAt ?: startedAt) - startedAt).coerceAtLeast(0)
 }
 
 data class TrackPoint(

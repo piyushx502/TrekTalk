@@ -45,7 +45,7 @@ jobs:
         run: |
           build=true
           if [ "$EVENT" = pull_request ]; then
-            changed=$(git diff --name-only HEAD^1 HEAD -- . ':(glob,exclude)*.md' ':(exclude)docs' ':(exclude)specs' \
+            changed=$(git diff --name-only HEAD^1 HEAD -- . ':(glob,exclude)**/*.md' ':(exclude)docs' ':(exclude)specs' \
               ':(exclude).github/ISSUE_TEMPLATE' ':(exclude).github/pull_request_template.md')
             if [ -z "$changed" ]; then build=false; fi
           fi
@@ -187,7 +187,7 @@ jobs:
         uses: ./.github/actions/gradle
         with:
           results: ${{ !inputs.fresh && 'builds' || '' }}
-          save-downloads: true
+          save-downloads: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - name: Debug build, and the tests for a virtual phone
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
       # Shrinking can remove code that the app needs. It is not signed and not kept.

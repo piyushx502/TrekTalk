@@ -24,6 +24,8 @@ internal expect fun createKeyPair(): KeyPairBytes
 
 internal expect fun isPrivateKey(bytes: ByteArray): Boolean
 
+internal expect fun isPublicKey(bytes: ByteArray): Boolean
+
 /** The secret that only the owners of the two keys can calculate. Null if one of them is not valid. */
 internal expect fun sharedSecret(privateKey: ByteArray, publicKey: ByteArray): ByteArray?
 

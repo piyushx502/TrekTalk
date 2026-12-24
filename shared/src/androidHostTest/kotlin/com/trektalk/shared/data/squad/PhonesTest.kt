@@ -185,10 +185,10 @@ abstract class PhonesTest {
 
     protected suspend fun TestScope.letIn(phone: Phone, by: Phone, invite: Invite) {
         assertNull(phone.squads.ask(invite))
-        by.squads.watching.value = Watching(roomId = invite.roomId)
+        by.squads.setWatching(Watching(roomId = invite.roomId))
         advanceTimeBy(31_000)
         assertNull(by.squads.accept(invite.roomId, by.inSquad(invite.roomId).requests.single()))
-        by.squads.watching.value = Watching()
+        by.squads.setWatching(Watching())
         advanceTimeBy(31_000)
         assertEquals(LinkState.Connected, phone.inSquad(invite.roomId).link)
     }

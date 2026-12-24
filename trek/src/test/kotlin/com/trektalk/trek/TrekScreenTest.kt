@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -76,8 +77,9 @@ class TrekScreenTest {
                 TrekScreen(
                     state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) },
                     checkButton = { TextButton({ checks++ }) { Text("Check") } },
-                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { started += it },
-                    onFinish = {}, onFinishInterrupted = {}, usualMode = usualMode,
+                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { mode, _ -> started += mode },
+                    onFinish = {}, onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
+                    usualMode = usualMode,
                     background = Dispatchers.Unconfined,
                 )
             }
@@ -125,7 +127,9 @@ class TrekScreenTest {
             node.config.getOrNull(SemanticsProperties.ContentDescription)?.first()
                 ?: node.config[SemanticsProperties.Text].first().text
         }
+        // Without a squad there is nothing to change.
         assertEquals(setOf("Show my location", "Finish trek"), touched.toSet())
+        rule.onNodeWithContentDescription("Trekking with: Only me").assertIsNotEnabled()
     }
 
     @Test

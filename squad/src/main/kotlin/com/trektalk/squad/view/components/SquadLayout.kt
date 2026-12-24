@@ -61,18 +61,21 @@ internal fun SquadLayout(
             val width = limits.maxWidth
             val height = limits.maxHeight
             val headerLeast = HeaderLeast.roundToPx()
-            val side = if (isBeside) panelWidth(width.toDp()).roundToPx() else width
-            // The deck goes on behind the tabs. That part of it cannot be used, so it does not count.
-            val behindTabs = (tabs.getBottom(this) - keyboard.getBottom(this)).coerceIn(0, height)
+            val side = if (isBeside) panelWidth(width.toDp()).roundToPx().coerceAtMost(width) else width
             val free = (height - headerLeast).coerceAtLeast(0)
-            val half = maxOf((height - behindTabs) / 2, DeckLeast.roundToPx()) + behindTabs
-            val deckMost = if (isBeside) free else half.coerceAtMost(free)
+            val deckMost = if (isBeside) {
+                free
+            } else {
+                // The deck goes on behind the tabs. That part of it cannot be used, so it does not count.
+                val behindTabs = (tabs.getBottom(this) - keyboard.getBottom(this)).coerceIn(0, height)
+                (maxOf((height - behindTabs) / 2, DeckLeast.roundToPx()) + behindTabs).coerceAtMost(free)
+            }
             val deckPart = decks.first().measure(Constraints(side, side, 0, deckMost))
             val rest = height - deckPart.height
             if (isBeside) {
                 val line = Line.strong.roundToPx()
                 val headerPart = headers.first().measure(Constraints(side, side, 0, rest))
-                val bodyPart = bodies.first().measure(Constraints.fixed(width - side - line, height))
+                val bodyPart = bodies.first().measure(Constraints.fixed((width - side - line).coerceAtLeast(0), height))
                 val divider = lines.first().measure(Constraints.fixed(line, height))
                 layout(width, height) {
                     bodyPart.placeRelative(0, 0)
