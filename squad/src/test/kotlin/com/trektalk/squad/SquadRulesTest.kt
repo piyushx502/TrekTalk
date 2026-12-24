@@ -9,17 +9,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -27,10 +31,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Role
@@ -41,6 +49,7 @@ import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.shared.domain.voice.TalkStatus
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.voice.VoiceState
+import com.trektalk.squad.R
 import com.trektalk.squad.view.components.CreateContent
 import com.trektalk.squad.view.components.Me
 import com.trektalk.squad.view.components.PeopleCard
@@ -51,6 +60,9 @@ import com.trektalk.squad.view.components.newCount
 import com.trektalk.squad.view.components.squadNameFrom
 import com.trektalk.squad.view.components.talkLook
 import com.trektalk.squad.view.components.whyNoTalk
+import com.trektalk.squad.view.screens.ChatActions
+import com.trektalk.squad.view.screens.ChatScreen
+import com.trektalk.squad.view.screens.ChatSounds
 import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
 import kotlinx.coroutines.flow.first
@@ -72,6 +84,8 @@ class SquadRulesTest {
 
     private var state by mutableStateOf(asha)
     private var voice by mutableStateOf(VoiceState())
+    private var chats by mutableStateOf(listed)
+    private var chatOf by mutableStateOf<String?>(null)
     private var sosButtons = 0
     private val done = mutableListOf<String>()
 
@@ -92,14 +106,16 @@ class SquadRulesTest {
     @Composable
     private fun Screen() {
         TrekTalkTheme {
-            SquadScreen(
-                state, voice, actions,
-                sosButton = {
-                    remember { sosButtons++ }
-                    Box(it.size(TouchSize.sos, TouchSize.sosHeight).testTag("SOS"))
-                },
-                emergencyContact = {}, news = news,
-            )
+            val sos = @Composable { modifier: Modifier ->
+                remember { sosButtons++ }
+                Box(modifier.size(TouchSize.sos, TouchSize.sosHeight).testTag("SOS"))
+            }
+            val roomId = chatOf
+            if (roomId == null) {
+                SquadScreen(state, voice, chats, actions, sos, { room, _, _ -> done += "open $room" }, news)
+            } else {
+                ChatScreen(roomId, state, talked, ChatSounds(), null, actions, ChatActions(), sos, {}, news = news)
+            }
         }
     }
 
@@ -111,14 +127,46 @@ class SquadRulesTest {
     // The list
 
     @Test
-    fun `the squad of the trek comes first, under its own heading`() {
+    fun `the squad of the trek comes first and says so`() {
         show()
-        val order = listOf("Trekking now", "Sahyadri group", "Other squads", "Family", nameOf(climbers)).map(::top)
+        val order = listOf("Sahyadri group", "Family", nameOf(climbers)).map(::top)
         assertEquals(order.sorted(), order)
+        rule.onNode(hasText("Sahyadri group") and hasText("On trek")).assertExists()
         state = resting
-        rule.onNodeWithText("Trekking now").assertDoesNotExist()
-        rule.onNodeWithText("Other squads").assertDoesNotExist()
-        rule.onNodeWithText("Family", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("On trek", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tap opens the chat, and holding offers to pin and to mute`() {
+        show()
+        val row = rule.onNode(hasText("Family") and hasClickAction())
+        row.performTouchInput { click() }
+        assertEquals("open family", done.last())
+        row.performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNode(hasText("Keep at the top")).assertIsOn()
+        rule.onNode(hasText("Mute messages")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals("mute family false", done.last())
+        assertEquals(1, done.count { it.startsWith("open") })
+    }
+
+    @Test
+    fun `nothing covers the last row`() {
+        state = asha.copy(squads = asha.squads + List(20) { squad("more$it", "More $it", it) })
+        show()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(25)
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        val last = rule.onNode(hasText("More 19")).getBoundsInRoot()
+        val add = rule.onNodeWithContentDescription("Create or join a squad").getBoundsInRoot()
+        assertTrue(last.bottom <= add.top)
+    }
+
+    @Test
+    fun `the emergency contact is not in the list`() {
+        state = SquadState()
+        show()
+        rule.onNodeWithText("Create a squad").assertExists()
+        rule.onNodeWithText("Emergency contact").assertDoesNotExist()
     }
 
     private fun nameOf(squad: SquadSummary) = squad.look.name
@@ -130,13 +178,21 @@ class SquadRulesTest {
     }
 
     @Test
-    fun `the number counts new talks and requests, but no talks of a muted squad`() {
-        assertEquals(1, trek.newCount())
-        assertEquals(0, family.newCount())
-        assertEquals(1, family.copy(isMuted = false).newCount())
-        assertEquals(1, family.copy(role = Role.Admin, requests = listOf(request("Bo"))).newCount())
+    fun `the number counts new messages and requests, but no messages of a muted squad`() {
+        val preview = ChatPreview("family", unread = 1)
+        assertEquals(1, trek.newCount(preview))
+        assertEquals(0, trek.newCount(null))
+        assertEquals(0, family.newCount(preview))
+        assertEquals(1, family.copy(role = Role.Admin, requests = listOf(request("Bo"))).newCount(preview))
         // A member cannot answer.
-        assertEquals(0, family.copy(role = Role.Member, requests = listOf(request("Bo"))).newCount())
+        assertEquals(0, family.copy(role = Role.Member, requests = listOf(request("Bo"))).newCount(preview))
+    }
+
+    @Test
+    fun `a request to join is seen in the list`() {
+        state = asha.copy(squads = listOf(trek.copy(requests = listOf(request("Bo")))))
+        show()
+        rule.onNodeWithText("Bo wants to join", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -180,7 +236,10 @@ class SquadRulesTest {
 
     // The details
 
+    /** By a tap on the name of its chat. */
     private fun open(squad: SquadSummary) {
+        chatOf = squad.roomId
+        rule.waitForIdle()
         rule.onNode(hasText(nameOf(squad)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
@@ -214,6 +273,7 @@ class SquadRulesTest {
     @Test
     fun `the details survive a turn of the phone`() {
         val turn = StateRestorationTester(rule)
+        chatOf = "family"
         turn.setContent { Screen() }
         open(family)
         tap("Leave squad")

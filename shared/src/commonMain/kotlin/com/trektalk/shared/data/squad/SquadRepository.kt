@@ -6,6 +6,7 @@ import com.trektalk.shared.domain.crypto.MemberCard
 import com.trektalk.shared.domain.crypto.PhoneKeys
 import com.trektalk.shared.domain.crypto.createSquadKey
 import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.squad.JoinAttempt
 import com.trektalk.shared.domain.squad.JoinRequest
@@ -26,6 +27,7 @@ import com.trektalk.shared.network.AppError
 import com.trektalk.shared.storage.SquadCard
 import com.trektalk.shared.storage.SquadCardDao
 import com.trektalk.shared.storage.TrekDatabase
+import com.trektalk.shared.storage.inTransaction
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -76,7 +78,9 @@ class SquadRepository(
     val watching: StateFlow<Watching> = mutableWatching.asStateFlow()
 
     private val trek = TrekSquad(store)
-    private val joined: MutableStateFlow<List<Current>> = MutableStateFlow(store.loadAll().map(::start))
+    private val urgency = Urgency()
+    private val joined: MutableStateFlow<List<Current>> =
+        MutableStateFlow(store.loadAll().also { store.readAgainAfterUpdate() }.map(::start))
     private val mutableName = MutableStateFlow(store.name)
     private val mutableAttempt = MutableStateFlow(store.attempt)
     private val notices = MutableStateFlow(store.notices)
@@ -182,12 +186,8 @@ class SquadRepository(
 
     private val shownTrekRoomId: String? get() = trekRoomId.takeIf { isRecording.value }
 
-    /**
-     * The squad that hears this phone. Talking belongs to a trek, but until there are voice messages, somebody with
-     * exactly one squad can also talk without a trek.
-     */
-    val talkRoomId: String?
-        get() = if (isRecording.value && trek.company.value != null) trekRoomId else roomIds.singleOrNull()
+    /** The squad that hears this phone. Live talk belongs to a trek, so without one it is null. */
+    val talkRoomId: String? get() = shownTrekRoomId
 
     /** Changes together with [talkRoomId]. */
     val talksTo: Flow<String?> =
@@ -330,9 +330,12 @@ class SquadRepository(
 
     suspend fun sendLive(roomId: String, content: Content): Boolean = session(roomId)?.sendLive(content) ?: false
 
-    /** [capturedAt] is in Unix seconds. Returns its ID, or null if the phone cannot send in this squad yet. */
-    suspend fun queue(roomId: String, content: Content, capturedAt: Long): Long? =
-        session(roomId)?.queue(content, capturedAt)
+    /**
+     * [capturedAt] is in Unix seconds. Give the [id] only for a message that already has one. Returns null if the phone
+     * cannot send in this squad yet.
+     */
+    suspend fun queue(roomId: String, content: Content, capturedAt: Long, id: MessageId? = null): Queued? =
+        session(roomId)?.queue(content, capturedAt, id)
 
     private suspend fun inSquad(
         roomId: String, otherwise: SquadProblem = SquadProblem.NoConnection, action: suspend (SquadSession) -> Unit,
@@ -465,6 +468,7 @@ class SquadRepository(
             database.messageDao().clearOutbox(squad.roomId)
             database.voiceDao().deleteAll(squad.roomId)
             database.positionDao().deleteAll(squad.roomId)
+            database.inTransaction { database.chatDao().deleteRoom(squad.roomId) }
         }
     }
 
@@ -496,7 +500,7 @@ class SquadRepository(
         squad,
         SquadSession(
             squad, server, transport, database, store, io, batteryPercent, listener, now,
-            pace = { pace(squad.roomId) },
+            pace = { pace(squad.roomId) }, urgency,
         ),
     )
 

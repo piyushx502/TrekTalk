@@ -7,6 +7,7 @@ import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.squad.MarkerLook
 import com.trektalk.shared.domain.squad.markers
+import com.trektalk.shared.storage.Lane
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -262,8 +263,8 @@ class SosTest : PhonesTest() {
         asha.sos.start()
         seconds(1)
         val room = asha.squads.roomIds.single()
-        assertEquals(MessageType.Sos.code, asha.database.messageDao().nextInOutbox(room, urgent = true)?.type)
-        assertEquals(MessageType.VoiceClip.code, asha.database.messageDao().nextInOutbox(room, urgent = false)?.type)
+        assertEquals(MessageType.Sos.code, asha.database.messageDao().nextInOutbox(room, Lane.Urgent)?.type)
+        assertEquals(MessageType.VoiceClip.code, asha.database.messageDao().nextInOutbox(room, Lane.Voice)?.type)
         asha.server.goOnline()
         seconds(48)
         assertTrue(ravi.rings())

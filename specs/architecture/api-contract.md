@@ -1,10 +1,12 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in six files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`. The last two can also be run the other way round. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all six files.
+The server is a Supabase project. Its side is in seven files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`. The two before the last can also be run the other way round. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all seven files.
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
 > `squad-looks.sql` is active on the real project: a name and a photo of a squad were saved there from a virtual phone (2026-12-24). The owner reported running `indexes-and-checks.sql` too; that was not checked separately. Both passed on a local PostgreSQL before. Without `squad-looks.sql` everything works, except that names and pictures of squads cannot be saved. It stops without a change if the first four are missing or if it was run before.
+>
+> `chat.sql` was run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24): kinds of messages, sizes, allowances and older keys. The deletion after 15 days was not seen there yet; the query below shows whether it is set up. The file also passed on a local PostgreSQL 17 (PGlite) with small stand-ins for the sign-in, Realtime and pg_cron. The steps for the owner, and a query that shows whether it is active, are in [phone-tests.md](../../docs/phone-tests.md#the-database-file-for-the-chat). It stops without a change if an earlier file is missing or if it was run before. Without it, messages stay 24 hours, a message can have 100,000 characters, chat shares the 60 an hour with voice, and `squad_state` has no `keys`.
 
 ## Signing in
 
@@ -47,6 +49,7 @@ Changes to a squad go only through these functions. Only signed-in users can cal
   "me": "own user id",
   "key_version": 1,
   "key": "squad key, locked for this phone",
+  "keys": [{ "version": 1, "key": "older squad key, locked for this phone" }],
   "members": [{ "user_id": "…", "role": "creator | admin | member", "card": "…" }],
   "requests": [{ "id": "…", "card": "…" }],
   "key_due": false,
@@ -54,6 +57,8 @@ Changes to a squad go only through these functions. Only signed-in users can cal
   "picture_version": 0
 }
 ```
+
+`keys` holds the older squad keys of the caller, the newest first, in the same format as `key`. A phone that was offline while the key changed, even several times, needs them for the messages from before. The list has only keys that were current since this person joined, and each stays for 15 days after it was replaced. Leaving or being removed deletes them, and somebody who comes back starts with an empty list. The list is missing until `chat.sql` was run, and then starts with the key that the next change replaces.
 
 `requests` is always empty for ordinary members. `key_due` is true after somebody left, until the squad has a new key. The first connected phone of the creator or an admin then calls `renew_key`. Versions up to 0.8.0 do not know it.
 
@@ -69,15 +74,26 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `squad_members` | `squad_id`, `user_id`, `joined_at`, `role`, `card`, `key_grant` | A phone can read its own rows |
 | `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
 | `squad_looks` | `squad_id`, `look`, `picture`, `picture_version` | None |
-| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
+| `squad_old_keys` | `squad_id`, `user_id`, `key_version`, `key_grant`, `replaced_at` | None. `squad_state` gives each member their own |
+| `stored_sizes` | `squad_id`, `sender_id`, `is_written`, `day`, `bytes` | None. Only the server uses it, for the limits below |
+| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent`, `is_written` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
 
 The server stores only a hash of the join secret.
 
-**Stored messages.** The app stores whole talks, SOS, answers to an SOS and the end of an SOS.
+**Stored messages.** The app stores whole talks, SOS, answers to an SOS, the end of an SOS, and everything in a chat.
 
 - `id` follows from the content, so sending again after a lost answer cannot store a message twice. The app treats "already there" (error code `23505`) as success.
-- Reading goes in pages of 50, oldest first, from one minute before the last known time.
-- A message can have up to 100,000 characters. A longer one is refused for good (error code `23514`), and the app drops it.
+- Up to version 0.8.0, reading goes in pages of 50 by position, oldest first, from one minute before the last known time.
+- A message can have up to 200,000 characters. A longer one is refused for good (error code `23514`), and the app drops it.
+
+**Reading up to 15 days.** This can be thousands of messages, and a voice message can have 200,000 characters. From the chat on, the app reads like this:
+
+1. **Continue after the last message, not at a position.** Order by `created_at`, then `id`. The next page has `created_at >= T` and (`created_at > T`, or `created_at = T` and `id > I`), where T and I belong to the last message of the page before. With positions (`offset`), the hourly clean-up can remove messages at the front while a phone reads, and others are then skipped without a sign. T must keep all six decimals of the seconds.
+2. **SOS first, then written, then voice.** Filter by `is_urgent = true`, then `is_written = true`, then both false. Otherwise a new SOS comes after 15 days of voice. Each of the three needs its own last known time. `is_written` exists only after `chat.sql`: if the server does not know the column (error code `42703`), read everything in one go.
+3. **Pages of 50 for SOS and written, at most 5 for voice.** Five long voice messages are up to 1 MB, so a weak signal loses little when a page breaks off. Save the last known time after each page.
+4. Start one minute before the last known time, as before. Copies are ignored.
+
+The index on squad and time serves these pages. No other index is needed.
 
 ## Live channel
 
@@ -86,7 +102,7 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 | Event | Content | Meaning |
 |---|---|---|
 | `f` | A locked message, as bytes | A position, a report, voice or SOS |
-| `c` | One byte without meaning | Somebody changed who is in the squad. Ask `squad_state` again |
+| `c` | One byte without meaning | Somebody changed who is in the squad, or stored a voice message in the chat. Ask `squad_state` again, and fetch new voice messages. Voice messages of the chat are never sent live, because they would hold up an SOS |
 
 - Opening the channel may take up to 15 seconds; after that it counts as no connection.
 - Live messages reach only phones that are connected at that moment.
@@ -104,7 +120,7 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 | `squad changed` | `Conflict.SquadChanged` | The app tries again by itself |
 | `too many waiting` | `RateLimited.TooManyWaiting` | 10 people already wait |
 | `too many squads` | `RateLimited.TooManyRequests` | The app shows the text for too many new phones, because it does not tell the two apart |
-| `too many messages` | `RateLimited.TooManyMessages` | The message stays in the outbox and is tried again after a minute, or after 10 seconds for an SOS |
+| `too many messages` | `RateLimited.TooManyMessages` | An allowance for the hour or for storage is used up. The message stays in the outbox and is tried again after a minute, or after 10 seconds for an SOS |
 | Code `23514` | `Validation` | The message can never be stored |
 | Status 401 | `Unauthorized` | No connection |
 | Status 429 | `RateLimited.TooManyRequests` | Too many new phones from this network |
@@ -122,14 +138,33 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 | Waiting requests in a squad | 10, for 24 hours | `request_join` |
 | Card, key, name with colour | 400 characters each | Table rules |
 | Picture | 24,000 characters, which is 15 KB before it is locked | Table rules |
-| Stored messages from one person | 60 an hour, and 300 an hour for SOS | `storage-limits.sql` |
+| Length of a stored message | 200,000 characters | `chat.sql` |
+| SOS from one person: types 5 to 7 | 300 an hour | `chat.sql` |
+| Written messages from one person: types 9, 11, 12, 13 and 14 | 200 an hour | `chat.sql` |
+| Voice from one person: types 4 and 10, and every other type | 60 an hour | `chat.sql` |
 | Squads one person is creator of | 20 | `storage-limits.sql` |
 
-A message counts as SOS if its type is 5, 6 or 7 and it has at most 400 characters. Voice can therefore never use up what an SOS needs.
+The three allowances are apart, so chat and voice can never use up or hold up what an SOS needs. The server reads the type from the start of the message, and a changed app could lie about it. An SOS therefore has at most 400 characters and a written message at most 6,000, which is enough for 1,000 characters in any script with a reply. Anything larger counts as voice.
+
+**Storage.** What is stored at one time has a limit too, in million bytes. SOS is not counted and is never refused by these limits.
+
+| | One person | One squad | Everybody |
+|---|---|---|---|
+| Voice | 16 | 45 | 300 |
+| Written | 4 | 15 | 350, together with voice |
+
+- Voice and written messages are apart for a person and a squad, so voice cannot use up the space for text. For one person it is enough for about 90 voice messages of 1 minute, or 360 talks of 15 seconds, and about 6,500 short written messages in 15 days.
+- The answer is `too many messages`, as for the hourly allowance. Here it can take days until there is space again.
+- The server adds up the sizes by day in `stored_sizes`, together with each message. A day counts until its messages are deleted, which is up to 16 days. Messages of a deleted squad count as long, so nobody can start again from zero by deleting a squad.
+- Each message counts with its length, 5% and 400 bytes. In a local test the table was never more than 4% larger than that. Deleted messages leave gaps that new ones fill, and the file makes the database clear them early.
+- **Why 350:** the free plan allows [500 MB for a project](https://supabase.com/docs/guides/platform/billing-on-supabase), and an empty project already has [40 to 60 MB](https://supabase.com/docs/guides/platform/database-size). The rest is for SOS, sign-ins and gaps. Above the limit, Supabase warns and gives a period of grace, and [then restricts the project](https://supabase.com/docs/guides/platform/billing-faq), for example by refusing requests or allowing only reading. Then an SOS could not be stored either.
+- **Not covered:** somebody with a changed app could send false SOS, up to about 60 MB in 15 days for each anonymous user, because SOS is never refused for space.
 
 ## Deleting
 
-- Stored messages: once an hour, those older than 24 hours.
+- Stored messages: once an hour, those older than 15 days.
+- Older squad keys: once an hour, those replaced more than 15 days ago.
+- Stored sizes: once an hour, those of days whose messages are all deleted.
 - Requests: once an hour, those older than 24 hours.
 - Leaving deletes the member's row. The last one to leave deletes everything of the squad.
 - Anonymous users stay, without a name.

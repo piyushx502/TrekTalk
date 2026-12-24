@@ -118,6 +118,7 @@ class LongTrekTest : PhonesTest() {
     fun `at the hourly limit voice waits, and SOS and the connection go on`() = runTest {
         val server = server()
         val (asha, ravi) = squadOf(server, "Ravi")
+        asha.trekTogether()
         server.storeLimit = 0
         val attempts = server.attempts.size
         asha.voice.startTalking()
@@ -133,7 +134,7 @@ class LongTrekTest : PhonesTest() {
         advanceTimeBy(120_000)
         assertEquals(LinkState.Connected, asha.link())
         assertTrue("it must not reconnect again and again", server.attempts.size - attempts < 15)
-        server.storeLimit = 1
+        server.storeLimit = 2 // The message that the trek has started counts too.
         advanceTimeBy(61_000)
         assertEquals(TalkStatus.Sent, asha.voice.status.value)
         assertEquals(1, server.stored.count { it.third.message!![1] == MessageType.VoiceClip.code })

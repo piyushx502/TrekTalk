@@ -25,5 +25,11 @@
     <string name="battery_low">Low, %1$d%%</string>
     <string name="percent">%1$d%%</string>
     <string name="map">Map</string>
+    <string name="contact_sheet_title">Emergency contact</string>
+    <string name="contact_texts_itself">During an SOS, TrekTalk texts this person your position by itself. Your phone company may charge for it.</string>
+    <string name="contact_texts_by_hand">During an SOS, you can text this person your position with one tap.</string>
+    <string name="contact_number">Phone number</string>
+    <string name="contact_stays">The number stays on this phone.</string>
+    <string name="contact_save">Save number</string>
     <string name="about_person">About %1$s</string>
 </resources>

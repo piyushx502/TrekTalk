@@ -63,11 +63,13 @@ private const val STILL_OPEN_MILLIS = 500L
  * Something to choose or to answer. It rises from below over the page and the tabs. The [content] gets a function that
  * lets the sheet sink first and then does what it is given. Only the first answer counts, and nothing takes it back,
  * not even a touch while the sheet sinks. If the sheet is still there after [onClose] and the answer, it rises again.
+ * The [sosButton] stays above the sheet, where it is on the page, because the sheet's window takes every touch.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageSheet(
-    title: String?, onClose: () -> Unit, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
+    title: String?, onClose: () -> Unit, sosButton: (@Composable (Modifier) -> Unit)? = null,
+    content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) = MaterialTheme(motionScheme = CalmMotion) {
     val page = LocalPageColors.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -90,22 +92,29 @@ fun PageSheet(
             }
         }
     }
-    ModalBottomSheet(
-        onDismissRequest = { finish({}, {}) }, sheetState = sheet, sheetMaxWidth = MaxWidth.text,
-        // A moving sheet would take every touch for a drag, also one on the SOS button.
-        sheetGesturesEnabled = !isClosing && !sheet.isAnimationRunning,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = page.ground, contentColor = page.content,
-        dragHandle = {
-            Box(
-                Modifier.padding(top = 10.dp, bottom = Space.l).size(40.dp, 5.dp).alpha(0.55f)
-                    .background(page.quiet, CircleShape),
-            )
-        },
-    ) {
-        SheetWithMessages { SheetContent(title) { content { then -> finish({ sheet.sink() }, then) } } }
+    // A moving sheet would take every touch for a drag.
+    val canDrag = !isClosing && !sheet.isAnimationRunning
+    val inside = @Composable { SheetContent(title) { content { then -> finish({ sheet.sink() }, then) } } }
+    if (sosButton != null) {
+        SosSheet(
+            sheet, canDrag, onLeave = { finish({ sheet.sink() }, {}) }, onGone = { finish({}, {}) }, sosButton,
+        ) { inside() }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = { finish({}, {}) }, sheetState = sheet, sheetMaxWidth = MaxWidth.text,
+            sheetGesturesEnabled = canDrag, shape = SheetShape,
+            containerColor = page.ground, contentColor = page.content, dragHandle = { SheetHandle() },
+        ) { SheetWithMessages { inside() } }
     }
 }
+
+internal val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+
+@Composable
+internal fun SheetHandle() = Box(
+    Modifier.padding(top = 10.dp, bottom = Space.l).size(40.dp, 5.dp).alpha(0.55f)
+        .background(LocalPageColors.current.quiet, CircleShape),
+)
 
 /** Sinks until it is gone, or until something else moves the sheet. */
 @OptIn(ExperimentalMaterial3Api::class)

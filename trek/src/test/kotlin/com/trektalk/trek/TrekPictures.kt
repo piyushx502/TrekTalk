@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -12,9 +13,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
@@ -40,6 +45,8 @@ import com.trektalk.trek.view.components.Check
 import com.trektalk.trek.view.components.CompanyContent
 import com.trektalk.trek.view.components.CompanyQuestion
 import com.trektalk.trek.view.components.ContactContent
+import com.trektalk.trek.view.components.FinishContent
+import com.trektalk.trek.view.components.LocationOffContent
 import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.OnTheMap
 import com.trektalk.trek.view.components.PermissionExplanation
@@ -121,7 +128,7 @@ class TrekPictures : Pictures() {
     }
 
     private fun question(name: String, look: Look, company: Company, question: CompanyQuestion) = sheet(name, look) {
-        CompanyContent(company, 0, question, { Sos(it) }, onCancel = {}, onChoose = {})
+        CompanyContent(company, 0, question, onCancel = {}, onChoose = {})
     }
 
     @Test fun startLight() = question("company-start", Look.Light, together.copy(chosen = null), CompanyQuestion.Start)
@@ -141,11 +148,46 @@ class TrekPictures : Pictures() {
     @Test fun lostLarge() =
         question("company-lost", Look.LargeText, together.copy(chosen = null), CompanyQuestion.Lost)
 
-    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, { Sos(it) }, {}, {}) }
+    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, "", {}, true, {}, {}) }
 
-    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, { Sos(it) }, {}, {}) }
+    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, "", {}, true, {}, {}) }
 
-    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, { Sos(it) }, {}, {}) }
+    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, "", {}, true, {}, {}) }
+
+    private fun titled(
+        name: String, look: Look, title: String, direction: LayoutDirection = LayoutDirection.Ltr,
+        content: @Composable () -> Unit,
+    ) = picture(name, look) {
+        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            Box(Modifier.background(LocalPageColors.current.ground).padding(top = 24.dp)) {
+                SheetContent(title) { content() }
+            }
+        }
+    }
+
+    private fun finish(look: Look) = titled("finish", look, "Finish this trek?") { FinishContent({}, {}) }
+
+    @Test fun finishLight() = finish(Look.Light)
+
+    @Test fun finishDark() = finish(Look.Dark)
+
+    @Test fun finishLarge() = finish(Look.LargeText)
+
+    @Test fun finishSideways() = finish(Look.Sideways)
+
+    @Test fun finishRightToLeft() =
+        titled("finish-right-to-left", Look.Light, "Finish this trek?", LayoutDirection.Rtl) { FinishContent({}, {}) }
+
+    private fun locationOff(look: Look) =
+        titled("location-off", look, "Location is off") { LocationOffContent({}, {}) }
+
+    @Test fun locationOffLight() = locationOff(Look.Light)
+
+    @Test fun locationOffDark() = locationOff(Look.Dark)
+
+    @Test fun locationOffLarge() = locationOff(Look.LargeText)
+
+    @Test fun locationOffSideways() = locationOff(Look.Sideways)
 
     @Test fun permissionLight() = screen("permission", nothing, Look.Light, isAllowed = false)
 

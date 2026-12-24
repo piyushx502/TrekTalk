@@ -9,13 +9,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.crypto.Invite
@@ -116,6 +121,18 @@ class CompanyTest {
     }
 
     @Test
+    fun `the SOS button is at the top while the question is open, and nothing covers it`() {
+        show()
+        press()
+        rule.waitForIdle()
+        val button = rule.onAllNodesWithText("SOS").onLast().getBoundsInRoot()
+        assertEquals(16.dp, button.top)
+        assertEquals(411.dp - 16.dp - TouchSize.sos, button.left)
+        val title = rule.onNodeWithText("Who are you trekking with?").getBoundsInRoot()
+        assertTrue(title.top >= button.top + TouchSize.sosHeight)
+    }
+
+    @Test
     fun `another squad can be ticked`() {
         show()
         press()
@@ -138,7 +155,7 @@ class CompanyTest {
         press()
         tap("Only me")
         confirm()
-        rule.onNodeWithContentDescription("Their phone number").performTextInput("98a765")
+        rule.onNodeWithContentDescription("Phone number").performTextInput("98a765")
         tap("Save and start trek")
         assertEquals(listOf("start alone", "number 98765", "start alone"), done)
     }

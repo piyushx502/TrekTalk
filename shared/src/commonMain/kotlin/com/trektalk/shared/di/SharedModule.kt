@@ -1,8 +1,14 @@
 package com.trektalk.shared.di
 
+import com.trektalk.shared.data.chat.ChatCenter
+import com.trektalk.shared.data.chat.ChatVoice
+import com.trektalk.shared.data.chat.Chats
+import com.trektalk.shared.data.chat.RealChatVoice
+import com.trektalk.shared.data.chat.starts
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.data.settings.AppSettings
+import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadListeners
 import com.trektalk.shared.data.squad.SquadMap
@@ -12,8 +18,11 @@ import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.squad.shouldConnect
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
+import com.trektalk.shared.data.voice.SoundTurns
 import com.trektalk.shared.data.voice.Voice
 import com.trektalk.shared.network.SupabaseTransport
+import com.trektalk.shared.presentation.chat.ChatListViewModel
+import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -29,6 +38,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /** For work that waits for storage or the network. */
@@ -47,8 +57,10 @@ fun sharedModule(config: SharedConfig): Module = module {
     single { AppSettings(get()) }
     single { get<TrekDatabase>().trekDao() }
 
-    // These three need the squads, which need them. They ask for the squads only when something happens.
-    single { Voice(get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
+    single { SoundTurns() }
+
+    // These four need the squads, which need them. They ask for the squads only when something happens.
+    single { Voice(get(), get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
     single {
         SquadMap(
             get(), { getOrNull() }, get(), get<PhoneStatus>()::batteryPercent,
@@ -65,6 +77,26 @@ fun sharedModule(config: SharedConfig): Module = module {
             get<TrekRepository>()::lastPosition,
             get<PhoneStatus>()::batteryPercent,
             get<TrekRecorder>().isRecording,
+            texts = get(),
+        )
+    }
+    single {
+        val store = get<SquadStore>()
+        EmergencyTexts(
+            get(), get(), get<TrekDatabase>().sosDao(), { store.emergencyNumber }, get<TrekRepository>()::lastPosition,
+            get(), get(IO),
+        )
+    }
+    single {
+        ChatCenter(
+            get(), { getOrNull() }, get(), get(), get(IO), get<TrekRecorder>().isRecording, get(),
+        )
+    } bind Chats::class
+    single<ChatVoice> {
+        // The chats are asked for only when something is sent or played.
+        RealChatVoice(
+            get(), get(), get(), { getOrNull() }, { getOrNull<SquadRepository>()?.roomIds.orEmpty() },
+            get<SosCenter>().starts(), get(),
         )
     }
     single { TrekRecorder(get(), get(), { getOrNull<SquadRepository>()?.chooseCompany(null) }) }
@@ -86,7 +118,7 @@ fun sharedModule(config: SharedConfig): Module = module {
                 ),
                 io = get(IO),
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
-                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>()),
+                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>()),
                 isRecording = get<TrekRecorder>().isRecording,
             )
         }
@@ -97,7 +129,9 @@ fun sharedModule(config: SharedConfig): Module = module {
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
     viewModel { SquadViewModel(getOrNull(), get()) }
     viewModel { VoiceViewModel(get()) }
-    viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get()) }
+    viewModel { ChatListViewModel(getOrNull(), getOrNull()) }
+    viewModel { ChatViewModel(it.get(), getOrNull(), getOrNull(), get(), get(BACKGROUND)) }
+    viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { OfflineMapsViewModel(get(), get()) }
     viewModel { ProfileViewModel(get(), get()) }
 }

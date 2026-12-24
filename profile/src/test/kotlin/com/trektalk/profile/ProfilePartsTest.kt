@@ -1,6 +1,7 @@
 package com.trektalk.profile
 
 import android.app.Application
+import com.trektalk.design.components.numberFrom
 import com.trektalk.profile.view.components.NameProblem
 import com.trektalk.profile.view.components.barHeight
 import com.trektalk.profile.view.components.dayText
@@ -16,7 +17,6 @@ import com.trektalk.profile.view.components.metersText
 import com.trektalk.profile.view.components.monthLetter
 import com.trektalk.profile.view.components.monthName
 import com.trektalk.profile.view.components.nameProblem
-import com.trektalk.profile.view.components.numberFrom
 import com.trektalk.profile.view.components.readLicences
 import com.trektalk.profile.view.components.spokenHours
 import com.trektalk.profile.view.components.tilesInRow

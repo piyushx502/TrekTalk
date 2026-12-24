@@ -50,6 +50,7 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 - `CardPage` is a page of cards: the title (`PageTitle`) stands still, and each `card` folds below it and above the tabs. `plain` is for words between the cards, which do not fold.
 - A card folds at a line, and `Fold` holds this as plain numbers. What is almost closed cannot be tapped.
 - Something to choose, to fill in or to answer opens in a `PageSheet`. It rises from below over the page and the tabs in 0.46 seconds, slowly and evenly, and never past its end. Its `close` lets it sink first and then does what was chosen.
+- With a `sosButton`, the SOS button stays bright above the dimmed page, exactly where it is on the page (`SosOnPage`), and never in the sheet. The sheet ends below it, or stands beside it in a low, wide window. Where the page has none at the top, as on the Trek tab, it is at the top end.
 - A problem is a `ProblemLine`: amber, with a triangle and words.
 - Corners are larger than in the Handset look: 32 dp at the top of a sheet, 28 dp for a card, 20 dp for a field and a `PillSign`. Buttons and bars are round at their ends.
 
@@ -96,14 +97,15 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 | `StateLine`, `Notice` | A state in a few words, and something the user should know. Screen readers hear changes |
 | `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
 | `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |
-| `TrekTalkDialog`, `Question` | A dialog that scrolls, and one that asks before something important |
 | `mapPicture` | A small still map |
 | `PillButton`, `PillSign` | What is pressed in the new look. A button can be quiet |
 | `CardPage`, `card`, `plain`, `PageTitle` | A page of folding cards in the new look, and its title |
 | `Fold`, `Cutout`, `foldAt` | How a card folds at a line |
 | `PageSheet`, `SheetContent` | A sheet that rises from below. Pictures of sheets show its content alone |
 | `PageRow`, `CardSign` | A line of a card that leads on, and a sign inside a card that can be touched |
+| `SosOnPage`, `SosBelowSheets` | Where the SOS button of a page is. A sheet shows its own at the same place. If the button is too low for that, the one of the page is out of sight while the sheet is open |
 | `PageField` | A field with its name above it, and a hint or a problem below |
+| `ContactSheet`, `ContactQuestion` | Changes the emergency contact, or asks for it before a trek, and says what this person gets |
 | `PillBar` | How far something is, such as a download. The number stands in words beside it |
 | `ProblemLine` | A problem in the new look |
 | `TrackMap` | The map with a route, this phone's position and the other members |
@@ -148,4 +150,6 @@ A marker always has a name. It never disappears without a reason, because the la
 - A message never covers the SOS button.
 - The SOS button must be held for 3 seconds, or for 5 seconds without a trek, whatever the phone's animation speed is. The button fills up to show how far it is. Without a trek, a card counts the seconds and never takes the touch from the button.
 - The own SOS screen is cream like the rest of the new look. The alarm for somebody else's SOS is red over everything.
+- **Are you safe?** and **Send an SOS?** are sheets as well. The answer that changes nothing stands last, where the finger still is, and the sheet takes **I am safe** only after 0.7 seconds, so a double tap cannot end an SOS. It ends after the sheet has sunk. An SOS is sent at once, without waiting for the sheet.
+- **Finish this trek?** follows the same rules: Keep recording stands last, and the sheet takes **Finish trek** only after 0.7 seconds. It goes away if the trek ends or an SOS begins.
 - Vibration marks the start and end of a talk and of holding SOS, because the screen is hard to read in the sun.

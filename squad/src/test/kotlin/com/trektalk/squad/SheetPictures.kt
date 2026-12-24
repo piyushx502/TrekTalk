@@ -20,7 +20,6 @@ import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.domain.squad.SquadPicture
 import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.squad.view.components.AddContent
 import com.trektalk.squad.view.components.CreateContent
 import com.trektalk.squad.view.components.DetailsContent
@@ -36,6 +35,7 @@ import com.trektalk.squad.view.components.PersonContent
 import com.trektalk.squad.view.components.SheetBody
 import com.trektalk.squad.view.components.SheetHead
 import com.trektalk.squad.view.components.SureContent
+import com.trektalk.squad.view.components.positionText
 import com.trektalk.squad.view.components.rememberLookDraft
 import org.junit.Test
 
@@ -51,16 +51,20 @@ class SheetPictures : Pictures() {
     private fun titled(
         name: String, look: Look, title: String, text: String? = null, problem: String? = null,
         content: @Composable ColumnScope.() -> Unit,
-    ) = sheet(name, look) { SheetBody({ SheetHead(title, { SosStandIn(it) }, text) }, problem, content) }
+    ) = sheet(name, look) { SheetBody({ SheetHead(title, text) }, problem, content) }
 
     private val asked = trek.copy(requests = listOf(request("Lakshmi Venkataraman")))
 
-    private fun details(name: String, look: Look, squad: SquadSummary = asked, playing: TalkId? = null) =
+    private fun details(name: String, look: Look, squad: SquadSummary = asked) =
         sheet("details-$name", look) {
             val isInCharge = squad.role.isInCharge
             SheetBody(
-                { DetailsHead(squad, { now }, if (isInCharge) ({ }) else null, {}, { SosStandIn(it) }) },
-            ) { DetailsContent(squad, Me("Asha", 80), playing, isBusy = false, { now }, DetailsWays()) }
+                { DetailsHead(squad, { now }, if (isInCharge) ({ }) else null, {}) },
+            ) {
+                DetailsContent(
+                    squad, Me("Asha", 80), positionText(asha, squad.roomId), isBusy = false, { now }, DetailsWays(),
+                )
+            }
         }
 
     @Test
@@ -76,10 +80,10 @@ class SheetPictures : Pictures() {
     fun detailsSideways() = details("asked", Look.Sideways)
 
     @Test
-    fun detailsMember() = details("member", Look.Light, family, TalkId(6, 6))
+    fun detailsMember() = details("member", Look.Light, family)
 
     @Test
-    fun detailsMemberDark() = details("member", Look.Dark, family, TalkId(6, 6))
+    fun detailsMemberDark() = details("member", Look.Dark, family)
 
     @Test
     fun detailsAlone() = details("alone", Look.Light, nameless.copy(role = Role.Creator))

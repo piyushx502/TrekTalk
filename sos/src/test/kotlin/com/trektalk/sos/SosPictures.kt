@@ -10,22 +10,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
+import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.Deck
+import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAudience
+import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.components.CardFace
 import com.trektalk.sos.view.components.EmergencyContactRow
+import com.trektalk.sos.view.components.SafeContent
+import com.trektalk.sos.view.components.SendContent
 import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosHold
 import com.trektalk.sos.view.components.SosLabel
+import com.trektalk.sos.view.components.TextQuestionContent
 import com.trektalk.sos.view.components.cardWords
 import com.trektalk.sos.view.components.sosPill
 import com.trektalk.sos.view.components.toLines
@@ -102,6 +111,94 @@ class SosPictures : Pictures() {
     @Test
     fun ownOnlyContactNoNumber() = own("only-contact-no-number", onlyContactNoNumber)
 
+    @Test
+    fun ownTextSending() = own("text-sending", notSent.texted(TextStatus.Sending()))
+
+    @Test
+    fun ownTextTrying() = own("text-trying", stillNotSent.texted(TextStatus.Trying))
+
+    @Test
+    fun ownTextTryingDark() = own("text-trying", stillNotSent.texted(TextStatus.Trying), Look.Dark)
+
+    @Test
+    fun ownTextTryingLargeText() = own("text-trying", stillNotSent.texted(TextStatus.Trying), Look.LargeText)
+
+    @Test
+    fun ownTextTryingSideways() = own("text-trying", stillNotSent.texted(TextStatus.Trying), Look.Sideways)
+
+    @Test
+    fun ownTextSent() = own("text-sent", sent.texted(TextStatus.Sent(NOW - 60, hasPosition = true)))
+
+    @Test
+    fun ownTextSentDark() = own("text-sent", sent.texted(TextStatus.Sent(NOW - 60, hasPosition = true)), Look.Dark)
+
+    @Test
+    fun ownTextNoSquad() = own("text-no-squad", noSquad.texted(TextStatus.Sent(NOW - 60, hasPosition = false)))
+
+    @Test
+    fun ownTextUnknown() = own("text-unknown", sent.texted(TextStatus.Unknown))
+
+    @Test
+    fun ownTextAlone() = own("text-alone", onlyContact.texted(TextStatus.Sent(NOW - 60, hasPosition = true)))
+
+    @Test
+    fun ownTextAloneTrying() = own("text-alone-trying", onlyContact.texted(TextStatus.Trying))
+
+    @Test
+    fun ownTextAloneTryingLargeText() =
+        own("text-alone-trying", onlyContact.texted(TextStatus.Trying), Look.LargeText)
+
+    @Test
+    fun ownTextRightToLeft() = picture("own-text-rtl", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            OwnSosPage(stillNotSent.texted(TextStatus.Trying), checkNotNull(stillNotSent.own), true, noActions)
+        }
+    }
+
+    private fun contact(look: Look) = picture("contact", look) {
+        SheetContent("Emergency contact") { ContactForm("+91 98765 43210", {}, true, {}, {}) }
+    }
+
+    @Test
+    fun contactLight() = contact(Look.Light)
+
+    @Test
+    fun contactDark() = contact(Look.Dark)
+
+    @Test
+    fun contactLargeText() = contact(Look.LargeText)
+
+    @Test
+    fun contactSideways() = contact(Look.Sideways)
+
+    @Test
+    fun contactRightToLeft() = picture("contact-rtl", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SheetContent("Emergency contact") { ContactForm("+91 98765 43210", {}, false, {}, {}) }
+        }
+    }
+
+    @Test
+    fun safeTellsContact() = picture("safe-contact", Look.Light) {
+        SheetContent("Are you safe?") { SafeContent(3, {}, {}, tellsContact = true) }
+    }
+
+    private fun question(look: Look) = picture("text-question", look) {
+        SheetContent("Text your emergency contact by itself?") { TextQuestionContent({}, {}) }
+    }
+
+    @Test
+    fun questionLight() = question(Look.Light)
+
+    @Test
+    fun questionDark() = question(Look.Dark)
+
+    @Test
+    fun questionLargeText() = question(Look.LargeText)
+
+    @Test
+    fun questionSideways() = question(Look.Sideways)
+
     private fun card(look: Look, isWide: Boolean = false) = picture("hold-card", look) {
         val hold = SosHold(SosAudience.AllSquads, squadCount = 5)
         val width = if (isWide) 480.dp else 320.dp
@@ -119,6 +216,46 @@ class SosPictures : Pictures() {
 
     @Test
     fun cardSideways() = card(Look.Sideways, isWide = true)
+
+    /** Every way to look, because it is answered in a hurry. */
+    private fun safeSheet(look: Look, squadCount: Int = 1, name: String = "safe") = picture("$name-sheet", look) {
+        SheetContent("Are you safe?") { SafeContent(squadCount, {}, {}) }
+    }
+
+    @Test
+    fun safeLight() = safeSheet(Look.Light)
+
+    @Test
+    fun safeDark() = safeSheet(Look.Dark)
+
+    @Test
+    fun safeLargeText() = safeSheet(Look.LargeText)
+
+    @Test
+    fun safeSideways() = safeSheet(Look.Sideways)
+
+    @Test
+    fun safeNobody() = safeSheet(Look.Light, squadCount = 0, name = "safe-nobody")
+
+    @Test
+    fun safeRightToLeft() = picture("safe-sheet-right-to-left", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SheetContent("Are you safe?") { SafeContent(3, {}, {}) }
+        }
+    }
+
+    private fun sendSheet(look: Look) = picture("send-sheet", look) {
+        SheetContent("Send an SOS?") { SendContent(SosHold(SosAudience.AllSquads, squadCount = 5), {}, {}) }
+    }
+
+    @Test
+    fun sendLight() = sendSheet(Look.Light)
+
+    @Test
+    fun sendDark() = sendSheet(Look.Dark)
+
+    @Test
+    fun sendLargeText() = sendSheet(Look.LargeText)
 
     @Test
     fun ownNoPermission() = own(

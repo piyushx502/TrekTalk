@@ -59,7 +59,7 @@ private const val SECONDS_FOR_EACH_SQUAD = 15L
 private const val LEAVE_MILLIS = 8_000L
 
 /** A place older than this says nothing about where the person is now. */
-private const val MAX_POSITION_AGE_SECONDS = 24 * 60 * 60L
+internal const val MAX_POSITION_AGE_SECONDS = 24 * 60 * 60L
 
 /**
  * Sends this phone's SOS until it is ended, and keeps the SOS of others. Everything is saved before anything is sent,
@@ -78,6 +78,8 @@ class SosCenter(
     private val batteryPercent: () -> Int?,
     private val isRecording: StateFlow<Boolean>,
     private val now: () -> Long = ::secondsNow,
+    /** The text to the emergency contact. It works on its own, and only after the SOS is saved. */
+    private val texts: EmergencyTexts? = null,
 ) : SquadListener {
     private class LastSent(val time: Long, val positionAge: Long?)
 
@@ -216,7 +218,12 @@ class SosCenter(
             Random.nextLong(), now(),
             onlyContact = audience == SosAudience.EmergencyContact,
         )
-        scope.launch(io) { dao.startOwn(sos, rooms) }
+        texts?.starting(sos.sosId)
+        scope.launch(io) {
+            texts?.aboutToSave(sos.sosId)
+            // Pressing the button again during an SOS starts nothing, and must not text again.
+            if (dao.startOwn(sos, rooms)) texts?.started(sos.sosId)
+        }
     }
 
     /** For an SOS that no squad gets: only the emergency contact, or a squad the user has left since. */
@@ -290,7 +297,7 @@ class SosCenter(
         // Without signal, only the newest one waits for this squad.
         withContext(io) { database.messageDao().dropFromOutbox(MessageType.Sos.code, roomId) }
         val content = Content.Sos(sosId, point?.toLocation(batteryPercent()), "", age?.toInt() ?: 0)
-        val id = squads.queue(roomId, content, time) ?: return false
+        val id = squads.queue(roomId, content, time)?.outboxId ?: return false
         queued.update { it + id }
         if (id in stored.value) withContext(io) { markSent(roomId) }
         return true
