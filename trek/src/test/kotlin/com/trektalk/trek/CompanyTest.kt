@@ -178,7 +178,43 @@ class CompanyTest {
         state = recording(family).copy(isRecording = false)
         show()
         rule.onNodeWithText("Continue").performClick()
-        assertEquals(1, done.size)
+        assertEquals(listOf("start 2"), done)
+    }
+
+    @Test
+    fun `an interrupted trek that has no squad yet asks for one`() {
+        state = recording(null).copy(isRecording = false)
+        show()
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertTrue(done.isEmpty())
+        tap("Family")
+        tap("Start trek")
+        assertEquals(listOf("start 2"), done)
+    }
+
+    @Test
+    fun `an interrupted trek goes on as soon as its squad is read`() {
+        state = recording(null).copy(isRecording = false, company = Company(isKnown = false))
+        show()
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertTrue(done.isEmpty())
+        state = state.copy(company = company(family))
+        rule.waitForIdle()
+        assertEquals(listOf("start 2"), done)
+        rule.onNodeWithText("Who are you trekking with?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `no trek starts by itself when the last squad is gone while the question is open`() {
+        show()
+        press()
+        rule.waitForIdle()
+        state = state.copy(company = Company())
+        rule.waitForIdle()
+        rule.onNodeWithText("Who are you trekking with?").assertDoesNotExist()
+        assertTrue(done.isEmpty())
     }
 
     @Test

@@ -28,6 +28,9 @@ interface TrekDao {
     @Query("SELECT * FROM treks WHERE endedAt IS NULL ORDER BY id DESC LIMIT 1")
     fun findUnfinished(): TrekEntity?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM treks WHERE endedAt IS NULL)")
+    suspend fun hasUnfinished(): Boolean
+
     @Query("SELECT * FROM track_points ORDER BY id DESC LIMIT 1")
     fun newestPoint(): TrackPointEntity?
 

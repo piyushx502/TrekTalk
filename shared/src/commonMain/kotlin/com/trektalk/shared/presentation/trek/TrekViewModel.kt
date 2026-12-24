@@ -10,6 +10,7 @@ import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.maps.Place
+import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackingMode
@@ -81,7 +82,8 @@ class TrekViewModel(
 
     private val company = squads?.run {
         combine(summaries, trekCompany, lastCompany, isTrekSquadLost) { squads, chosen, last, isLost ->
-            Company(squads, chosen, last, isLost)
+            // Nobody is left in a squad that was deleted.
+            Company(squads.filter { it.link != LinkState.SquadGone }, chosen, last, isLost)
         }
     } ?: flowOf(Company())
 
@@ -98,10 +100,10 @@ class TrekViewModel(
             ),
         )
 
-    /** Starts a trek with [company], or continues the unfinished one in its own mode and with its own company. */
+    /** Starts a trek with [company], or continues the unfinished one in its mode. If that has a company, it keeps it. */
     fun start(mode: TrackingMode, company: TrekCompany = TrekCompany.OnlyMe) {
         val unfinished = current.value?.trek
-        if (unfinished == null) squads?.chooseCompany(company)
+        if (unfinished == null || squads?.trekCompany?.value == null) squads?.chooseCompany(company)
         control.start(unfinished?.mode ?: mode)
     }
 

@@ -235,6 +235,38 @@ class ViewModelsTest : PhonesTest() {
     }
 
     @Test
+    fun `a recording that an SOS starts has no old choice, but an interrupted trek keeps its own`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        val model = asha.sosModel(recorder)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe) // The trek after it never started.
+        model.record()
+        runCurrent()
+        assertNull(asha.squads.trekCompany.value)
+        recorder.begin(TrackingMode.Endurance)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        model.record()
+        runCurrent()
+        assertEquals(TrekCompany.OnlyMe, asha.squads.trekCompany.value)
+        assertEquals(listOf("start Endurance", "start Endurance"), commands)
+    }
+
+    @Test
+    fun `an interrupted trek without a choice gets the one that is made now`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        recorder.begin(TrackingMode.Performance)
+        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
+        show(model.state)
+        seconds(1)
+        assertNull(asha.create())
+        val company = TrekCompany.OneSquad(asha.squads.roomIds.single())
+        model.start(TrackingMode.Endurance, company)
+        assertEquals(company, asha.squads.trekCompany.value)
+        assertEquals(listOf("start Performance"), commands)
+    }
+
+    @Test
     fun `an SOS that nobody has seen is shown before one that was opened again`() = runModels {
         val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
         val model = meera.sosModel()

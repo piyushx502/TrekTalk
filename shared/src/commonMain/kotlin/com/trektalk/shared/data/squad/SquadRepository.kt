@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,11 +75,12 @@ class SquadRepository(
     /** What the user is looking at. Requests and answers are then looked for more often. */
     val watching: StateFlow<Watching> = mutableWatching.asStateFlow()
 
-    private val trek = TrekSquad(store, isRecording)
+    private val trek = TrekSquad(store)
     private val joined: MutableStateFlow<List<Current>> = MutableStateFlow(store.loadAll().map(::start))
     private val mutableName = MutableStateFlow(store.name)
     private val mutableAttempt = MutableStateFlow(store.attempt)
-    private val mutableNotice = MutableStateFlow(store.notice)
+    private val notices = MutableStateFlow(store.notices)
+    private val mutableNotice = MutableStateFlow(notices.value.firstOrNull())
     private val leaving = MutableStateFlow(store.leaving)
 
     /** Joining and leaving must not overlap, or a late "leave" could undo a new "join". */
@@ -105,7 +107,6 @@ class SquadRepository(
                 isPinned = card?.isPinned ?: false,
                 isMuted = card?.isMuted ?: false,
                 lastEvent = card?.lastEvent ?: 0,
-                onlineSeconds = if (pace(roomId).report == REPORT_SECONDS) ONLINE_SECONDS else QUIET_ONLINE_SECONDS,
             )
         }.ordered(shownTrekRoomId)
     }.distinctUntilChanged()
@@ -139,11 +140,21 @@ class SquadRepository(
     /** This phone's own request to join a squad, while it waits. */
     val attempt: StateFlow<JoinAttempt?> = mutableAttempt.asStateFlow()
 
+    /** The next one follows after [noticeSeen]. */
     val notice: StateFlow<SquadNotice?> = mutableNotice.asStateFlow()
 
     /** All squads this phone is in. */
     val rooms: Flow<List<String>> = joined.map { all -> all.map { it.squad.roomId } }.distinctUntilChanged()
     val roomIds: List<String> get() = joined.value.map { it.squad.roomId }
+
+    /** Without those that were deleted on the server. Only these can get an SOS. */
+    val livingRooms: Flow<List<String>> = joined.flatMapLatest { all ->
+        if (all.isEmpty()) flowOf(emptyList()) else combine(all.map { it.session.state }) { all.living() }
+    }.distinctUntilChanged()
+    val livingRoomIds: List<String> get() = joined.value.living()
+
+    private fun List<Current>.living() =
+        filter { it.session.state.value != LinkState.SquadGone }.map { it.squad.roomId }
 
     /** Who the trek is shared with. Null as long as nothing was chosen. */
     val trekCompany: StateFlow<TrekCompany?> get() = trek.company
@@ -198,7 +209,11 @@ class SquadRepository(
                 running[squad] = launch {
                     squad.session.run()
                     // In a coroutine of its own, because forgetting the squad cancels this one.
-                    if (squad.session.state.value == LinkState.Removed) scope.launch { wasRemoved(squad) }
+                    when (squad.session.state.value) {
+                        LinkState.Removed -> scope.launch { wasRemoved(squad) }
+                        LinkState.SquadGone -> scope.launch { wasDeleted(squad) }
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -213,11 +228,15 @@ class SquadRepository(
         mutableName.value = name
     }
 
-    fun noticeSeen() = setNotice(null)
+    fun noticeSeen() = changeNotices { it.drop(1) }
 
-    private fun setNotice(notice: SquadNotice?) {
-        store.notice = notice
-        mutableNotice.value = notice
+    /** One after the other, so that none is lost if several squads are gone at once. */
+    private fun tell(notice: SquadNotice) = changeNotices { (it + notice).distinct() }
+
+    private fun changeNotices(change: (List<SquadNotice>) -> List<SquadNotice>) {
+        val all = notices.updateAndGet(change)
+        store.notices = all
+        mutableNotice.value = all.firstOrNull()
     }
 
     /** A squad that was made may still have the problem that its name could not be saved. */
@@ -288,7 +307,7 @@ class SquadRepository(
     /** Works without signal. The server is told as soon as possible. */
     suspend fun leave(roomId: String) {
         val left = joined.value.find { it.squad.roomId == roomId } ?: return
-        if (!listener.leaving(roomId)) setNotice(notice(Notice.SafeNotTold, roomId))
+        if (!listener.leaving(roomId)) tell(notice(Notice.SafeNotTold, roomId))
         serverLock.withLock { leaveNow(left) }
     }
 
@@ -383,7 +402,7 @@ class SquadRepository(
 
     private suspend fun endAttempt(notice: Notice?) {
         withContext(io) { store.attempt = null }
-        if (notice != null) setNotice(SquadNotice(notice))
+        if (notice != null) tell(SquadNotice(notice))
         mutableAttempt.value = null // Last, because it cancels waitForAnswer().
     }
 
@@ -405,8 +424,25 @@ class SquadRepository(
 
     private suspend fun wasRemoved(removed: Current) = serverLock.withLock {
         if (removed !in joined.value) return@withLock
-        setNotice(notice(Notice.Removed, removed.squad.roomId))
+        tell(notice(Notice.Removed, removed.squad.roomId))
         forget(removed)
+        passOnSos()
+    }
+
+    /** It stays in the list until the user leaves it, but nothing may count on it any more. */
+    private suspend fun wasDeleted(deleted: Current) = serverLock.withLock {
+        if (deleted !in joined.value) return@withLock
+        withContext(io) {
+            trek.squadGone(deleted.squad.roomId)
+            database.sosDao().setLeft(deleted.squad.roomId)
+        }
+        passOnSos()
+    }
+
+    /** An SOS must not end with a squad that was lost without the user's doing. The others get it instead. */
+    private suspend fun passOnSos() {
+        val rooms = livingRoomIds
+        if (rooms.isNotEmpty()) withContext(io) { database.sosDao().passOn(rooms) }
     }
 
     private suspend fun leaveNow(left: Current) {

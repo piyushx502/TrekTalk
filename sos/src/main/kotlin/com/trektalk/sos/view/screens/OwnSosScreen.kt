@@ -199,7 +199,7 @@ private fun isCallHuge(state: SosState, sos: OwnSos) = state.shouldCallInstead &
  */
 @Composable
 private fun Texting(state: SosState, sos: OwnSos, room: Room, actions: OwnActions) {
-    if (sos.onlyContact && state.squadCount > 0) {
+    if ((sos.onlyContact || sos.squads.isEmpty()) && state.squadCount > 0) {
         // At the top, so that nothing else comes under the finger when this key is gone.
         val text = if (state.squadCount == 1) R.string.tell_squad else R.string.tell_squads
         PageKey(stringResource(text), actions.onTellSquads, icon = DesignR.drawable.ic_squad)
@@ -254,7 +254,9 @@ private fun WhoKnows(state: SosState, sos: OwnSos, reach: Reach) {
     val lines = when (reach) {
         Reach.OnlyContact -> listOf(stringResource(R.string.text_is_ready))
 
-        Reach.NoSquad -> listOf(stringResource(R.string.sos_no_squad))
+        Reach.NoSquad -> listOf(
+            stringResource(if (state.squadCount > 0) R.string.sos_left_squad else R.string.sos_no_squad),
+        )
 
         Reach.NotSent -> listOf(stringResource(R.string.sos_not_sent))
 
