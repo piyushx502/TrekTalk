@@ -71,7 +71,9 @@ import kotlinx.coroutines.launch
 fun SosButton(viewModel: SosViewModel, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val state = viewModel.state.collectAsStateWithLifecycle()
     // The state changes every second, because it has a clock.
-    val hold by remember(state) { derivedStateOf { SosHold(state.value.audience, state.value.squadCount) } }
+    val hold by remember(state) {
+        derivedStateOf { state.value.run { SosHold(audience, squadCount, isOnTrek) } }
+    }
     HeldButton(hold, onSend = viewModel::start, onMessage, modifier)
 }
 

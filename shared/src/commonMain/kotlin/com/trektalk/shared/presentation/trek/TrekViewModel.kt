@@ -30,6 +30,8 @@ data class Company(
     val last: TrekCompany? = null,
     /** This phone is no longer in the squad of the running trek, so the user is asked again. */
     val isLost: Boolean = false,
+    /** False for the moment until the squads are read. */
+    val isKnown: Boolean = true,
 ) {
     val chosenSquad: SquadSummary? get() = squads.find { TrekCompany.OneSquad(it.roomId) == chosen }
 
@@ -59,7 +61,7 @@ class TrekViewModel(
     private val treks: TrekRepository,
     recorder: TrekRecorder,
     private val control: TrackingControl,
-    sos: SosCenter,
+    private val sos: SosCenter,
     whereabouts: WhereaboutsSource,
     private val squads: SquadRepository?,
 ) : ViewModel() {
@@ -77,8 +79,11 @@ class TrekViewModel(
         TrekState(current, isRecording, isGpsOn, ownSos != null, focus, around.value)
     }
 
-    private val company = squads?.run { combine(summaries, trekCompany, lastCompany, isTrekSquadLost, ::Company) }
-        ?: flowOf(Company())
+    private val company = squads?.run {
+        combine(summaries, trekCompany, lastCompany, isTrekSquadLost) { squads, chosen, last, isLost ->
+            Company(squads, chosen, last, isLost)
+        }
+    } ?: flowOf(Company())
 
     val state: StateFlow<TrekState> = combine(recording, around, company) { state, around, company ->
         state.copy(whereabouts = around, company = company)
@@ -89,6 +94,7 @@ class TrekViewModel(
                 isRecording = recorder.isRecording.value,
                 isSosActive = sos.own.value != null,
                 whereabouts = around.value,
+                company = Company(isKnown = squads == null),
             ),
         )
 
@@ -101,7 +107,7 @@ class TrekViewModel(
 
     /** Not during an SOS, because the squad that got it has to follow it to the end. */
     fun changeCompany(company: TrekCompany) {
-        if (!state.value.isSosActive) squads?.chooseCompany(company)
+        if (sos.own.value == null) squads?.chooseCompany(company)
     }
 
     fun finish() = control.finish()

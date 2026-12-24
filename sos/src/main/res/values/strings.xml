@@ -6,6 +6,8 @@
     <string name="sos_hold_one">No SOS was sent. Hold for 5 seconds to call your squad.</string>
     <string name="sos_hold_contact">Hold SOS for 3 seconds, then text your emergency contact.</string>
     <string name="not_on_trek">You are not on a trek</string>
+    <string name="no_squad_chosen">No squad is chosen for this trek</string>
+    <string name="sos_question_none_chosen">No squad is chosen for this trek. Everyone in all your squads gets a loud alarm and your position.</string>
     <string name="keep_holding">Keep holding to send an SOS to %1$s. Let go to stop.</string>
     <string name="all_your_squads">all your squads</string>
     <string name="your_squad">your squad</string>

@@ -19,7 +19,8 @@ private val Credits = 28.dp
 @Composable
 internal fun OnTheMap(
     keys: @Composable () -> Unit, card: @Composable () -> Unit, modifier: Modifier = Modifier,
-) = Layout(listOf(keys, card), modifier) { (keyParts, cards), limits ->
+    name: @Composable () -> Unit = {},
+) = Layout(listOf(keys, card, name), modifier) { (keyParts, cards, names), limits ->
     val width = limits.maxWidth
     val height = limits.maxHeight
     val edge = Space.m.roundToPx()
@@ -43,7 +44,13 @@ internal fun OnTheMap(
             card.measure(Constraints(maxWidth = beside, maxHeight = high))
         }
     }
+    // The card takes the place of the name while it is open.
+    val placedName = names.firstOrNull()?.takeIf { placedCard == null }?.let { part ->
+        val besideKeys = if (isColumn) edge + keyWidth else rowEnd + placedKeys.sumOf { it.width } + gaps
+        part.measure(Constraints(maxWidth = (width - 2 * edge - besideKeys).coerceAtLeast(0), maxHeight = height))
+    }
     layout(width, height) {
+        placedName?.placeRelative(edge, edge)
         if (isColumn) {
             var y = edge
             for (key in placedKeys) {
