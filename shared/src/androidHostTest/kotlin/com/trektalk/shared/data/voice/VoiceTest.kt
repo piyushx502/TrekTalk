@@ -1,12 +1,19 @@
 package com.trektalk.shared.data.voice
 
+import com.trektalk.shared.data.squad.FakeServer
 import com.trektalk.shared.data.squad.PhonesTest
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.message.ReceivedMessage
+import com.trektalk.shared.domain.message.toBytes
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.MissedTalk
 import com.trektalk.shared.domain.voice.RecordingState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.shared.domain.voice.TalkStatus
+import com.trektalk.shared.storage.VoiceMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -25,6 +32,13 @@ class VoiceTest : PhonesTest() {
     private suspend fun Phone.missed(): List<MissedTalk> =
         database.voiceDao().observeMissed(squads.roomIds.single()).first()
 
+    /** Everyone records a trek with the squad, because live talk needs one. */
+    private suspend fun TestScope.trekWith(server: FakeServer, vararg names: String): List<Phone> =
+        squadOf(server, *names).onEach { it.trekTogether() }
+
+    /** Without the chat's own messages, such as that a trek has started. */
+    private fun FakeServer.talks() = stored.count { checkNotNull(it.third.message)[1] == MessageType.VoiceClip.code }
+
     private fun TestScope.talk(phone: Phone, millis: Long) {
         phone.voice.startTalking()
         advanceTimeBy(millis)
@@ -35,7 +49,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `a talk is heard live, sent, and not listed as missed`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         val begin = currentTime
         asha.voice.startTalking()
         advanceTimeBy(1_500)
@@ -59,16 +73,16 @@ class VoiceTest : PhonesTest() {
         ravi.restart()
         advanceTimeBy(5_000)
         assertTrue(ravi.missed().isEmpty())
-        assertEquals(1, server.stored.size)
+        assertEquals(1, server.talks())
     }
 
     @Test
     fun `a talk stops by itself after 15 seconds and an accidental touch sends nothing`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         talk(asha, 400)
         advanceTimeBy(5_000)
-        assertTrue(server.stored.isEmpty() && ravi.loudspeaker.heard.isEmpty())
+        assertTrue(server.talks() == 0 && ravi.loudspeaker.heard.isEmpty())
         assertNull(asha.voice.status.value)
         asha.microphone.spoken.clear()
         asha.voice.startTalking()
@@ -82,7 +96,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `talks made without signal wait, and are listed exactly once for someone who was away`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         ravi.active.value = false
         runCurrent()
         repeat(2) { talk(asha, 2_000) }
@@ -110,7 +124,7 @@ class VoiceTest : PhonesTest() {
     fun `a talk without signal for 30 minutes is not sent`() = runTest {
         for (appStaysOpen in listOf(true, false)) {
             val server = server()
-            val (asha, ravi) = squadOf(server, "Ravi$appStaysOpen")
+            val (asha, ravi) = trekWith(server, "Ravi$appStaysOpen")
             server.loseSignal()
             talk(asha, 2_000)
             asha.active.value = appStaysOpen
@@ -121,7 +135,7 @@ class VoiceTest : PhonesTest() {
             advanceTimeBy(17_000)
             assertEquals(LinkState.Connected, asha.link())
             assertEquals(TalkStatus.NotSent, asha.voice.status.value)
-            assertTrue(server.stored.isEmpty())
+            assertEquals(0, server.talks())
             ravi.leave()
             asha.leave()
             runCurrent()
@@ -131,7 +145,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `signal that drops in the middle leaves a missed talk with everything`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         asha.voice.startTalking()
         advanceTimeBy(3_000)
         server.loseSignal()
@@ -157,7 +171,7 @@ class VoiceTest : PhonesTest() {
 
     @Test
     fun `during a phone call nothing plays and the talk is listed`() = runTest {
-        val (asha, ravi) = squadOf(server(), "Ravi")
+        val (asha, ravi) = trekWith(server(), "Ravi")
         ravi.loudspeaker.isInCall = true
         talk(asha, 4_000)
         advanceTimeBy(5_000)
@@ -171,7 +185,7 @@ class VoiceTest : PhonesTest() {
 
     @Test
     fun `two people at once are heard one after the other`() = runTest {
-        val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
+        val (asha, ravi, meera) = trekWith(server(), "Ravi", "Meera")
         asha.voice.startTalking()
         ravi.voice.startTalking()
         advanceTimeBy(3_000)
@@ -187,9 +201,9 @@ class VoiceTest : PhonesTest() {
     }
 
     @Test
-    fun `playing a missed talk can be stopped, and a live one waits for it`() = runTest {
+    fun `playing a missed talk can be stopped, and a live one stops it`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         ravi.active.value = false
         runCurrent()
         talk(asha, 6_000)
@@ -210,18 +224,22 @@ class VoiceTest : PhonesTest() {
         advanceTimeBy(500)
         talk(asha, 2_000)
         advanceTimeBy(10_000)
-        assertEquals(old + asha.microphone.spoken, ravi.loudspeaker.heard)
+        val heard = ravi.loudspeaker.heard
+        assertEquals("the live talk is whole", asha.microphone.spoken, heard.takeLast(asha.microphone.spoken.size))
+        val before = heard.dropLast(asha.microphone.spoken.size)
+        assertTrue("${before.size}", before.size < old.size && before == old.take(before.size))
+        assertNull(ravi.voice.playing.value)
         assertEquals(1, ravi.missed().size)
     }
 
     @Test
     fun `microphone problems are shown and what was said is kept`() = runTest {
         val server = server()
-        val (asha, _) = squadOf(server, "Ravi")
+        val (asha, _) = trekWith(server, "Ravi")
         asha.microphone.isBroken = true
         talk(asha, 2_000)
         assertTrue(asha.voice.microphoneFailed.value)
-        assertTrue(server.stored.isEmpty())
+        assertEquals(0, server.talks())
         asha.voice.microphoneFailureSeen()
         asha.microphone.isBroken = false
         asha.microphone.failAfter = 100
@@ -232,24 +250,42 @@ class VoiceTest : PhonesTest() {
     }
 
     @Test
-    fun `talks are deleted after 24 hours and when leaving`() = runTest {
+    fun `talks are kept for 15 days, and deleted when leaving`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         val room = asha.invite().roomId
         ravi.active.value = false
         runCurrent()
         talk(asha, 2_000)
         ravi.active.value = true
         advanceTimeBy(3_000)
+        val talk = ravi.missed().single()
+
+        // Simulating every second of 15 days would take minutes, so the talk is made older instead.
+        fun listWithAge(seconds: Long) = ravi.database.voiceDao().replace(
+            VoiceMessage(
+                room, talk.senderId, talk.talkId, talk.name, ravi.now() - seconds, talk.lengthMillis,
+                asha.microphone.spoken.toBytes(), RecordingState.New,
+            ),
+        )
+        val limit = 15 * 24 * 60 * 60L
+        listWithAge(limit - 120)
+        advanceTimeBy(61_000)
         assertEquals(1, ravi.missed().size)
-        ravi.active.value = false
-        advanceTimeBy(24 * 60 * 60 * 1000L + 61_000)
+        advanceTimeBy(121_000)
         assertTrue(ravi.missed().isEmpty())
-        // The server's copy is older than 24 hours too, and is not listed again.
-        ravi.store.setSyncedUntil(ravi.squads.roomIds.single(), null)
-        ravi.active.value = true
-        advanceTimeBy(3_000)
+        val clip = Content.VoiceClip(talk.talkId, asha.microphone.spoken)
+
+        // A copy that arrives too late is not listed again.
+        fun arrive(age: Long) = ravi.voice.received(
+            room,
+            ReceivedMessage(MessageId(talk.senderId, 1, 1), ravi.now() - age, clip),
+            live = false,
+        )
+        arrive(limit + 1)
         assertTrue(ravi.missed().isEmpty())
+        arrive(limit - 120)
+        assertEquals(1, ravi.missed().size)
         ravi.leave()
         runCurrent()
         assertTrue(ravi.database.voiceDao().observeMissed(room).first().isEmpty())

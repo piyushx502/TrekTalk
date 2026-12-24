@@ -41,5 +41,5 @@ internal val asha = SquadState(
 )
 internal val waiting = SquadState(name = "Asha", waitingNumber = "0821")
 
-/** Without a trek nobody can be talked to if there are several squads. */
+/** Without a trek nobody can be talked to. */
 internal val resting = asha.copy(company = null, talkRoomId = null, isRecording = false)

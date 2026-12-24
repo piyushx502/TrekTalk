@@ -83,6 +83,7 @@
     <string name="squad_invite_scan">Let the others scan this code in TrekTalk.</string>
     <string name="squad_invite_code">QR code with the squad invite</string>
     <string name="squad_invite_share">Share the invite</string>
+    <string name="squad_invite_share_short">Share</string>
     <string name="squad_invite_done">Done</string>
     <string name="squad_invite_warning">People with this invite can ask to join. The creator or an admin must accept them.</string>
     <string name="squad_share_text">Join my TrekTalk squad. Copy this whole message, then in TrekTalk open Squad, choose Join with an invite, and paste it:\n%1$s</string>

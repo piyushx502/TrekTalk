@@ -76,7 +76,7 @@ The free plan is enough for tests and a few squads ([limits](https://supabase.co
 - **Messages:** six people use about 15,000 an hour while recording, plus about 120 for every 10 seconds of talk. The 2 million a month last for about 130 hours of a six-person trek.
 - **Speed:** six people cause about 4 messages a second. The limit is 100.
 - **Pause:** a free project pauses after a week without use. For a public app, that alone is a reason for the paid plan.
-- **Misuse:** `supabase/storage-limits.sql` limits what one person can store. Somebody who creates many anonymous users could still fill the free 500 MB. Watch the database size in the dashboard. Before a large release, also switch on Supabase's CAPTCHA protection, which needs a change in the app.
+- **Misuse:** `supabase/storage-limits.sql` and `supabase/chat.sql` limit what one person, one squad and everybody together can store. Somebody who creates many anonymous users could still use up the shared space for voice and chat, or fill the free 500 MB with false SOS. Watch the database size in the dashboard. Before a large release, also switch on Supabase's CAPTCHA protection, which needs a change in the app.
 
 ## 7. Build a version on GitHub
 

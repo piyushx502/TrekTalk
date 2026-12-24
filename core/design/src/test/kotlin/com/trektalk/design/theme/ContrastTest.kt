@@ -107,6 +107,13 @@ class ContrastTest {
         checkPage(LightPage)
         checkPage(DarkPage)
         check("route on its white edge", MapColors.PastTrail, MapColors.Edge, SIGN)
+        // Squares at a border lie partly on the ground of their neighbour.
+        for (square in listOf(CodeColors.Sky, CodeColors.Sun, CodeColors.FarHills, CodeColors.NearHills)) {
+            val grounds = listOf(
+                CodeColors.SkyGround, CodeColors.SunGround, CodeColors.FarGround, CodeColors.NearGround,
+            )
+            for (ground in grounds) check("code of an invite", square, ground, TEXT)
+        }
         for (color in MapColors.Steepness) check("steepness on the white edge", color, MapColors.Edge, SIGN)
     }
 

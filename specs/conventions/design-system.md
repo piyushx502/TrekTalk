@@ -149,4 +149,6 @@ A marker always has a name. It never disappears without a reason, because the la
 - A message never covers the SOS button.
 - The SOS button must be held for 3 seconds, or for 5 seconds without a trek, whatever the phone's animation speed is. The button fills up to show how far it is. Without a trek, a card counts the seconds and never takes the touch from the button.
 - The own SOS screen is cream like the rest of the new look. The alarm for somebody else's SOS is red over everything.
+- **Are you safe?** and **Send an SOS?** are sheets as well. The answer that changes nothing stands last, where the finger still is, and the sheet takes **I am safe** only after 0.7 seconds, so a double tap cannot end an SOS. It ends after the sheet has sunk. An SOS is sent at once, without waiting for the sheet.
+- **Finish this trek?** follows the same rules: Keep recording stands last, and the sheet takes **Finish trek** only after 0.7 seconds. It goes away if the trek ends or an SOS begins.
 - Vibration marks the start and end of a talk and of holding SOS, because the screen is hard to read in the sun.
