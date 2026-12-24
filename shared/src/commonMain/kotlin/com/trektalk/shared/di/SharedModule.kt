@@ -3,10 +3,15 @@ package com.trektalk.shared.di
 import com.trektalk.shared.data.chat.ChatCenter
 import com.trektalk.shared.data.chat.ChatVoice
 import com.trektalk.shared.data.chat.Chats
+import com.trektalk.shared.data.chat.OpenChat
 import com.trektalk.shared.data.chat.RealChatVoice
 import com.trektalk.shared.data.chat.starts
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
+import com.trektalk.shared.data.push.Notices
+import com.trektalk.shared.data.push.PushAddress
+import com.trektalk.shared.data.push.PushSignals
+import com.trektalk.shared.data.push.SosAlarm
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
@@ -15,6 +20,7 @@ import com.trektalk.shared.data.squad.SquadMap
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
 import com.trektalk.shared.data.squad.WhereaboutsSource
+import com.trektalk.shared.data.squad.isAppOpen
 import com.trektalk.shared.data.squad.shouldConnect
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
@@ -27,6 +33,7 @@ import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.profile.ProfileViewModel
+import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
@@ -105,6 +112,8 @@ fun sharedModule(config: SharedConfig): Module = module {
     }
     single { WhereaboutsSource(getOrNull(), get(), get(), get(IO)) }
 
+    notifications()
+
     if (config.hasServer) {
         single { SupabaseTransport(config.serverUrl, config.serverKey, get(), get(IO)) }
         single {
@@ -130,8 +139,33 @@ fun sharedModule(config: SharedConfig): Module = module {
     viewModel { SquadViewModel(getOrNull(), get()) }
     viewModel { VoiceViewModel(get()) }
     viewModel { ChatListViewModel(getOrNull(), getOrNull()) }
-    viewModel { ChatViewModel(it.get(), getOrNull(), getOrNull(), get(), get(BACKGROUND)) }
+    viewModel { ChatViewModel(it.get(), getOrNull(), getOrNull(), get(), get(BACKGROUND), openChat = get()) }
+    viewModel { PushViewModel(get(), get()) }
     viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { OfflineMapsViewModel(get(), get()) }
     viewModel { ProfileViewModel(get(), get()) }
+}
+
+/** Without a server there are none, but an SOS that is saved on this phone still rings. */
+private fun Module.notifications() {
+    single { OpenChat() }
+    single {
+        PushAddress(
+            getOrNull<SupabaseTransport>(), get(), getOrNull(), get(), get<AppVisibility>().isVisible, get(), get(IO),
+        )
+    }
+    single {
+        val isOpen = isAppOpen(get<AppVisibility>().isVisible, get<TrekRecorder>().isRecording)
+        SosAlarm(get<SosCenter>().ringing, isOpen, get(), get(), get(), get())
+    }
+    single {
+        Notices(
+            get(), getOrNull(), get<TrekDatabase>().chatDao(), get(), get(), get<AppVisibility>().isVisible, get(),
+            get(), get(),
+        )
+    }
+    single {
+        val isOpen = isAppOpen(get<AppVisibility>().isVisible, get<TrekRecorder>().isRecording)
+        PushSignals(get(), getOrNull(), get(), get(), get(), isOpen, get<AppVisibility>().isVisible, get())
+    }
 }

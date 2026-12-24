@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.chat.ChatVoice
 import com.trektalk.shared.data.chat.Chats
+import com.trektalk.shared.data.chat.OpenChat
 import com.trektalk.shared.data.chat.Playing
 import com.trektalk.shared.data.chat.Recording
 import com.trektalk.shared.domain.chat.ChatBody
@@ -72,6 +73,7 @@ class ChatViewModel(
     private val voice: ChatVoice?,
     private val work: CoroutineScope,
     background: CoroutineContext,
+    private val openChat: OpenChat = OpenChat(),
     private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
 ) : ViewModel() {
     private val mutableEffects = Channel<ChatEffect>(Channel.BUFFERED)
@@ -164,6 +166,7 @@ class ChatViewModel(
         // What came while nobody looked gets the line too.
         if (isOnScreen && !this.isOnScreen && newest.isKnown) markNew()
         this.isOnScreen = isOnScreen
+        if (isOnScreen) openChat.shown(roomId) else openChat.left(roomId)
         tellSeen()
     }
 

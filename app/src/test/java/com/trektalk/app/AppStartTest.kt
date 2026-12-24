@@ -25,6 +25,7 @@ import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.profile.ProfileViewModel
+import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
@@ -140,7 +141,7 @@ class AppStartTest {
         val viewModels = setOf(
             TrekViewModel::class, HistoryViewModel::class, TrekDetailsViewModel::class, SquadViewModel::class,
             VoiceViewModel::class, SosViewModel::class, OfflineMapsViewModel::class, ProfileViewModel::class,
-            ChatListViewModel::class, ChatViewModel::class,
+            ChatListViewModel::class, ChatViewModel::class, PushViewModel::class,
         )
         val types = parts.map { it.primaryType }.toSet()
         assertEquals(viewModels, types intersect viewModels)

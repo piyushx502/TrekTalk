@@ -45,7 +45,7 @@ You can be in many squads at once, for example family, friends and a trek group.
 **Name and picture**
 
 5. A name has 1 to 30 characters. Two squads may have the same name.
-6. Everyone in the squad sees the same name, colour and picture. Pin and mute are only yours, stay on this phone, and nobody is told.
+6. Everyone in the squad sees the same name, colour and picture. Pin and mute are only yours, stay on this phone, and nobody is told. Since [spec 0019](0019-notifications.md) our server knows which squads you muted, if you allow notifications. The squad is still not told.
 7. A photo is cut to a small square and made smaller on the phone, to about 10 KB. Its hidden details, such as the place where it was taken, are removed. The app uses Android's photo picker, so it needs no permission and sees only the photo you choose.
 8. Name, colour and picture are locked on the phone. The server cannot read them.
 9. A phone downloads a picture once, and again only after it was changed.
@@ -117,7 +117,7 @@ Nothing before the building starts. When the code is ready, run one new database
 
 Chat, search and the last message on a card (0016), voice messages (0017), photos in the chat (0018), and notifications while the app is closed (0019). The list has no search button until 0016. The navbar stays as it is.
 
-**Important limit, unchanged:** a closed app receives no SOS until spec 0019.
+**Important limit until [spec 0019](0019-notifications.md):** a closed app receives no SOS.
 
 ## Choices approved with this spec
 

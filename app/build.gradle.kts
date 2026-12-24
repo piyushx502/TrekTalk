@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services) apply false
+}
+
+// The file from Firebase is not on GitHub. Without it the app works, but nothing can wake a closed phone.
+if (providers.fileContents(layout.projectDirectory.file("google-services.json")).asText.isPresent) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val localProperties = Properties().apply {
@@ -73,6 +79,10 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.firebase.installations)
+    implementation(libs.firebase.messaging)
+    implementation(libs.play.services.basement)
+    implementation(libs.play.services.tasks)
     implementation(libs.koin.android)
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.kotlinx.coroutines.android)

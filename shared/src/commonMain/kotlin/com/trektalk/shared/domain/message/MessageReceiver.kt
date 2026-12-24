@@ -48,7 +48,13 @@ data class Moment(val session: Int, val seq: Int, val time: Long) {
 }
 
 /** [time] is when the content was made, in Unix seconds, or when it arrived if the sender's clock is fast. */
-data class ReceivedMessage(val id: MessageId, val time: Long, val content: Content) {
+data class ReceivedMessage(
+    val id: MessageId,
+    val time: Long,
+    val content: Content,
+    /** When the server got it, or null if it came live. */
+    val storedAt: Long? = null,
+) {
     val moment: Moment get() = Moment(id.session, id.seq, time)
 
     fun isOldSos(now: Long): Boolean = content is Content.Sos && now - time > SOS_FRESH_SECONDS
@@ -96,7 +102,7 @@ class MessageReceiver(
         val arrivedAt = storedAt?.takeIf { type.maxAgeSeconds > MAX_AGE_SECONDS && now - it in 0..KEEP_CHAT_SECONDS }
         val time = if (header.time <= now) header.time else arrivedAt ?: now
         val isNew = accepted.ifNew(header.id, header.time, type.maxAgeSeconds) {
-            handle(ReceivedMessage(header.id, time, content))
+            handle(ReceivedMessage(header.id, time, content, storedAt))
         }
         return if (isNew) ReceiveResult.Accepted else ReceiveResult.Duplicate
     }

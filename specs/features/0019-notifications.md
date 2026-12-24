@@ -1,6 +1,6 @@
 # Spec: Notifications while the app is closed
 
-**Status:** approved by the owner on 2026-12-24 with all five recommendations. Nothing is built. Building starts when the parts of the chat are combined.
+**Status:** approved by the owner on 2026-12-24 with all five recommendations. The app part was built on 2026-12-24. Its automatic tests pass with a stand-in for Google. Not yet tried with Google's real service, on a virtual phone or on real phones.
 
 **Changes when built:** the important limit in [spec 0006](0006-squad-map-and-sos.md) and [spec 0014](0014-several-squads-and-safe-sos.md) (a closed app gets no SOS), and rule 6 of [spec 0015](0015-squad-list.md) (nobody is told about mute).
 
@@ -162,6 +162,17 @@ Two ways were compared:
 - The server sees types 5 to 7 but not which SOS is meant. If two SOS run in one squad, an answer must not stop any repeats. Do not let signals for SOS replace each other at Google. Those for messages may.
 - The existing notification channel `sos` is silent and cannot be changed. The closed app needs a new one with its own alarm sound, so that it rings even if the app is stopped. The siren runs in a `shortService`, only if the message still has high priority. The location service must not be started this way.
 - Without `google-services.json` the build must work, because GitHub's checks and other copies of the project do not have it.
+
+## Added while building
+
+- **There is news about an SOS. Open TrekTalk.** The server sends the same signal when somebody answers your SOS and when somebody else is safe. A phone without an SOS of its own shows this text if it cannot fetch what happened.
+- Android's settings show SOS twice: **SOS from your squad**, which is silent because the app plays the siren, and **SOS when the phone itself plays the alarm**. The first cannot be changed any more. Trek check warns if either is off.
+- If the phone knows an SOS that you have seen or that is over, a further signal could be about that one. Then it asks the server first, for up to 4 seconds. If it gets no answer, it rings with the general text, because it can be a new SOS.
+- The general text for messages, requests and news appears after 4 seconds.
+- A squad has one notification that changes with each new message, so nothing waits for 10 seconds (rule 9). The sound still comes at most once a minute.
+- **Not now** puts the question off. Trek check offers it again.
+- More states in Trek check: built without the Firebase file, the server part is missing, and not signed up yet.
+- The test alarm rings for 15 seconds.
 
 ## Choices approved with this spec
 

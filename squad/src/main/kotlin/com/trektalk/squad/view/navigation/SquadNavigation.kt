@@ -22,9 +22,12 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SquadHome
 
-/** The chat of one squad. [at] is a message that the search found, or null for the newest. */
+/**
+ * The chat of one squad. [at] is a message that the search found, or null for the newest. With [isAboutPeople] the
+ * squad's details are open, because somebody wants to join.
+ */
 @Serializable
-data class SquadChat(val roomId: String, val at: String? = null)
+data class SquadChat(val roomId: String, val at: String? = null, val isAboutPeople: Boolean = false)
 
 /**
  * The list and the chats that grow out of it. [talk] is the key to talk live. [isTabOpen] tells whether the next screen
@@ -58,6 +61,7 @@ fun NavGraphBuilder.squadScreens(
             },
             onOpen = onSwitch,
             onGone = onLeft,
+            hasDetails = chat.isAboutPeople,
         )
     }
 }

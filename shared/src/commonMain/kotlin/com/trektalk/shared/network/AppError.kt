@@ -37,9 +37,17 @@ sealed class AppError(message: String? = null, cause: Throwable? = null) : Excep
         /** This person has created as many squads as the server allows. */
         class TooManySquads : RateLimited("Too many squads")
 
+        class TooManyTests : RateLimited("Too many test alarms")
+
         /** This person has stored as much as the server allows in an hour. The message can be stored later. */
         class TooManyMessages : RateLimited("Too many messages")
     }
+
+    /** The owner has not run the file for this on the server yet. */
+    class NotOnServer : AppError("The server does not know this")
+
+    /** The server has no address to which it could send a notification. */
+    class NoAddress : AppError("This phone has no address for notifications")
 
     class Server(val status: Int, cause: Throwable? = null) : AppError("The server answered $status", cause)
     class Unknown(message: String? = null, cause: Throwable? = null) : AppError(message, cause)

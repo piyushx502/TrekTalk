@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner on 2026-12-22.
 
-**Changed since:** [Spec 0014](0014-several-squads-and-safe-sos.md) changes the SOS button to a red pill, asks for 5 seconds without a trek, and sends an SOS to one squad, to all squads or only to the emergency contact.
+**Changed since:** [Spec 0014](0014-several-squads-and-safe-sos.md) changes the SOS button to a red pill, asks for 5 seconds without a trek, and sends an SOS to one squad, to all squads or only to the emergency contact. Since [spec 0019](0019-notifications.md) an SOS can also reach a closed app.
 
 ## What this feature is for
 
@@ -43,7 +43,7 @@ See where the others are, and call the squad for help in an emergency.
 
 ## Important limit
 
-A phone receives an SOS only while TrekTalk is on its screen or it is recording a trek. Everyone should therefore record during a trek. The Squad tab reminds people who are not recording. Alerts to a closed app would need Google's notification service, which is not part of this plan.
+**Until spec 0019:** a phone receives an SOS only while TrekTalk is on its screen or it is recording a trek. Everyone should therefore record during a trek. The Squad tab reminds people who are not recording. Alerts to a closed app would need Google's notification service, which is not part of this plan.
 
 ## When things go wrong
 
