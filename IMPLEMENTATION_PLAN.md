@@ -32,7 +32,7 @@ Update this list at the end of every step.
 
 **Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs and the new History. The next screens of the new look (Trek, Squad, Maps) each start with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
 
-1. Done: the owner ran `supabase/storage-limits.sql` and `supabase/leaving-and-new-members.sql` in Supabase (reported on 2026-12-24). Still to do: check them on the real project with the live tests, after asking the owner.
+1. Done: the owner ran `supabase/storage-limits.sql` and `supabase/leaving-and-new-members.sql` in Supabase. All six live tests pass with them on the real project (2026-12-24).
 2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
 3. The owner goes through `docs/phone-tests.md`, and Claude fixes what it finds.
 4. Release: `docs/google-play.md`. The owner creates the signing key, fills in the contact in `docs/privacy-policy.md`, and arranges an independent review.
@@ -46,7 +46,7 @@ Update this list at the end of every step.
 - Six simulated phones through the real project for a minute, with positions and talk: 76 messages sent, all 380 expected copies received. Six people use about 15,000 messages an hour without talk, so the free 2 million last about 130 hours a month.
 - A simulated 6-hour trek of three phones with bad signal lost no point and no talk, and memory did not grow (`LongTrekTest`).
 - The release build works on a virtual phone: map, squad, voice, SOS, offline maps and export. Unencrypted traffic is refused (`NetworkTest`).
-- Repeat the live tests with `./gradlew :shared:testAndroidHostTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 28 anonymous sign-ins, and Supabase allows 30 an hour.
+- Repeat the live tests with `./gradlew :shared:testAndroidHostTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 31 anonymous sign-ins, and Supabase allows 30 an hour.
 
 **Found in the whole-app review and fixed:** one wrong GPS point that claimed to be exact could add thousands of kilometres to a trek. Points that nobody could have reached at 250 km/h are now left out of the map line and the distance, unless five in a row agree. They stay saved and are in the GPX file.
 
