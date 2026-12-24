@@ -209,7 +209,7 @@ class SosButtonTest {
             SosAudience.AllSquads to "Everyone in all your squads gets a loud alarm",
             SosAudience.TrekSquad to "Everyone in your squad gets a loud alarm",
             SosAudience.EmergencyContact to "no squad gets this SOS",
-            SosAudience.Nobody to "Nobody will receive this",
+            SosAudience.Nobody to "You are not in a squad, so no squad gets this SOS",
         )) {
             next = SosHold(audience, squadCount = 2)
             mainClock.advanceTimeByFrame()

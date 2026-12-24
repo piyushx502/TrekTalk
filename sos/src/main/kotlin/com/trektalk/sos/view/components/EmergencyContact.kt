@@ -1,7 +1,5 @@
 package com.trektalk.sos.view.components
 
-import android.text.BidiFormatter
-import android.text.TextDirectionHeuristics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,8 +77,7 @@ internal fun EmergencyContactRow(number: String, onSave: (String) -> Unit, modif
 }
 
 /** The plus of a number stays in front also where people read from right to left. */
-internal fun leftToRight(number: String): String =
-    BidiFormatter.getInstance().unicodeWrap(number, TextDirectionHeuristics.LTR)
+internal fun leftToRight(number: String): String = "\u2066$number\u2069"
 
 /** A list drops the rows that are pushed out of sight, and an open dialog would close together with its row. */
 @Composable
