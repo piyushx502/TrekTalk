@@ -12,12 +12,13 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 
 - [ ] Your old treks are still in **History**.
 - [ ] Create a squad on one phone. Scan its code with the other. Both show the same number. **Decline**, ask again, then **Accept**.
+- [ ] Without a trek, tap the microphone in the tabs. It says that talking needs a trek. Then start a trek with the squad on both phones.
 - [ ] Talk from each phone on mobile data. Is it understandable, and how long is the delay?
-- [ ] Start a trek on one phone, lock it, and talk from the other. You should hear it.
+- [ ] Lock one phone during the trek, and talk from the other. You should hear it.
 - [ ] Put one phone in airplane mode for 5 minutes and send it three talks. Each appears once under **Missed messages**.
 - [ ] Play music on one phone and talk from the other. The music gets quieter.
 - [ ] Record on one phone, lock it and set it to silent. Send an SOS from the other. The alarm is loud. Tap **I have seen this**. The sender sees your name. Tap **I am safe**.
-- [ ] Without a trek, hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
+- [ ] End the trek on both phones. Hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
 - [ ] In **Profile**, open **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
 - [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.
@@ -39,7 +40,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 ## The new tabs (about 15 minutes)
 
 - [ ] Open every tab with one thumb while walking. Is each icon clear without its name? Does the movement past Talk look smooth?
-- [ ] Talk from the **Trek** tab and from the **Profile** tab. The other phone hears it.
+- [ ] During a trek with the squad, talk from the **Trek** tab and from the **Profile** tab. The other phone hears it.
 - [ ] Hold Talk for longer than 15 seconds. It ends by itself.
 - [ ] Look at the bar in bright sun, then in the dark.
 - [ ] Try Talk with gloves. It is smaller than the old key.
