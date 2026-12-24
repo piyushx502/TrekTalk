@@ -24,7 +24,7 @@ Written on 2026-12-24 for the next session. Read `CLAUDE.md` and `IMPLEMENTATION
 - Own bubbles mint, faint hills, letter tile and name, the card grows into the chat. Slow movement and no flash on a tap.
 - SOS on a trek goes only to its squad, without a trek to all after 5 seconds, with **Only me** only to the emergency contact.
 - Push shows squad and sender, never the words.
-- Parts: 0016 chat, 0017 voice in the chat, 0018 photos and places, 0019 push. Choices 5 and 6 of the spec ask whether to change this order.
+- Parts: 0016 chat, 0017 voice in the chat, 0018 photos and places, 0019 push. Choices 5 and 6 of the spec ask whether to change this order. **Answered on 2026-12-24:** 0016 has text and voice, then 0019, then 0018. Messages are deleted after 15 days. Where this note differs from the spec, the spec counts.
 
 ## Traps found in the code
 
