@@ -3,6 +3,7 @@ package com.trektalk.shared.network
 import android.app.Application
 import com.trektalk.shared.data.squad.RequestState
 import com.trektalk.shared.data.squad.SquadMember
+import com.trektalk.shared.data.squad.StoredPlace
 import com.trektalk.shared.domain.crypto.Header
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.InviteLock
@@ -169,12 +170,12 @@ class SupabaseLiveTest {
 
             val id = UUID.randomUUID().toString()
             repeat(2) { fromAsha.store(id, message) }
-            val stored = fromRavi.fetchStored(null, 0).single()
+            val stored = fromRavi.fetchStored(null).single()
             assertArrayEquals(message, stored.message)
-            assertEquals(1, fromRavi.fetchStored(stored.storedAt, 0).size)
+            assertEquals(1, fromRavi.fetchStored(StoredPlace(stored.storedAt)).size)
 
             asha.server.leave(asha.room)
-            assertTrue("a member who left reads nothing", fromAsha.fetchStored(null, 0).isEmpty())
+            assertTrue("a member who left reads nothing", fromAsha.fetchStored(null).isEmpty())
             assertEquals(Role.Creator, ravi.state().members.single().role)
         } finally {
             fromAsha.close()
@@ -199,16 +200,16 @@ class SupabaseLiveTest {
 
             // Ravi came after the first message.
             val fromRavi = ravi.server.connect(ravi.room)
-            assertTrue("older messages stay hidden", fromRavi.fetchStored(null, 0).isEmpty())
+            assertTrue("older messages stay hidden", fromRavi.fetchStored(null).isEmpty())
             fromAsha.store(UUID.randomUUID().toString(), byteArrayOf(2, SOS))
-            assertArrayEquals(byteArrayOf(2, SOS), fromRavi.fetchStored(null, 0).single().message)
-            assertEquals("the older member reads both", 2, fromAsha.fetchStored(null, 0).size)
+            assertArrayEquals(byteArrayOf(2, SOS), fromRavi.fetchStored(null).single().message)
+            assertEquals("the older member reads both", 2, fromAsha.fetchStored(null).size)
 
             asha.letIn(meera)
             val oldKey = checkNotNull(asha.key())
             val withRavi = asha.state()
             ravi.server.leave(ravi.room)
-            assertTrue("he reads nothing", fromRavi.fetchStored(null, 0).isEmpty())
+            assertTrue("he reads nothing", fromRavi.fetchStored(null).isEmpty())
             fromRavi.close()
             assertRefused<AppError.Forbidden.NotAMember> { ravi.state() }
 

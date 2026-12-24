@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 class MessageReceiverTest {
     private class Memory : AcceptedMessages {
         private val ids = mutableSetOf<MessageId>()
-        override fun ifNew(id: MessageId, time: Long, action: () -> Unit): Boolean {
+        override fun ifNew(id: MessageId, time: Long, keepSeconds: Long, action: () -> Unit): Boolean {
             if (id in ids) return false
             action()
             return ids.add(id)

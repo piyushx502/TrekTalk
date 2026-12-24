@@ -296,7 +296,7 @@ class SosCenter(
         // Without signal, only the newest one waits for this squad.
         withContext(io) { database.messageDao().dropFromOutbox(MessageType.Sos.code, roomId) }
         val content = Content.Sos(sosId, point?.toLocation(batteryPercent()), "", age?.toInt() ?: 0)
-        val id = squads.queue(roomId, content, time) ?: return false
+        val id = squads.queue(roomId, content, time)?.outboxId ?: return false
         queued.update { it + id }
         if (id in stored.value) withContext(io) { markSent(roomId) }
         return true
