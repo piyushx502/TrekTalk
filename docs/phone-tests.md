@@ -10,7 +10,9 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 
 ## The database file for the chat
 
-Do this once, when Claude says that the chat is ready. It takes about 5 minutes. It deletes nothing, and phones with an older version keep working.
+Before anybody uses the chat, install the new version on **every** phone of your squads. The file below can be run before or after that. A phone with 0.8.0 or older loads all voice messages before it counts as connected, and with a weak signal it may then not connect at all.
+
+Do this once, when Claude says that the chat is ready. It takes about 5 minutes. It deletes nothing, and phones with an older version keep working with a good signal.
 
 1. Open [supabase.com/dashboard](https://supabase.com/dashboard) and choose the TrekTalk project.
 2. On the left, choose **SQL Editor**, then **New query**.

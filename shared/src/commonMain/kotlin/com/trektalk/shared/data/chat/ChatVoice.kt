@@ -24,6 +24,10 @@ interface ChatVoice {
     val microphoneFailed: StateFlow<Boolean>
     fun microphoneFailureSeen()
 
+    /** A message could not be played, for example because its sound is damaged. */
+    val playingFailed: StateFlow<Boolean>
+    fun playingFailureSeen()
+
     /** Needs the microphone permission. */
     fun start(roomId: String)
 

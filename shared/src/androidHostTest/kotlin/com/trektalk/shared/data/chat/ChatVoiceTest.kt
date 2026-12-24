@@ -284,6 +284,18 @@ class ChatVoiceTest : PhonesTest() {
     }
 
     @Test
+    fun `a message that cannot be played says so`() = runTest {
+        val chat = alone()
+        val id = chat.addSound(1, 10)
+        runCurrent()
+        chat.phone.loudspeaker.isInCall = true
+        chat.voice.playOrStop(chat.room, id)
+        runCurrent()
+        assertTrue(chat.voice.playingFailed.value)
+        assertNull(chat.playing)
+    }
+
+    @Test
     fun `a message plays with its progress, is marked, and can be stopped`() = runTest {
         val chat = alone()
         val id = chat.addSound(1, 10)

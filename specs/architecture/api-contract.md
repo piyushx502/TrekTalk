@@ -102,7 +102,7 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 | Event | Content | Meaning |
 |---|---|---|
 | `f` | A locked message, as bytes | A position, a report, voice or SOS |
-| `c` | One byte without meaning | Somebody changed who is in the squad. Ask `squad_state` again |
+| `c` | One byte without meaning | Somebody changed who is in the squad, or stored a voice message in the chat. Ask `squad_state` again, and fetch new voice messages. Voice messages of the chat are never sent live, because they would hold up an SOS |
 
 - Opening the channel may take up to 15 seconds; after that it counts as no connection.
 - Live messages reach only phones that are connected at that moment.

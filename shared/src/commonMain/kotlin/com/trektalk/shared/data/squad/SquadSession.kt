@@ -32,7 +32,6 @@ import com.trektalk.shared.storage.TrekDatabase
 import com.trektalk.shared.storage.inTransaction
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -72,14 +71,7 @@ private const val KEPT_KEYS = 200
 /** How long the server keeps messages as long as chat.sql was not run. */
 private const val OLD_SERVER_KEEPS_SECONDS = 24 * 60 * 60L
 
-/** Messages in one answer of the server. Those with sound are large. */
-private const val PAGE_SIZE = 50
-private const val VOICE_PAGE_SIZE = 5
-
 private const val REMEMBER_SECONDS = 10 * 60L
-
-/** Between two times of looking for messages that did not arrive live. */
-private const val CATCH_UP_MILLIS = 60_000L
 
 /** A message on its way: where it waits, and its ID in the squad. */
 class Queued(val outboxId: Long, val id: MessageId)
@@ -110,6 +102,16 @@ class SquadSession(
     private val roomId = squad.roomId
     private val lock = InviteLock(squad.invite)
     private val accepted = StoredAcceptedMessages(database)
+    private val catchUp = CatchUp(
+        roomId, store, io, urgency, now,
+        isQuiet = { pace().check >= QUIET_SECONDS },
+        knowsChat = { knowsChat == true },
+        open = ::openStored,
+        onCaughtUp = {
+            isCaughtUp = true
+            withContext(io) { rememberConnected() }
+        },
+    )
     private val refreshLock = Mutex()
 
     /** Keeps a new squad key from arriving between locking a message and saving it. Never held during network use. */
@@ -117,10 +119,6 @@ class SquadSession(
 
     /** Something was added to the outbox. Each lane has its own way out, so that text never waits for a long voice. */
     private val waiting = Lane.entries.associateWith { Channel<Unit>(Channel.CONFLATED) }
-
-    /** A live message could not be opened, but the server may have a copy that can be opened later. */
-    private val missedSome = Channel<Unit>(Channel.CONFLATED)
-    private val pageSizes = mutableMapOf<Lane?, Int>()
 
     /** False until everything that the server stored during the absence was read. */
     @Volatile
@@ -202,10 +200,10 @@ class SquadSession(
             isCaughtUp = false
             withContext(io) { noticeGap() }
             // An SOS must not wait for days of chat, nor should this phone count as offline for as long.
-            fetchMissed(connection, if (knowsChat == true) Lane.Urgent else null)
+            catchUp.fetchMissed(connection, if (knowsChat == true) Lane.Urgent else null)
             withContext(io) { accepted.forgetOld(now()) }
             mutableState.value = LinkState.Connected
-            launch { keepCaughtUp(connection) }
+            launch { catchUp.run(connection) }
             var lastReport: Long? = null
             while (true) {
                 val time = now()
@@ -236,7 +234,12 @@ class SquadSession(
                 if (now() !in lastRefresh until nextCheck()) refresh()
             }
         }
-        val listening = launch { connection.changes.collect { refresh() } }
+        val listening = launch {
+            connection.changes.collect {
+                refresh()
+                catchUp.voiceStored()
+            }
+        }
         connection.incoming.collect { message -> receiveLive(connection, message) }
         (sending + reporting + checking + listening).forEach { it.cancel() }
     }
@@ -412,87 +415,19 @@ class SquadSession(
     /** After a long time without a connection, the server has deleted messages that this phone never got. */
     private fun noticeGap() {
         val last = store.connectedUntil(roomId) ?: return
-        val keeps = if (knowsChat == true) KEEP_CHAT_SECONDS else OLD_SERVER_KEEPS_SECONDS
-        if (now() - last > keeps) listener.missed(roomId, last, keeps)
+        val away = now() - last
+        val wasOld = !store.sawChatServer(roomId)
+        val keeps = if (knowsChat == true && !wasOld) KEEP_CHAT_SECONDS else OLD_SERVER_KEEPS_SECONDS
+        // If chat.sql was run during the absence, nobody knows when. What is missing is then right after the last time.
+        if (away > keeps) listener.missed(roomId, last, if (knowsChat == true && wasOld) away else keeps)
     }
 
     /** Not each time, because it is only compared with a day or more. */
     private fun rememberConnected() {
         val known = store.connectedUntil(roomId)
         if (known == null || now() - known !in 0 until REMEMBER_SECONDS) store.setConnectedUntil(roomId, now())
-    }
-
-    /** Reads the chat in the background. Trouble with it must not end the connection, which SOS and live talk need. */
-    private suspend fun keepCaughtUp(connection: Connection) {
-        // Without chat.sql, everything was read together with the SOS messages.
-        var lanes: List<Lane?> = if (knowsChat == true) listOf(Lane.Written, Lane.Voice) else emptyList()
-        while (true) {
-            var pause = 2L
-            for (lane in lanes) {
-                while (!isRead(connection, lane)) {
-                    delay(pause * 1000)
-                    pause = (pause * 2).coerceAtMost(60)
-                }
-            }
-            isCaughtUp = true
-            withContext(io) { rememberConnected() }
-            delay(CATCH_UP_MILLIS)
-            missedSome.receive()
-            lanes = if (knowsChat == true) Lane.entries else listOf(null)
-        }
-    }
-
-    private suspend fun isRead(connection: Connection, lane: Lane?): Boolean = try {
-        fetchMissed(connection, lane)
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        if (endsConnection(e)) throw e
-        false
-    }
-
-    /** Reads the stored messages of one kind, or all if [lane] is null. */
-    private suspend fun fetchMissed(connection: Connection, lane: Lane?) {
-        // The overlap covers messages that were being stored during the last sync. Copies are ignored.
-        // If the time cannot be read, everything is fetched again.
-        val since = lane?.let { store.syncedUntil(roomId, it) } ?: store.syncedUntil(roomId)
-        var place = since?.let(Instant::parseOrNull)?.minus(1.minutes)?.let { StoredPlace(it.toString()) }
-        while (true) {
-            val page = fetchPage(connection, place, lane)
-            if (page.isEmpty()) return
-            val done = openStored(page)
-            if (done != null) {
-                withContext(io) {
-                    if (lane == null) {
-                        store.setSyncedUntil(roomId, done.storedAt)
-                    } else {
-                        store.setSyncedUntil(roomId, lane, done.storedAt)
-                    }
-                }
-            }
-            place = page.last().place
-        }
-    }
-
-    private suspend fun fetchPage(connection: Connection, after: StoredPlace?, lane: Lane?): List<StoredMessage> {
-        val most = if (lane == Lane.Voice) VOICE_PAGE_SIZE else PAGE_SIZE
-        val size = pageSizes[lane] ?: most
-        return try {
-            val page = if (lane == Lane.Urgent) {
-                connection.fetchStored(after, lane, size)
-            } else {
-                urgency.afterwards { connection.fetchStored(after, lane, size) }
-            }
-            pageSizes[lane] = (size * 2).coerceAtMost(most)
-            page
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Perhaps it was too much for this signal.
-            pageSizes[lane] = (size / 3).coerceAtLeast(1)
-            throw e
-        }
+        val seesChat = knowsChat == true
+        if (store.sawChatServer(roomId) != seesChat) store.setSawChatServer(roomId, seesChat)
     }
 
     /**
@@ -521,8 +456,6 @@ class SquadSession(
         return now() - storedAt > KEEP_CHAT_SECONDS + OLD_SERVER_KEEPS_SECONDS
     }
 
-    private fun endsConnection(e: Exception) = e is AppError.NotFound || e is AppError.Forbidden.NotAMember
-
     private suspend fun sendWaiting(connection: Connection, lane: Lane) {
         val messages = database.messageDao()
         if (lane == Lane.Voice) {
@@ -541,7 +474,12 @@ class SquadSession(
                 val send = suspend {
                     // The ID follows from the content, so sending again after a lost reply cannot store it twice.
                     connection.store(storedMessageId(waiting.message), waiting.message)
-                    connection.send(waiting.message)
+                    if (waiting.type == MessageType.ChatVoice.code) {
+                        // Live it would hold up an SOS behind it, here and on the way to the others. They fetch it.
+                        connection.announceChange()
+                    } else {
+                        connection.send(waiting.message)
+                    }
                 }
                 if (lane == Lane.Urgent) urgency.now(send) else urgency.afterwards(send)
             } catch (e: CancellationException) {
@@ -649,7 +587,7 @@ class SquadSession(
             // Otherwise the first message with a new key would be lost.
             if (received.result == ReceiveResult.NotGenuine) received = open()
         }
-        if (received.result == ReceiveResult.NotGenuine) missedSome.trySend(Unit)
+        if (received.result == ReceiveResult.NotGenuine) catchUp.missedSome()
         // Someone who just came online should hear from this phone right away.
         if (received.cameOnline) sendPresence(connection)
     }

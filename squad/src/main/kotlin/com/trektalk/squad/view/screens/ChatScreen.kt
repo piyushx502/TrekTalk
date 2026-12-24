@@ -201,6 +201,7 @@ internal fun ChatRoute(
                         ChatEffect.HoldToRecord -> R.string.chat_hold_to_record
                         ChatEffect.RecordingElsewhere -> R.string.chat_recording_elsewhere
                         ChatEffect.MicrophoneFailed -> R.string.squad_microphone_failed
+                        ChatEffect.PlayingFailed -> R.string.chat_sound_failed
                     },
                 ),
             )

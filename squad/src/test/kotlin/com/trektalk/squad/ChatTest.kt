@@ -313,9 +313,10 @@ class ChatTest {
     fun `a failed message can be tried again, and a waiting one be taken back`() {
         chat = eventful
         show()
-        // One belongs to a sound that could not be loaded.
-        repeat(2) { rule.onAllNodes(hasText("Try again") and hasClickAction())[it].performClick() }
-        assertEquals(setOf("again 8", "again 10"), done.filter { it.startsWith("again") }.toSet())
+        // Nothing could bring back a sound that is missing.
+        rule.onNodeWithText("The sound of this message is missing").assertExists()
+        rule.onNode(hasText("Try again") and hasClickAction()).performClick()
+        assertEquals(listOf("again 10"), done.filter { it.startsWith("again") })
         hold("We wait for you")
         rule.onNodeWithText("Reply").assertDoesNotExist()
         rule.onNodeWithContentDescription("Heart").assertDoesNotExist()

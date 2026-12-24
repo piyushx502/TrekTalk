@@ -285,8 +285,8 @@ private fun VoiceBody(
 ) {
     val page = LocalPageColors.current
     if (voice.isMissing) {
+        // Sound comes together with its message, so there is nothing that could be loaded again.
         ProblemLine(stringResource(R.string.chat_sound_missing), Modifier.padding(top = Space.xs))
-        TextKey(stringResource(R.string.chat_try_again)) { ways.onTryAgain(message.id) }
         return
     }
     val newest by rememberUpdatedState(playing)

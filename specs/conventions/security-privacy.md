@@ -31,7 +31,7 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 ## Rules for the squad
 
 - The server enforces who may join, read, send, accept and remove. Hiding a button in the app is not protection.
-- When someone is removed, the squad gets a new key. Live messages with an older key are accepted for 2 more minutes.
+- When someone is removed, the squad gets a new key. Live messages with an older key are accepted for 6 more minutes, because quiet squads look for a new key only every 5 minutes.
 - A message counts once, and a position, live talk or SOS older than 48 hours is refused. Recorded talks and everything in a chat count for 15 days, as long as the server keeps them.
 - The check number of four digits lets two people compare that a request is genuine.
 

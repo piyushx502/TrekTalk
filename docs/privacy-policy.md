@@ -54,6 +54,7 @@ The map, previews on Profile and download size checks come from OpenFreeMap (ope
 ## Deleting your data
 
 - Leaving a squad deletes your name from it on the server, and the squad gets a new key that you do not have. Messages you already sent are deleted after 15 days, as described above. The chat is deleted from your phone at once. When the last person leaves, the squad and all its messages are deleted.
+- To keep one person from filling the server, it notes how much each random number has stored in each squad on each day. This has no content. It is deleted after up to 16 days, also if the squad was deleted before.
 - Uninstalling the app deletes everything on your phone. Leave your squad first.
 - The random number stays with our service provider, without a name. To have it deleted, or for other questions, write to the address above.
 

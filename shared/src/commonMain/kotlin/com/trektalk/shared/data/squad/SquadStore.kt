@@ -96,7 +96,9 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     /** Forgets the squad and its keys. */
     fun forgetSquad(roomId: String) {
         rooms -= roomId
-        settings.remove(nameFor(roomId), *syncNames(roomId), "requests $roomId", "connectedUntil $roomId")
+        settings.remove(
+            nameFor(roomId), *syncNames(roomId), "requests $roomId", "connectedUntil $roomId", "sawChat $roomId",
+        )
     }
 
     /** Null as long as nothing was chosen for the trek. */
@@ -181,6 +183,10 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     /** When this phone was last connected to the squad and had everything, in Unix seconds. */
     fun connectedUntil(roomId: String): Long? = settings.text("connectedUntil $roomId")?.toLongOrNull()
     fun setConnectedUntil(roomId: String, time: Long) = settings.setText("connectedUntil $roomId", time.toString())
+
+    /** The server kept messages for 15 days at that time, and not only for one. */
+    fun sawChatServer(roomId: String): Boolean = settings.flag("sawChat $roomId")
+    fun setSawChatServer(roomId: String, isSeen: Boolean) = settings.setFlag("sawChat $roomId", isSeen)
 
     /**
      * After an update that knows new kinds of messages, those that are still on the server are fetched again, because

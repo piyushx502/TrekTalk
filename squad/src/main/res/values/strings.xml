@@ -212,7 +212,8 @@
     </plurals>
     <string name="chat_voice_spoken">Voice message, %1$s</string>
     <string name="chat_live_spoken">Live talk, %1$s</string>
-    <string name="chat_sound_missing">This sound could not be loaded</string>
+    <string name="chat_sound_missing">The sound of this message is missing</string>
+    <string name="chat_sound_failed">This message could not be played</string>
 
     <!-- What can be done with a message -->
     <string name="chat_message">Message</string>
@@ -266,8 +267,8 @@
     <string name="chat_live_busy_recording">Finish your voice message first</string>
 
     <!-- Messages -->
-    <string name="squad_notice_removed">You were removed from %1$s. Your saved treks are still here.</string>
-    <string name="squad_notice_removed_unknown">You were removed from a squad. Your saved treks are still here.</string>
+    <string name="squad_notice_removed">You were removed from %1$s. Its chat is deleted from this phone. Your saved treks are still here.</string>
+    <string name="squad_notice_removed_unknown">You were removed from a squad. Its chat is deleted from this phone. Your saved treks are still here.</string>
     <string name="squad_notice_declined">Your request to join the squad was declined.</string>
     <string name="squad_notice_expired">Nobody answered your request within 24 hours. You can ask again.</string>
     <string name="squad_notice_gone">The squad you asked to join no longer exists.</string>

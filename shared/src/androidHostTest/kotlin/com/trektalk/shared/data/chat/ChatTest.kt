@@ -701,6 +701,104 @@ class ChatTest : PhonesTest() {
     }
 
     @Test
+    fun `what was stored but not heard live arrives soon, also that somebody is safe`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        asha.sos.start()
+        seconds(2)
+        server.losesLive = true
+        asha.sos.end()
+        asha.say("Lost on the way")
+        seconds(130)
+        assertNotNull(ravi.sos.alerts.value.single().endedAt)
+        seconds(300)
+        assertEquals(listOf("Lost on the way"), ravi.texts())
+    }
+
+    @Test
+    fun `a voice message is never sent live, and arrives at once`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        seconds(5)
+        asha.chat.sendVoice(asha.room(), sound(3_000))
+        seconds(3)
+        assertEquals(listOf("(voice)"), ravi.texts())
+        assertTrue(server.messages.none { it[1] == MessageType.ChatVoice.code })
+    }
+
+    @Test
+    fun `a quiet chat does not load the last recording again and again`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        asha.chat.sendVoice(asha.room(), sound(3_000))
+        seconds(1_300)
+        server.fetched.clear()
+        seconds(3_600)
+        assertEquals(0, server.fetched.sumOf { it.second })
+        asha.chat.sendVoice(asha.room(), sound(50))
+        seconds(3)
+        assertEquals(2, ravi.messages().size)
+    }
+
+    @Test
+    fun `reading a lively chat does not use up what may be written`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        repeat(180) {
+            asha.say("Message $it")
+            seconds(1)
+            ravi.seeAll()
+            seconds(19)
+        }
+        val notes = server.count(MessageType.ChatRead)
+        assertTrue("$notes notes", notes in 40..100)
+        seconds(300)
+        assertTrue(asha.messages().all { it.state == SendState.Read })
+    }
+
+    @Test
+    fun `a gap is also shown if the server file was run during the absence`() = runTest {
+        val server = server()
+        server.knowsChat = false
+        val (asha, ravi) = squadOf(server, "Ravi")
+        seconds(60)
+        ravi.disconnect()
+        runCurrent()
+        asha.say("Never seen")
+        seconds(2)
+        pass(2 * DAY, asha)
+        server.cleanUp()
+        server.knowsChat = true
+        asha.say("Still there")
+        pass(3 * DAY, asha)
+        ravi.connect()
+        seconds(5)
+        val kinds = ravi.content().entries.map { (it as? ChatEntry.Event)?.kind ?: "message" }
+        assertEquals(listOf(EventKind.Gap, "message"), kinds)
+        ravi.disconnect()
+        pass(3 * DAY, asha)
+        ravi.connect()
+        seconds(5)
+        assertEquals("the new server keeps everything for longer", 1, ravi.events().size)
+    }
+
+    @Test
+    fun `a clock that is set back keeps the order`() = runTest {
+        val (asha, _) = squadOf(server(), "Ravi")
+        val said = List(5) { "Message $it" }
+        for (text in said) {
+            asha.say(text)
+            seconds(30)
+        }
+        asha.clockError = -3 * 3600
+        seconds(700)
+        assertEquals(said, asha.texts())
+        asha.clockError = 0
+        seconds(700)
+        assertEquals(said, asha.texts())
+    }
+
+    @Test
     fun `many large messages are read in small pages, after the SOS and the text`() = runTest {
         val server = server()
         val (asha, ravi) = squadOf(server, "Ravi")

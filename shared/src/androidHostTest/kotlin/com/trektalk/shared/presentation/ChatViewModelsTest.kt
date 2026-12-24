@@ -98,7 +98,12 @@ class ChatViewModelsTest {
         override val recording = MutableStateFlow<Recording?>(null)
         override val playing = MutableStateFlow<Playing?>(null)
         override val microphoneFailed = MutableStateFlow(false)
+        override val playingFailed = MutableStateFlow(false)
         var isLongEnough = true
+
+        override fun playingFailureSeen() {
+            playingFailed.value = false
+        }
 
         override fun microphoneFailureSeen() {
             microphoneFailed.value = false
@@ -309,6 +314,15 @@ class ChatViewModelsTest {
         runCurrent()
         assertEquals("discard", done.last())
         assertEquals(listOf<ChatEffect>(ChatEffect.HoldToRecord), effects)
+    }
+
+    @Test
+    fun `a message that cannot be played is said once`() = runModels {
+        val effects = show(chat().effects)
+        voice.playingFailed.value = true
+        runCurrent()
+        assertEquals(listOf<ChatEffect>(ChatEffect.PlayingFailed), effects)
+        assertFalse(voice.playingFailed.value)
     }
 
     @Test

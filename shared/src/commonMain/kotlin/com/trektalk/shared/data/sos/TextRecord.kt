@@ -66,6 +66,11 @@ internal class TextRecords(private val settings: LocalSettings) {
     /** Returns only after it is really saved. */
     fun save(record: TextRecord?) = settings.setText(NAME, record?.let { json.encodeToString(it) }, safely = true)
 
+    /** The SOS that is being saved now, or null. Otherwise closing the app at this moment would lose its text. */
+    var beginning: Long?
+        get() = settings.text(BEGINNING)?.toLongOrNull()
+        set(value) = settings.setText(BEGINNING, value?.toString(), safely = true)
+
     /** The user has seen the question about the permission. It is asked by itself only once. */
     var wasAsked: Boolean
         get() = settings.flag(ASKED)
@@ -73,6 +78,7 @@ internal class TextRecords(private val settings: LocalSettings) {
 
     private companion object {
         const val NAME = "sosTexts"
+        const val BEGINNING = "sosToText"
         const val ASKED = "askedToText"
     }
 }

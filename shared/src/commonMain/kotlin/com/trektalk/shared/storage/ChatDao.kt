@@ -271,9 +271,15 @@ interface ChatDao {
     @Query("DELETE FROM chat_deletions WHERE savedAt <= :time")
     fun deleteOldDeletions(time: Long)
 
-    /** Made while the clock of this phone was fast. They would stay too long. */
-    @Query("UPDATE chat_messages SET time = :now, deleteAt = :deleteAt WHERE time > :latest")
-    fun bringBack(latest: Long, now: Long, deleteAt: Long)
+    /** Made while the clock of this phone was fast, the newest first. They would stay too long. */
+    @Query("SELECT * FROM chat_messages WHERE time > :latest ORDER BY time DESC, session DESC, seq DESC")
+    fun after(latest: Long): List<ChatRow>
+
+    fun setTime(roomId: String, id: MessageId, time: Long, deleteAt: Long) =
+        setTime(roomId, id.senderId, id.session, id.seq, time, deleteAt)
+
+    @Query("UPDATE chat_messages SET time = :time, deleteAt = :deleteAt WHERE $THIS")
+    fun setTime(roomId: String, senderId: Long, session: Int, seq: Int, time: Long, deleteAt: Long)
 
     @Query("UPDATE chat_reactions SET savedAt = :now WHERE savedAt > :latest")
     fun bringBackReactions(latest: Long, now: Long)
