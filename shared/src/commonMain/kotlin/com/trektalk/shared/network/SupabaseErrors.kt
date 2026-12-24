@@ -23,7 +23,7 @@ private fun refusal(e: RestException): AppError = when {
     "too many waiting" in e.error -> AppError.RateLimited.TooManyWaiting()
     "already answered" in e.error -> AppError.Conflict.AlreadyAnswered()
     "squad changed" in e.error -> AppError.Conflict.SquadChanged()
-    "too many squads" in e.error -> AppError.RateLimited.TooManyRequests()
+    "too many squads" in e.error -> AppError.RateLimited.TooManySquads()
     "too many messages" in e.error -> AppError.RateLimited.TooManyMessages()
     (e as? PostgrestRestException)?.code == CHECK_VIOLATION -> AppError.Validation()
     e.statusCode == 401 -> AppError.Unauthorized(e)

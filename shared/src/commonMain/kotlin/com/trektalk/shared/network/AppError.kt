@@ -34,6 +34,9 @@ sealed class AppError(message: String? = null, cause: Throwable? = null) : Excep
         class TooManyWaiting : RateLimited("Too many people are waiting")
         class TooManyRequests : RateLimited("Too many requests")
 
+        /** This person has created as many squads as the server allows. */
+        class TooManySquads : RateLimited("Too many squads")
+
         /** This person has stored as much as the server allows in an hour. The message can be stored later. */
         class TooManyMessages : RateLimited("Too many messages")
     }

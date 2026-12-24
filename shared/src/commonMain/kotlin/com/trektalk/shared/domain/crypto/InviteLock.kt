@@ -2,9 +2,19 @@ package com.trektalk.shared.domain.crypto
 
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.message.MessageLayout
+import com.trektalk.shared.domain.squad.MAX_PICTURE_BYTES
+import com.trektalk.shared.domain.squad.MAX_SQUAD_NAME
+import com.trektalk.shared.domain.squad.SQUAD_COLORS
+import com.trektalk.shared.domain.squad.SquadLook
+import com.trektalk.shared.domain.squad.cleanSquadName
 import kotlin.io.encoding.Base64
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
+
+/** A letter needs 3 bytes at most. Every name is filled up to this, so that the server cannot see its length. */
+private const val NAME_BYTES = MAX_SQUAD_NAME * 3
+private const val LOOK_BYTES = 3 + NAME_BYTES
+private const val LOOK_FORMAT: Byte = 1
 
 private const val PUBLIC_KEY_BYTES = 91 // A P-256 key in the usual X.509 form
 
@@ -48,6 +58,7 @@ class MemberCard(val publicKey: ByteArray, val senderId: Long, val name: String)
  */
 class InviteLock(private val invite: Invite) {
     private val cardKey = key(invite.requestKey, "TrekTalk card v1")
+    private val lookKey = key(invite.requestKey, "TrekTalk look v1")
 
     fun sealCard(card: MemberCard): ByteArray {
         val name = card.name.encodeToByteArray()
@@ -74,6 +85,34 @@ class InviteLock(private val invite: Invite) {
             MemberCard(publicKey, readLong(), readByteArray().decodeToString())
         }
     }
+
+    /**
+     * Name and colour of the squad, for its members. The key comes from the invite, so it stays the same when somebody
+     * leaves; the server gives this to members only.
+     */
+    fun sealLook(name: String, color: Int): ByteArray {
+        val bytes = name.encodeToByteArray()
+        require(bytes.size <= NAME_BYTES && color in 0 until SQUAD_COLORS)
+        val content = byteArrayOf(LOOK_FORMAT, color.toByte(), bytes.size.toByte()) + bytes.copyOf(NAME_BYTES)
+        return seal(lookKey, "look ${invite.roomId}", content)
+    }
+
+    /** Without the picture. Null if it was changed, or made by a newer version of the app. */
+    fun openLook(sealed: ByteArray): SquadLook? {
+        val content = open(lookKey, "look ${invite.roomId}", sealed) ?: return null
+        if (content.size != LOOK_BYTES || content[0] != LOOK_FORMAT) return null
+        val color = content[1].toInt()
+        val length = content[2].toInt()
+        if (color !in 0 until SQUAD_COLORS || length !in 0..NAME_BYTES) return null
+        return SquadLook(cleanSquadName(content.decodeToString(3, 3 + length)), color)
+    }
+
+    fun sealPicture(picture: ByteArray): ByteArray {
+        require(picture.size in 1..MAX_PICTURE_BYTES)
+        return seal(lookKey, "picture ${invite.roomId}", picture)
+    }
+
+    fun openPicture(sealed: ByteArray): ByteArray? = open(lookKey, "picture ${invite.roomId}", sealed)
 
     /** Locks the squad key so that only the phone with [publicKey] can open it. Throws if that key is not valid. */
     fun sealSquadKey(squadKey: ByteArray, version: Int, publicKey: ByteArray): ByteArray {

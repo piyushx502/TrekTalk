@@ -62,7 +62,7 @@ fun HomeNavGraph(
         predictivePopExitTransition = { transitions.swipeExit(this) },
     ) {
         trekScreens(
-            trekViewModel, usualMode, sosButton,
+            trekViewModel, sosViewModel, usualMode, sosButton,
             onCheck = { navController.navigate(TrekCheck) { launchSingleTop = true } },
         )
         profileScreens(

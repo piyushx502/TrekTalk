@@ -17,6 +17,8 @@ class SquadMap(
     private val squads: () -> SquadRepository?,
     scope: CoroutineScope,
     private val batteryPercent: () -> Int?,
+    /** The squads that an SOS of this phone goes to. */
+    private val sosRooms: () -> List<String> = { emptyList() },
 ) : SquadListener {
     /** Only the newest position matters, so an older one that is still waiting is dropped. */
     private val recorded = Channel<TrackPoint>(Channel.CONFLATED)
@@ -25,7 +27,9 @@ class SquadMap(
         scope.launch {
             for (point in recorded) {
                 val squads = squads() ?: continue
-                squads.trekRoomId?.let { squads.sendLive(it, point.toLocation(batteryPercent())) }
+                // Without a chosen squad, a single one that has the SOS still sees every step.
+                val roomId = squads.trekRoomId ?: sosRooms().singleOrNull() ?: continue
+                squads.sendLive(roomId, point.toLocation(batteryPercent()))
             }
         }
     }

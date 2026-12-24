@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,13 +45,18 @@ import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
 import com.trektalk.shared.domain.squad.MarkerLook
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackStats
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.trek.R
+import com.trektalk.trek.view.components.CompanyKey
+import com.trektalk.trek.view.components.CompanyQuestions
+import com.trektalk.trek.view.components.CompanyStep
 import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.OnTheMap
 import com.trektalk.trek.view.components.PermissionExplanation
@@ -67,11 +73,15 @@ import kotlinx.coroutines.Dispatchers
 
 @Composable
 fun TrekRoute(
-    viewModel: TrekViewModel, usualMode: TrackingMode, sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
+    viewModel: TrekViewModel, sosViewModel: SosViewModel, usualMode: TrackingMode,
+    sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val sos = sosViewModel.state.collectAsStateWithLifecycle()
+    // The state changes every second, because it has a clock.
+    val hasContact by remember(sos) { derivedStateOf { sos.value.emergencyNumber.isNotEmpty() } }
     var allowed by remember { mutableStateOf(context.hasPreciseLocation()) }
     var denied by rememberSaveable { mutableStateOf(false) }
     var locationOff by remember { mutableStateOf(false) }
@@ -95,14 +105,18 @@ fun TrekRoute(
         onAllow = { permissionRequest.launch(requiredPermissions()) },
         onSettings = context::openAppSettings,
         onFollowPhone = viewModel::followPhone,
-        onStart = { mode ->
-            if (context.getSystemService(LocationManager::class.java).isLocationEnabled) {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                viewModel.start(mode)
-            } else {
-                locationOff = true
-            }
+        mayStart = {
+            val isOn = context.getSystemService(LocationManager::class.java).isLocationEnabled
+            locationOff = !isOn
+            isOn
         },
+        onStart = { mode, company ->
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            viewModel.start(mode, company)
+        },
+        onCompany = viewModel::changeCompany,
+        hasContact = hasContact,
+        onContact = sosViewModel::setEmergencyNumber,
         onFinish = viewModel::finish,
         onFinishInterrupted = viewModel::finishInterrupted,
         usualMode = usualMode,
@@ -129,9 +143,13 @@ fun TrekScreen(
     onAllow: () -> Unit,
     onSettings: () -> Unit,
     onFollowPhone: () -> Unit,
-    onStart: (TrackingMode) -> Unit,
+    onStart: (TrackingMode, TrekCompany) -> Unit,
     onFinish: () -> Unit,
     onFinishInterrupted: () -> Unit,
+    onCompany: (TrekCompany) -> Unit,
+    hasContact: Boolean,
+    onContact: (String) -> Unit,
+    mayStart: () -> Boolean = { true },
     usualMode: TrackingMode = TrackingMode.Endurance,
     background: CoroutineContext = Dispatchers.Default,
 ) {
@@ -142,6 +160,7 @@ fun TrekScreen(
     var confirmFinish by remember { mutableStateOf(false) }
     var recenter by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    var step by rememberSaveable { mutableStateOf(CompanyStep.None) }
 
     if (!isAllowed) {
         PermissionExplanation(sosButton, isDenied, onAllow, onSettings)
@@ -184,17 +203,39 @@ fun TrekScreen(
                         )
                     },
                     card = { SelectedMarker(whereabouts, selected, onClose = { selected = null }) },
+                    name = {
+                        if (isRecording && state.company.isKnown) {
+                            CompanyKey(
+                                state.company, canChange = !state.isSosActive && state.company.squads.isNotEmpty(),
+                                onChange = { step = CompanyStep.Change },
+                            )
+                        }
+                    },
                 )
             }
         },
         readout = if (phase is TrekPhase.Before) null else ({ PhaseReadout(phase) }),
         panel = { PhasePanel(phase, onMode = { chosen = it }, checkButton, climb) },
         actions = {
-            PhaseActions(phase, onStart = { onStart(mode) }, onFinish = { confirmFinish = true }, onFinishInterrupted)
+            PhaseActions(
+                phase,
+                onStart = {
+                    if (mayStart()) {
+                        // An unfinished trek goes on with the company it had, if it had one.
+                        val old = state.company.chosen.takeIf { phase !is TrekPhase.Before }
+                        if (old == null) step = CompanyStep.Start else onStart(mode, old)
+                    }
+                },
+                onFinish = { confirmFinish = true }, onFinishInterrupted,
+            )
         },
         corner = { sosButton(Modifier) },
     )
 
+    CompanyQuestions(
+        step, { step = it }, state, isContinuing = phase !is TrekPhase.Before, hasContact, sosButton,
+        onStart = { onStart(mode, it) }, onCompany, onContact,
+    )
     if (confirmFinish) {
         Question(
             title = stringResource(R.string.finish_question),
@@ -238,8 +279,8 @@ private fun Preview(current: TrekView?, isRecording: Boolean, isGpsOn: Boolean =
         TrekScreen(
             TrekState(current, isRecording, isGpsOn, whereabouts = Whereabouts(0)),
             isAllowed = true, isDenied = false, sosButton = {}, checkButton = { TrekCheckButton {} },
-            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = {}, onFinish = {},
-            onFinishInterrupted = {},
+            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
+            onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
         )
     }
 }

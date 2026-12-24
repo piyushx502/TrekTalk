@@ -145,6 +145,18 @@ interface SosDao {
         setForSquads(sos.sosId)
     }
 
+    /** If no squad is left that gets the active SOS, these do. */
+    @Transaction
+    fun passOn(roomIds: List<String>) {
+        val sos = own() ?: return
+        if (!sos.onlyContact && countActiveSquads(sos.sosId) == 0) {
+            addSquads(roomIds.map { OwnSosSquadEntity(sos.sosId, it) })
+        }
+    }
+
+    @Query("SELECT COUNT(*) FROM own_sos_squads WHERE sosId = :sosId AND `left` = 0")
+    fun countActiveSquads(sosId: Long): Int
+
     @Query("UPDATE own_sos SET onlyContact = 0 WHERE sosId = :sosId")
     fun setForSquads(sosId: Long)
 

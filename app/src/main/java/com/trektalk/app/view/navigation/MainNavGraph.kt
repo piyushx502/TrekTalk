@@ -7,6 +7,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.sos.view.components.SosBars
+import com.trektalk.sos.view.components.SosButton
 import com.trektalk.sos.view.components.SosOverlay
 import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
@@ -80,6 +82,8 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
     val voiceViewModel: VoiceViewModel = koinViewModel()
     val sosViewModel: SosViewModel = koinViewModel()
     val offlineMapsViewModel: OfflineMapsViewModel = koinViewModel()
+    val sos = sosViewModel.state.collectAsStateWithLifecycle()
+    val isSosOpen by remember(sos) { derivedStateOf { sos.value.isOwnShown || sos.value.shownAlert != null } }
     val usualMode by koinInject<AppSettings>().usualMode.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
@@ -117,6 +121,8 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
                 squadViewModel, voiceViewModel, onMessage,
                 onOpenSquad = { navController.open(BottomNavOptions.Squad) },
                 isSquadOpen = { navController.currentDestination?.hasRoute(SquadHome::class) == true },
+                isSosOpen = isSosOpen,
+                sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
             SosOverlay(
                 sosViewModel,
@@ -140,14 +146,15 @@ private fun Tabs(
 ) {
     val squad by squadViewModel.state.collectAsStateWithLifecycle()
     val selected = BottomNavOptions.entries.find { entry?.destination.isIn(it) }
-    TalkTabs(selected, squad.requests.isNotEmpty(), talk, navController::open, areBeside)
+    TalkTabs(selected, squad.hasRequests, talk, navController::open, areBeside)
 }
 
 internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
 /** The screens that already have the new look, also behind the bar of the phone. */
-private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + TrekCheck::class
+private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens +
+    BottomNavOptions.Squad.screens + TrekCheck::class
 
 @Composable
 private fun ground(entry: NavBackStackEntry?): Color {

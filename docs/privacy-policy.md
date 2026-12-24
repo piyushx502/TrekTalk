@@ -13,7 +13,7 @@ Your treks with their totals and records, downloaded maps, emergency contact, th
 
 ## What your squad receives
 
-- Your name, battery level and when you were last online. If you change your name while you are in a squad, the others get the new one.
+- Your name, battery level and when you were last online. Every squad you are in gets these. If you change your name while you are in a squad, the others get the new one.
 - Your position, while you record a trek or during your own SOS.
 - What you say while you hold the talk button.
 
@@ -27,7 +27,7 @@ Messages pass through Supabase. It can see:
 - your internet address,
 - when messages are sent, how large they are, and whether a stored message is an SOS or a voice message.
 
-Encrypted voice messages and SOS alerts are stored for 24 hours, so that phones without signal can fetch them later. They are deleted within an hour after that. Ordinary positions are passed on and not stored. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
+Encrypted voice messages and SOS alerts are stored for 24 hours, so that phones without signal can fetch them later. They are deleted within an hour after that. Ordinary positions are passed on and not stored. The name, colour and picture of a squad are stored encrypted until they are changed or the squad is deleted. The app removes hidden details from a photo first, such as the place where it was taken. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
 
 ## Map
 

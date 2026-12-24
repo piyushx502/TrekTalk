@@ -1,29 +1,24 @@
 package com.trektalk.squad.view.components
 
 import androidx.annotation.StringRes
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.MainButton
-import com.trektalk.design.components.SecondButton
-import com.trektalk.design.components.TrekTalkDialog
-import com.trektalk.shared.domain.squad.Notice
+import com.trektalk.design.components.keptDuringSos
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.domain.voice.TalkStatus
 import com.trektalk.shared.presentation.squad.SquadEffect
-import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceEffect
 import com.trektalk.shared.presentation.voice.VoiceViewModel
@@ -42,25 +37,52 @@ fun SquadOverlay(
     onMessage: (String) -> Unit,
     onOpenSquad: () -> Unit,
     isSquadOpen: () -> Boolean,
+    /** The page of an SOS is open. Nothing may lie over Call 112. */
+    isSosOpen: Boolean,
+    sosButton: @Composable (Modifier) -> Unit,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val newest by viewModel.state.collectAsStateWithLifecycle()
+    // An invite or an answer that comes during an SOS waits, because it opens another page or takes a sheet away.
+    val state = keptDuringSos(newest)
     val message by rememberUpdatedState(onMessage)
     val openSquad by rememberUpdatedState(onOpenSquad)
     val resources by rememberUpdatedState(LocalResources.current)
-    CollectWhileShown(viewModel.effects) { message(resources.getString(it.text())) }
+    val tell: (Int) -> Unit = {
+        val text = resources.getString(it)
+        if (!squadNews.tell(text)) message(text)
+    }
+    CollectWhileShown(viewModel.effects) { effect ->
+        when (effect) {
+            is SquadEffect.Created -> squadNews.created = effect.roomId
+            is SquadEffect.LookSaved -> squadNews.savedLook = effect.roomId
+            SquadEffect.InviteNotValid -> tell(R.string.squad_invite_not_valid)
+            SquadEffect.AlreadyInSquad -> tell(R.string.squad_already_in)
+            is SquadEffect.ShowProblem -> tell(effect.problem.text())
+        }
+    }
     CollectWhileShown(voiceViewModel.effects) { effect ->
         when (effect) {
-            VoiceEffect.MicrophoneFailed -> message(resources.getString(R.string.microphone_failed))
+            VoiceEffect.MicrophoneFailed -> message(resources.getString(R.string.squad_microphone_failed))
         }
     }
     TalkMessages(voiceViewModel, onMessage, isSquadOpen)
     if (!state.isSetUp) return
     LaunchedEffect(state.offered) { if (state.offered != null) openSquad() }
+    // One after the other, or two sheets would lie over each other.
+    val notice = state.notice
     when {
-        state.offered != null ->
-            OfferedInvite(state, viewModel::setName, onAsk = viewModel::ask, onDecline = viewModel::declineInvite)
-        state.canSwitch -> SwitchQuestion(onSwitch = viewModel::switchSquad, onStay = viewModel::cancelRequest)
-        else -> state.notice?.let { NoticeDialog(it, onSeen = viewModel::noticeSeen) }
+        isSosOpen -> Unit
+
+        state.offered != null -> OfferedInvite(
+            state,
+            onAsk = { ownName ->
+                if (ownName != null) viewModel.setName(ownName)
+                viewModel.ask()
+            },
+            onDecline = viewModel::declineInvite, sosButton,
+        )
+
+        notice != null -> key(notice) { NoticeSheet(notice, onSeen = viewModel::noticeSeen, sosButton) }
     }
 }
 
@@ -78,8 +100,8 @@ private fun TalkMessages(voiceViewModel: VoiceViewModel, onMessage: (String) -> 
         if (voice.status == TalkStatus.Waiting) delay(WAITING_MILLIS)
         told = voice.status
         when (voice.status) {
-            TalkStatus.Waiting -> if (!squadOpen()) message(resources.getString(R.string.talk_waiting))
-            TalkStatus.NotSent -> message(resources.getString(R.string.talk_not_sent))
+            TalkStatus.Waiting -> if (!squadOpen()) message(resources.getString(R.string.squad_talk_waiting))
+            TalkStatus.NotSent -> message(resources.getString(R.string.squad_talk_not_sent))
             TalkStatus.Sent, null -> Unit
         }
     }
@@ -98,60 +120,15 @@ private fun <T> CollectWhileShown(effects: Flow<T>, onEffect: (T) -> Unit) {
 }
 
 @StringRes
-private fun SquadEffect.text(): Int = when (this) {
-    SquadEffect.InviteNotValid -> R.string.invite_not_valid
-    SquadEffect.AlreadyInSquad -> R.string.already_in_squad
-    is SquadEffect.ShowProblem -> when (problem) {
-        SquadProblem.NoConnection -> R.string.problem_no_connection
-        SquadProblem.SquadGone -> R.string.problem_squad_gone
-        SquadProblem.SquadFull -> R.string.problem_squad_full
-        SquadProblem.TooManyWaiting -> R.string.problem_too_many_waiting
-        SquadProblem.TooManyRequests -> R.string.problem_too_many
-        SquadProblem.AlreadyAnswered -> R.string.problem_already_answered
-        SquadProblem.NotAllowed -> R.string.problem_not_allowed
-    }
-}
-
-@Composable
-internal fun OfferedInvite(state: SquadState, onName: (String) -> Unit, onAsk: () -> Unit, onDecline: () -> Unit) {
-    TrekTalkDialog(
-        onDismiss = onDecline,
-        title = stringResource(R.string.join_question),
-        confirm = {
-            MainButton(
-                stringResource(R.string.ask_to_join), onAsk, enabled = state.name.isNotBlank(), isWide = false,
-            )
-        },
-        dismiss = { SecondButton(stringResource(DesignR.string.cancel), onDecline, isWide = false) },
-    ) {
-        Text(stringResource(if (state.invite != null) R.string.join_text_in_squad else R.string.join_text))
-        NameField(state, onName)
-    }
-}
-
-@Composable
-internal fun SwitchQuestion(onSwitch: () -> Unit, onStay: () -> Unit) {
-    // It has to be answered. A touch beside it does nothing.
-    TrekTalkDialog(
-        onDismiss = {},
-        title = stringResource(R.string.accepted),
-        confirm = { MainButton(stringResource(R.string.leave_and_switch), onSwitch, isWide = false) },
-        dismiss = { SecondButton(stringResource(R.string.stay), onStay, isWide = false) },
-    ) { Text(stringResource(R.string.switch_text)) }
-}
-
-@Composable
-internal fun NoticeDialog(notice: Notice, onSeen: () -> Unit) {
-    val text = when (notice) {
-        Notice.Removed -> R.string.notice_removed
-        Notice.Declined -> R.string.notice_declined
-        Notice.RequestExpired -> R.string.notice_expired
-        Notice.RequestedSquadGone -> R.string.notice_gone
-        Notice.SafeNotTold -> R.string.notice_safe_not_told
-    }
-    TrekTalkDialog(
-        onDismiss = onSeen,
-        title = null,
-        confirm = { MainButton(stringResource(DesignR.string.ok), onSeen, isWide = false) },
-    ) { Text(stringResource(text)) }
+private fun SquadProblem.text(): Int = when (this) {
+    SquadProblem.NoConnection -> R.string.squad_problem_no_connection
+    SquadProblem.SquadGone -> R.string.squad_problem_gone
+    SquadProblem.SquadFull -> R.string.squad_problem_full
+    SquadProblem.TooManyWaiting -> R.string.squad_problem_waiting
+    SquadProblem.TooManyRequests -> R.string.squad_problem_too_many
+    SquadProblem.AlreadyAnswered -> R.string.squad_problem_answered
+    SquadProblem.NotAllowed -> R.string.squad_problem_not_allowed
+    SquadProblem.LookNotSaved -> R.string.squad_problem_look
+    SquadProblem.NewNameNotSaved -> R.string.squad_problem_new_name
+    SquadProblem.TooManySquads -> R.string.squad_problem_too_many_squads
 }

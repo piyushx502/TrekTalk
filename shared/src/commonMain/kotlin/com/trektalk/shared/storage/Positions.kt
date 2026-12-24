@@ -32,8 +32,8 @@ data class PositionEntity(
 
 @Dao
 interface PositionDao {
-    @Query("SELECT * FROM positions WHERE roomId = :roomId")
-    fun observe(roomId: String): Flow<List<PositionEntity>>
+    @Query("SELECT * FROM positions")
+    fun observeAll(): Flow<List<PositionEntity>>
 
     @Query("SELECT * FROM positions WHERE roomId = :roomId AND senderId = :senderId")
     fun find(roomId: String, senderId: Long): PositionEntity?

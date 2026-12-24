@@ -34,6 +34,7 @@ class LongTrekTest : PhonesTest() {
     fun `six hours with bad signal lose no point and no talk`() = runTest(timeout = kotlin.time.Duration.parse("5m")) {
         val chance = Random(7)
         val phones = squadOf(server(), "Ravi", "Meena")
+        phones.forEach { it.trekTogether() }
         val treks = phones.map {
             it.database.trekDao().resumeOrStart(it.now() * 1000, TrackingMode.Endurance).id
         }

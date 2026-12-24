@@ -58,7 +58,8 @@ class TrekPanelTest {
                         Text("SOS", it)
                     },
                     checkButton = {}, onAllow = {}, onSettings = {}, onFollowPhone = {},
-                    onStart = { started += it }, onFinish = { finished++ }, onFinishInterrupted = { finished++ },
+                    onStart = { mode, _ -> started += mode }, onFinish = { finished++ },
+                    onFinishInterrupted = { finished++ }, onCompany = {}, hasContact = true, onContact = {},
                 )
             }
         }
@@ -72,6 +73,8 @@ class TrekPanelTest {
         tap("Performance")
         rule.onNodeWithText("Performance").assertIsSelected()
         tap("Start trek")
+        // Whether there is a squad to ask about is known one frame later.
+        rule.waitForIdle()
         assertEquals(listOf(TrackingMode.Performance), started)
     }
 
@@ -79,14 +82,16 @@ class TrekPanelTest {
     fun `the start button does nothing while it fades out`() {
         show()
         tap("Start trek")
+        rule.waitForIdle()
+        assertEquals(1, started.size)
         rule.mainClock.autoAdvance = false
         state = recording
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         tap("Start trek")
-        assertEquals(1, started.size)
         rule.mainClock.autoAdvance = true
         rule.onNodeWithText("Start trek").assertDoesNotExist()
+        assertEquals(1, started.size)
     }
 
     @Test

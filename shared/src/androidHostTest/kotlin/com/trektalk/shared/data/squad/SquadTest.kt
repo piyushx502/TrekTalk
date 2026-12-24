@@ -8,6 +8,7 @@ import com.trektalk.shared.domain.message.MessageSender
 import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Notice
+import com.trektalk.shared.domain.squad.ONLINE_SECONDS
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.storage.OutboxMessage
@@ -34,17 +35,17 @@ class SquadTest : PhonesTest() {
         val server = server()
         val asha = creator(server)
         val ravi = Phone(this, server, "Ravi")
-        asha.squads.setWatching(true)
-        ravi.squads.setWatching(true)
+        asha.squads.setWatching(Watching(list = true))
+        ravi.squads.setWatching(Watching(list = true))
         assertNull(ravi.squads.ask(asha.invite()))
-        assertNull("not in before the answer", ravi.squads.invite.first())
+        assertNull("not in before the answer", ravi.summary())
         advanceTimeBy(6_000)
         val request = asha.requests().single()
         assertEquals("Ravi", request.name)
         val shown = MemberCard(checkNotNull(ravi.squads.attempt.value).phoneKeys.publicKey, 0, "")
         assertEquals(shown.checkNumber, request.checkNumber)
 
-        assertNull(asha.squads.accept(request))
+        assertNull(asha.accept(request))
         assertTrue(asha.requests().isEmpty())
         advanceTimeBy(6_000)
         assertEquals(LinkState.Connected, ravi.link())
@@ -53,7 +54,7 @@ class SquadTest : PhonesTest() {
         assertEquals(mapOf("Asha" to Role.Creator), ravi.roles())
         assertTrue(asha.silence("Ravi") <= 6 && ravi.silence("Asha") <= 6)
         assertEquals(asha.key().toList(), ravi.key().toList())
-        assertEquals(SquadProblem.AlreadyAnswered, asha.squads.decline(request))
+        assertEquals(SquadProblem.AlreadyAnswered, asha.decline(request))
     }
 
     @Test
@@ -64,15 +65,15 @@ class SquadTest : PhonesTest() {
         ravi.squads.ask(asha.invite())
         ravi.active.value = false
         advanceTimeBy(31_000)
-        assertNull(asha.squads.decline(asha.requests().single()))
+        assertNull(asha.decline(asha.requests().single()))
         ravi.restart()
         assertEquals("still waiting for all this phone knows", asha.invite(), ravi.squads.attempt.value?.invite)
         ravi.active.value = true
         runCurrent()
         assertNull(ravi.squads.attempt.value)
-        assertEquals(Notice.Declined, ravi.squads.notice.value)
+        assertEquals(Notice.Declined, ravi.squads.notice.value?.notice)
         ravi.restart()
-        assertEquals("until it was seen", Notice.Declined, ravi.squads.notice.value)
+        assertEquals("until it was seen", Notice.Declined, ravi.squads.notice.value?.notice)
         ravi.squads.noticeSeen()
         ravi.restart()
         assertNull(ravi.squads.notice.value)
@@ -87,7 +88,7 @@ class SquadTest : PhonesTest() {
         ravi.squads.ask(asha.invite())
         ravi.active.value = false
         advanceTimeBy(31_000)
-        assertNull(asha.squads.accept(asha.requests().single()))
+        assertNull(asha.accept(asha.requests().single()))
         ravi.restart()
         ravi.active.value = true
         advanceTimeBy(1_000)
@@ -117,12 +118,13 @@ class SquadTest : PhonesTest() {
         asha.active.value = false
         ravi.squads.ask(asha.invite())
         advanceTimeBy(24 * 60 * 60 * 1000L + 31_000)
-        assertEquals(Notice.RequestExpired, ravi.squads.notice.value)
+        assertEquals(Notice.RequestExpired, ravi.squads.notice.value?.notice)
+        ravi.squads.noticeSeen()
         ravi.squads.ask(asha.invite())
-        asha.squads.leave()
+        asha.leave()
         asha.active.value = true
         advanceTimeBy(31_000)
-        assertEquals(Notice.RequestedSquadGone, ravi.squads.notice.value)
+        assertEquals(Notice.RequestedSquadGone, ravi.squads.notice.value?.notice)
         assertEquals(SquadProblem.SquadGone, ravi.squads.ask(Invite.create()))
     }
 
@@ -135,31 +137,30 @@ class SquadTest : PhonesTest() {
         server.loseSignal()
         assertEquals(SquadProblem.NoConnection, ravi.squads.ask(invite))
         assertNull(ravi.squads.attempt.value)
-        assertEquals(SquadProblem.NoConnection, ravi.squads.create())
-        assertNull(ravi.squads.invite.first())
+        assertEquals(SquadProblem.NoConnection, ravi.create())
+        assertNull(ravi.summary())
     }
 
     @Test
-    fun `someone in a squad stays there until they choose to switch`() = runTest {
+    fun `joining another squad keeps the first one`() = runTest {
         val server = server()
         val asha = creator(server)
         val ravi = Phone(this, server, "Ravi")
-        ravi.squads.create()
-        val own = ravi.invite()
-        for (switch in listOf(false, true)) {
-            assertNull(ravi.squads.ask(asha.invite()))
-            advanceTimeBy(31_000)
-            asha.squads.accept(asha.requests().single())
-            advanceTimeBy(31_000)
-            assertTrue(ravi.squads.canSwitch.value)
-            assertEquals(own, ravi.invite())
-            if (switch) ravi.squads.switchSquad() else ravi.squads.cancelRequest()
-            advanceTimeBy(31_000)
-            assertFalse(ravi.squads.canSwitch.value)
-            assertEquals(if (switch) asha.invite() else own, ravi.invite())
-            assertEquals(if (switch) setOf("Ravi") else emptySet(), asha.members().keys)
-        }
-        assertFalse("the old squad had nobody left", own.roomId in server.rooms)
+        ravi.create()
+        val own = ravi.invite().roomId
+        val other = asha.invite()
+        assertNull(ravi.squads.ask(other))
+        advanceTimeBy(31_000)
+        asha.accept(asha.requests().single())
+        advanceTimeBy(31_000)
+        assertNull(ravi.squads.attempt.value)
+        assertEquals(listOf(own, other.roomId), ravi.squads.roomIds)
+        assertEquals(Role.Creator, ravi.inSquad(own).role)
+        assertEquals(listOf("Asha"), ravi.inSquad(other.roomId).members.map { it.name })
+        ravi.squads.leave(own)
+        runCurrent()
+        assertEquals(LinkState.Connected, ravi.link())
+        assertFalse("the first squad had nobody left", own in server.rooms)
     }
 
     @Test
@@ -191,7 +192,7 @@ class SquadTest : PhonesTest() {
         letIn(kiran, ravi, asha.invite())
         assertNull(meera.squads.remove(meera.members().getValue("Kiran")))
         runCurrent()
-        assertEquals(Notice.Removed, kiran.squads.notice.value)
+        assertEquals(Notice.Removed, kiran.squads.notice.value?.notice)
         assertNull(kiran.squad())
         assertEquals(setOf("Ravi", "Meera"), asha.members().keys)
     }
@@ -210,7 +211,7 @@ class SquadTest : PhonesTest() {
         val line = server.Phone("user-Ravi").connect(asha.invite().roomId)
         assertNull(asha.squads.remove(asha.members().getValue("Ravi")))
         runCurrent()
-        assertNull(ravi.squads.invite.first())
+        assertNull(ravi.summary())
         server.messages.clear()
         meera.active.value = true
         advanceTimeBy(200_000)
@@ -275,12 +276,12 @@ class SquadTest : PhonesTest() {
         ravi.restart()
         ravi.active.value = true
         advanceTimeBy(1_000)
-        assertEquals(Notice.Removed, ravi.squads.notice.value)
+        assertEquals(Notice.Removed, ravi.squads.notice.value?.notice)
         assertNull(ravi.squad())
         assertTrue(ravi.store.leaving.isEmpty())
         ravi.restart()
-        assertNull(ravi.squads.invite.first())
-        assertEquals(Notice.Removed, ravi.squads.notice.value)
+        assertNull(ravi.summary())
+        assertEquals(Notice.Removed, ravi.squads.notice.value?.notice)
         letIn(ravi, asha, asha.invite())
     }
 
@@ -296,7 +297,7 @@ class SquadTest : PhonesTest() {
         // Ravi removes Meera while Asha accepts Kiran, so Asha's phone has to use the new key.
         val request = asha.requests().single()
         server.beforeChange = { assertNull(ravi.squads.remove(ravi.members().getValue("Meera"))) }
-        assertNull(asha.squads.accept(request))
+        assertNull(asha.accept(request))
         advanceTimeBy(31_000)
         assertEquals(setOf("Asha", "Ravi"), kiran.members().keys)
         assertEquals(asha.key().toList(), kiran.key().toList())
@@ -309,7 +310,7 @@ class SquadTest : PhonesTest() {
         meera.squads.ask(asha.invite())
         advanceTimeBy(31_000)
         server.beforeChange = { server.rooms.values.single().requests.clear() }
-        assertEquals(SquadProblem.AlreadyAnswered, asha.squads.accept(asha.requests().single()))
+        assertEquals(SquadProblem.AlreadyAnswered, asha.accept(asha.requests().single()))
         assertTrue(asha.requests().isEmpty())
     }
 
@@ -322,7 +323,7 @@ class SquadTest : PhonesTest() {
         advanceTimeBy(31_000)
         val request = asha.requests().single()
         server.loseSignal()
-        assertEquals(SquadProblem.NoConnection, asha.squads.accept(request))
+        assertEquals(SquadProblem.NoConnection, asha.accept(request))
         assertEquals(SquadProblem.NoConnection, asha.squads.remove(asha.members().getValue("Ravi")))
         assertEquals(SquadProblem.NoConnection, asha.squads.setAdmin(asha.members().getValue("Ravi"), true))
         server.signal = true
@@ -330,14 +331,14 @@ class SquadTest : PhonesTest() {
         assertEquals(1, server.rooms.values.single().keyVersion)
         assertEquals(setOf("Ravi"), asha.members().keys)
         assertEquals(LinkState.Connected, ravi.link())
-        assertNull(asha.squads.accept(request))
+        assertNull(asha.accept(request))
     }
 
     @Test
     fun `when the creator leaves an admin takes over`() = runTest {
         val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
         asha.squads.setAdmin(asha.members().getValue("Meera"), true)
-        asha.squads.leave()
+        asha.leave()
         advanceTimeBy(31_000)
         assertEquals(Role.Creator, meera.ownRole())
         assertEquals(mapOf("Meera" to Role.Creator), ravi.roles())
@@ -352,7 +353,7 @@ class SquadTest : PhonesTest() {
         advanceTimeBy(300_000)
         assertTrue(asha.silence("Ravi") <= REPORT_SECONDS)
         ravi.active.value = false
-        advanceTimeBy(120_000)
+        advanceTimeBy(360_000)
         assertTrue(asha.silence("Ravi") > ONLINE_SECONDS)
     }
 
@@ -427,9 +428,9 @@ class SquadTest : PhonesTest() {
         val asha = creator(server)
         val room = asha.invite().roomId
         server.loseSignal()
-        asha.squads.leave()
+        asha.leave()
         runCurrent()
-        assertNull(asha.squads.invite.first())
+        assertNull(asha.summary())
         assertNull(asha.squad())
         assertTrue(room in server.rooms)
         server.signal = true
@@ -445,7 +446,7 @@ class SquadTest : PhonesTest() {
         val (asha, ravi) = squadOf(server, "Ravi")
         val before = checkNotNull(ravi.squad()).senderId
         server.loseSignal()
-        ravi.squads.leave()
+        ravi.leave()
         runCurrent()
         server.signal = true
         letIn(ravi, asha, asha.invite())

@@ -250,6 +250,18 @@ class SosScreensTest {
     }
 
     @Test
+    fun `after leaving the squad that got it, the others can be told`() {
+        showOwn()
+        own = noSquad
+        assertTrue(isThere("You are not in a squad"))
+        assertFalse(isThere("Also tell"))
+        own = noSquad.copy(squadCount = 2)
+        assertTrue(isThere("You left the squad that got it"))
+        rule.onNodeWithText("Also tell my squads").performClick()
+        assertEquals(listOf("tell"), done)
+    }
+
+    @Test
     fun `without a saved number, call 112 is the largest button`() {
         showOwn()
         own = onlyContactNoNumber

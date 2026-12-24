@@ -86,7 +86,7 @@ private class At(private val place: IntOffset) : PopupPositionProvider {
 internal fun HoldCard(hold: SosHold, progress: () -> Float, button: IntRect) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val words = cardWords(hold.squadCount)
+    val words = cardWords(hold)
     val room = cardRoom()
     val place = remember(density, words, room, button) {
         with(density) {
@@ -161,12 +161,13 @@ internal data class CardWords(
 private fun numberDensity(density: Density) = Density(density.density, density.fontScale.coerceAtMost(1f))
 
 @Composable
-internal fun cardWords(squadCount: Int): CardWords {
+internal fun cardWords(hold: SosHold): CardWords {
+    val squadCount = hold.squadCount
     val type = MaterialTheme.typography
     val who = stringResource(if (squadCount == 1) R.string.your_squad else R.string.all_your_squads)
     val text = stringResource(R.string.keep_holding, who)
     return CardWords(
-        title = stringResource(R.string.not_on_trek),
+        title = stringResource(if (hold.isOnTrek) R.string.no_squad_chosen else R.string.not_on_trek),
         text = buildAnnotatedString {
             append(text)
             val start = text.indexOf(who)
