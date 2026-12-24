@@ -149,8 +149,8 @@ internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
 /** The screens that already have the new look, also behind the bar of the phone. */
-private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + BottomNavOptions.Squad.screens +
-    TrekCheck::class
+private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens +
+    BottomNavOptions.Squad.screens + TrekCheck::class
 
 @Composable
 private fun ground(entry: NavBackStackEntry?): Color {

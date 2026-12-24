@@ -75,7 +75,8 @@ internal fun NoticeSheet(
 @Composable
 internal fun NoticeContent(notice: SquadNotice, onDone: () -> Unit) {
     Text(
-        noticeText(notice), Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s), LocalPageColors.current.content,
+        noticeText(notice), Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s),
+        LocalPageColors.current.content,
         style = MaterialTheme.typography.bodyLarge,
     )
     PillButton(stringResource(DesignR.string.ok), onDone, Modifier.padding(top = Space.l).fillMaxWidth())
