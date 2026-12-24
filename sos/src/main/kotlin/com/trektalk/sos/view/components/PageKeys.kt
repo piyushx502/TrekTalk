@@ -66,8 +66,9 @@ internal fun PageKey(
     val touches = remember { MutableInteractionSource() }
     val isDown by touches.collectIsPressedAsState()
     Row(
-        modifier.fillMaxWidth().clickable(touches, indication = null, role = Role.Button, onClick = onClick)
+        modifier.fillMaxWidth()
             .background(if (isDown) lerp(face, content, PRESSED) else face, RoundedCornerShape(28.dp))
+            .clickable(touches, indication = null, role = Role.Button, onClick = onClick)
             .heightIn(min = height).padding(horizontal = Space.m, vertical = Space.s),
         Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
@@ -148,10 +149,12 @@ private fun SquadRow(squad: SosSquad, number: Int) = Row(
 ) {
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
-    val name = squad.people.joinToString().ifEmpty { stringResource(R.string.squad_number, number) }
+    val name = squad.people.map(String::trim).filter(String::isNotEmpty)
+        .joinToString().ifEmpty { stringResource(R.string.squad_number, number) }
     PageSign {
         // A letter can need two characters.
-        val letter = name.trim().run { substring(0, offsetByCodePoints(0, 1)) }.uppercase()
+        val trimmed = name.trim { it.isWhitespace() }
+        val letter = if (trimmed.isEmpty()) "?" else trimmed.substring(0, trimmed.offsetByCodePoints(0, 1)).uppercase()
         Text(letter, color = page.content, style = type.titleMedium, maxLines = 1)
     }
     Column(Modifier.weight(1f)) {

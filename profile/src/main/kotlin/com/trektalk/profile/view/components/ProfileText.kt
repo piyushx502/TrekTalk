@@ -6,6 +6,7 @@ import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.text.BidiFormatter
 import android.text.TextDirectionHeuristics
+import com.trektalk.design.components.formatMegabytes
 import java.text.BreakIterator
 import java.time.Instant
 import java.time.LocalDate
@@ -36,8 +37,7 @@ internal fun spokenHours(millis: Long): String {
         .formatMeasures(Measure(minutes / 60, MeasureUnit.HOUR), Measure(minutes % 60, MeasureUnit.MINUTE))
 }
 
-internal fun megabytesText(bytes: Long): String =
-    String.format(Locale.getDefault(), "%,.0f MB", (bytes / 1e6).coerceAtLeast(1.0))
+internal fun megabytesText(bytes: Long): String = formatMegabytes(bytes)
 
 /** The day of a trek in the order of the phone's language. The year only if it is another one. */
 internal fun dayText(time: Long, now: LocalDate = LocalDate.now()): String {
@@ -70,7 +70,7 @@ internal fun monthLetter(month: Int): String =
 
 /** What a reader sees as the first letter, which can be several characters. Null if there is no name. */
 internal fun firstLetter(name: String): String? {
-    val text = name.trim()
+    val text = name.trim { it.isWhitespace() }
     if (text.isEmpty()) return null
     val end = BreakIterator.getCharacterInstance().apply { setText(text) }.next()
     return text.substring(0, end).uppercase()

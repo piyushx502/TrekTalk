@@ -54,13 +54,14 @@ fun SquadOverlay(
         }
     }
     TalkMessages(voiceViewModel, onMessage, isSquadOpen)
-    LaunchedEffect(state.offered) { if (state.offered != null) openSquad() }
     if (!state.isSetUp) return
-    if (state.offered != null) {
-        OfferedInvite(state, viewModel::setName, onAsk = viewModel::ask, onDecline = viewModel::declineInvite)
+    LaunchedEffect(state.offered) { if (state.offered != null) openSquad() }
+    when {
+        state.offered != null ->
+            OfferedInvite(state, viewModel::setName, onAsk = viewModel::ask, onDecline = viewModel::declineInvite)
+        state.canSwitch -> SwitchQuestion(onSwitch = viewModel::switchSquad, onStay = viewModel::cancelRequest)
+        else -> state.notice?.let { NoticeDialog(it, onSeen = viewModel::noticeSeen) }
     }
-    if (state.canSwitch) SwitchQuestion(onSwitch = viewModel::switchSquad, onStay = viewModel::cancelRequest)
-    state.notice?.let { NoticeDialog(it, onSeen = viewModel::noticeSeen) }
 }
 
 /** That a talk was sent is not told. That it was not is told on every tab, and only once. */
@@ -68,6 +69,7 @@ fun SquadOverlay(
 private fun TalkMessages(voiceViewModel: VoiceViewModel, onMessage: (String) -> Unit, isSquadOpen: () -> Boolean) {
     val voice by voiceViewModel.state.collectAsStateWithLifecycle()
     val message by rememberUpdatedState(onMessage)
+    val squadOpen by rememberUpdatedState(isSquadOpen)
     val resources by rememberUpdatedState(LocalResources.current)
     var told by rememberSaveable { mutableStateOf(voice.status) }
     LaunchedEffect(voice.status) {
@@ -76,7 +78,7 @@ private fun TalkMessages(voiceViewModel: VoiceViewModel, onMessage: (String) -> 
         if (voice.status == TalkStatus.Waiting) delay(WAITING_MILLIS)
         told = voice.status
         when (voice.status) {
-            TalkStatus.Waiting -> if (!isSquadOpen()) message(resources.getString(R.string.talk_waiting))
+            TalkStatus.Waiting -> if (!squadOpen()) message(resources.getString(R.string.talk_waiting))
             TalkStatus.NotSent -> message(resources.getString(R.string.talk_not_sent))
             TalkStatus.Sent, null -> Unit
         }

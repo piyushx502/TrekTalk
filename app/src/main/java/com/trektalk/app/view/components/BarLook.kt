@@ -81,17 +81,23 @@ private fun TextMeasurer.line(text: String, style: TextStyle, fit: Float) =
 internal fun rememberBarLook(space: BarSpace, names: TabNames, isSomeoneWaiting: Boolean): BarLook {
     val colors = LocalBarColors.current
     val measurer = rememberTextMeasurer()
-    return BarLook(
-        space, names, colors, isSomeoneWaiting, measurer,
-        closedIcons = BottomNavOptions.entries.map { painterResource(it.icon) },
-        openIcons = BottomNavOptions.entries.map { painterResource(it.openIcon) },
-        microphone = painterResource(R.drawable.ic_nav_mic_solid),
-        join = painterResource(R.drawable.ic_nav_person_add_solid),
-        talking = stringResource(R.string.talking),
-        timeLeft = stringResource(R.string.time_left),
-        timeStyle = MaterialTheme.typography.labelLarge,
-        outline = remember(space.length) { barOutline(space.length) },
-    )
+    val closedIcons = BottomNavOptions.entries.map { painterResource(it.icon) }
+    val openIcons = BottomNavOptions.entries.map { painterResource(it.openIcon) }
+    val microphone = painterResource(R.drawable.ic_nav_mic_solid)
+    val join = painterResource(R.drawable.ic_nav_person_add_solid)
+    val talking = stringResource(R.string.talking)
+    val timeLeft = stringResource(R.string.time_left)
+    val timeStyle = MaterialTheme.typography.labelLarge
+    val outline = remember(space.length) { barOutline(space.length) }
+    return remember(
+        space, names, colors, isSomeoneWaiting, measurer, closedIcons, openIcons, microphone, join,
+        talking, timeLeft, timeStyle, outline,
+    ) {
+        BarLook(
+            space, names, colors, isSomeoneWaiting, measurer, closedIcons, openIcons, microphone, join,
+            talking, timeLeft, timeStyle, outline,
+        )
+    }
 }
 
 /** The bar and the bump around Talk are one shape. Its edge would otherwise have two colours. */
@@ -146,14 +152,14 @@ internal class BarLook(
         val size = TAB_ICON * px
         translate(middle.x - size / 2, middle.y - size / 2) {
             // The solid icon comes before the outline goes, so that it never looks thinner on the way.
-            icon(closedIcons[tab], size, color, alpha * (1 - smooth((open - 0.35f) / 0.4f)))
-            icon(openIcons[tab], size, color, alpha * smooth(open * 2))
+            icon(closedIcons[tab], size, color, alpha * (1 - soft((open - 0.35f) / 0.4f)))
+            icon(openIcons[tab], size, color, alpha * soft(open * 2))
             if (isSomeoneWaiting && tab == BottomNavOptions.Squad.ordinal) {
                 val dot = lerp(colors.mark, colors.onMark, frame.onContainer[tab])
                 drawCircle(dot, DOT / 2 * px, Offset(21 + DOT / 2, -2 + DOT / 2) * px, alpha)
             }
         }
-        if (hasName && open > 0) drawName(tab, frame, middle, color, alpha * smooth((open - 0.1f) / 0.8f))
+        if (hasName && open > 0) drawName(tab, frame, middle, color, alpha * soft((open - 0.1f) / 0.8f))
     }
 
     /** The name appears as far as the container has already stretched. */
@@ -197,9 +203,10 @@ internal class BarLook(
         val px = space.unit.toPx()
         val from = HALF_TALK
         val to = space.length / 2 - 16
-        val room = (if (space.isUpright) UPRIGHT_WORDS else to - from - 8) * px
+        val room = (if (space.isUpright) UPRIGHT_WORDS else to - from - 8).coerceAtLeast(1f) * px
         val natural = measurer.measure(text, timeStyle, softWrap = false).size.width
-        val layout = measurer.line(text, timeStyle, (room / natural).coerceAtMost(1f))
+        val fit = if (natural > 0) (room / natural).coerceIn(0.01f, 1f) else 1f
+        val layout = measurer.line(text, timeStyle, fit)
         val middle = (from + to) / 2
         val place = space.point(if (isBefore) -middle else middle, WORDS_DOWN) * px
         drawText(
@@ -222,11 +229,6 @@ internal class BarLook(
 
     private fun DrawScope.icon(icon: Painter, size: Float, color: Color, alpha: Float) {
         if (alpha > 0) icon.run { draw(Size(size, size), alpha, ColorFilter.tint(color)) }
-    }
-
-    private fun smooth(part: Float): Float {
-        val t = part.coerceIn(0f, 1f)
-        return t * t * (3 - 2 * t)
     }
 
     private companion object {

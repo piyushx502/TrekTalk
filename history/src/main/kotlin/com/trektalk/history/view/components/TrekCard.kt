@@ -80,7 +80,7 @@ internal val TileRadius = 16.dp
 internal val RouteWidth = 3.dp
 
 /** The white edge of a route, on the map only. */
-internal val RouteEdge = 6.dp
+private val RouteEdge = 6.dp
 
 /** So much of the tile the longer side of a route takes. */
 internal const val ROUTE_PART = 0.77f

@@ -50,7 +50,10 @@ class Opening internal constructor(internal var wasShown: Boolean = false) {
 
     /** It begins when the page is open and [isReady]. */
     internal suspend fun play(isOpen: () -> Boolean, isReady: () -> Boolean) {
-        if (wasShown) return
+        if (wasShown) {
+            way.snapTo(1f)
+            return
+        }
         snapshotFlow { isOpen() }.first { it }
         withTimeoutOrNull(MAP_WAIT_MILLIS) { snapshotFlow { isHurried || isReady() }.first { it } }
         // Turning the phone shows the whole route at once.
@@ -111,7 +114,7 @@ internal fun Modifier.noticesTaps(onTap: () -> Unit) = pointerInput(onTap) {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            val finger = event.changes.singleOrNull() ?: break
+            val finger = event.changes.singleOrNull { it.id == down.id } ?: break
             if ((finger.position - down.position).getDistance() > viewConfiguration.touchSlop) break
             if (finger.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
             if (!finger.pressed) {

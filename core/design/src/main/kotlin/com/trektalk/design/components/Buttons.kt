@@ -99,7 +99,7 @@ private const val DOWN_MILLIS = 60
  */
 fun Modifier.keyFace(shape: Shape, colors: KeyColors, depth: Dp, travel: () -> Float): Modifier = this
     .drawBehind {
-        val face = Size(size.width, size.height - depth.toPx())
+        val face = Size(size.width, (size.height - depth.toPx()).coerceAtLeast(0f))
         translate(top = depth.toPx()) { drawOutline(shape.createOutline(face, layoutDirection, this), colors.edge) }
     }
     .padding(bottom = depth)

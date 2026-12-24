@@ -113,7 +113,7 @@ private fun LazyListScope.folds(
     content: @Composable LazyItemScope.(fold: () -> Fold?) -> Unit,
 ) = item(key, type) {
     val gap = with(LocalDensity.current) { room.toPx() }
-    val fold = remember(folding, gap) { { folding.of(key, gap) } }
+    val fold = remember(folding, key, gap) { { folding.of(key, gap) } }
     Box(
         Modifier.padding(start = Space.l, end = Space.l, bottom = room),
     ) { content(fold) }
@@ -171,12 +171,15 @@ private fun LazyListScope.kilometers(
             style = MaterialTheme.typography.titleMedium,
         )
     }
-    val fastest = (all.filter { it.isWhole }.ifEmpty { all }).minOf { it.millisPerKilometer }
+    val fastest = (all.filter { it.isWhole }.ifEmpty { all })
+        .map { it.millisPerKilometer }
+        .filter { it.isFinite() && it > 0.0 }
+        .minOrNull() ?: 0.0
     all.forEachIndexed { i, kilometer ->
         val key = kilometerKey(i)
         val room = if (i == all.lastIndex) CardEdge + Space.m else 0.dp
         folds(folding, key, room, KILOMETER) { fold ->
-            val isChosen by remember(i) { derivedStateOf { marked().kilometer == i } }
+            val isChosen by remember(i, marked) { derivedStateOf { marked().kilometer == i } }
             KilometerRow(
                 kilometer, barLength(kilometer, fastest), isChosen,
                 onTap = rememberUnfold(folding, key, room) { actions.onKilometer(i) },
@@ -203,7 +206,7 @@ private fun DrawScope.drawCard(
     if (height <= 0f) return
     val side = Space.l.toPx()
     drawRoundRect(
-        color, Offset(side, top), Size(size.width - 2 * side, height),
+        color, Offset(side, top), Size((size.width - 2 * side).coerceAtLeast(0f), height),
         CornerRadius(minOf(24.dp.toPx(), height / 2)),
     )
 }

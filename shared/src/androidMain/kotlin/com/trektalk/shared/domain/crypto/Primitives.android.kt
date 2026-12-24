@@ -61,6 +61,13 @@ internal actual fun isPrivateKey(bytes: ByteArray): Boolean = try {
     false
 }
 
+internal actual fun isPublicKey(bytes: ByteArray): Boolean = try {
+    KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(bytes))
+    true
+} catch (_: GeneralSecurityException) {
+    false
+}
+
 internal actual fun sharedSecret(privateKey: ByteArray, publicKey: ByteArray): ByteArray? = try {
     val public = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKey))
     KeyAgreement.getInstance("ECDH").run {

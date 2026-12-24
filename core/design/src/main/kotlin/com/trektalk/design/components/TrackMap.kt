@@ -1,5 +1,6 @@
 package com.trektalk.design.components
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.foundation.background
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +97,7 @@ internal fun TrackMap(
     var style by remember { mutableStateOf<Style?>(null) }
     var layer by remember { mutableStateOf<MapMarkers?>(null) }
     val tapped by rememberUpdatedState(onMarker)
+    val readyCallback by rememberUpdatedState(onReady)
     val description = stringResource(R.string.map)
     val about = markers.map { it.id to stringResource(R.string.about_person, it.name) }
     Box(
@@ -122,7 +125,7 @@ internal fun TrackMap(
             layer = readyMarkers
             map = readyMap
             style = readyStyle
-            onReady(readyMap)
+            readyCallback(readyMap)
         }
     }
 
@@ -137,13 +140,15 @@ internal fun TrackMap(
 
     LaunchedEffect(layer, markers) { layer?.show(markers) }
 
-    LaunchedEffect(map, style, followPosition, recenter, focus) {
+    LaunchedEffect(map, style, followPosition, recenter, focus, focusZoom) {
         val readyMap = map ?: return@LaunchedEffect
         val readyStyle = style ?: return@LaunchedEffect
         if (followPosition) {
             readyMap.followPhone(
                 context, readyStyle, moveCamera = focus == null, moveMillis = if (hasAnimations) 750L else 0L,
             )
+        } else if (readyMap.locationComponent.isLocationComponentActivated) {
+            readyMap.locationComponent.isLocationComponentEnabled = false
         }
         if (focus != null) {
             val target = LatLng(focus.latitude, focus.longitude)
@@ -151,13 +156,24 @@ internal fun TrackMap(
             if (hasAnimations) readyMap.animateCamera(camera) else readyMap.moveCamera(camera)
         }
     }
+
+    DisposableEffect(map) {
+        val readyMap = map
+        onDispose {
+            if (readyMap != null && readyMap.locationComponent.isLocationComponentActivated) {
+                readyMap.locationComponent.isLocationComponentEnabled = false
+            }
+        }
+    }
 }
 
-// The caller sets followPosition only after the location permission is granted.
+// Guarded by a runtime check in case permission was revoked before state updated.
 @SuppressLint("MissingPermission")
 private suspend fun MapLibreMap.followPhone(
     context: Context, style: Style, moveCamera: Boolean, moveMillis: Long,
 ) {
+    val hasLocation = context.hasPreciseLocation() || context.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+    if (!hasLocation) return
     if (!locationComponent.isLocationComponentActivated) {
         locationComponent.activateLocationComponent(
             LocationComponentActivationOptions.builder(context, style).locationComponentOptions(

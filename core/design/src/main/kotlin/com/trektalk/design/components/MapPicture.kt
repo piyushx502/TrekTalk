@@ -36,10 +36,11 @@ data class MapSquare(
 
 /** The square that shows all of an area, and a little around its shorter side. */
 fun squareAround(south: Double, west: Double, north: Double, east: Double, side: Int): MapSquare {
+    val safeSide = side.coerceAtLeast(1)
     val middle = (south + north) / 2
     val degree = EARTH_METERS / 360
     val meters = maxOf((north - south) * degree, (east - west) * degree * cos(middle * PI / 180), 1.0)
-    return MapSquare(middle, (west + east) / 2, meters / side, side)
+    return MapSquare(middle, (west + east) / 2, meters / safeSide, safeSide)
 }
 
 private const val EARTH_METERS = 40_075_017.0
@@ -47,14 +48,20 @@ private const val TILE_DP = 512
 private const val PICTURE_WAIT_MILLIS = 10_000L
 
 /** How close the map must be for this square. */
-internal fun MapSquare.zoom(): Double =
-    log2(EARTH_METERS * cos(latitude * PI / 180) / (TILE_DP * metersPerDp)).coerceIn(0.0, 18.0)
+internal fun MapSquare.zoom(): Double {
+    if (!metersPerDp.isFinite() || metersPerDp <= 0.0) return 0.0
+    val lat = latitude.coerceIn(-85.05112878, 85.05112878)
+    val raw = log2(EARTH_METERS * cos(lat * PI / 180) / (TILE_DP * metersPerDp))
+    return if (raw.isFinite()) raw.coerceIn(0.0, 18.0) else 0.0
+}
 
 /** Room for about 35 pictures of History. */
 private const val MOST_BYTES = 8 * 1024 * 1024
 
-private val kept = object : LruCache<MapSquare, ImageBitmap>(MOST_BYTES) {
-    override fun sizeOf(key: MapSquare, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+private data class PictureKey(val square: MapSquare, val style: String)
+
+private val kept = object : LruCache<PictureKey, ImageBitmap>(MOST_BYTES) {
+    override fun sizeOf(key: PictureKey, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
 }
 
 /** For a phone that needs the memory for something else. What is on the screen stays there. */
@@ -69,15 +76,17 @@ private val oneByOne = Mutex()
  */
 @Composable
 fun mapPicture(square: MapSquare?): ImageBitmap? {
-    if (square == null || LocalInspectionMode.current) return null
+    val hasArea = square != null && square.side > 0 && square.high > 0
+    if (!hasArea || LocalInspectionMode.current) return null
     val style = LocalMapStyle.current
+    val key = PictureKey(square, style)
     val context = LocalContext.current
-    var picture by remember(square) { mutableStateOf(kept.get(square)) }
-    LaunchedEffect(square, style) {
+    var picture by remember(key) { mutableStateOf(kept.get(key)) }
+    LaunchedEffect(key) {
         if (picture != null) return@LaunchedEffect
         picture = oneByOne.withLock {
-            kept.get(square) ?: withTimeoutOrNull(PICTURE_WAIT_MILLIS) { context.draw(square, style) }
-                ?.also { kept.put(square, it) }
+            kept.get(key) ?: withTimeoutOrNull(PICTURE_WAIT_MILLIS) { context.draw(square, style) }
+                ?.also { kept.put(key, it) }
         }
     }
     return picture
@@ -87,12 +96,17 @@ private suspend fun Context.draw(square: MapSquare, style: String): ImageBitmap?
     suspendCancellableCoroutine { result ->
         val camera = CameraPosition.Builder().target(LatLng(square.latitude, square.longitude))
             .zoom(square.zoom()).build()
-        val options = MapSnapshotter.Options(square.side, square.high).withLogo(false)
+        val options = MapSnapshotter.Options(square.side.coerceIn(1, 2048), square.high.coerceIn(1, 2048))
+            .withLogo(false)
             .withPixelRatio(resources.displayMetrics.density)
             .withStyleBuilder(Style.Builder().fromUri(style)).withCameraPosition(camera)
         val drawing = MapSnapshotter(this, options)
         result.invokeOnCancellation { drawing.cancel() }
-        drawing.start({ if (result.isActive) result.resume(it.bitmap.asImageBitmap()) }) {
+        try {
+            drawing.start({ if (result.isActive) result.resume(it.bitmap.asImageBitmap()) }) {
+                if (result.isActive) result.resume(null)
+            }
+        } catch (_: RuntimeException) {
             if (result.isActive) result.resume(null)
         }
     }

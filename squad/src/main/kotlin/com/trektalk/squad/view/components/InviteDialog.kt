@@ -1,5 +1,6 @@
 package com.trektalk.squad.view.components
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -89,5 +90,9 @@ private fun qrCode(text: String): Bitmap {
 internal fun Context.shareInvite(link: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, link))
-    startActivity(Intent.createChooser(send, null))
+    try {
+        startActivity(Intent.createChooser(send, null))
+    } catch (_: ActivityNotFoundException) {
+        // No app on this phone can share text.
+    }
 }

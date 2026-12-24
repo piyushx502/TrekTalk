@@ -28,7 +28,16 @@ internal fun Context.openMessage(number: String, position: TrackPoint?, now: Lon
         val minutes = ((now - position.time / 1000) / 60).coerceAtLeast(0)
         getString(R.string.help_text, minutes, place, "https://www.google.com/maps?q=$place")
     }
-    open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", text))
+    val cleaned = buildString {
+        number.forEachIndexed { _, c ->
+            when {
+                c in '0'..'9' -> append(c)
+                c == '+' && isEmpty() -> append(c)
+            }
+        }
+    }
+    if (cleaned.none { it in '0'..'9' }) return
+    open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", cleaned, null)).putExtra("sms_body", text))
 }
 
 private fun Context.open(intent: Intent) {

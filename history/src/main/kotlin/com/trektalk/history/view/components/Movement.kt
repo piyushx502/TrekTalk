@@ -65,7 +65,12 @@ class OpenCard {
         isOpening = false
     }
 
-    internal fun left() {
-        part = closed
+    internal fun left(expected: State<Float>) {
+        if (part === expected) {
+            part = closed
+            isOpening = false
+            trek = null
+            place = Rect.Zero
+        }
     }
 }

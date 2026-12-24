@@ -46,8 +46,9 @@ internal class RoutePart(points: List<MapPoint>, walked: List<Double>? = null, m
     private val kept = points.outline(most)
     private val route = kept.map { points[it] }
     private val way = DoubleArray(route.size).also { way ->
+        val validWalked = walked?.takeIf { it.size == points.size }
         for (i in 1..route.lastIndex) {
-            way[i] = walked?.get(kept[i]) ?: (way[i - 1] + length(route[i - 1], route[i]))
+            way[i] = validWalked?.get(kept[i]) ?: (way[i - 1] + length(route[i - 1], route[i]))
         }
     }
 
@@ -65,12 +66,14 @@ internal class RoutePart(points: List<MapPoint>, walked: List<Double>? = null, m
     }
 
     fun at(part: Float): MapPoint {
+        if (route.isEmpty()) return MapPoint(0.0, 0.0)
         val goal = way.last() * part.coerceIn(0f, 1f)
         val next = after(goal)
         if (next !in 1..way.lastIndex) return if (part <= 0f) route.first() else route.last()
         val from = route[next - 1]
         val to = route[next]
-        val along = (goal - way[next - 1]) / (way[next] - way[next - 1])
+        val span = way[next] - way[next - 1]
+        val along = if (span > 0.0) (goal - way[next - 1]) / span else 0.0
         return MapPoint(
             from.latitude + (to.latitude - from.latitude) * along,
             from.longitude + (to.longitude - from.longitude) * along,
@@ -101,6 +104,7 @@ private const val LEAST_BEND = 0.0000135
  * A point goes if the line passes so close to it that nobody could see the difference.
  */
 private fun List<MapPoint>.outline(most: Int): List<Int> {
+    if (size <= 2 || most < 2) return indices.toList()
     var kept = indices.toList()
     var bend = LEAST_BEND
     while (kept.size > most) {
@@ -111,6 +115,7 @@ private fun List<MapPoint>.outline(most: Int): List<Int> {
 }
 
 private fun List<MapPoint>.bends(least: Double): List<Int> {
+    if (isEmpty()) return emptyList()
     val isKept = BooleanArray(size)
     isKept[0] = true
     isKept[lastIndex] = true
@@ -177,9 +182,10 @@ internal data class MapSight(val x: Double, val y: Double, val zoom: Double) {
 /** How many pixels wide the earth is. */
 internal fun earth(zoom: Double, density: Float): Double = EARTH_DP * density * 2.0.pow(zoom)
 
-internal fun MapPoint.sight(zoom: Double) = MapSight(
-    (longitude + 180) / 360, 0.5 - ln(tan(PI / 4 + latitude * PI / 360)) / (2 * PI), zoom,
-)
+internal fun MapPoint.sight(zoom: Double): MapSight {
+    val lat = latitude.coerceIn(-85.05112878, 85.05112878)
+    return MapSight((longitude + 180) / 360, 0.5 - ln(tan(PI / 4 + lat * PI / 360)) / (2 * PI), zoom)
+}
 
 /** Works out what the map should show of a [route] on [width] times [height] pixels. */
 internal class RouteAim(
@@ -199,7 +205,11 @@ internal class RouteAim(
     }
 
     private class Bounds(points: List<MapPoint>) {
-        private val places = points.map { it.sight(0.0) }
+        private val places = if (points.isEmpty()) {
+            listOf(MapPoint(0.0, 0.0).sight(0.0))
+        } else {
+            points.map { it.sight(0.0) }
+        }
         val left = places.minOf { it.x }
         val right = places.maxOf { it.x }
         val top = places.minOf { it.y }
@@ -212,13 +222,16 @@ internal class RouteAim(
 
     private fun bounds(part: ClosedFloatingPointRange<Float>): Bounds {
         last?.let { (asked, answer) -> if (asked == part) return answer }
-        return Bounds(route.light.between(part.start, part.endInclusive)).also { last = part to it }
+        val slice = route.light.between(part.start, part.endInclusive)
+        val result = if (slice.isEmpty()) whole else Bounds(slice)
+        return result.also { last = part to it }
     }
 
     /** [ROUTE_EDGE] stays free around the points. */
     private fun fit(bounds: Bounds, look: RouteLook): MapSight = with(bounds) {
+        val safeDensity = density.coerceAtLeast(0.1f)
         fun zoom(free: Float, size: Double) =
-            if (size > 0) log2(free.coerceAtLeast(1f) / (size * EARTH_DP * density)) else Double.MAX_VALUE
+            if (size > 0) log2(free.coerceAtLeast(1f) / (size * EARTH_DP * safeDensity)) else Double.MAX_VALUE
         val closest = minOf(
             zoom(width - 2f * ROUTE_EDGE, right - left),
             zoom(height - 2f * ROUTE_EDGE - look.top - look.covered, bottom - top),
