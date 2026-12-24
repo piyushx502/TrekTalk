@@ -7,6 +7,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,8 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
     val voiceViewModel: VoiceViewModel = koinViewModel()
     val sosViewModel: SosViewModel = koinViewModel()
     val offlineMapsViewModel: OfflineMapsViewModel = koinViewModel()
+    val sos = sosViewModel.state.collectAsStateWithLifecycle()
+    val isSosOpen by remember(sos) { derivedStateOf { sos.value.isOwnShown || sos.value.shownAlert != null } }
     val usualMode by koinInject<AppSettings>().usualMode.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
@@ -118,6 +121,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
                 squadViewModel, voiceViewModel, onMessage,
                 onOpenSquad = { navController.open(BottomNavOptions.Squad) },
                 isSquadOpen = { navController.currentDestination?.hasRoute(SquadHome::class) == true },
+                isSosOpen = isSosOpen,
                 sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
             SosOverlay(
