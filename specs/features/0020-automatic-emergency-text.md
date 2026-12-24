@@ -1,6 +1,6 @@
 # Spec: The text to the emergency contact sends itself
 
-**Status:** draft, waiting for the owner's approval. The owner asked for it on 2026-12-24. No code may be written before that.
+**Status:** approved by the owner on 2026-12-24 with all three recommendations. Not built yet.
 
 **Changes when built:** rule 15 and choice 3 of [spec 0014](0014-several-squads-and-safe-sos.md), where you press send yourself, and the line about SMS in step 6 of the plan.
 
@@ -61,7 +61,9 @@ Today an SOS opens your message app with a finished text, and you must still pre
 - The privacy policy, its texts in the app and the notes for Google Play change with it.
 - The phone's own SMS costs money, usually very little, more when abroad.
 
-## Choices that need approval
+## Choices approved with this spec
+
+The recommendation counts in each of them.
 
 1. **When does it send?** Recommended: at once when the SOS starts, because holding for 3 or 5 seconds is already the confirmation. The other way is a tap on **Text my emergency contact**, which then sends without opening the message app.
 2. **In every SOS, or only with "Only me"?** Recommended: in every SOS, because a squad can be without signal too.
