@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
 import com.trektalk.design.components.Deck
+import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.SosAlert
@@ -23,6 +27,8 @@ import com.trektalk.shared.domain.sos.SosAudience
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.components.CardFace
 import com.trektalk.sos.view.components.EmergencyContactRow
+import com.trektalk.sos.view.components.SafeContent
+import com.trektalk.sos.view.components.SendContent
 import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosHold
 import com.trektalk.sos.view.components.SosLabel
@@ -119,6 +125,46 @@ class SosPictures : Pictures() {
 
     @Test
     fun cardSideways() = card(Look.Sideways, isWide = true)
+
+    /** Every way to look, because it is answered in a hurry. */
+    private fun safeSheet(look: Look, squadCount: Int = 1, name: String = "safe") = picture("$name-sheet", look) {
+        SheetContent("Are you safe?") { SafeContent(squadCount, {}, {}) }
+    }
+
+    @Test
+    fun safeLight() = safeSheet(Look.Light)
+
+    @Test
+    fun safeDark() = safeSheet(Look.Dark)
+
+    @Test
+    fun safeLargeText() = safeSheet(Look.LargeText)
+
+    @Test
+    fun safeSideways() = safeSheet(Look.Sideways)
+
+    @Test
+    fun safeNobody() = safeSheet(Look.Light, squadCount = 0, name = "safe-nobody")
+
+    @Test
+    fun safeRightToLeft() = picture("safe-sheet-right-to-left", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SheetContent("Are you safe?") { SafeContent(3, {}, {}) }
+        }
+    }
+
+    private fun sendSheet(look: Look) = picture("send-sheet", look) {
+        SheetContent("Send an SOS?") { SendContent(SosHold(SosAudience.AllSquads, squadCount = 5), {}, {}) }
+    }
+
+    @Test
+    fun sendLight() = sendSheet(Look.Light)
+
+    @Test
+    fun sendDark() = sendSheet(Look.Dark)
+
+    @Test
+    fun sendLargeText() = sendSheet(Look.LargeText)
 
     @Test
     fun ownNoPermission() = own(
