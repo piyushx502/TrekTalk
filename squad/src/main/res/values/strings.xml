@@ -159,6 +159,8 @@
     <string name="squad_problem_answered">Someone else already did this, or the person has left.</string>
     <string name="squad_problem_not_allowed">You are no longer allowed to do this. Your role in the squad has changed.</string>
     <string name="squad_problem_look">The name could not be saved, and neither could the picture. Nothing else has changed. Try again later.</string>
+    <string name="squad_problem_new_name">The squad was created, but its name could not be saved. Tap its name in the details to try again.</string>
+    <string name="squad_problem_too_many_squads">You can create 20 squads at most.</string>
 
     <!-- Talk -->
     <string name="squad_hold_to_talk">Hold to talk</string>

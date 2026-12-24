@@ -76,7 +76,7 @@ class SquadLooksTest : PhonesTest() {
         server.knowsLooks = false
         val asha = Phone(this, server, "Asha")
         val created = asha.squads.create("Family", 2)
-        assertEquals(SquadProblem.LookNotSaved, created.problem)
+        assertEquals(SquadProblem.NewNameNotSaved, created.problem)
         assertEquals(asha.squads.roomIds.single(), created.roomId)
         runCurrent()
         assertNull("no name and nobody else", asha.summary()?.title)

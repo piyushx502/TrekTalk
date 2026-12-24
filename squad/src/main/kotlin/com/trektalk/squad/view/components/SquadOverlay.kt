@@ -122,4 +122,6 @@ private fun SquadProblem.text(): Int = when (this) {
     SquadProblem.AlreadyAnswered -> R.string.squad_problem_answered
     SquadProblem.NotAllowed -> R.string.squad_problem_not_allowed
     SquadProblem.LookNotSaved -> R.string.squad_problem_look
+    SquadProblem.NewNameNotSaved -> R.string.squad_problem_new_name
+    SquadProblem.TooManySquads -> R.string.squad_problem_too_many_squads
 }
