@@ -1,8 +1,10 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in four files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all four files.
+The server is a Supabase project. Its side is in six files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`. The last two can also be run the other way round. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all six files.
 
-> `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. The last one stops without a change if the other three are missing.
+> `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
+>
+> `indexes-and-checks.sql` and `squad-looks.sql` were **not run yet** (2026-12-24). `squad-looks.sql` was tested on a local PostgreSQL only. Without it everything works, except that names and pictures of squads cannot be saved. It stops without a change if the first four are missing or if it was run before.
 
 ## Signing in
 
@@ -35,6 +37,8 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `remove_member` | `p_squad_id`, `p_user_id`, `p_key_version`, `p_keys` | Creator; admins only for ordinary members | Removes someone and saves a new key for everyone else. `p_keys` is `{"user id": "locked key", …}` |
 | `renew_key` | `p_squad_id`, `p_key_version`, `p_keys` | Creator, admins | Saves a new key for everyone after somebody left. Answers `already answered` if none is due |
 | `set_admin` | `p_squad_id`, `p_user_id`, `p_admin` | Creator | Makes someone an admin, or undoes it |
+| `set_look` | `p_squad_id`, `p_look`, `p_picture` | Creator, admins | Saves the locked name and colour. A `p_picture` of null keeps the picture, and an empty text removes it |
+| `squad_look` | `p_squad_id` | Members | Answers `look`, `picture` and `picture_version`, or null if nothing was saved |
 
 `squad_state` answers:
 
@@ -45,11 +49,15 @@ Changes to a squad go only through these functions. Only signed-in users can cal
   "key": "squad key, locked for this phone",
   "members": [{ "user_id": "…", "role": "creator | admin | member", "card": "…" }],
   "requests": [{ "id": "…", "card": "…" }],
-  "key_due": false
+  "key_due": false,
+  "look": "locked name and colour, or null",
+  "picture_version": 0
 }
 ```
 
 `requests` is always empty for ordinary members. `key_due` is true after somebody left, until the squad has a new key. The first connected phone of the creator or an admin then calls `renew_key`. Versions up to 0.8.0 do not know it.
+
+`picture_version` is 0 without a picture and changes with every new one, so a phone calls `squad_look` only when it differs from the picture it has. The key for the name and the picture comes from the invite, not from the squad key, so it stays the same when somebody leaves. Somebody who was removed cannot fetch them any more, because the server answers members only.
 
 `p_key_version` is the version the phone knew when it made the keys. If the squad has a newer one, the server answers `squad changed`. The phone then asks for the new state and tries again, up to three times.
 
@@ -60,6 +68,7 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `squads` | `id`, `join_secret_hash`, `created_at`, `key_version`, `key_due` | None |
 | `squad_members` | `squad_id`, `user_id`, `joined_at`, `role`, `card`, `key_grant` | A phone can read its own rows |
 | `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
+| `squad_looks` | `squad_id`, `look`, `picture`, `picture_version` | None |
 | `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
 
 The server stores only a hash of the join secret.
@@ -81,7 +90,7 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 
 - Opening the channel may take up to 15 seconds; after that it counts as no connection.
 - Live messages reach only phones that are connected at that moment.
-- Phones also call `squad_state` by themselves: every 30 seconds, or every 5 seconds while the creator or an admin has the Squad tab open.
+- Phones also call `squad_state` by themselves. For the squad of the trek, or the only one, it is every 30 seconds. For the others it is every 5 minutes, or every 30 seconds while the list is open. The creator and admins ask every 5 seconds while they look at the details, or at a list with one squad.
 
 ## Errors
 
@@ -111,7 +120,8 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 |---|---|---|
 | Phones in a squad | 12 | `accept_request` |
 | Waiting requests in a squad | 10, for 24 hours | `request_join` |
-| Card, key | 400 characters each | Table rules |
+| Card, key, name with colour | 400 characters each | Table rules |
+| Picture | 24,000 characters, which is 15 KB before it is locked | Table rules |
 | Stored messages from one person | 60 an hour, and 300 an hour for SOS | `storage-limits.sql` |
 | Squads one person is creator of | 20 | `storage-limits.sql` |
 

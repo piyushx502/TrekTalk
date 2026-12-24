@@ -1,5 +1,7 @@
 # Spec: Approval, admins and removing members
 
+**Changed since:** [Spec 0015](0015-squad-list.md) allows any number of squads, so an accepted request no longer replaces the squad you are in.
+
 **Status:** approved by the owner on 2026-12-22, including the four choices at the end. This changes [spec 0003](0003-squads-and-invites.md), where anyone with an invite joins at once and nobody can be removed.
 
 ## What this feature is for
