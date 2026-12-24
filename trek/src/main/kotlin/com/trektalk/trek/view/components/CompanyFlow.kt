@@ -89,7 +89,7 @@ internal fun CompanyQuestions(
             LaunchedEffect(Unit) { if (hadSquads) close() else choose(TrekCompany.OnlyMe) }
         } else {
             val question = when {
-                isStart -> CompanyQuestion.Start
+                isStart -> if (isContinuing) CompanyQuestion.Continue else CompanyQuestion.Start
                 company.isLost -> CompanyQuestion.Lost
                 else -> CompanyQuestion.Change
             }
