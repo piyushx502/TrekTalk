@@ -496,8 +496,8 @@ class SquadSession(
     }
 
     /**
-     * Returns the last message that need not be read again. Null if there is none, because the clock of this phone is so
-     * wrong that it takes all of them for too old.
+     * Returns the last message that need not be read again. Null if there is none, because the clock of this phone is
+     * so wrong that it takes all of them for too old.
      */
     private suspend fun openStored(page: List<StoredMessage>): StoredMessage? {
         val results = withContext(io) { page.associateWith(::open) }

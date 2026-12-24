@@ -146,7 +146,10 @@ interface ChatDao {
     )
     fun takeOverHeard()
 
-    @Query("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE roomId = :roomId AND senderId = :senderId AND talkId = :talkId)")
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM chat_messages " +
+            "WHERE roomId = :roomId AND senderId = :senderId AND talkId = :talkId)",
+    )
     fun hasTalk(roomId: String, senderId: Long, talkId: Long): Boolean
 
     // Reactions
@@ -185,8 +188,8 @@ interface ChatDao {
     fun lastReadUpTo(roomId: String, time: Long, session: Int, seq: Int): ChatRow?
 
     /**
-     * Somebody has read everything up to this place. That can only be what the server had by then: a message that waited
-     * for a signal may be older than others which were read before it arrived.
+     * Somebody has read everything up to this place. That can only be what the server had by then: a message that
+     * waited for a signal may be older than others which were read before it arrived.
      */
     @Query(
         "INSERT OR IGNORE INTO chat_receipts (roomId, senderId, session, seq, readerId) " +

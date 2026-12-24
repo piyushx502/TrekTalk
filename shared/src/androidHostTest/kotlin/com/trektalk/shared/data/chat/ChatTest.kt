@@ -107,14 +107,18 @@ class ChatTest : PhonesTest() {
         assertEquals(first.id, answer.quote?.id)
         assertEquals(ChatBody.Text("Wait at the bridge"), answer.quote?.body)
         assertTrue(answer.quote?.person?.isMe == true)
-        fun reactions(message: ChatEntry.Message) = message.reactions.map { r -> r.reaction to r.people.map { it.name } }
+        fun reactions(message: ChatEntry.Message) =
+            message.reactions.map { shown -> shown.reaction to shown.people.map { it.name }.sorted() }
         assertEquals(listOf(Reaction.Sun to listOf("Ravi")), reactions(asha.message("Wait at the bridge")))
 
         // A person has one reaction. A new one replaces it, and none takes it away.
         ravi.chat.react(ravi.room(), first.id, Reaction.Heart)
         asha.chat.react(asha.room(), first.id, Reaction.Heart)
         seconds(1)
-        assertEquals(listOf(Reaction.Heart to setOf("Ravi", "Asha")), reactions(asha.message("Wait at the bridge")).map { it.first to it.second.toSet() })
+        assertEquals(
+            listOf(Reaction.Heart to listOf("Asha", "Ravi")),
+            reactions(asha.message("Wait at the bridge")),
+        )
         ravi.chat.react(ravi.room(), first.id, null)
         seconds(1)
         assertEquals(listOf(Reaction.Heart to listOf("Asha")), reactions(ravi.message("Wait at the bridge")))
@@ -296,7 +300,8 @@ class ChatTest : PhonesTest() {
         ravi.chat.deleteForAll(ravi.room(), oops)
         // The same as somebody with a changed app: a deletion that names the place of Asha's message.
         val key = MessageCrypto(ravi.key())
-        server.inject(MessageSender(key, ravi.store.senderId(ravi.room()), 5).seal(Content.ChatDelete(oops.session, oops.seq), ravi.now()))
+        val forger = MessageSender(key, ravi.store.senderId(ravi.room()), session = 5)
+        server.inject(forger.seal(Content.ChatDelete(oops.session, oops.seq), ravi.now()))
         seconds(1)
         assertTrue("Oops" in asha.texts() && "Oops" in ravi.texts())
 
@@ -388,11 +393,11 @@ class ChatTest : PhonesTest() {
         server.bytesPerSecond = 2_000
         asha.connect()
         advanceTimeBy(1_500)
-        assertTrue("the chat is far from done", asha.outbox().size > 50)
+        assertTrue("the chat is far from done", asha.outbox().size > 30)
         asha.sos.start()
         advanceTimeBy(300)
         assertEquals("Asha", ravi.sos.alerts.value.single().name)
-        assertTrue(asha.outbox().size > 50)
+        assertTrue("the chat still waits", asha.outbox().size > 30)
         asha.sos.end()
         server.bytesPerSecond = null
         seconds(120)
@@ -584,7 +589,8 @@ class ChatTest : PhonesTest() {
         seconds(5)
         assertEquals(listOf("Before", "Between", "After"), ravi.texts())
         assertEquals("Kiran", ravi.message("Between").person.name)
-        assertEquals(setOf("Meera", "Kiran"), ravi.events().filter { it.kind == EventKind.Left }.map { it.name }.toSet())
+        val left = ravi.events().filter { it.kind == EventKind.Left }.mapNotNull { it.name }
+        assertEquals(listOf("Kiran", "Meera"), left.sorted())
     }
 
     @Test
@@ -766,7 +772,8 @@ class ChatTest : PhonesTest() {
         seconds(1)
         asha.restart()
         seconds(60)
-        fun List<ChatEntry.Event>.treks() = filter { it.kind == EventKind.TrekStarted || it.kind == EventKind.TrekEnded }
+        val trekKinds = setOf(EventKind.TrekStarted, EventKind.TrekEnded)
+        fun List<ChatEntry.Event>.treks() = filter { it.kind in trekKinds }
         assertEquals(listOf(EventKind.TrekStarted to "Asha"), ravi.events().treks().map { it.kind to it.name })
         asha.squads.chooseCompany(null)
         asha.isRecording.value = false

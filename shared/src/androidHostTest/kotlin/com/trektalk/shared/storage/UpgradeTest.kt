@@ -66,21 +66,28 @@ class UpgradeTest {
     fun `the update to the chat keeps looks, talks, waiting messages and known copies`() = runBlocking {
         old(7, "chat.db").use {
             it.execSQL(
-                "INSERT INTO squad_cards (roomId, lastEvent, name, color, pictureVersion, picture, isPinned, isMuted) " +
+                "INSERT INTO squad_cards " +
+                    "(roomId, lastEvent, name, color, pictureVersion, picture, isPinned, isMuted) " +
                     "VALUES ('room', 5, 'Hampta', 3, 2, x'0102', 1, 1)",
             )
-            it.execSQL("INSERT INTO members (roomId, userId, senderId, name, role) VALUES ('room', 'u', 7, 'Ravi', 'Member')")
+            it.execSQL(
+                "INSERT INTO members (roomId, userId, senderId, name, role) " +
+                    "VALUES ('room', 'u', 7, 'Ravi', 'Member')",
+            )
             it.execSQL(
                 "INSERT INTO voice_messages (roomId, senderId, talkId, name, time, lengthMillis, sound, state) " +
                     "VALUES ('room', 7, 8, 'Ravi', 100, 2000, x'0001', 'New')",
             )
-            it.execSQL("INSERT INTO outbox (id, squadId, type, createdAt, message) VALUES (4, 'room', 5, 100, x'01')")
+            it.execSQL(
+                "INSERT INTO outbox (id, squadId, type, createdAt, message) VALUES (4, 'room', 5, 100, x'01')",
+            )
             it.execSQL("INSERT INTO accepted_messages (senderId, session, seq, time) VALUES (7, 1, 2, 1000000)")
         }
         val database = Room.databaseBuilder(context, TrekDatabase::class.java, "chat.db")
             .allowMainThreadQueries().build()
         val card = checkNotNull(database.squadCardDao().find("room"))
-        assertEquals(listOf("Hampta", 3, 2, true, true), card.run { listOf(name, color, pictureVersion, isPinned, isMuted) })
+        val look = listOf(card.name, card.color, card.pictureVersion, card.isPinned, card.isMuted)
+        assertEquals(listOf("Hampta", 3, 2, true, true), look)
         assertEquals("Ravi", database.memberDao().all("room").single().name)
         assertEquals(RecordingState.New, database.voiceDao().state("room", 7, 8))
         val waiting = checkNotNull(database.messageDao().takeFromOutbox("room", Lane.Urgent))

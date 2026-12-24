@@ -29,7 +29,8 @@ class ChatSearchTest : PhonesTest() {
         val asha = creator(server())
         val room = asha.squads.roomIds.single()
         val texts = listOf(
-            "Gehen wir über den ÄTNA", "Встреча у Моста", "ΟΔΟΣ προς το βουνό", "पुल पर मिलो", "İstanbul", "100% sure_thing",
+            "Gehen wir über den ÄTNA", "Встреча у Моста", "ΟΔΟΣ προς το βουνό", "पुल पर मिलो", "İstanbul",
+            "100% sure_thing",
         )
         for (text in texts) asha.chat.send(room, text)
         assertEquals(listOf(texts[0]), asha.find("ätna ÜBER"))

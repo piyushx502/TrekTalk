@@ -35,7 +35,7 @@ class StoredMessagesQueryTest {
         assertEquals("eq.room", asked["squad_id"])
         assertEquals("eq.false" to "eq.true", asked["is_urgent"] to asked["is_written"])
         assertEquals("gte.2026-12-24T10:00:00.123456Z", asked["created_at"])
-        assertEquals("(created_at.gt.2026-12-24T10:00:00.123456Z,id.gt.b)", asked["or"])
+        assertEquals("(created_at.gt.\"2026-12-24T10:00:00.123456Z\",id.gt.b)", asked["or"])
     }
 
     @Test
