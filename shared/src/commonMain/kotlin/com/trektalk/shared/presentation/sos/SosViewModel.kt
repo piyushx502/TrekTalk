@@ -33,6 +33,8 @@ data class SosState(
     val audience: SosAudience = SosAudience.Nobody,
     val squadCount: Int = 0,
     val emergencyNumber: String = "",
+    /** A trek is being recorded. If the SOS still goes to all squads, none was chosen for it. */
+    val isOnTrek: Boolean = false,
     /** The user went back to the app while this SOS goes on. */
     val hiddenSosId: Long? = null,
     /** The SOS of somebody else that the user is looking at. */
@@ -85,21 +87,12 @@ class SosViewModel(
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
     private val squadCount: Flow<Int> = squads?.rooms?.map { it.size } ?: flowOf(0)
 
-    private val alarms = combine(sos.own, sos.alerts, sos.audience, squadCount, choices) {
-            own,
-            alerts,
-            audience,
-            squadCount,
-            choices,
-        ->
+    private val reach = combine(sos.audience, squadCount, recorder.isRecording, ::Triple)
+
+    private val alarms = combine(sos.own, sos.alerts, reach, choices) { own, alerts, reach, choices ->
+        val (audience, squadCount, isOnTrek) = reach
         SosState(
-            own,
-            alerts,
-            audience,
-            squadCount,
-            choices.emergencyNumber,
-            choices.hiddenSosId,
-            choices.opened,
+            own, alerts, audience, squadCount, choices.emergencyNumber, isOnTrek, choices.hiddenSosId, choices.opened,
             around.value,
         )
     }
@@ -115,6 +108,7 @@ class SosViewModel(
                 audience = sos.audienceNow(),
                 squadCount = squads?.roomIds?.size ?: 0,
                 emergencyNumber = store.emergencyNumber,
+                isOnTrek = recorder.isRecording.value,
                 whereabouts = around.value,
             ),
         )

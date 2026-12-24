@@ -3,17 +3,18 @@ package com.trektalk.shared.presentation.squad
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.squad.SquadRepository
+import com.trektalk.shared.data.squad.Watching
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.MemberCard
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Notice
-import com.trektalk.shared.domain.squad.Role
+import com.trektalk.shared.domain.squad.PictureChange
+import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.domain.squad.SquadProblem
-import com.trektalk.shared.domain.voice.MissedTalk
+import com.trektalk.shared.domain.squad.SquadSummary
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.presentation.asState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -28,48 +29,49 @@ import kotlinx.coroutines.launch
 data class SquadState(
     /** False if this build has no server. */
     val isSetUp: Boolean = true,
+    /** This phone's own name. */
     val name: String = "",
-    /** The invite of the current squad, or null outside a squad. */
-    val invite: Invite? = null,
-    val link: LinkState? = null,
-    val role: Role = Role.Member,
-    val members: List<Member> = emptyList(),
-    val requests: List<JoinRequest> = emptyList(),
-    val missed: List<MissedTalk> = emptyList(),
+    /** In the order of the list: the squad of the running trek, the pinned ones, then the others. */
+    val squads: List<SquadSummary> = emptyList(),
+    /** Who the trek is shared with. Null if nothing was chosen. */
+    val company: TrekCompany? = null,
+    /** The squad that hears this phone now. Null if talking is not possible. */
+    val talkRoomId: String? = null,
     /** The check number of this phone's own request while it waits to be accepted, or null. */
     val waitingNumber: String? = null,
-    val canSwitch: Boolean = false,
-    val notice: Notice? = null,
+    val notice: SquadNotice? = null,
     /** An invite that was scanned, pasted or opened, and still has to be confirmed. */
     val offered: Invite? = null,
     val isBusy: Boolean = false,
-    /** This phone's position is shared only while a trek is recorded. */
     val isRecording: Boolean = false,
 ) {
-    fun mayChange(member: Member): Boolean = role == Role.Creator || (role == Role.Admin && member.role == Role.Member)
+    /** The squad of the running trek, or null. */
+    val trekSquad: SquadSummary?
+        get() = (company as? TrekCompany.OneSquad)?.takeIf { isRecording }?.let { squad(it.roomId) }
+
+    /** Somebody wants to join one of the squads. */
+    val hasRequests: Boolean get() = squads.any { it.requests.isNotEmpty() }
+
+    fun squad(roomId: String?): SquadSummary? = squads.find { it.roomId == roomId }
 }
 
 sealed interface SquadEffect {
     data class ShowProblem(val problem: SquadProblem) : SquadEffect
     data object InviteNotValid : SquadEffect
     data object AlreadyInSquad : SquadEffect
+
+    /** The invite can be shown now. */
+    data class Created(val roomId: String) : SquadEffect
+    data class LookSaved(val roomId: String) : SquadEffect
 }
 
 class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorder) : ViewModel() {
-    private class InSquad(
-        val invite: Invite?,
-        val link: LinkState?,
-        val role: Role,
-        val members: List<Member>,
-        val requests: List<JoinRequest>,
-    )
-
     private class Asking(
         val name: String,
         val waitingNumber: String?,
-        val canSwitch: Boolean,
-        val notice: Notice?,
+        val notice: SquadNotice?,
         val offered: Invite?,
+        val isBusy: Boolean,
     )
 
     private val offered = MutableStateFlow<Invite?>(null)
@@ -84,15 +86,12 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
             attempt?.let { MemberCard(it.phoneKeys.publicKey, 0, "").checkNumber }
         }
         combine(
-            combine(squads.invite, squads.state, squads.role, squads.members, squads.requests, ::InSquad),
-            combine(squads.name, waitingNumber, squads.canSwitch, squads.notice, offered, ::Asking),
-            squads.missedTalks,
-            isBusy,
-            recorder.isRecording,
-        ) { inSquad, asking, missed, isBusy, isRecording ->
+            combine(squads.name, waitingNumber, squads.notice, offered, isBusy, ::Asking),
+            squads.summaries, squads.trekCompany, squads.talksTo, recorder.isRecording,
+        ) { asking, summaries, company, talkRoomId, isRecording ->
             SquadState(
-                true, asking.name, inSquad.invite, inSquad.link, inSquad.role, inSquad.members, inSquad.requests,
-                missed, asking.waitingNumber, asking.canSwitch, asking.notice, asking.offered, isBusy, isRecording,
+                true, asking.name, summaries, company, talkRoomId, asking.waitingNumber, asking.notice, asking.offered,
+                asking.isBusy, isRecording,
             )
         }.asState(this, SquadState(name = squads.name.value), SharingStarted.Eagerly)
     }
@@ -101,9 +100,9 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
         if (name.encodeToByteArray().size <= MAX_NAME_BYTES) squads?.setName(name)
     }
 
-    /** Call while the squad is on screen. Requests are then looked for more often. */
-    fun setWatching(watching: Boolean) {
-        squads?.watching?.value = watching
+    /** What is on screen: the list, and the squad whose details are open. Requests are then looked for more often. */
+    fun setWatching(list: Boolean, roomId: String? = null) {
+        squads?.watching?.value = Watching(list, roomId)
     }
 
     /** Takes any text that has an invite in it. */
@@ -120,8 +119,22 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
         offered.value = null
     }
 
-    fun create() = run { create() }
+    /** [SquadEffect.Created] follows, also if only the name could not be saved. */
+    fun create(name: String, color: Int) = run {
+        val created = create(name, color)
+        created.roomId?.let { show(SquadEffect.Created(it)) }
+        created.problem
+    }
 
+    /** [SquadEffect.LookSaved] follows if it worked. */
+    fun setLook(roomId: String, name: String, color: Int, picture: PictureChange) = run {
+        setLook(roomId, name, color, picture).also { if (it == null) show(SquadEffect.LookSaved(roomId)) }
+    }
+
+    fun setPinned(roomId: String, isPinned: Boolean) = change { setPinned(roomId, isPinned) }
+    fun setMuted(roomId: String, isMuted: Boolean) = change { setMuted(roomId, isMuted) }
+
+    /** Asks to join the offered squad. An earlier request to another one is taken back. */
     fun ask() {
         val invite = offered.value ?: return
         offered.value = null
@@ -132,16 +145,12 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
         cancelRequest()
         null
     }
-    fun switchSquad() = run {
-        switchSquad()
+    fun leave(roomId: String) = run {
+        leave(roomId)
         null
     }
-    fun leave() = run {
-        leave()
-        null
-    }
-    fun accept(request: JoinRequest) = run { accept(request) }
-    fun decline(request: JoinRequest) = run { decline(request) }
+    fun accept(roomId: String, request: JoinRequest) = run { accept(roomId, request) }
+    fun decline(roomId: String, request: JoinRequest) = run { decline(roomId, request) }
     fun remove(member: Member) = run { remove(member) }
     fun setAdmin(member: Member, isAdmin: Boolean) = run { setAdmin(member, isAdmin) }
 
@@ -151,6 +160,12 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
 
     private fun show(effect: SquadEffect) {
         mutableEffects.trySend(effect)
+    }
+
+    /** For what is only on this phone and cannot fail. */
+    private fun change(action: suspend SquadRepository.() -> Unit) {
+        val squads = squads ?: return
+        viewModelScope.launch { squads.action() }
     }
 
     private fun run(action: suspend SquadRepository.() -> SquadProblem?) {

@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 class TrekRecorder(
     private val dao: TrekDao,
     private val squadMap: SquadMap,
+    /** The choice of a squad belongs to one trek only. */
+    private val onTrekOver: () -> Unit = {},
     private val nowMillis: () -> Long = ::millisNow,
 ) {
     private val mutableIsRecording = MutableStateFlow(false)
@@ -44,5 +46,8 @@ class TrekRecorder(
     }
 
     /** Blocks. */
-    fun finish() = dao.finish(nowMillis(), interrupted = false)
+    fun finish() {
+        dao.finish(nowMillis(), interrupted = false)
+        onTrekOver()
+    }
 }

@@ -98,6 +98,7 @@ class ContrastTest {
         check("pace on its bar", page.content, page.bar, TEXT)
         check("chosen kilometre", page.content, page.tile, TEXT)
         check("text on the main button", page.onKey, page.key, TEXT)
+        for (color in page.squads) check("letter of a squad", page.content, color, TEXT)
         check("path over the hills", page.hills.way, page.hills.near, SIGN)
     }
 

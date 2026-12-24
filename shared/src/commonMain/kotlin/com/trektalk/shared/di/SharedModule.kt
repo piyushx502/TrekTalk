@@ -49,7 +49,12 @@ fun sharedModule(config: SharedConfig): Module = module {
 
     // These three need the squads, which need them. They ask for the squads only when something happens.
     single { Voice(get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
-    single { SquadMap(get(), { getOrNull() }, get(), get<PhoneStatus>()::batteryPercent) }
+    single {
+        SquadMap(
+            get(), { getOrNull() }, get(), get<PhoneStatus>()::batteryPercent,
+            sosRooms = { get<SosCenter>().own.value?.squads.orEmpty().map { it.roomId } },
+        )
+    }
     single {
         SosCenter(
             get(),
@@ -62,8 +67,10 @@ fun sharedModule(config: SharedConfig): Module = module {
             get<TrekRecorder>().isRecording,
         )
     }
-    single { TrekRecorder(get(), get()) }
-    single { TrekRepository(get(), get(), get(IO), get(BACKGROUND)) }
+    single { TrekRecorder(get(), get(), { getOrNull<SquadRepository>()?.chooseCompany(null) }) }
+    single {
+        TrekRepository(get(), get(), get(IO), get(BACKGROUND), { getOrNull<SquadRepository>()?.chooseCompany(null) })
+    }
     single { WhereaboutsSource(getOrNull(), get(), get(), get(IO)) }
 
     if (config.hasServer) {
@@ -80,11 +87,12 @@ fun sharedModule(config: SharedConfig): Module = module {
                 io = get(IO),
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
                 listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>()),
+                isRecording = get<TrekRecorder>().isRecording,
             )
         }
     }
 
-    viewModel { TrekViewModel(get(), get(), get(), get(), get()) }
+    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull()) }
     viewModel { HistoryViewModel(get()) }
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
     viewModel { SquadViewModel(getOrNull(), get()) }

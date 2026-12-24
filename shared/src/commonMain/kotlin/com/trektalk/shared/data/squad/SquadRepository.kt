@@ -12,13 +12,19 @@ import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.Notice
+import com.trektalk.shared.domain.squad.PictureChange
 import com.trektalk.shared.domain.squad.Position
-import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.Squad
+import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.domain.squad.SquadProblem
+import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.voice.MissedTalk
+import com.trektalk.shared.domain.squad.cleanSquadName
+import com.trektalk.shared.domain.squad.ordered
+import com.trektalk.shared.domain.squad.squadTitle
 import com.trektalk.shared.network.AppError
+import com.trektalk.shared.storage.SquadCard
+import com.trektalk.shared.storage.SquadCardDao
 import com.trektalk.shared.storage.TrekDatabase
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -29,6 +35,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -37,6 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,23 +64,18 @@ class SquadRepository(
     private val io: CoroutineContext,
     private val batteryPercent: () -> Int?,
     private val listener: SquadListener,
+    private val isRecording: StateFlow<Boolean>,
     private val now: () -> Long = ::secondsNow,
-    /** Off until the app can show several squads. A new squad then takes the place of the one before. */
-    private val mayJoinSeveral: Boolean = false,
 ) {
     private class Current(val squad: Squad, val session: SquadSession)
 
-    /** True while the Squad tab is on screen. Requests and answers are then looked for more often. */
-    val watching = MutableStateFlow(false)
+    /** What the user is looking at. Requests and answers are then looked for more often. */
+    val watching = MutableStateFlow(Watching())
 
-    private val mutableCompany = MutableStateFlow(store.trekCompany)
+    private val trek = TrekSquad(store, isRecording)
     private val joined: MutableStateFlow<List<Current>> = MutableStateFlow(store.loadAll().map(::start))
-
-    /** The squad that is shown: the one of the trek, or else the first one. */
-    private val current: Flow<Current?> = combine(joined, mutableCompany, ::shown).distinctUntilChanged()
     private val mutableName = MutableStateFlow(store.name)
     private val mutableAttempt = MutableStateFlow(store.attempt)
-    private val mutableCanSwitch = MutableStateFlow(false)
     private val mutableNotice = MutableStateFlow(store.notice)
     private val leaving = MutableStateFlow(store.leaving)
 
@@ -80,47 +83,70 @@ class SquadRepository(
     private val serverLock = Mutex()
 
     val name: StateFlow<String> = mutableName.asStateFlow()
-    val invite: Flow<Invite?> = current.flatMapLatest { flowOf(it?.squad?.invite) }
-    val state: Flow<LinkState?> = current.flatMapLatest { it?.session?.state ?: flowOf(null) }
-    val role: Flow<Role> = current.flatMapLatest { it?.session?.role ?: flowOf(Role.Member) }
-    val requests: Flow<List<JoinRequest>> = current.flatMapLatest {
-        it?.session?.requests ?: flowOf(emptyList())
-    }
 
-    /** The other members. */
-    val members: Flow<List<Member>> = current.flatMapLatest { current ->
-        if (current == null) flowOf(emptyList()) else observeMembers(current.squad.roomId)
-    }
+    /** Every squad with everything a screen shows of it. */
+    val summaries: Flow<List<SquadSummary>> = combine(
+        joined.flatMapLatest(::sketches),
+        database.memberDao().observeAll(), database.voiceDao().observeAllMissed(), database.squadCardDao().observeAll(),
+        combine(isRecording, trek.company, ::Pair),
+    ) { sketches, members, missed, cards, _ ->
+        val people = members.groupBy { it.roomId }
+        val talks = missed.groupBy { it.roomId }
+        val looks = cards.associateBy { it.roomId }
+        sketches.map { sketch ->
+            val roomId = sketch.roomId
+            val card = looks[roomId]
+            sketch.copy(
+                look = card?.toLook() ?: sketch.look,
+                members = people[roomId].orEmpty().map { it.toMember() },
+                missed = talks[roomId].orEmpty(),
+                isPinned = card?.isPinned ?: false,
+                isMuted = card?.isMuted ?: false,
+                lastEvent = card?.lastEvent ?: 0,
+                onlineSeconds = if (pace(roomId).report == REPORT_SECONDS) ONLINE_SECONDS else QUIET_ONLINE_SECONDS,
+            )
+        }.ordered(shownTrekRoomId)
+    }.distinctUntilChanged()
 
-    val missedTalks: Flow<List<MissedTalk>> = current.flatMapLatest { current ->
-        if (current == null) flowOf(emptyList()) else database.voiceDao().observeMissed(current.squad.roomId)
-    }
+    private fun sketches(all: List<Current>): Flow<List<SquadSummary>> =
+        if (all.isEmpty()) flowOf(emptyList()) else combine(all.map(::sketch)) { it.toList() }
 
-    val positions: Flow<List<Position>> = current.flatMapLatest { current ->
-        if (current == null) flowOf(emptyList()) else observePositions(current.squad.roomId)
-    }
-
-    private fun observeMembers(roomId: String) =
-        database.memberDao().observe(roomId).map { members -> members.map { it.toMember() } }
-
-    private fun observePositions(roomId: String) =
-        database.positionDao().observe(roomId).map { positions ->
-            positions.map { it.toPosition() }
+    private fun sketch(current: Current): Flow<SquadSummary> = current.session.run {
+        combine(state, role, requests) { link, role, requests ->
+            SquadSummary(current.squad.roomId, current.squad.invite, link = link, role = role, requests = requests)
         }
+    }
+
+    /** The squads whose people are on the map: the one of the trek, or without a trek all of them. */
+    private val roomsOnMap: Flow<(String) -> Boolean> = combine(isRecording, trek.company) { recording, company ->
+        if (recording && company != null) ({ TrekCompany.OneSquad(it) == company }) else ({ true })
+    }
+
+    /** The people on the map. */
+    val members: Flow<List<Member>> = combine(database.memberDao().observeAll(), roomsOnMap) { members, isOnMap ->
+        members.filter { isOnMap(it.roomId) }.map { it.toMember() }
+    }
+    val positions: Flow<List<Position>> = combine(database.positionDao().observeAll(), roomsOnMap) { places, isOnMap ->
+        places.filter { isOnMap(it.roomId) }.map { it.toPosition() }
+    }
+
+    private val muted: StateFlow<Set<String>> = database.squadCardDao().observeAll()
+        .map { cards -> cards.filter { it.isMuted }.map { it.roomId }.toSet() }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     /** This phone's own request to join a squad, while it waits. */
     val attempt: StateFlow<JoinAttempt?> = mutableAttempt.asStateFlow()
 
-    /** The request was accepted, but the phone is still in another squad. */
-    val canSwitch: StateFlow<Boolean> = mutableCanSwitch.asStateFlow()
-    val notice: StateFlow<Notice?> = mutableNotice.asStateFlow()
+    val notice: StateFlow<SquadNotice?> = mutableNotice.asStateFlow()
 
     /** All squads this phone is in. */
     val rooms: Flow<List<String>> = joined.map { all -> all.map { it.squad.roomId } }.distinctUntilChanged()
     val roomIds: List<String> get() = joined.value.map { it.squad.roomId }
 
     /** Who the trek is shared with. Null as long as nothing was chosen. */
-    val trekCompany: StateFlow<TrekCompany?> = mutableCompany.asStateFlow()
+    val trekCompany: StateFlow<TrekCompany?> get() = trek.company
+    val lastCompany: StateFlow<TrekCompany?> get() = trek.last
+    val isTrekSquadLost: StateFlow<Boolean> get() = trek.isLost
 
     init {
         scope.launch {
@@ -138,22 +164,28 @@ class SquadRepository(
         }
     }
 
-    private fun shown(all: List<Current>, company: TrekCompany?) =
-        all.find { it.squad.roomId == (company as? TrekCompany.OneSquad)?.roomId } ?: all.firstOrNull()
+    /** The squad that gets this phone's position and SOS during a trek, or null. */
+    val trekRoomId: String? get() = (trek.company.value as? TrekCompany.OneSquad)?.roomId?.takeIf { it in roomIds }
 
-    /** The squad that gets this phone's position and talk, or null. */
-    val trekRoomId: String?
-        get() = when (val company = mutableCompany.value) {
-            TrekCompany.OnlyMe -> null
-            is TrekCompany.OneSquad -> company.roomId.takeIf { it in roomIds }
-            null -> roomIds.singleOrNull()
-        }
+    private val shownTrekRoomId: String? get() = trekRoomId.takeIf { isRecording.value }
 
-    /** Who the next trek, or the one that is being recorded, is shared with. */
-    fun chooseCompany(company: TrekCompany?) {
-        store.trekCompany = company
-        mutableCompany.value = company
-    }
+    /**
+     * The squad that hears this phone. Talking belongs to a trek, but until there are voice messages, somebody with
+     * exactly one squad can also talk without a trek.
+     */
+    val talkRoomId: String?
+        get() = if (isRecording.value && trek.company.value != null) trekRoomId else roomIds.singleOrNull()
+
+    /** Changes together with [talkRoomId]. */
+    val talksTo: Flow<String?> =
+        combine(isRecording, trek.company, joined) { _, _, _ -> talkRoomId }.distinctUntilChanged()
+
+    /** During a trek only its squad is heard, even if it is muted. Without one, every squad that is not muted. */
+    fun playsAloud(roomId: String): Boolean =
+        if (isRecording.value && trek.company.value != null) roomId == trekRoomId else roomId !in muted.value
+
+    /** Who the next trek, or the one that is being recorded, is shared with. Null when the trek ends. */
+    fun chooseCompany(company: TrekCompany?) = trek.choose(company)
 
     /** Each squad on its own, so that trouble in one never holds up another. */
     private suspend fun stayConnected(): Unit = coroutineScope {
@@ -177,26 +209,49 @@ class SquadRepository(
 
     fun noticeSeen() = setNotice(null)
 
-    private fun setNotice(notice: Notice?) {
+    private fun setNotice(notice: SquadNotice?) {
         store.notice = notice
         mutableNotice.value = notice
     }
 
-    /** Returns null if it worked. */
-    suspend fun create(): SquadProblem? = attempting {
-        serverLock.withLock {
-            val invite = Invite.create()
-            val lock = InviteLock(invite)
-            val phoneKeys = PhoneKeys.create()
-            val squadKey = createSquadKey()
-            server.create(
-                invite,
-                lock.sealCard(cardFor(invite, phoneKeys)),
-                lock.sealSquadKey(squadKey, 1, phoneKeys.publicKey),
-            )
-            if (!mayJoinSeveral) leaveEach()
-            enter(Squad(invite, phoneKeys, store.senderId(invite.roomId), mapOf(1 to squadKey)))
+    /** A squad that was made may still have the problem that its name could not be saved. */
+    class Created(val roomId: String?, val problem: SquadProblem?)
+
+    suspend fun create(name: String, color: Int): Created {
+        var made: Current? = null
+        val problem = attempting {
+            serverLock.withLock {
+                val invite = Invite.create()
+                val lock = InviteLock(invite)
+                val phoneKeys = PhoneKeys.create()
+                val squadKey = createSquadKey()
+                server.create(
+                    invite,
+                    lock.sealCard(cardFor(invite, phoneKeys)),
+                    lock.sealSquadKey(squadKey, 1, phoneKeys.publicKey),
+                )
+                made = enter(Squad(invite, phoneKeys, store.senderId(invite.roomId), mapOf(1 to squadKey)))
+            }
         }
+        val roomId = made?.squad?.roomId ?: return Created(null, problem)
+        return Created(roomId, setLook(roomId, name, color, PictureChange.Keep)?.let { SquadProblem.LookNotSaved })
+    }
+
+    /** Changes what everyone in the squad sees. */
+    suspend fun setLook(roomId: String, name: String, color: Int, picture: PictureChange): SquadProblem? {
+        val problem = inSquad(roomId, otherwise = SquadProblem.LookNotSaved) {
+            it.setLook(cleanSquadName(name), color, picture)
+        }
+        return problem
+    }
+
+    suspend fun setPinned(roomId: String, isPinned: Boolean) = changeCard(roomId) { setPinned(roomId, isPinned) }
+    suspend fun setMuted(roomId: String, isMuted: Boolean) = changeCard(roomId) { setMuted(roomId, isMuted) }
+
+    private suspend fun changeCard(roomId: String, change: SquadCardDao.() -> Unit) = withContext(io) {
+        val cards = database.squadCardDao()
+        cards.add(SquadCard(roomId, now()))
+        cards.change()
     }
 
     /** Asks to join. The phone stays in its squads while it waits. Returns null if it worked. */
@@ -212,12 +267,11 @@ class SquadRepository(
                 store.leaving = store.leaving + setOfNotNull(earlier) - invite.roomId
             }
             leaving.value = store.leaving
-            mutableCanSwitch.value = false
             mutableAttempt.value = attempt
         }
     }
 
-    /** Also declines to switch after the request was accepted. Works without signal. */
+    /** Works without signal. */
     suspend fun cancelRequest() = serverLock.withLock {
         val attempt = mutableAttempt.value ?: return@withLock
         withContext(io) { store.leaving += attempt.invite.roomId }
@@ -225,31 +279,25 @@ class SquadRepository(
         leaving.value = store.leaving
     }
 
-    /** Leaves the current squad for the one that accepted this phone. */
-    suspend fun switchSquad() {
-        tellBeforeLeaving(roomIds)
-        serverLock.withLock {
-            val attempt = mutableAttempt.value ?: return@withLock
-            leaveEach()
-            enter(attempt)
-        }
-    }
-
-    /** Leaves the squad that is shown. Works without signal. The server is told as soon as possible. */
-    suspend fun leave() {
-        val left = shown(joined.value, mutableCompany.value) ?: return
-        tellBeforeLeaving(listOf(left.squad.roomId))
+    /** Works without signal. The server is told as soon as possible. */
+    suspend fun leave(roomId: String) {
+        val left = joined.value.find { it.squad.roomId == roomId } ?: return
+        if (!listener.leaving(roomId)) setNotice(notice(Notice.SafeNotTold, roomId))
         serverLock.withLock { leaveNow(left) }
     }
 
-    private suspend fun tellBeforeLeaving(rooms: List<String>) {
-        if (!rooms.map { listener.leaving(it) }.all { it }) setNotice(Notice.SafeNotTold)
-    }
+    private suspend fun notice(notice: Notice, roomId: String) = SquadNotice(
+        notice,
+        withContext(io) {
+            val name = database.squadCardDao().find(roomId)?.name.orEmpty()
+            squadTitle(name, database.memberDao().all(roomId).map { it.toMember() })
+        },
+    )
 
-    suspend fun accept(request: JoinRequest) = inSquad { it.accept(request) }
-    suspend fun decline(request: JoinRequest) = inSquad { it.decline(request) }
-    suspend fun remove(member: Member) = inSquad { it.remove(member.userId) }
-    suspend fun setAdmin(member: Member, isAdmin: Boolean) = inSquad {
+    suspend fun accept(roomId: String, request: JoinRequest) = inSquad(roomId) { it.accept(request) }
+    suspend fun decline(roomId: String, request: JoinRequest) = inSquad(roomId) { it.decline(request) }
+    suspend fun remove(member: Member) = inSquad(member.roomId) { it.remove(member.userId) }
+    suspend fun setAdmin(member: Member, isAdmin: Boolean) = inSquad(member.roomId) {
         it.setAdmin(member.userId, isAdmin)
     }
 
@@ -261,28 +309,32 @@ class SquadRepository(
     suspend fun queue(roomId: String, content: Content, capturedAt: Long): Long? =
         session(roomId)?.queue(content, capturedAt)
 
-    private suspend fun inSquad(action: suspend (SquadSession) -> Unit): SquadProblem? =
-        attempting { shown(joined.value, mutableCompany.value)?.session?.let { action(it) } }
+    private suspend fun inSquad(
+        roomId: String, otherwise: SquadProblem = SquadProblem.NoConnection, action: suspend (SquadSession) -> Unit,
+    ): SquadProblem? = attempting(otherwise) { session(roomId)?.let { action(it) } }
 
-    private suspend fun attempting(action: suspend () -> Unit): SquadProblem? {
+    private suspend fun attempting(
+        otherwise: SquadProblem = SquadProblem.NoConnection, action: suspend () -> Unit,
+    ): SquadProblem? {
         try {
             action()
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return problem(e)
+            return problem(e, otherwise)
         }
     }
 
-    private fun problem(e: Exception): SquadProblem = when (e) {
+    private fun problem(e: Exception, otherwise: SquadProblem): SquadProblem = when (e) {
         is AppError.NotFound -> SquadProblem.SquadGone
         is AppError.Conflict.SquadFull -> SquadProblem.SquadFull
         is AppError.RateLimited.TooManyWaiting -> SquadProblem.TooManyWaiting
         is AppError.RateLimited.TooManyRequests -> SquadProblem.TooManyRequests
         is AppError.Conflict.AlreadyAnswered -> SquadProblem.AlreadyAnswered
         is AppError.Forbidden.NotAllowed -> SquadProblem.NotAllowed
-        else -> SquadProblem.NoConnection
+        is AppError.Offline -> SquadProblem.NoConnection
+        else -> otherwise
     }
 
     private fun cardFor(invite: Invite, keys: PhoneKeys) =
@@ -292,17 +344,12 @@ class SquadRepository(
         while (true) {
             try {
                 when (server.requestState(attempt.invite)) {
-                    RequestState.Waiting -> mutableCanSwitch.value = false
+                    RequestState.Waiting -> Unit
 
-                    RequestState.Accepted ->
-                        if (joined.value.isNotEmpty() && !mayJoinSeveral) {
-                            mutableCanSwitch.value = true
-                        } else {
-                            serverLock.withLock {
-                                if (mutableAttempt.value === attempt) enter(attempt)
-                            }
-                            return
-                        }
+                    RequestState.Accepted -> {
+                        serverLock.withLock { if (mutableAttempt.value === attempt) enter(attempt) }
+                        return
+                    }
 
                     RequestState.None -> {
                         val isOld = now() - attempt.askedAt >= REQUEST_LASTS_SECONDS
@@ -320,7 +367,7 @@ class SquadRepository(
             do {
                 delay(WATCHING_SECONDS * 1000)
                 waited += WATCHING_SECONDS
-            } while (!watching.value && waited < REPORT_SECONDS)
+            } while (!watching.value.isOpen && waited < REPORT_SECONDS)
         }
     }
 
@@ -329,8 +376,7 @@ class SquadRepository(
 
     private suspend fun endAttempt(notice: Notice?) {
         withContext(io) { store.attempt = null }
-        if (notice != null) setNotice(notice)
-        mutableCanSwitch.value = false
+        if (notice != null) setNotice(SquadNotice(notice))
         mutableAttempt.value = null // Last, because it cancels waitForAnswer().
     }
 
@@ -340,18 +386,21 @@ class SquadRepository(
         endAttempt(null)
     }
 
-    private suspend fun enter(squad: Squad) {
-        withContext(io) { store.save(squad) }
-        joined.value = joined.value.filter { it.squad.roomId != squad.roomId } + start(squad)
+    private suspend fun enter(squad: Squad): Current {
+        withContext(io) {
+            store.save(squad)
+            database.squadCardDao().add(SquadCard(squad.roomId, now()))
+        }
+        val new = start(squad)
+        joined.value = joined.value.filter { it.squad.roomId != squad.roomId } + new
+        return new
     }
 
     private suspend fun wasRemoved(removed: Current) = serverLock.withLock {
         if (removed !in joined.value) return@withLock
-        setNotice(Notice.Removed)
+        setNotice(notice(Notice.Removed, removed.squad.roomId))
         forget(removed)
     }
-
-    private suspend fun leaveEach() = joined.value.forEach { leaveNow(it) }
 
     private suspend fun leaveNow(left: Current) {
         if (left !in joined.value) return
@@ -364,8 +413,9 @@ class SquadRepository(
         val squad = gone.squad
         joined.value -= gone
         withContext(io) {
+            trek.squadGone(squad.roomId)
             store.forgetSquad(squad.roomId)
-            mutableCompany.value = store.trekCompany
+            database.squadCardDao().delete(squad.roomId)
             database.sosDao().setLeft(squad.roomId)
             database.sosDao().closeCopies(squad.roomId)
             database.memberDao().deleteAll(squad.roomId)
@@ -401,11 +451,28 @@ class SquadRepository(
 
     private fun start(squad: Squad) = Current(
         squad,
-        SquadSession(squad, server, transport, database, store, io, batteryPercent, watching, listener, now) {
-            isQuiet(squad.roomId)
-        },
+        SquadSession(
+            squad, server, transport, database, store, io, batteryPercent, listener, now,
+            pace = { pace(squad.roomId) },
+        ),
     )
 
-    private fun isQuiet(roomId: String): Boolean =
-        roomId != trekRoomId && roomId != shown(joined.value, mutableCompany.value)?.squad?.roomId
+    /** The squad of the trek, or the only one, is always up to date. The others save the free limit of the server. */
+    private fun pace(roomId: String): Pace {
+        val isMain = roomId == shownTrekRoomId || roomIds == listOf(roomId)
+        val watching = watching.value
+        return Pace(
+            report = if (isMain) REPORT_SECONDS else QUIET_SECONDS,
+            check = when {
+                watching.roomId == roomId || (watching.list && isMain) -> WATCHING_SECONDS
+                isMain || watching.list -> REPORT_SECONDS
+                else -> QUIET_SECONDS
+            },
+        )
+    }
+}
+
+/** [list] is true while the squads are on screen, and [roomId] is the one whose details are open. */
+data class Watching(val list: Boolean = false, val roomId: String? = null) {
+    val isOpen: Boolean get() = list || roomId != null
 }

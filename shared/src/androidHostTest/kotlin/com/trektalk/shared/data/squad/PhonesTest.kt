@@ -9,7 +9,9 @@ import com.trektalk.shared.data.voice.Microphone
 import com.trektalk.shared.data.voice.Voice
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.storage.SecretBox
 import com.trektalk.shared.storage.SharedPreferencesSettings
@@ -89,7 +91,6 @@ abstract class PhonesTest {
 
     protected inner class Phone(
         private val scope: TestScope, server: FakeServer, private val name: String,
-        private val mayJoinSeveral: Boolean = false,
     ) {
         val now = { start + scope.currentTime / 1000 }
         val active = MutableStateFlow(true)
@@ -125,14 +126,14 @@ abstract class PhonesTest {
                     squads
                 }, app, EmptyCoroutineContext, now, { scope.currentTime },
             )
-            map = SquadMap(database, { squads }, app, { 50 })
+            map = SquadMap(database, { squads }, app, { 50 }) { sos.own.value?.squads.orEmpty().map { it.roomId } }
             sos = SosCenter(
                 database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 },
                 isRecording, now,
             )
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos), now, mayJoinSeveral,
+                SquadListeners(voice, map, sos), isRecording, now,
             )
         }
 
@@ -148,13 +149,27 @@ abstract class PhonesTest {
         fun at(latitude: Double, secondsAgo: Long = 0) =
             TrackPoint(0, 0, (now() - secondsAgo) * 1000, latitude, 77.0, 5f, null, 1f, 90f)
 
-        suspend fun invite() = checkNotNull(squads.invite.first())
-        suspend fun members() = squads.members.first().associateBy { it.name }
+        /** For tests with one squad. */
+        suspend fun summary() = squads.summaries.first().singleOrNull()
+        suspend fun inSquad(roomId: String) = squads.summaries.first().single { it.roomId == roomId }
+        suspend fun invite() = checkNotNull(summary()).invite
+        suspend fun members() = summary()?.members.orEmpty().associateBy { it.name }
         suspend fun silence(name: String) = now() - checkNotNull(members().getValue(name).lastSeen)
         suspend fun roles() = members().mapValues { it.value.role }
-        suspend fun ownRole() = squads.role.first()
-        suspend fun link() = squads.state.first()
-        suspend fun requests() = squads.requests.first()
+        suspend fun ownRole() = checkNotNull(summary()).role
+        suspend fun link() = summary()?.link
+        suspend fun requests() = summary()?.requests.orEmpty()
+        suspend fun accept(request: JoinRequest) = squads.accept(roomId(), request)
+        suspend fun decline(request: JoinRequest) = squads.decline(roomId(), request)
+        suspend fun leave() = squads.leave(roomId())
+        suspend fun create(name: String = "Friends") = squads.create(name, 2).problem
+        private fun roomId() = squads.roomIds.single()
+
+        /** Records a trek with the only squad. */
+        fun trekTogether() {
+            squads.chooseCompany(TrekCompany.OneSquad(roomId()))
+            isRecording.value = true
+        }
         fun squad() = store.loadAll().singleOrNull()
         fun key() = checkNotNull(squad()).squadKeys.maxBy { it.key }.value
     }
@@ -163,17 +178,19 @@ abstract class PhonesTest {
 
     protected suspend fun TestScope.creator(server: FakeServer): Phone {
         val asha = Phone(this, server, "Asha")
-        assertNull(asha.squads.create())
+        assertNull(asha.create())
         runCurrent()
         return asha
     }
 
     protected suspend fun TestScope.letIn(phone: Phone, by: Phone, invite: Invite) {
         assertNull(phone.squads.ask(invite))
+        by.squads.watching.value = Watching(roomId = invite.roomId)
         advanceTimeBy(31_000)
-        assertNull(by.squads.accept(by.requests().single()))
+        assertNull(by.squads.accept(invite.roomId, by.inSquad(invite.roomId).requests.single()))
+        by.squads.watching.value = Watching()
         advanceTimeBy(31_000)
-        assertEquals(LinkState.Connected, phone.link())
+        assertEquals(LinkState.Connected, phone.inSquad(invite.roomId).link)
     }
 
     protected suspend fun TestScope.squadOf(server: FakeServer, vararg names: String): List<Phone> {

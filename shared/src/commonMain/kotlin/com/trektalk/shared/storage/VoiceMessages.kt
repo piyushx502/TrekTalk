@@ -30,6 +30,12 @@ interface VoiceDao {
     )
     fun observeMissed(roomId: String): Flow<List<MissedTalk>>
 
+    @Query(
+        "SELECT roomId, senderId, talkId, name, time, lengthMillis, state FROM voice_messages " +
+            "WHERE state IN ('New', 'Played') ORDER BY time DESC, talkId",
+    )
+    fun observeAllMissed(): Flow<List<MissedTalk>>
+
     /** Does nothing if the talk is already known. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun add(message: VoiceMessage)
