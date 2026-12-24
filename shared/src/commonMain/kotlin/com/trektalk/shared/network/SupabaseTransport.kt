@@ -370,7 +370,9 @@ class SupabaseTransport(
             after: StoredPlace?, lane: Lane?, limit: Int,
         ): List<StoredMessage> = answering {
             signIn()
-            patientClient.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
+            // Missed SOS messages are small too, and the connection waits for them.
+            val reader = if (lane == Lane.Urgent) client else patientClient
+            reader.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
                 filter { stored(roomId, after, lane) }
                 order("created_at", Order.ASCENDING)
                 order("id", Order.ASCENDING)
