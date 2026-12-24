@@ -3,6 +3,9 @@ package com.trektalk.shared.storage
 import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
+import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.voice.RecordingState
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,7 +46,7 @@ class UpgradeTest {
 
     @Test
     fun `treks and squads of every older version stay`() = runBlocking {
-        for (version in 1..6) {
+        for (version in 1..7) {
             val name = "old$version.db"
             old(version, name).use {
                 it.execSQL("INSERT INTO treks (id, startedAt, endedAt, mode) VALUES (3, 1000, 2000, 'Endurance')")
@@ -57,5 +60,38 @@ class UpgradeTest {
             assertEquals(true, cards.observeAll().first().single().isPinned)
             database.close()
         }
+    }
+
+    @Test
+    fun `the update to the chat keeps looks, talks, waiting messages and known copies`() = runBlocking {
+        old(7, "chat.db").use {
+            it.execSQL(
+                "INSERT INTO squad_cards (roomId, lastEvent, name, color, pictureVersion, picture, isPinned, isMuted) " +
+                    "VALUES ('room', 5, 'Hampta', 3, 2, x'0102', 1, 1)",
+            )
+            it.execSQL("INSERT INTO members (roomId, userId, senderId, name, role) VALUES ('room', 'u', 7, 'Ravi', 'Member')")
+            it.execSQL(
+                "INSERT INTO voice_messages (roomId, senderId, talkId, name, time, lengthMillis, sound, state) " +
+                    "VALUES ('room', 7, 8, 'Ravi', 100, 2000, x'0001', 'New')",
+            )
+            it.execSQL("INSERT INTO outbox (id, squadId, type, createdAt, message) VALUES (4, 'room', 5, 100, x'01')")
+            it.execSQL("INSERT INTO accepted_messages (senderId, session, seq, time) VALUES (7, 1, 2, 1000000)")
+        }
+        val database = Room.databaseBuilder(context, TrekDatabase::class.java, "chat.db")
+            .allowMainThreadQueries().build()
+        val card = checkNotNull(database.squadCardDao().find("room"))
+        assertEquals(listOf("Hampta", 3, 2, true, true), card.run { listOf(name, color, pictureVersion, isPinned, isMuted) })
+        assertEquals("Ravi", database.memberDao().all("room").single().name)
+        assertEquals(RecordingState.New, database.voiceDao().state("room", 7, 8))
+        val waiting = checkNotNull(database.messageDao().takeFromOutbox("room", Lane.Urgent))
+        assertEquals(4L to false, waiting.id to waiting.tried)
+        val accepted = StoredAcceptedMessages(database)
+        fun isNew() = accepted.ifNew(MessageId(7, 1, 2), 1_000_000, KEEP_CHAT_SECONDS) {}
+        accepted.forgetOld(1_000_000 + KEEP_CHAT_SECONDS)
+        assertEquals("a copy cannot come back as long as the server may have it", false, isNew())
+        accepted.forgetOld(1_000_001 + KEEP_CHAT_SECONDS)
+        assertEquals(true, isNew())
+        assertEquals(0, database.chatDao().count("room", 0))
+        database.close()
     }
 }

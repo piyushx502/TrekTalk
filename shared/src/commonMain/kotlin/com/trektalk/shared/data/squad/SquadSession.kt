@@ -76,6 +76,8 @@ private const val OLD_SERVER_KEEPS_SECONDS = 24 * 60 * 60L
 private const val PAGE_SIZE = 50
 private const val VOICE_PAGE_SIZE = 5
 
+private const val REMEMBER_SECONDS = 10 * 60L
+
 /** Between two times of looking for messages that did not arrive live. */
 private const val CATCH_UP_MILLIS = 60_000L
 
@@ -213,7 +215,7 @@ class SquadSession(
                 }
                 delay(REPORT_SECONDS * 1000)
                 connection.keepAlive()
-                if (isCaughtUp) withContext(io) { store.setConnectedUntil(roomId, now()) }
+                if (isCaughtUp) withContext(io) { rememberConnected() }
             }
         }
         val sending = waiting.map { (lane, added) ->
@@ -414,6 +416,12 @@ class SquadSession(
         if (now() - last > keeps) listener.missed(roomId, last, keeps)
     }
 
+    /** Not each time, because it is only compared with a day or more. */
+    private fun rememberConnected() {
+        val known = store.connectedUntil(roomId)
+        if (known == null || now() - known !in 0 until REMEMBER_SECONDS) store.setConnectedUntil(roomId, now())
+    }
+
     /** Reads the chat in the background. Trouble with it must not end the connection, which SOS and live talk need. */
     private suspend fun keepCaughtUp(connection: Connection) {
         // Without chat.sql, everything was read together with the SOS messages.
@@ -427,7 +435,7 @@ class SquadSession(
                 }
             }
             isCaughtUp = true
-            withContext(io) { store.setConnectedUntil(roomId, now()) }
+            withContext(io) { rememberConnected() }
             delay(CATCH_UP_MILLIS)
             missedSome.receive()
             lanes = if (knowsChat == true) Lane.entries else listOf(null)
