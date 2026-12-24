@@ -89,7 +89,6 @@ import com.trektalk.history.view.components.kilometerKey
 import com.trektalk.history.view.components.movesSheet
 import com.trektalk.history.view.components.noticesTaps
 import com.trektalk.history.view.components.rememberOpening
-import com.trektalk.history.view.components.soft
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackStats
