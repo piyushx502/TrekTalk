@@ -69,6 +69,8 @@
     <string name="safe_text">This ends the SOS and tells your squad that it is over.</string>
     <string name="safe_text_squads">This ends the SOS and tells your squads that it is over.</string>
     <string name="safe_text_nobody">This ends the SOS. If you texted or called somebody, tell them that you are safe.</string>
+    <string name="safe_text_contact">This ends the SOS and texts your emergency contact that you are safe.</string>
+    <string name="safe_text_also">TrekTalk also texts your emergency contact.</string>
     <string name="keep_sos">Keep the SOS</string>
     <string name="is_safe">%1$s is safe. The SOS is over.</string>
     <string name="old_sos">Old SOS from %1$s</string>
@@ -78,9 +80,6 @@
     <string name="own_sos_bar">Your SOS: %1$s</string>
     <string name="open">Open</string>
     <string name="contact_title">Emergency contact</string>
-    <string name="contact_text">During an SOS, this person gets a text with your position. The number stays on this phone.</string>
-    <string name="phone_number">Phone number</string>
-    <string name="save">Save</string>
     <string name="help_text">I need help. My position %1$d min ago: %2$s %3$s</string>
     <string name="safe_message">I am safe now. The SOS is over.</string>
     <string name="help_text_no_position">I need help. My phone does not know its position.</string>

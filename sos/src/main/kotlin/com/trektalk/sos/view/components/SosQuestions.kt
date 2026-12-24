@@ -28,7 +28,7 @@ internal const val SAFE_AFTER_MILLIS = 700L
 
 /** Asks before the own SOS ends. The sheet sinks first, so if anything comes between, the SOS goes on. */
 @Composable
-internal fun SafeSheet(squadCount: Int, onEnd: () -> Unit, onClose: () -> Unit) =
+internal fun SafeSheet(squadCount: Int, tellsContact: Boolean, onEnd: () -> Unit, onClose: () -> Unit) =
     PageSheet(stringResource(R.string.safe_question), onClose) { close ->
         val haptics = LocalHapticFeedback.current
         var isReady by remember { mutableStateOf(false) }
@@ -47,19 +47,25 @@ internal fun SafeSheet(squadCount: Int, onEnd: () -> Unit, onClose: () -> Unit) 
                 }
             },
             onKeep = { close { } },
+            tellsContact,
         )
     }
 
-/** What stands below the question. */
+/** What stands below the question. The app texts the contact again only if it has texted before. */
 @Composable
-internal fun SafeContent(squadCount: Int, onSafe: () -> Unit, onKeep: () -> Unit) = SosAnswers(
-    text = stringResource(
-        when (squadCount) {
-            0 -> R.string.safe_text_nobody
-            1 -> R.string.safe_text
-            else -> R.string.safe_text_squads
-        },
-    ),
+internal fun SafeContent(
+    squadCount: Int, onSafe: () -> Unit, onKeep: () -> Unit, tellsContact: Boolean = false,
+) = SosAnswers(
+    text = listOfNotNull(
+        stringResource(
+            when (squadCount) {
+                0 -> if (tellsContact) R.string.safe_text_contact else R.string.safe_text_nobody
+                1 -> R.string.safe_text
+                else -> R.string.safe_text_squads
+            },
+        ),
+        stringResource(R.string.safe_text_also).takeIf { tellsContact && squadCount > 0 },
+    ).joinToString(" "),
     confirm = stringResource(R.string.i_am_safe),
     dismiss = stringResource(R.string.keep_sos),
     onConfirm = onSafe,

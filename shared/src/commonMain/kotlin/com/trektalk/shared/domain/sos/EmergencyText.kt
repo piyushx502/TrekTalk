@@ -71,6 +71,17 @@ sealed interface TextStatus {
     data class Sent(val at: Long, val hasPosition: Boolean) : TextStatus
 }
 
+/** How the user is asked whether the app may text. Never during an SOS. */
+enum class TextAsk {
+    No,
+
+    /** First the app says what it is for, then Android asks. */
+    Explain,
+
+    /** The app has just said it where the number was typed, so only Android's question is left. */
+    OnlyAndroid,
+}
+
 /** The number without spaces and brackets, or empty if there is no digit in it. */
 fun dialable(number: String): String {
     val digits = number.filter { it in '0'..'9' }

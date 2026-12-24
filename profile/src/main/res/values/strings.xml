@@ -63,9 +63,6 @@
     <string name="profile_name_first">Enter a name first.</string>
     <string name="profile_name_too_long">This name is too long.</string>
     <string name="profile_save_name">Save name</string>
-    <string name="profile_phone_number">Phone number</string>
-    <string name="profile_contact_hint">Gets a text with your position during an SOS. The number stays on this phone.</string>
-    <string name="profile_save_number">Save number</string>
     <string name="profile_endurance">Endurance</string>
     <string name="profile_endurance_text">A position about every 12 seconds. Saves battery on long treks.</string>
     <string name="profile_performance">Performance</string>

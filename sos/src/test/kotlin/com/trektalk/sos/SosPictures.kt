@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
+import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.Deck
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
@@ -152,6 +153,34 @@ class SosPictures : Pictures() {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             OwnSosPage(stillNotSent.texted(TextStatus.Trying), checkNotNull(stillNotSent.own), true, noActions)
         }
+    }
+
+    private fun contact(look: Look) = picture("contact", look) {
+        SheetContent("Emergency contact") { ContactForm("+91 98765 43210", {}, true, {}, {}) }
+    }
+
+    @Test
+    fun contactLight() = contact(Look.Light)
+
+    @Test
+    fun contactDark() = contact(Look.Dark)
+
+    @Test
+    fun contactLargeText() = contact(Look.LargeText)
+
+    @Test
+    fun contactSideways() = contact(Look.Sideways)
+
+    @Test
+    fun contactRightToLeft() = picture("contact-rtl", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SheetContent("Emergency contact") { ContactForm("+91 98765 43210", {}, false, {}, {}) }
+        }
+    }
+
+    @Test
+    fun safeTellsContact() = picture("safe-contact", Look.Light) {
+        SheetContent("Are you safe?") { SafeContent(3, {}, {}, tellsContact = true) }
     }
 
     private fun question(look: Look) = picture("text-question", look) {

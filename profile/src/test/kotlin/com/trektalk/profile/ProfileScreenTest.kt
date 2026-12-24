@@ -37,6 +37,7 @@ import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.profile.view.screens.ProfileWays
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.domain.maps.AreaState
+import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekCalendar
 import com.trektalk.shared.domain.trek.TrekTotals
@@ -61,6 +62,7 @@ class ProfileScreenTest {
     private var number by mutableStateOf("98000 00000")
     private var maps by mutableStateOf(OfflineMapsState(areas))
     private var openPoints by mutableStateOf(2)
+    private var ability by mutableStateOf(TextAbility.NotAllowed)
     private val done = mutableListOf<String>()
 
     private fun show(canRename: Boolean = true) = rule.setContent {
@@ -84,7 +86,9 @@ class ProfileScreenTest {
                     },
                     onMode = { state = state.copy(usualMode = it) },
                     onAppearance = { state = state.copy(appearance = it) },
+                    onTexts = { done += "texts" },
                 ),
+                textAbility = ability,
             )
         }
     }
@@ -303,6 +307,20 @@ class ProfileScreenTest {
         tap("Save number")
         assertEquals(listOf("number +91 12345", "number "), done)
         find(both("Emergency contact", "Not set yet"))
+    }
+
+    @Test
+    fun `it says whether the text during an SOS sends itself`() {
+        show()
+        find(both("Text during an SOS", "You must press send yourself")).performClick()
+        assertEquals(listOf("texts"), done)
+        ability = TextAbility.Allowed
+        find(both("Text during an SOS", "Sends itself"))
+        ability = TextAbility.Impossible
+        rule.onNodeWithText("Text during an SOS").assertDoesNotExist()
+        ability = TextAbility.Allowed
+        number = ""
+        rule.onNodeWithText("Text during an SOS").assertDoesNotExist()
     }
 
     @Test

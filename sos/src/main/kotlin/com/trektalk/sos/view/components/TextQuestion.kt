@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,17 +28,18 @@ import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.sos.TextAsk
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
 
 /**
- * Explains the automatic text before Android asks whether TrekTalk may send SMS. The view model decides when, and an
- * SOS takes the question away.
+ * Explains the automatic text before Android asks whether TrekTalk may send SMS. After a contact was saved only
+ * Android asks, because that sheet has explained it. The view model decides when, and an SOS takes the question away.
  */
 @Composable
 fun TextQuestion(viewModel: SosViewModel, sosButton: @Composable (Modifier) -> Unit) {
     val state = viewModel.state.collectAsStateWithLifecycle()
-    val isAsking by remember(state) { derivedStateOf { state.value.isAskingToText } }
+    val textAsk by remember(state) { derivedStateOf { state.value.textAsk } }
     val activity = LocalActivity.current
     fun mayExplain() = activity?.shouldShowRequestPermissionRationale(Manifest.permission.SEND_SMS) == true
     var isBlocked by rememberSaveable { mutableStateOf(false) }
@@ -48,18 +50,25 @@ fun TextQuestion(viewModel: SosViewModel, sosButton: @Composable (Modifier) -> U
     }
     // The permission can also be changed in Android's settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkTextAbility() }
-    if (isAsking) {
+    fun ask(wasAsked: Boolean) {
+        // An SOS may have started while the sheet was sinking.
+        if (viewModel.state.value.own == null) {
+            isBlocked = wasAsked && !mayExplain()
+            request.launch(Manifest.permission.SEND_SMS)
+        }
+    }
+    LaunchedEffect(textAsk) {
+        if (textAsk == TextAsk.OnlyAndroid) {
+            ask(viewModel.wasAskedToText)
+            viewModel.textQuestionAnswered()
+        }
+    }
+    if (textAsk == TextAsk.Explain) {
         PageSheet(stringResource(R.string.text_question), viewModel::textQuestionAnswered, sosButton) { close ->
             TextQuestionContent(
                 onContinue = {
                     val wasAsked = viewModel.wasAskedToText
-                    close {
-                        // An SOS may have started while the sheet was sinking.
-                        if (viewModel.state.value.own == null) {
-                            isBlocked = wasAsked && !mayExplain()
-                            request.launch(Manifest.permission.SEND_SMS)
-                        }
-                    }
+                    close { ask(wasAsked) }
                 },
                 onLater = { close { } },
             )

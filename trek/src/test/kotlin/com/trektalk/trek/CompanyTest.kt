@@ -155,7 +155,7 @@ class CompanyTest {
         press()
         tap("Only me")
         confirm()
-        rule.onNodeWithContentDescription("Their phone number").performTextInput("98a765")
+        rule.onNodeWithContentDescription("Phone number").performTextInput("98a765")
         tap("Save and start trek")
         assertEquals(listOf("start alone", "number 98765", "start alone"), done)
     }
