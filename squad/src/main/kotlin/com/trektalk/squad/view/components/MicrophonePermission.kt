@@ -28,8 +28,8 @@ internal fun rememberTalkAction(onStart: () -> Unit, onRefused: () -> Unit): () 
     }
     if (explaining) {
         Question(
-            title = stringResource(R.string.microphone_title),
-            text = stringResource(if (refused) R.string.microphone_refused else R.string.microphone_text),
+            title = stringResource(R.string.squad_microphone_title),
+            text = stringResource(if (refused) R.string.squad_microphone_refused else R.string.squad_microphone_text),
             confirm = stringResource(if (refused) DesignR.string.open_settings else DesignR.string.allow),
             dismiss = stringResource(DesignR.string.cancel),
             onConfirm = {
