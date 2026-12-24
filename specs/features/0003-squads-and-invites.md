@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner on 2026-12-22, including all six choices at the end.
 
-**Changed since:** [Spec 0014](0014-several-squads-and-safe-sos.md) prepares several squads at once, gives the squad a new key when somebody leaves, and shows new members only what was stored after they joined. [Spec 0004](0004-join-approval.md) replaces rules 2 and 3. People with an invite must be accepted, and the invite no longer contains the squad key. All members are listed, however long ago they were last seen, so that people who are gone can be removed.
+**Changed since:** [Spec 0015](0015-squad-list.md) allows any number of squads and gives them names and pictures. [Spec 0014](0014-several-squads-and-safe-sos.md) prepares several squads at once, gives the squad a new key when somebody leaves, and shows new members only what was stored after they joined. [Spec 0004](0004-join-approval.md) replaces rules 2 and 3. People with an invite must be accepted, and the invite no longer contains the squad key. All members are listed, however long ago they were last seen, so that people who are gone can be removed.
 
 ## What this feature is for
 
@@ -31,7 +31,7 @@ Two or more phones form a squad and stay connected over the internet. This is th
 5. The squad key is stored in locked form on the phone, using Android's own key storage.
 6. There is no account, email or phone number. Each phone gets an anonymous ID.
 7. The phone stays connected while TrekTalk is on screen or a trek is being recorded. Otherwise it disconnects to save battery.
-8. While connected, a phone reports its name and battery every 30 seconds. A member who has not been heard from for 90 seconds is no longer shown as online.
+8. While connected, a phone reports its name and battery every 30 seconds. A member who has not been heard from for 90 seconds is no longer shown as online. Since spec 0015 it is 5.5 minutes, because the phone of somebody with several squads reports only every 5 minutes to those that are not on the trek.
 9. Positions are not shared yet. That comes with the squad map.
 10. Leaving deletes the squad and its key from your phone and frees your place. When the last member leaves, the squad is deleted from Supabase too.
 

@@ -53,7 +53,9 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.LocalSheetMessage
 import com.trektalk.design.components.Question
+import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.vibrate
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.LocalPageColors
@@ -73,7 +75,9 @@ import kotlinx.coroutines.launch
 fun SosButton(viewModel: SosViewModel, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val state = viewModel.state.collectAsStateWithLifecycle()
     // The state changes every second, because it has a clock.
-    val hold by remember(state) { derivedStateOf { SosHold(state.value.audience, state.value.squadCount) } }
+    val hold by remember(state) {
+        derivedStateOf { state.value.run { SosHold(audience, squadCount, isOnTrek) } }
+    }
     HeldButton(hold, onSend = viewModel::start, onMessage, modifier)
 }
 
@@ -90,7 +94,8 @@ internal fun HeldButton(
     var confirming by rememberSaveable { mutableStateOf(false) }
     val newest by rememberUpdatedState(next)
     val sending by rememberUpdatedState(onSend)
-    val message by rememberUpdatedState(onMessage)
+    // A sheet would hide the message of the app.
+    val message by rememberUpdatedState(LocalSheetMessage.current ?: onMessage)
     val holdLonger by rememberUpdatedState(stringResource(next.tooShort))
     val description = stringResource(R.string.sos_description)
     val send = stringResource(R.string.send_an_sos)
@@ -130,6 +135,7 @@ internal fun HeldButton(
                         sending()
                         context.vibrate(500)
                     }
+                    SosTouch.began()
                     try {
                         // A finger that slides off in a panic must not stop it. Only lifting it does.
                         do {
@@ -137,6 +143,7 @@ internal fun HeldButton(
                             event.changes.forEach { it.consume() }
                         } while (event.changes.any { it.pressed })
                     } finally {
+                        SosTouch.ended()
                         held = null
                         if (!sent && scope.isActive) message(tooShort)
                         if (!sent) holding.cancel()

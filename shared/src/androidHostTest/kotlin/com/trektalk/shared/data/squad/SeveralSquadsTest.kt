@@ -36,9 +36,9 @@ class SeveralSquadsTest : PhonesTest() {
 
     /** Asha makes one squad for each of the [others]. */
     private suspend fun TestScope.ashaWith(server: FakeServer, vararg others: Phone): Phone {
-        val asha = Phone(this, server, "Asha", mayJoinSeveral = true)
+        val asha = Phone(this, server, "Asha")
         for (other in others) {
-            assertNull(asha.squads.create())
+            assertNull(asha.create())
             runCurrent()
             val squad = asha.store.loadAll().last()
             asha.squads.chooseCompany(TrekCompany.OneSquad(squad.roomId))
@@ -50,7 +50,7 @@ class SeveralSquadsTest : PhonesTest() {
     }
 
     private fun TestScope.phones(server: FakeServer, vararg names: String) =
-        names.map { Phone(this, server, it, mayJoinSeveral = true) }.toTypedArray()
+        names.map { Phone(this, server, it) }.toTypedArray()
 
     private fun Phone.sentIn() = sos.own.value?.squads.orEmpty().filter { it.sentAt != null }.map { it.roomId }
     private suspend fun Phone.rings() = sos.alarm.first()
@@ -162,8 +162,8 @@ class SeveralSquadsTest : PhonesTest() {
     @Test
     fun `with ten squads an hour of SOS stays under the limit of the server`() = runTest {
         val server = server()
-        val asha = Phone(this, server, "Asha", mayJoinSeveral = true)
-        repeat(10) { assertNull(asha.squads.create()) }
+        val asha = Phone(this, server, "Asha")
+        repeat(10) { assertNull(asha.create()) }
         runCurrent()
         asha.sos.start()
         seconds(2)
@@ -217,7 +217,7 @@ class SeveralSquadsTest : PhonesTest() {
         seconds(2)
         asha.squads.chooseCompany(TrekCompany.OneSquad(asha.squads.roomIds.first()))
         runCurrent()
-        asha.squads.leave()
+        asha.squads.leave(asha.squads.roomIds.first())
         seconds(2)
         assertNotNull(ravi.sos.alerts.value.single().endedAt)
         assertNull(meena.sos.alerts.value.single().endedAt)
@@ -225,10 +225,10 @@ class SeveralSquadsTest : PhonesTest() {
         assertNull(asha.squads.notice.value)
 
         asha.server.goOffline()
-        val leaving = launch { asha.squads.leave() }
+        val leaving = launch { asha.leave() }
         seconds(10)
         assertTrue(leaving.isCompleted)
-        assertEquals(Notice.SafeNotTold, asha.squads.notice.value)
+        assertEquals(Notice.SafeNotTold, asha.squads.notice.value?.notice)
         assertTrue(asha.squads.roomIds.isEmpty())
         assertTrue(asha.sos.own.value!!.squads.isEmpty())
     }
@@ -240,7 +240,7 @@ class SeveralSquadsTest : PhonesTest() {
         val asha = ashaWith(server, ravi)
         asha.sos.start()
         seconds(2)
-        assertNull(asha.squads.create())
+        assertNull(asha.create())
         seconds(60)
         assertEquals(1, asha.sos.own.value!!.squads.size)
     }
@@ -252,6 +252,7 @@ class SeveralSquadsTest : PhonesTest() {
         val asha = ashaWith(server, *others)
         val (first, _) = asha.squads.roomIds
         asha.squads.chooseCompany(TrekCompany.OneSquad(first))
+        asha.isRecording.value = true
         others.forEach { it.active.value = false }
         seconds(60)
         val before = server.messages.size
@@ -266,6 +267,232 @@ class SeveralSquadsTest : PhonesTest() {
     }
 
     @Test
+    fun `during a trek only its squad is heard, and without one every squad that is not muted`() = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        val (ravi, meena) = others
+        val asha = ashaWith(server, *others)
+        val (first, second) = asha.squads.roomIds
+        suspend fun heard(): Pair<Boolean, Boolean> {
+            val seen = others.map { other ->
+                val size = asha.loudspeaker.heard.size
+                other.voice.startTalking()
+                seconds(2)
+                other.voice.stopTalking()
+                seconds(4)
+                asha.loudspeaker.heard.size > size
+            }
+            return seen[0] to seen[1]
+        }
+        assertEquals(true to true, heard())
+        assertTrue(asha.squads.summaries.first().all { it.missed.isEmpty() })
+        asha.squads.setMuted(first, true)
+        assertEquals(false to true, heard())
+        assertEquals("it can be played later", 1, asha.inSquad(first).missed.size)
+
+        asha.squads.chooseCompany(TrekCompany.OneSquad(first))
+        asha.isRecording.value = true
+        assertEquals("the muted squad of the trek plays", true to false, heard())
+        assertEquals(1, asha.inSquad(second).missed.size)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        assertEquals(false to false, heard())
+
+        asha.squads.setMuted(second, true)
+        meena.sos.start()
+        seconds(2)
+        assertTrue("an SOS always rings", asha.rings())
+        assertEquals("Meena", asha.sos.alerts.value.single().name)
+        assertFalse(ravi.rings())
+    }
+
+    @Test
+    fun `talking needs a trek, or exactly one squad`() = runTest {
+        val server = server()
+        val asha = Phone(this, server, "Asha")
+        assertNull(asha.squads.talkRoomId)
+        assertNull(asha.create())
+        val first = asha.squads.roomIds.single()
+        assertEquals(first, asha.squads.talksTo.first())
+        assertNull(asha.create())
+        assertNull(asha.squads.talksTo.first())
+        val second = asha.squads.roomIds.last()
+        asha.squads.chooseCompany(TrekCompany.OneSquad(second))
+        assertNull("chosen, but not started", asha.squads.talkRoomId)
+        asha.isRecording.value = true
+        assertEquals(second, asha.squads.talksTo.first())
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        assertNull(asha.squads.talksTo.first())
+    }
+
+    @Test
+    fun `the map shows the squad of the trek, nobody with only me, and everyone without a trek`() = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        val asha = ashaWith(server, *others)
+        for (other in others) {
+            other.squads.chooseCompany(TrekCompany.OneSquad(other.squads.roomIds.single()))
+            other.isRecording.value = true
+            other.map.share(other.at(30.5))
+        }
+        seconds(2)
+        suspend fun shown() = asha.squads.members.first().map { it.name }.toSet() to asha.squads.positions.first().size
+        assertEquals(setOf("Ravi", "Meena") to 2, shown())
+        asha.isRecording.value = true
+        asha.squads.chooseCompany(TrekCompany.OneSquad(asha.squads.roomIds.last()))
+        assertEquals(setOf("Meena") to 1, shown())
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        assertEquals(emptySet<String>() to 0, shown())
+    }
+
+    @Test
+    fun `somebody who is gone from the squad of the trek is asked again, and shares nothing until then`() = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        val asha = ashaWith(server, *others)
+        val (first, second) = asha.squads.roomIds
+        asha.squads.chooseCompany(TrekCompany.OneSquad(first))
+        asha.isRecording.value = true
+        asha.squads.leave(first)
+        seconds(2)
+        assertTrue(asha.squads.isTrekSquadLost.value)
+        asha.restart()
+        assertTrue("also after the app was closed", asha.squads.isTrekSquadLost.value)
+        assertNull(asha.squads.trekCompany.value)
+        assertNull(asha.squads.lastCompany.value)
+        assertEquals("until the answer, an SOS reaches everyone", SosAudience.AllSquads, asha.sos.audienceNow())
+        asha.map.share(asha.at(30.5))
+        seconds(2)
+        assertEquals(0, others[1].squads.positions.first().size)
+        asha.squads.chooseCompany(TrekCompany.OneSquad(second))
+        asha.map.share(asha.at(30.6))
+        seconds(2)
+        assertFalse(asha.squads.isTrekSquadLost.value)
+        assertEquals(1, others[1].squads.positions.first().size)
+
+        asha.isRecording.value = false
+        asha.squads.chooseCompany(null)
+        assertEquals(TrekCompany.OneSquad(second), asha.squads.lastCompany.value)
+        asha.squads.leave(second)
+        assertFalse("no trek, no question", asha.squads.isTrekSquadLost.value)
+    }
+
+    /** Asha is in a squad of each of the [others], who can remove her. */
+    private suspend fun TestScope.ashaAsGuest(server: FakeServer, vararg others: Phone): Phone {
+        val asha = Phone(this, server, "Asha")
+        for (other in others) {
+            assertNull(other.create("Squad of ${other.userName}"))
+            runCurrent()
+            letIn(asha, other, other.invite())
+        }
+        return asha
+    }
+
+    @Test
+    fun `an SOS goes to the other squads if this phone was removed from the one of the trek`() = lostDuringSos(false)
+
+    @Test
+    fun `an SOS goes to the other squads if the one of the trek was deleted`() = lostDuringSos(true)
+
+    private fun lostDuringSos(isDeleted: Boolean) = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        val (ravi, meena) = others
+        val asha = ashaAsGuest(server, *others)
+        val (first, second) = asha.squads.roomIds
+        asha.squads.chooseCompany(TrekCompany.OneSquad(first))
+        asha.isRecording.value = true
+        asha.server.goOffline()
+        if (isDeleted) server.rooms -= first else assertNull(ravi.squads.remove(ravi.members().getValue("Asha")))
+        asha.sos.start()
+        seconds(5)
+        assertEquals("the phone does not know it yet", listOf(first), asha.sos.own.value!!.squads.map { it.roomId })
+        asha.server.goOnline()
+        seconds(60)
+        assertTrue(meena.rings())
+        assertEquals(listOf(second), asha.sentIn())
+        assertTrue(asha.squads.isTrekSquadLost.value)
+        assertEquals(listOf(second), asha.squads.livingRoomIds)
+        assertEquals(SosAudience.AllSquads, asha.sos.audienceNow())
+        asha.sos.end()
+        seconds(2)
+        assertNotNull(meena.sos.alerts.value.single().endedAt)
+    }
+
+    @Test
+    fun `an SOS that only the emergency contact gets is not passed on`() = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        val asha = ashaAsGuest(server, *others)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        asha.isRecording.value = true
+        asha.sos.start()
+        seconds(2)
+        assertNull(others[0].squads.remove(others[0].members().getValue("Asha")))
+        seconds(60)
+        assertEquals(1, asha.squads.roomIds.size)
+        assertFalse(others[1].rings())
+    }
+
+    @Test
+    fun `each squad that is lost is told, one after the other`() = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        val asha = ashaAsGuest(server, *others)
+        asha.active.value = false
+        runCurrent()
+        for (other in others) assertNull(other.squads.remove(other.members().getValue("Asha")))
+        asha.active.value = true
+        seconds(5)
+        val told = mutableListOf(asha.squads.notice.value)
+        asha.squads.noticeSeen()
+        asha.restart()
+        told += asha.squads.notice.value
+        asha.squads.noticeSeen()
+        assertEquals(setOf("Squad of Ravi", "Squad of Meena"), told.map { it?.squad }.toSet())
+        assertTrue(told.all { it?.notice == Notice.Removed })
+        assertNull(asha.squads.notice.value)
+    }
+
+    @Test
+    fun `the squad of an interrupted trek can be lost, too`() = runTest {
+        val server = server()
+        val (ravi) = phones(server, "Ravi")
+        val asha = ashaAsGuest(server, ravi)
+        asha.squads.chooseCompany(TrekCompany.OneSquad(asha.squads.roomIds.single()))
+        assertNull(ravi.squads.remove(ravi.members().getValue("Asha")))
+        seconds(60)
+        assertNull(asha.squads.trekCompany.value)
+        assertTrue(asha.squads.isTrekSquadLost.value)
+    }
+
+    @Test
+    fun `somebody with several squads stays online for those who have one`() = runTest {
+        val server = server()
+        val others = phones(server, "Ravi", "Meena")
+        ashaWith(server, *others)
+        seconds(700)
+        repeat(20) {
+            seconds(30)
+            val squad = checkNotNull(others[0].summary())
+            assertEquals("after ${it * 30} s", 2, squad.online(others[0].now()))
+        }
+    }
+
+    @Test
+    fun `a request that was there before the app was closed does not move the squad up again`() = runTest {
+        val server = server()
+        val asha = creator(server)
+        val ravi = Phone(this, server, "Ravi")
+        assertNull(ravi.squads.ask(asha.invite()))
+        seconds(60)
+        val before = checkNotNull(asha.summary()).lastEvent
+        asha.restart()
+        seconds(60)
+        assertEquals(1, asha.requests().size)
+        assertEquals(before, checkNotNull(asha.summary()).lastEvent)
+    }
+
+    @Test
     fun `a new key is made after somebody left, and they cannot read what follows`() = runTest {
         val server = server()
         val (asha, ravi, meena) = squadOf(server, "Ravi", "Meena")
@@ -273,7 +500,7 @@ class SeveralSquadsTest : PhonesTest() {
         assertArrayEquals(old, ravi.key())
         asha.active.value = false
         runCurrent()
-        ravi.squads.leave()
+        ravi.leave()
         seconds(120)
         assertArrayEquals("nobody in charge is connected", old, meena.key())
         asha.active.value = true
@@ -294,7 +521,7 @@ class SeveralSquadsTest : PhonesTest() {
         assertNull(asha.squads.setAdmin(asha.members().getValue("Ravi"), true))
         seconds(31)
         assertEquals(Role.Admin, ravi.ownRole())
-        meena.squads.leave()
+        meena.leave()
         seconds(60)
         assertEquals(2, server.rooms.values.single().keyVersion)
         assertArrayEquals(asha.key(), ravi.key())

@@ -38,9 +38,9 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 
 - All modules share their texts in the finished app. Give a text a name that no other module uses, such as `profile_treks`. `TextNamesTest` finds two different texts with the same name.
 
-## The new look: History, Profile and the offline maps
+## The new look: History, Squad, Profile and the offline maps
 
-These screens have the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md), of [the trek page](../features/0012-trek-page.md) and of [Profile](../features/0013-profile-screen.md). The deck rules above do not apply to them. Trek check and Privacy have it as well. The Trek and Squad tabs still have the Handset look.
+These screens have the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md), of [the trek page](../features/0012-trek-page.md) and of [Profile](../features/0013-profile-screen.md). The deck rules above do not apply to them. Trek check and Privacy have it as well. The Squad tab has it since [spec 0015](../features/0015-squad-list.md), and so do the sheets of the Trek tab. The Trek tab itself still has the Handset look.
 
 **For every page**
 

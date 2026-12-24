@@ -141,7 +141,7 @@ internal fun SquadCards(squads: List<SosSquad>) {
     }
 }
 
-/** Squads have no names yet, so the people in it tell them apart. */
+/** The people in a squad without a name tell it apart. */
 @Composable
 private fun SquadRow(squad: SosSquad, number: Int) = Row(
     Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) { },
@@ -149,8 +149,8 @@ private fun SquadRow(squad: SosSquad, number: Int) = Row(
 ) {
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
-    val name = squad.people.map(String::trim).filter(String::isNotEmpty)
-        .joinToString().ifEmpty { stringResource(R.string.squad_number, number) }
+    val people = squad.people.map(String::trim).filter(String::isNotEmpty).joinToString()
+    val name = squad.name.ifEmpty { people }.ifEmpty { stringResource(R.string.squad_number, number) }
     PageSign {
         // A letter can need two characters.
         val trimmed = name.trim { it.isWhitespace() }

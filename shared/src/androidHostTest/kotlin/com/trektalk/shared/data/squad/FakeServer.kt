@@ -21,6 +21,9 @@ class FakeServer(private val clock: () -> Long) {
     class Room(val secret: String) {
         var keyVersion = 1
         var isKeyDue = false
+        var look: ByteArray? = null
+        var picture: ByteArray? = null
+        var pictureVersion = 0
         val joinedAt = mutableMapOf<String, Long>()
         val members = linkedMapOf<String, MemberRow>()
         val requests = linkedMapOf<String, RequestRow>()
@@ -36,6 +39,10 @@ class FakeServer(private val clock: () -> Long) {
     val live = mutableListOf<Phone.Line>()
     val attempts = mutableListOf<Long>()
     var failStoreReplies = 0
+
+    /** Like a server on which squad-looks.sql was not run yet. */
+    var knowsLooks = true
+    var picturesRead = 0
 
     /** Squads for which the server answers nothing but errors. */
     val broken = mutableSetOf<String>()
@@ -153,6 +160,7 @@ class FakeServer(private val clock: () -> Long) {
                     }.mapValues { it.value.card }
                 },
                 room.isKeyDue,
+                room.look, if (room.picture == null) 0 else room.pictureVersion,
             )
         }
 
@@ -221,6 +229,22 @@ class FakeServer(private val clock: () -> Long) {
             }
                 ?: throw AppError.Conflict.AlreadyAnswered()
             row.role = if (isAdmin) Role.Admin else Role.Member
+        }
+
+        override suspend fun setLook(roomId: String, look: ByteArray, picture: ByteArray?) {
+            val room = change(roomId, Role.Creator, Role.Admin)
+            if (!knowsLooks) throw AppError.Unknown()
+            sent += listOfNotNull(look, picture)
+            room.look = look
+            if (picture == null) return
+            room.picture = picture.takeIf { it.isNotEmpty() }
+            room.pictureVersion++
+        }
+
+        override suspend fun picture(roomId: String): LockedPicture? {
+            val room = roomAs(roomId)
+            picturesRead++
+            return room.picture?.let { LockedPicture(room.pictureVersion, it) }
         }
 
         override suspend fun connect(roomId: String): Connection {

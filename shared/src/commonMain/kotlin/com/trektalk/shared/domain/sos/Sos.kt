@@ -37,6 +37,8 @@ data class SosSquad(
     /** The names of the others in this squad, to tell squads apart. */
     val people: List<String> = emptyList(),
     val answers: List<SosAnswer> = emptyList(),
+    /** The name of the squad. Empty if it has none. */
+    val name: String = "",
 )
 
 /** Someone who has seen this phone's SOS. The name is null if this phone does not know them. */

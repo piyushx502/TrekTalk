@@ -1,6 +1,7 @@
 package com.trektalk.shared.network
 
 import com.trektalk.shared.data.squad.Connection
+import com.trektalk.shared.data.squad.LockedPicture
 import com.trektalk.shared.data.squad.RequestState
 import com.trektalk.shared.data.squad.SquadInfo
 import com.trektalk.shared.data.squad.SquadMember
@@ -57,7 +58,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -132,6 +135,9 @@ class SupabaseTransport(
                 .associate { it.text("id") to decode(it.text("card")) },
             // Missing until leaving-and-new-members.sql was run.
             isKeyDue = state["key_due"]?.jsonPrimitive?.booleanOrNull ?: false,
+            // Missing until squad-looks.sql was run.
+            look = state["look"]?.jsonPrimitive?.contentOrNull?.let(::decode),
+            pictureVersion = state["picture_version"]?.jsonPrimitive?.intOrNull ?: 0,
         )
     }
 
@@ -174,6 +180,20 @@ class SupabaseTransport(
             put("p_user_id", userId)
             put("p_admin", isAdmin)
         }
+    }
+
+    override suspend fun setLook(roomId: String, look: ByteArray, picture: ByteArray?) {
+        call("set_look") {
+            put("p_squad_id", roomId)
+            put("p_look", encode(look))
+            put("p_picture", picture?.let(::encode))
+        }
+    }
+
+    override suspend fun picture(roomId: String): LockedPicture? {
+        val answer = call("squad_look") { put("p_squad_id", roomId) } as? JsonObject ?: return null
+        val picture = answer["picture"]?.jsonPrimitive?.contentOrNull ?: return null
+        return LockedPicture(answer.getValue("picture_version").jsonPrimitive.int, decode(picture))
     }
 
     override suspend fun connect(roomId: String): Connection {

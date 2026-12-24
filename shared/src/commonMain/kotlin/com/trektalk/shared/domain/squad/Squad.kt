@@ -40,6 +40,9 @@ enum class Notice {
     SafeNotTold,
 }
 
+/** [squad] is the name of the squad it is about, if this phone knew one. */
+data class SquadNotice(val notice: Notice, val squad: String? = null)
+
 enum class LinkState { Connecting, Connected, NoConnection, SquadGone, Removed }
 
 /** Why something the user wanted did not work. */
@@ -51,4 +54,13 @@ enum class SquadProblem {
     TooManyRequests,
     AlreadyAnswered,
     NotAllowed,
+
+    /** The name or picture could not be saved, for example because the server does not know them yet. */
+    LookNotSaved,
+
+    /** The squad was made, but it has no name yet. */
+    NewNameNotSaved,
+
+    /** One person can create 20 squads. */
+    TooManySquads,
 }

@@ -183,6 +183,8 @@ data class PageColors(
     val sosTrack: Color,
     /** Around the SOS button, where the ground is dark. */
     val sosOutline: Color,
+    /** The colours of a squad: green, sand, blue, lilac, clay and stone. */
+    val squads: List<Color>,
 )
 
 internal val LightPage = PageColors(
@@ -203,6 +205,10 @@ internal val LightPage = PageColors(
     sos = SosRed,
     sosTrack = Color(0xFFF0D9D3),
     sosOutline = Color.Unspecified,
+    squads = listOf(
+        Color(0xFFCFEAD6), Color(0xFFEBDDB4), Color(0xFFCFE0E8),
+        Color(0xFFE0D8EA), Color(0xFFF2D5C8), Color(0xFFDCDFD0),
+    ),
 )
 
 internal val DarkPage = PageColors(
@@ -224,6 +230,10 @@ internal val DarkPage = PageColors(
     sos = Color(0xFFFFA79E),
     sosTrack = Color(0xFF5A3530),
     sosOutline = Cream,
+    squads = listOf(
+        Color(0xFF2D4F3F), Color(0xFF544A2B), Color(0xFF2B4854),
+        Color(0xFF463D54), Color(0xFF5E4036), Color(0xFF454B3C),
+    ),
 )
 
 val LocalPageColors = staticCompositionLocalOf { LightPage }

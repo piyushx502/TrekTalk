@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 class TrekRecorder(
     private val dao: TrekDao,
     private val squadMap: SquadMap,
+    /** The choice of a squad belongs to one trek only. */
+    private val onTrekOver: () -> Unit = {},
     private val nowMillis: () -> Long = ::millisNow,
 ) {
     private val mutableIsRecording = MutableStateFlow(false)
@@ -37,6 +39,9 @@ class TrekRecorder(
     fun begin(mode: TrackingMode?): Trek? =
         (if (mode == null) dao.findUnfinished() else dao.resumeOrStart(nowMillis(), mode))?.toTrek()
 
+    /** A trek that is recorded, or was interrupted. */
+    suspend fun hasUnfinished(): Boolean = dao.hasUnfinished()
+
     /** Saves the point and shows it to the squad. Blocks. */
     fun add(point: TrackPoint) {
         dao.insertPoint(point.toEntity())
@@ -44,5 +49,8 @@ class TrekRecorder(
     }
 
     /** Blocks. */
-    fun finish() = dao.finish(nowMillis(), interrupted = false)
+    fun finish() {
+        dao.finish(nowMillis(), interrupted = false)
+        onTrekOver()
+    }
 }

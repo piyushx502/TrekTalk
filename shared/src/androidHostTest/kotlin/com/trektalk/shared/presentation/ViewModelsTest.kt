@@ -18,6 +18,7 @@ import com.trektalk.shared.domain.maps.SizeCheck
 import com.trektalk.shared.domain.maps.expectedBytes
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadProblem
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.network.AppError
 import com.trektalk.shared.presentation.history.HistoryViewModel
@@ -113,7 +114,7 @@ class ViewModelsTest : PhonesTest() {
         val model = SquadViewModel(ravi.squads, ravi.recorder()).used()
         val effects = show(model.effects)
         assertEquals("Ravi", model.state.value.name)
-        assertNull(model.state.value.invite)
+        assertTrue(model.state.value.squads.isEmpty())
 
         model.offerInvite("hello")
         model.offerInvite("Join us: ${asha.invite().toLink()}")
@@ -124,20 +125,23 @@ class ViewModelsTest : PhonesTest() {
         assertNull(model.state.value.offered)
 
         server.signal = false
-        model.create()
+        model.create("Family", 3)
         runCurrent()
         assertFalse(model.state.value.isBusy)
         server.signal = true
-        model.create()
+        model.create("Family", 3)
         seconds(2)
-        assertNotNull(model.state.value.invite)
-        assertEquals(Role.Creator, model.state.value.role)
-        model.offerInvite(checkNotNull(model.state.value.invite).toLink())
+        val squad = model.state.value.squads.single()
+        assertEquals(Role.Creator, squad.role)
+        assertEquals("Family", squad.title)
+        assertEquals(squad.roomId, model.state.value.talkRoomId)
+        model.offerInvite(squad.invite.toLink())
         runCurrent()
         assertEquals(
             listOf(
                 SquadEffect.InviteNotValid,
                 SquadEffect.ShowProblem(SquadProblem.NoConnection),
+                SquadEffect.Created(squad.roomId),
                 SquadEffect.AlreadyInSquad,
             ),
             effects,
@@ -158,7 +162,7 @@ class ViewModelsTest : PhonesTest() {
     fun `a build without a server says so`() = runModels {
         val asha = Phone(this, server(), "Asha")
         val model = SquadViewModel(null, asha.recorder()).used()
-        model.create()
+        model.create("Family", 0)
         model.setName("Someone")
         runCurrent()
         assertFalse(model.state.value.isSetUp)
@@ -231,6 +235,38 @@ class ViewModelsTest : PhonesTest() {
     }
 
     @Test
+    fun `a recording that an SOS starts has no old choice, but an interrupted trek keeps its own`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        val model = asha.sosModel(recorder)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe) // The trek after it never started.
+        model.record()
+        runCurrent()
+        assertNull(asha.squads.trekCompany.value)
+        recorder.begin(TrackingMode.Endurance)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        model.record()
+        runCurrent()
+        assertEquals(TrekCompany.OnlyMe, asha.squads.trekCompany.value)
+        assertEquals(listOf("start Endurance", "start Endurance"), commands)
+    }
+
+    @Test
+    fun `an interrupted trek without a choice gets the one that is made now`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        recorder.begin(TrackingMode.Performance)
+        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
+        show(model.state)
+        seconds(1)
+        assertNull(asha.create())
+        val company = TrekCompany.OneSquad(asha.squads.roomIds.single())
+        model.start(TrackingMode.Endurance, company)
+        assertEquals(company, asha.squads.trekCompany.value)
+        assertEquals(listOf("start Performance"), commands)
+    }
+
+    @Test
     fun `an SOS that nobody has seen is shown before one that was opened again`() = runModels {
         val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
         val model = meera.sosModel()
@@ -279,9 +315,11 @@ class ViewModelsTest : PhonesTest() {
     fun `an unfinished trek goes on in its own mode, and its file can be shared`() = runModels {
         val asha = Phone(this, server(), "Asha")
         val recorder = asha.recorder()
-        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts()).used()
+        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
         show(model.state)
-        model.start(TrackingMode.Performance)
+        assertNull(asha.create())
+        val company = TrekCompany.OneSquad(asha.squads.roomIds.single())
+        model.start(TrackingMode.Performance, company)
         val trek = checkNotNull(recorder.begin(TrackingMode.Endurance))
         for (i in 0..5) {
             val time = trek.startedAt + i * 60_000
@@ -293,10 +331,15 @@ class ViewModelsTest : PhonesTest() {
         assertEquals(6, model.state.value.current?.points?.size)
         assertTrue(model.state.value.isRecording)
         assertNotNull(model.state.value.whereabouts.position)
-        model.start(TrackingMode.Performance)
+        model.start(TrackingMode.Performance, TrekCompany.OnlyMe)
+        runCurrent()
+        assertEquals("the company of the unfinished trek stays", company, model.state.value.company.chosen)
+        assertEquals("Friends", model.state.value.company.chosenSquad?.title)
         model.show(Place(1.0, 2.0))
         asha.sos.start()
         runCurrent()
+        model.changeCompany(TrekCompany.OnlyMe)
+        assertEquals("not during an SOS", company, asha.squads.trekCompany.value)
         assertEquals(Place(1.0, 2.0), model.state.value.focus)
         assertTrue(model.state.value.isSosActive)
         model.followPhone()

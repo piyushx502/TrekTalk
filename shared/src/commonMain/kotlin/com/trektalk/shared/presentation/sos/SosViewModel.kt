@@ -1,6 +1,7 @@
 package com.trektalk.shared.presentation.sos
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.phone.TrackingControl
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadRepository
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** After this long without being sent, calling 112 becomes the main thing on the screen. */
 private const val CALL_INSTEAD_SECONDS = 30
@@ -34,6 +36,8 @@ data class SosState(
     val audience: SosAudience = SosAudience.Nobody,
     val squadCount: Int = 0,
     val emergencyNumber: String = "",
+    /** A trek is being recorded. If the SOS still goes to all squads, none was chosen for it. */
+    val isOnTrek: Boolean = false,
     /** The user went back to the app while this SOS goes on. */
     val hiddenSosId: Long? = null,
     /** The SOS of somebody else that the user is looking at. */
@@ -74,7 +78,7 @@ data class SosState(
 /** The SOS of this phone and of others. */
 class SosViewModel(
     private val sos: SosCenter,
-    squads: SquadRepository?,
+    private val squads: SquadRepository?,
     private val store: SquadStore,
     private val recorder: TrekRecorder,
     private val control: TrackingControl,
@@ -84,23 +88,14 @@ class SosViewModel(
 
     private val choices = MutableStateFlow(Choices(store.emergencyNumber, null, null))
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
-    private val squadCount: Flow<Int> = squads?.rooms?.map { it.size } ?: flowOf(0)
+    private val squadCount: Flow<Int> = squads?.livingRooms?.map { it.size } ?: flowOf(0)
 
-    private val alarms = combine(sos.own, sos.alerts, sos.audience, squadCount, choices) {
-            own,
-            alerts,
-            audience,
-            squadCount,
-            choices,
-        ->
+    private val reach = combine(sos.audience, squadCount, recorder.isRecording, ::Triple)
+
+    private val alarms = combine(sos.own, sos.alerts, reach, choices) { own, alerts, reach, choices ->
+        val (audience, squadCount, isOnTrek) = reach
         SosState(
-            own,
-            alerts,
-            audience,
-            squadCount,
-            choices.emergencyNumber,
-            choices.hiddenSosId,
-            choices.opened,
+            own, alerts, audience, squadCount, choices.emergencyNumber, isOnTrek, choices.hiddenSosId, choices.opened,
             around.value,
         )
     }
@@ -114,8 +109,9 @@ class SosViewModel(
                 own = sos.own.value,
                 alerts = sos.alerts.value,
                 audience = sos.audienceNow(),
-                squadCount = squads?.roomIds?.size ?: 0,
+                squadCount = squads?.livingRoomIds?.size ?: 0,
                 emergencyNumber = store.emergencyNumber,
+                isOnTrek = recorder.isRecording.value,
                 whereabouts = around.value,
             ),
         )
@@ -123,7 +119,7 @@ class SosViewModel(
     fun start() = sos.start()
     fun end() = sos.end()
 
-    /** After an SOS on a trek with "Only me". */
+    /** After an SOS on a trek with "Only me", or after leaving the squad that got it. */
     fun tellSquads() = sos.tellSquads()
 
     fun seen(alert: SosAlert) {
@@ -147,10 +143,18 @@ class SosViewModel(
 
     /**
      * An SOS also records a trek, so that the phone keeps its position and its connection with the screen off.
-     * Needs the location permission.
+     * Needs the location permission. Nobody was chosen for it, so an old choice must not decide who gets the next SOS.
+     * Only a trek that was interrupted goes on with its own.
      */
     fun record() {
-        if (!recorder.isRecording.value) control.start(TrackingMode.Endurance)
+        if (recorder.isRecording.value) return
+        viewModelScope.launch {
+            try {
+                if (!recorder.hasUnfinished()) squads?.chooseCompany(null)
+            } finally {
+                control.start(TrackingMode.Endurance)
+            }
+        }
     }
 
     /** It never leaves this phone. */

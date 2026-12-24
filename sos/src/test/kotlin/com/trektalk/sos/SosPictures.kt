@@ -105,7 +105,7 @@ class SosPictures : Pictures() {
     private fun card(look: Look, isWide: Boolean = false) = picture("hold-card", look) {
         val hold = SosHold(SosAudience.AllSquads, squadCount = 5)
         val width = if (isWide) 480.dp else 320.dp
-        CardFace(hold, { 0.6f }, cardWords(hold.squadCount), isWide, Modifier.width(width))
+        CardFace(hold, { 0.6f }, cardWords(hold), isWide, Modifier.width(width))
     }
 
     @Test

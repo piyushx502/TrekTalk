@@ -97,7 +97,7 @@ class SosCenter(
         if (squads == null) {
             emit(SosAudience.Nobody)
         } else {
-            emitAll(combine(isRecording, squads.rooms, squads.trekCompany) { _, _, _ -> audienceNow() })
+            emitAll(combine(isRecording, squads.livingRooms, squads.trekCompany) { _, _, _ -> audienceNow() })
         }
     }.distinctUntilChanged()
 
@@ -175,7 +175,8 @@ class SosCenter(
 
     private fun withSquads(sos: OwnSosEntity): Flow<OwnSos?> = combine(
         dao.observeSquads(sos.sosId), dao.observeAnswers(sos.sosId), database.memberDao().observeAll(),
-    ) { squads, answers, members ->
+        database.squadCardDao().observeAll(),
+    ) { squads, answers, members, cards ->
         OwnSos(
             sos.sosId, sos.startedAt, sos.endedAt, sos.onlyContact,
             squads.map { squad ->
@@ -184,6 +185,7 @@ class SosCenter(
                     members.filter { it.roomId == squad.roomId }.map { it.name },
                     // Answers without a squad are from version 0.8.0 and earlier, when there was only one.
                     answers.filter { it.roomId == squad.roomId || it.roomId.isEmpty() }.map { it.toAnswer() },
+                    cards.find { it.roomId == squad.roomId }?.name.orEmpty(),
                 )
             },
         )
@@ -196,7 +198,7 @@ class SosCenter(
         val isOnTrek = isRecording.value
         return when {
             isOnTrek && squads?.trekCompany?.value == TrekCompany.OnlyMe -> SosAudience.EmergencyContact
-            squads == null || squads.roomIds.isEmpty() -> SosAudience.Nobody
+            squads == null || squads.livingRoomIds.isEmpty() -> SosAudience.Nobody
             isOnTrek && squads.trekRoomId != null -> SosAudience.TrekSquad
             else -> SosAudience.AllSquads
         }
@@ -207,7 +209,7 @@ class SosCenter(
         val audience = audienceNow()
         val rooms = when (audience) {
             SosAudience.TrekSquad -> listOfNotNull(squads()?.trekRoomId)
-            SosAudience.AllSquads -> squads()?.roomIds.orEmpty()
+            SosAudience.AllSquads -> squads()?.livingRoomIds.orEmpty()
             SosAudience.Nobody, SosAudience.EmergencyContact -> emptyList()
         }
         val sos = OwnSosEntity(
@@ -217,9 +219,9 @@ class SosCenter(
         scope.launch(io) { dao.startOwn(sos, rooms) }
     }
 
-    /** For an SOS that only the emergency contact was to get. */
+    /** For an SOS that no squad gets: only the emergency contact, or a squad the user has left since. */
     fun tellSquads() {
-        val rooms = squads()?.roomIds.orEmpty()
+        val rooms = squads()?.livingRoomIds.orEmpty()
         if (rooms.isNotEmpty()) scope.launch(io) { dao.addSquadsToOwn(rooms) }
     }
 
@@ -250,7 +252,7 @@ class SosCenter(
      */
     private suspend fun findSquads(sosId: Long) {
         while (withContext(io) { dao.own()?.onlyContact == false && dao.countSquads(sosId) == 0 }) {
-            val rooms = squads()?.roomIds.orEmpty()
+            val rooms = squads()?.livingRoomIds.orEmpty()
             if (rooms.isNotEmpty()) {
                 withContext(io) {
                     val sos = dao.own()

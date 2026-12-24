@@ -25,6 +25,17 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
 - [ ] Remove the second phone from the squad. It says that it was removed.
 
+## Several squads (about 20 minutes). Never call 112 as a test
+
+- [ ] After the update, the squad and all treks are still there on both phones.
+- [ ] Give the squad a name and a photo. The other phone shows them within a minute.
+- [ ] Create a second squad and let the other phone join it. Both phones list both squads.
+- [ ] Start a trek with one of the two. Talk, and check the position on the other phone.
+- [ ] Mute that squad on the other phone and hold SOS for 3 seconds. The other phone rings. Tap **I am safe**.
+- [ ] Tap the name of the squad on the map and change to the other one. The position now arrives there.
+- [ ] Start a trek with **Only me**. The other phone gets no position.
+- [ ] Hold SOS for 3 seconds. Only the text to your emergency contact opens, and the other phone stays silent. Do not send it.
+
 ## The new tabs (about 15 minutes)
 
 - [ ] Open every tab with one thumb while walking. Is each icon clear without its name? Does the movement past Talk look smooth?

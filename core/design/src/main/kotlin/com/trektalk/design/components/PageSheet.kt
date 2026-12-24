@@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 private const val RISE_MILLIS = 460
@@ -50,9 +56,13 @@ private object CalmMotion : MotionScheme {
     override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = calm()
 }
 
+/** So long an answer may need until it takes the sheet away. */
+private const val STILL_OPEN_MILLIS = 500L
+
 /**
  * Something to choose or to answer. It rises from below over the page and the tabs. The [content] gets a function that
- * lets the sheet sink first and then does what it is given.
+ * lets the sheet sink first and then does what it is given. Only the first answer counts, and nothing takes it back,
+ * not even a touch while the sheet sinks. If the sheet is still there after [onClose] and the answer, it rises again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,24 +72,28 @@ fun PageSheet(
     val page = LocalPageColors.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val closed by rememberUpdatedState(onClose)
     var isClosing by remember { mutableStateOf(false) }
-    // The sheet can still be touched while it sinks. Only the first answer counts.
-    val close: (() -> Unit) -> Unit = { then ->
+    val finish: (sink: suspend () -> Unit, then: () -> Unit) -> Unit = { sink, then ->
         if (!isClosing) {
             isClosing = true
             scope.launch {
-                try {
-                    sheet.hide()
-                } finally {
-                    isClosing = false
-                }
-                onClose()
+                SosTouch.awaitEnd()
+                sink()
+                // The SOS button can also be touched while the sheet sinks.
+                SosTouch.awaitEnd()
+                closed()
                 then()
+                delay(STILL_OPEN_MILLIS)
+                isClosing = false
+                sheet.show()
             }
         }
     }
     ModalBottomSheet(
-        onDismissRequest = onClose, sheetState = sheet, sheetMaxWidth = MaxWidth.text,
+        onDismissRequest = { finish({}, {}) }, sheetState = sheet, sheetMaxWidth = MaxWidth.text,
+        // A moving sheet would take every touch for a drag, also one on the SOS button.
+        sheetGesturesEnabled = !isClosing && !sheet.isAnimationRunning,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = page.ground, contentColor = page.content,
         dragHandle = {
@@ -88,7 +102,20 @@ fun PageSheet(
                     .background(page.quiet, CircleShape),
             )
         },
-    ) { SheetContent(title) { content(close) } }
+    ) {
+        SheetWithMessages { SheetContent(title) { content { then -> finish({ sheet.sink() }, then) } } }
+    }
+}
+
+/** Sinks until it is gone, or until something else moves the sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+private suspend fun SheetState.sink() {
+    try {
+        hide()
+    } catch (_: CancellationException) {
+        // If the sheet itself is gone, the answer is too.
+        currentCoroutineContext().ensureActive()
+    }
 }
 
 /** What stands in a [PageSheet]. Pictures of sheets show it alone. */

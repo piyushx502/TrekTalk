@@ -7,6 +7,7 @@ import com.trektalk.shared.domain.crypto.sha256
 import com.trektalk.shared.domain.squad.JoinAttempt
 import com.trektalk.shared.domain.squad.Notice
 import com.trektalk.shared.domain.squad.Squad
+import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.storage.LocalSettings
 import com.trektalk.shared.storage.SecretBox
@@ -19,9 +20,22 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         get() = settings.text("name").orEmpty()
         set(value) = settings.setText("name", value)
 
-    var notice: Notice?
-        get() = settings.text("notice")?.let { name -> Notice.entries.find { it.name == name } }
-        set(value) = settings.setText("notice", value?.name)
+    /** What the user was not told yet. One line for each: what happened, and the name of the squad if it is known. */
+    var notices: List<SquadNotice>
+        get() = settings.text("notice")?.split("\n").orEmpty().mapNotNull { line ->
+            val parts = line.split("\t", limit = 2)
+            Notice.entries.find { it.name == parts[0] }?.let { SquadNotice(it, parts.getOrNull(1)) }
+        }
+        set(value) = settings.setText(
+            "notice",
+            value.joinToString("\n") { notice ->
+                listOfNotNull(notice.notice.name, notice.squad?.replace("\n", " ")).joinToString("\t")
+            }.ifEmpty { null },
+        )
+
+    /** Requests to join this squad that this phone already knows. */
+    fun seenRequests(roomId: String): Set<String> = settings.texts("requests $roomId")
+    fun setSeenRequests(roomId: String, ids: Set<String>) = settings.setTexts("requests $roomId", ids)
 
     /** Every squad this phone is in, in the order it joined them. */
     fun loadAll(): List<Squad> {
@@ -77,26 +91,39 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     /** Forgets the squad and its keys. */
     fun forgetSquad(roomId: String) {
         rooms -= roomId
-        settings.remove(nameFor(roomId), "syncedUntil $roomId")
-        if (trekCompany == TrekCompany.OneSquad(roomId)) trekCompany = null
+        settings.remove(nameFor(roomId), "syncedUntil $roomId", "requests $roomId")
     }
 
-    /** Null as long as nothing was chosen. */
+    /** Null as long as nothing was chosen for the trek. */
     var trekCompany: TrekCompany?
-        get() = when (val value = settings.text("trekCompany")) {
+        get() = company("trekCompany")
+        set(value) = setCompany("trekCompany", value)
+
+    /** What was chosen last, to suggest it for the next trek. */
+    var lastCompany: TrekCompany?
+        get() = company("lastCompany")
+        set(value) = setCompany("lastCompany", value)
+
+    /** This phone is no longer in the squad of the running trek, and the user has not chosen another one yet. */
+    var trekSquadLost: Boolean
+        get() = settings.flag("trekSquadLost")
+        set(value) = settings.setFlag("trekSquadLost", value)
+
+    private fun company(name: String): TrekCompany? = when (val value = settings.text(name)) {
+        null -> null
+        "" -> TrekCompany.OnlyMe
+        else -> TrekCompany.OneSquad(value)
+    }
+
+    private fun setCompany(name: String, company: TrekCompany?) = settings.setText(
+        name,
+        when (company) {
             null -> null
-            "" -> TrekCompany.OnlyMe
-            else -> TrekCompany.OneSquad(value)
-        }
-        set(value) = settings.setText(
-            "trekCompany",
-            when (value) {
-                null -> null
-                TrekCompany.OnlyMe -> ""
-                is TrekCompany.OneSquad -> value.roomId
-            },
-            safely = true,
-        )
+            TrekCompany.OnlyMe -> ""
+            is TrekCompany.OneSquad -> company.roomId
+        },
+        safely = true,
+    )
 
     var attempt: JoinAttempt?
         get() {

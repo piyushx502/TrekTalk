@@ -152,7 +152,7 @@ class Voice(
     private suspend fun talk() {
         val squads = squads() ?: return
         // Fixed for the whole talk, so that the rest of it never reaches another squad.
-        val roomId = squads.trekRoomId ?: return
+        val roomId = squads.talkRoomId ?: return
         val startedAt = now()
         val cutter = TalkCutter(Random.nextLong())
         try {
@@ -182,7 +182,10 @@ class Voice(
     override fun received(roomId: String, message: ReceivedMessage, live: Boolean) {
         val senderId = message.id.senderId
         when (val content = message.content) {
-            is Content.VoiceChunk -> if (live && this.live.add(senderId, content, millis())) {
+            // What is not played aloud is listed as missed as soon as the whole talk arrives.
+            is Content.VoiceChunk -> if (live && squads()?.playsAloud(roomId) != false &&
+                this.live.add(senderId, content, millis())
+            ) {
                 rooms.update { it + (TalkId(senderId, content.talkId) to roomId) }
                 arrived.trySend(Unit)
             }

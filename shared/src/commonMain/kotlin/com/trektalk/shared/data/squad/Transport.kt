@@ -17,7 +17,14 @@ class SquadInfo(
     val requests: Map<String, ByteArray>,
     /** Somebody left who still has the squad key, so an admin's phone should make a new one. */
     val isKeyDue: Boolean = false,
+    /** Name and colour, locked. Null if nobody chose them, or if the server does not know them yet. */
+    val look: ByteArray? = null,
+    /** Changes with every new picture. 0 means that there is none. */
+    val pictureVersion: Int = 0,
 )
+
+/** The picture of a squad, locked. */
+class LockedPicture(val version: Int, val picture: ByteArray)
 
 class SquadMember(val userId: String, val role: Role, val card: ByteArray)
 
@@ -44,6 +51,12 @@ interface SquadServer {
     /** Like [remove], after somebody left by themselves. */
     suspend fun renewKey(roomId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>)
     suspend fun setAdmin(roomId: String, userId: String, isAdmin: Boolean)
+
+    /** For the creator and admins. A [picture] of null keeps the one there is, and an empty one removes it. */
+    suspend fun setLook(roomId: String, look: ByteArray, picture: ByteArray?)
+
+    /** Null if the squad has none. */
+    suspend fun picture(roomId: String): LockedPicture?
 }
 
 /** A way to reach the squad. It carries locked messages and cannot read them. Radio will be a second one. */

@@ -291,6 +291,7 @@ class SosTest : PhonesTest() {
     @Test
     fun `positions reach the others and fade`() = runTest {
         val (asha, ravi, meena) = squadOf(server(), "Ravi", "Meena")
+        asha.trekTogether()
         asha.map.share(asha.at(30.5))
         seconds(1)
         for (phone in listOf(ravi, meena)) {
@@ -310,7 +311,7 @@ class SosTest : PhonesTest() {
 
         // Positions are never kept on the server or in the outbox, and are gone after leaving.
         assertEquals(0, asha.database.messageDao().outbox(asha.squads.roomIds.single()).size)
-        ravi.squads.leave()
+        ravi.leave()
         seconds(1)
         assertEquals(0, ravi.markers().size)
     }
@@ -318,6 +319,7 @@ class SosTest : PhonesTest() {
     @Test
     fun `an old place in an SOS does not replace a newer one on the map`() = runTest {
         val (asha, ravi) = squadOf(server(), "Ravi")
+        asha.trekTogether()
         asha.map.share(asha.at(30.6))
         seconds(1)
         asha.point = asha.at(30.5, secondsAgo = 300)

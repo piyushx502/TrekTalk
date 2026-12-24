@@ -6,13 +6,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
@@ -21,16 +22,8 @@ import com.trektalk.design.components.Chevron
 import com.trektalk.design.components.InfoRow
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
-import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.crypto.MemberCard
-import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Role
-import com.trektalk.shared.domain.voice.MissedTalk
-import com.trektalk.shared.domain.voice.RecordingState
 import com.trektalk.shared.domain.voice.Speaker
-import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.shared.domain.voice.TalkStatus
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.voice.VoiceState
@@ -38,169 +31,114 @@ import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
 import org.junit.Test
 
-internal val noActions = SquadActions({}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
-
-private val now get() = System.currentTimeMillis() / 1000
-
-internal fun member(name: String, minutesAgo: Int?, battery: Int? = 71, role: Role = Role.Member) =
-    Member("room", name, name.hashCode().toLong(), name, role, battery, minutesAgo?.let { now - it * 60 })
-
-private fun missed(name: String, id: Long, millis: Int, state: RecordingState) =
-    MissedTalk("room", id, id, name, 1_780_000_000 - id * 1000, millis, state)
-
-private val four get() = listOf(
-    member("Meera", 0, 64, Role.Admin), member("Tenzin Wangchuk", 6, 18), member("Ishaan", 134, 48),
-    member("Ravi", null, null),
-)
-private val twelve get() = four + listOf(
-    member("Lakshmi Venkataraman", 3), member("Bo", 0, 100), member("Karma Dorje Sherpa Lama", 14, 9, Role.Admin),
-    member("Priya", 0, 55), member("Sonam", 11, 83), member("Zoya", 60 * 24 * 3, 5), member("Arjun", 2, 90),
-)
-private val invite = Invite.create()
-private val squad get() = SquadState(
-    name = "Asha", invite = invite, link = LinkState.Connected, role = Role.Creator, members = four,
-    isRecording = true,
-)
-private val newTalk = missed("Meera", 1, 7_300, RecordingState.New)
-private val playedTalk = missed("Tenzin Wangchuk", 2, 14_800, RecordingState.Played)
-private val full get() = squad.copy(
-    members = twelve, missed = listOf(newTalk, playedTalk, missed("Bo", 3, 900, RecordingState.Played)),
-)
-
-private val waitingState = SquadState(name = "Asha", waitingNumber = "0821")
-
 class SquadPictures : Pictures() {
     private fun squad(name: String, state: SquadState, voice: VoiceState = VoiceState(), look: Look = Look.Light) =
-        picture("squad-$name", look) {
-            InApp(look) { Screen(state, voice) }
-        }
+        picture("squad-$name", look) { InApp(look) { Screen(state, voice) } }
+
+    private val offline get() = asha.copy(squads = asha.squads.map { it.copy(link = LinkState.NoConnection) })
+    private val mixed get() = asha.copy(
+        squads = listOf(
+            trek.copy(requests = listOf(request("Lakshmi"))), family.copy(link = LinkState.NoConnection),
+            climbers.copy(link = LinkState.SquadGone), nameless.copy(link = LinkState.Connecting),
+        ),
+        waitingNumber = "0821",
+    )
 
     @Test
     fun notSetUp() = squad("not-set-up", SquadState(isSetUp = false))
 
     @Test
-    fun none() = squad("none", SquadState(name = "Asha"))
+    fun none() = squad("none", SquadState())
 
     @Test
-    fun noneWithoutName() = squad("none-no-name", SquadState())
+    fun noneDark() = squad("none", SquadState(), look = Look.Dark)
 
     @Test
-    fun noneDark() = squad("none", SquadState(name = "Asha"), look = Look.Dark)
+    fun noneLarge() = squad("none", SquadState(), look = Look.LargeText)
 
     @Test
-    fun noneLarge() = squad("none", SquadState(name = "Asha"), look = Look.LargeText)
+    fun noneSideways() = squad("none", SquadState(), look = Look.Sideways)
 
     @Test
-    fun noneSideways() = squad("none", SquadState(name = "Asha"), look = Look.Sideways)
-
-    @Test
-    fun waiting() = squad("waiting", waitingState)
-
-    @Test
-    fun waitingLarge() = squad("waiting", waitingState, look = Look.LargeText)
-
-    @Test
-    fun waitingSideways() =
-        squad("waiting", waitingState, look = Look.Sideways)
-
-    @Test
-    fun few() = squad("few", squad)
-
-    @Test
-    fun fewDark() = squad("few", squad, look = Look.Dark)
-
-    @Test
-    fun fewLarge() = squad("few", squad, look = Look.LargeText)
-
-    @Test
-    fun fewSideways() = squad("few", squad, look = Look.Sideways)
-
-    @Test
-    fun many() = squad("many", full)
-
-    @Test
-    fun manyDark() = squad("many", full, look = Look.Dark)
-
-    @Test
-    fun manyLarge() = squad("many", full, look = Look.LargeText)
-
-    @Test
-    fun manySideways() = squad("many", full, look = Look.Sideways)
-
-    @Test
-    fun nobody() = squad(
-        "nobody", squad.copy(members = emptyList(), isRecording = false, link = LinkState.Connecting),
-    )
-
-    @Test
-    fun suggestAdmin() = squad(
-        "suggest-admin",
-        squad.copy(members = listOf(member("Tenzin Wangchuk", 6)), isRecording = false, link = LinkState.NoConnection),
-        VoiceState(status = TalkStatus.NotSent),
-    )
-
-    @Test
-    fun gone() = squad("gone", squad.copy(link = LinkState.SquadGone))
-
-    private val asked get() = squad.copy(
-        requests = listOf(JoinRequest("1", MemberCard(ByteArray(32) { 7 }, 9, "Lakshmi Venkataraman"))),
-        role = Role.Admin,
-    )
-
-    @Test
-    fun request() = squad("request", asked)
-
-    @Test
-    fun requestDark() = squad("request", asked, look = Look.Dark)
-
-    @Test
-    fun requestLarge() = squad("request", asked, look = Look.LargeText)
-
-    @Test
-    fun requestSideways() = squad("request", asked, look = Look.Sideways)
-
-    @Test
-    fun ownRequest() = squad("own-request", squad.copy(waitingNumber = "0821"))
-
-    @Test
-    fun talking() = squad("talking", squad, VoiceState(secondsLeft = 9))
-
-    @Test
-    fun talkingDark() = squad("talking", squad, VoiceState(secondsLeft = 9), Look.Dark)
-
-    @Test
-    fun talkingLarge() = squad("talking", squad, VoiceState(secondsLeft = 12), Look.LargeText)
-
-    @Test
-    fun talkingSideways() = squad("talking", squad, VoiceState(secondsLeft = 12), Look.Sideways)
-
-    @Test
-    fun talkingOverMissed() = picture("squad-talking-missed", Look.Light) {
-        // As on a phone, the talk begins after the deck was there.
-        var voice by remember { mutableStateOf(VoiceState()) }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            voice = VoiceState(secondsLeft = 3)
-        }
-        Screen(full, voice)
+    fun noneLargeEnd() {
+        squad("none-end", SquadState(), look = Look.LargeText)
+        rule.onNodeWithText("Emergency contact").performScrollTo()
+        save("squad-none-end", Look.LargeText)
     }
 
     @Test
-    fun listening() = squad(
-        "listening", squad, VoiceState(speaker = Speaker("Tenzin Wangchuk"), isBusy = true),
-    )
+    fun noneSidewaysEnd() {
+        squad("none-end", SquadState(), look = Look.Sideways)
+        rule.onNodeWithText("Emergency contact").performScrollTo()
+        save("squad-none-end", Look.Sideways)
+    }
 
     @Test
-    fun sent() = squad("sent", squad.copy(missed = listOf(newTalk)), VoiceState(status = TalkStatus.Sent))
+    fun waiting() = squad("waiting", waiting)
 
     @Test
-    fun playing() = squad("playing", full, VoiceState(playing = TalkId(1, 1)))
+    fun waitingDark() = squad("waiting", waiting, look = Look.Dark)
+
+    @Test
+    fun waitingLarge() = squad("waiting", waiting, look = Look.LargeText)
+
+    @Test
+    fun waitingSideways() = squad("waiting", waiting, look = Look.Sideways)
+
+    @Test
+    fun list() = squad("list", asha)
+
+    @Test
+    fun listDark() = squad("list", asha, look = Look.Dark)
+
+    @Test
+    fun listLarge() = squad("list", asha, look = Look.LargeText)
+
+    @Test
+    fun listSideways() = squad("list", asha, look = Look.Sideways)
+
+    @Test
+    fun resting() = squad("resting", resting)
+
+    @Test
+    fun offline() = squad("offline", offline)
+
+    @Test
+    fun offlineLarge() = squad("offline", offline, look = Look.LargeText)
+
+    @Test
+    fun mixed() = squad("mixed", mixed)
+
+    @Test
+    fun mixedDark() = squad("mixed", mixed, look = Look.Dark)
+
+    @Test
+    fun listening() = squad("listening", asha, VoiceState(speaker = Speaker("Tenzin Wangchuk"), isBusy = true))
+
+    @Test
+    fun notSent() = squad("not-sent", asha, VoiceState(status = TalkStatus.NotSent))
+
+    @Test
+    fun notSentLarge() = squad("not-sent", asha, VoiceState(status = TalkStatus.NotSent), Look.LargeText)
+
+    @Test
+    fun smallPhone() = picture("squad-small", Look.Light) {
+        Box(Modifier.size(320.dp, 510.dp)) { Screen(asha, VoiceState()) }
+    }
+
+    @Test
+    fun rightToLeft() = picture("squad-rtl", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { Screen(asha, VoiceState()) }
+    }
 }
 
 @Composable
+internal fun SosStandIn(modifier: Modifier) =
+    Box(modifier.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape))
+
+@Composable
 private fun Screen(state: SquadState, voice: VoiceState) = SquadScreen(
-    state, voice, noActions,
-    sosButton = { Box(it.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)) },
+    state, voice, SquadActions(), sosButton = { SosStandIn(it) },
     emergencyContact = {
         InfoRow(
             "Emergency contact", it, "Add a phone number",

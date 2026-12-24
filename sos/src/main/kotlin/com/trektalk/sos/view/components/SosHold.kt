@@ -11,9 +11,9 @@ private const val CARD_AFTER_MILLIS = 1_000
 
 /**
  * One press of the SOS button. Who gets the SOS decides how long it is held, and neither changes under the finger.
- * Without a trek nobody was chosen, so it takes longer and a card explains it.
+ * If no squad was chosen for a trek, it takes longer and a card explains it.
  */
-internal data class SosHold(val audience: SosAudience, val squadCount: Int) {
+internal data class SosHold(val audience: SosAudience, val squadCount: Int, val isOnTrek: Boolean = false) {
     private val isForAll = audience == SosAudience.AllSquads
 
     val millis: Int get() = if (isForAll) 5_000 else 3_000
@@ -36,7 +36,12 @@ internal data class SosHold(val audience: SosAudience, val squadCount: Int) {
     @get:StringRes
     val question: Int
         get() = when (audience) {
-            SosAudience.AllSquads -> if (squadCount == 1) R.string.sos_question_one else R.string.sos_question_all
+            SosAudience.AllSquads -> when {
+                isOnTrek && squadCount == 1 -> R.string.sos_question_text
+                isOnTrek -> R.string.sos_question_none_chosen
+                squadCount == 1 -> R.string.sos_question_one
+                else -> R.string.sos_question_all
+            }
             SosAudience.EmergencyContact -> R.string.sos_question_contact
             SosAudience.TrekSquad -> R.string.sos_question_text
             SosAudience.Nobody -> R.string.sos_no_squad

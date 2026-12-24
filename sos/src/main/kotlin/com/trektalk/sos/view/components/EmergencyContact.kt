@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,16 +26,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.Chevron
 import com.trektalk.design.components.MainButton
 import com.trektalk.design.components.SecondButton
 import com.trektalk.design.components.TrekTalkDialog
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.presentation.sos.SosViewModel
@@ -51,17 +55,19 @@ internal fun EmergencyContactRow(number: String, onSave: (String) -> Unit, modif
     var editing by rememberSaveable { mutableStateOf(false) }
     val change = stringResource(if (number.isEmpty()) R.string.add_number else R.string.change_number)
     val type = MaterialTheme.typography
+    val page = LocalPageColors.current
     Row(
         modifier.fillMaxWidth().clickable(onClickLabel = change, role = Role.Button, onClick = { editing = true })
             .heightIn(min = TouchSize.mainButton).padding(horizontal = Space.l, vertical = Space.m),
-        Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
+        Icon(painterResource(DesignR.drawable.ic_contact), null, Modifier.size(26.dp), tint = page.content)
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.contact_title), style = type.titleMedium)
+            Text(stringResource(R.string.contact_title), color = page.content, style = type.titleMedium)
             if (number.isEmpty()) {
-                Text(change, style = type.bodyLarge.copy(textDecoration = TextDecoration.Underline))
+                Text(change, color = page.quiet, style = type.bodyMedium)
             } else {
-                Text(leftToRight(number), style = type.headlineSmall)
+                Text(leftToRight(number), color = page.content, style = type.headlineSmall)
             }
         }
         Chevron()
