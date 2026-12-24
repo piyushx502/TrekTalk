@@ -41,7 +41,7 @@ Update this list at the end of every step.
 3. The owner goes through `docs/phone-tests.md`, and Claude fixes what it finds.
 4. Release: `docs/google-play.md`. The owner creates the signing key, fills in the contact in `docs/privacy-policy.md`, and arranges an independent review.
 
-**The new Squad screen, in parts,** each with its own spec, approval and pull request: 0014 several squads and safe SOS; 0015 the list of squads, their details and choosing the squad of a trek; 0016 chat with text and voice (0017 is part of it since 2026-12-24); then 0019 push notifications; then 0018 photos and places. Since 0015, `SquadRepository.chooseCompany` is called with each trek and cleared when it ends, or an old "Only me" would apply to the next SOS.
+**The new Squad screen, in parts,** each with its own spec, approval and pull request: 0014 several squads and safe SOS; 0015 the list of squads, their details and choosing the squad of a trek; 0016 chat with text and voice (0017 is part of it since 2026-12-24); then 0019 push notifications with Firebase (`specs/features/0019-notifications.md`, approved on 2026-12-24, built after the chat is combined); then 0018 photos and places. Since 0015, `SquadRepository.chooseCompany` is called with each trek and cleared when it ends, or an old "Only me" would apply to the next SOS.
 
 **Results from real phones so far (0.3.0):** the update from 0.2.0 kept every trek and point on both phones. The Xiaomi made a 31-minute Endurance recording with 155 points and no gap over 24 s, but stayed within 9 m, so the route is untested. The 30-minute walk with locked screens is still needed for Steps 2 and 3.
 
