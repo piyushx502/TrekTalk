@@ -14,6 +14,8 @@ import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.data.voice.Voice
 import com.trektalk.shared.network.SupabaseTransport
+import com.trektalk.shared.presentation.chat.ChatListViewModel
+import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -97,6 +99,8 @@ fun sharedModule(config: SharedConfig): Module = module {
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
     viewModel { SquadViewModel(getOrNull(), get()) }
     viewModel { VoiceViewModel(get()) }
+    viewModel { ChatListViewModel(getOrNull(), getOrNull()) }
+    viewModel { ChatViewModel(it.get(), getOrNull(), getOrNull(), get(), get(BACKGROUND)) }
     viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get()) }
     viewModel { OfflineMapsViewModel(get(), get()) }
     viewModel { ProfileViewModel(get(), get()) }
