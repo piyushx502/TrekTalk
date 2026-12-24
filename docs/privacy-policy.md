@@ -19,6 +19,12 @@ Your treks with their totals and records, downloaded maps, emergency contact, th
 
 These are encrypted on your phone. Only members of your squad have the key. We and our service provider cannot read them.
 
+## What your emergency contact receives
+
+Only during your own SOS, and only if you have saved a phone number: a text that you need help, with your position if the phone knows it. If the first text had no position, a second one follows when it is found. When you tap "I am safe" and an earlier text was sent, one more says that the SOS is over.
+
+If you allow it, the app sends these texts by itself. Otherwise it only prepares the first one, and you press send. They are ordinary SMS: your phone company and that of the other person carry them, can read them and may charge for them. Your phone also keeps them in its message app. The number and the texts never reach us or our service provider.
+
 ## What our service provider handles
 
 Messages pass through Supabase. It can see:
@@ -41,6 +47,7 @@ The map, previews on Profile and download size checks come from OpenFreeMap (ope
 | Microphone | Only while you hold the talk button |
 | Camera | Only to scan an invite |
 | Notifications | The recording notice and SOS alarms |
+| Sending SMS | Only the texts to your emergency contact during your own SOS, and the one after it. The app cannot read your messages. You can refuse this and press send yourself |
 
 ## Deleting your data
 
