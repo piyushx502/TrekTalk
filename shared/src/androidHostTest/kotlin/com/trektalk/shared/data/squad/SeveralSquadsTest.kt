@@ -273,6 +273,7 @@ class SeveralSquadsTest : PhonesTest() {
         val (ravi, meena) = others
         val asha = ashaWith(server, *others)
         val (first, second) = asha.squads.roomIds
+        others.forEach { it.trekTogether() }
         suspend fun heard(): Pair<Boolean, Boolean> {
             val seen = others.map { other ->
                 val size = asha.loudspeaker.heard.size
@@ -306,15 +307,23 @@ class SeveralSquadsTest : PhonesTest() {
     }
 
     @Test
-    fun `talking needs a trek, or exactly one squad`() = runTest {
+    fun `talking needs a trek with a squad, also with only one squad`() = runTest {
         val server = server()
         val asha = Phone(this, server, "Asha")
         assertNull(asha.squads.talkRoomId)
         assertNull(asha.create())
         val first = asha.squads.roomIds.single()
-        assertEquals(first, asha.squads.talksTo.first())
-        assertNull(asha.create())
         assertNull(asha.squads.talksTo.first())
+        asha.voice.startTalking()
+        seconds(2)
+        asha.voice.stopTalking()
+        assertTrue("nothing is recorded", asha.microphone.spoken.isEmpty())
+        asha.trekTogether()
+        assertEquals(first, asha.squads.talksTo.first())
+        asha.isRecording.value = false
+        asha.squads.chooseCompany(null)
+        assertNull(asha.squads.talksTo.first())
+        assertNull(asha.create())
         val second = asha.squads.roomIds.last()
         asha.squads.chooseCompany(TrekCompany.OneSquad(second))
         assertNull("chosen, but not started", asha.squads.talkRoomId)

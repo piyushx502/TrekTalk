@@ -28,6 +28,8 @@ import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.components.CardFace
 import com.trektalk.sos.view.components.EmergencyContactRow
+import com.trektalk.sos.view.components.SafeContent
+import com.trektalk.sos.view.components.SendContent
 import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosHold
 import com.trektalk.sos.view.components.SosLabel
@@ -185,6 +187,46 @@ class SosPictures : Pictures() {
 
     @Test
     fun cardSideways() = card(Look.Sideways, isWide = true)
+
+    /** Every way to look, because it is answered in a hurry. */
+    private fun safeSheet(look: Look, squadCount: Int = 1, name: String = "safe") = picture("$name-sheet", look) {
+        SheetContent("Are you safe?") { SafeContent(squadCount, {}, {}) }
+    }
+
+    @Test
+    fun safeLight() = safeSheet(Look.Light)
+
+    @Test
+    fun safeDark() = safeSheet(Look.Dark)
+
+    @Test
+    fun safeLargeText() = safeSheet(Look.LargeText)
+
+    @Test
+    fun safeSideways() = safeSheet(Look.Sideways)
+
+    @Test
+    fun safeNobody() = safeSheet(Look.Light, squadCount = 0, name = "safe-nobody")
+
+    @Test
+    fun safeRightToLeft() = picture("safe-sheet-right-to-left", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            SheetContent("Are you safe?") { SafeContent(3, {}, {}) }
+        }
+    }
+
+    private fun sendSheet(look: Look) = picture("send-sheet", look) {
+        SheetContent("Send an SOS?") { SendContent(SosHold(SosAudience.AllSquads, squadCount = 5), {}, {}) }
+    }
+
+    @Test
+    fun sendLight() = sendSheet(Look.Light)
+
+    @Test
+    fun sendDark() = sendSheet(Look.Dark)
+
+    @Test
+    fun sendLargeText() = sendSheet(Look.LargeText)
 
     @Test
     fun ownNoPermission() = own(

@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.LocalSheetMessage
-import com.trektalk.design.components.Question
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.vibrate
 import com.trektalk.design.theme.Line
@@ -157,7 +156,19 @@ internal fun HeldButton(
         val hasCard by remember { derivedStateOf { held?.hasCard(progress.value) == true } }
         held?.takeIf { hasCard }?.let { HoldCard(it, { progress.value }, place) }
     }
-    if (confirming) SosQuestion(next, onConfirm = onSend, onClose = { confirming = false })
+    if (confirming) {
+        SendSheet(
+            next,
+            onConfirm = {
+                // Once only, and not again after the phone is turned.
+                if (confirming) {
+                    confirming = false
+                    onSend()
+                }
+            },
+            onClose = { confirming = false },
+        )
+    }
 }
 
 /**
@@ -199,13 +210,3 @@ internal fun SosLabel(modifier: Modifier = Modifier) {
         }
     }
 }
-
-@Composable
-private fun SosQuestion(hold: SosHold, onConfirm: () -> Unit, onClose: () -> Unit) = Question(
-    title = stringResource(R.string.sos_question),
-    text = stringResource(hold.question),
-    confirm = stringResource(R.string.send_sos),
-    dismiss = stringResource(DesignR.string.cancel),
-    onConfirm = onConfirm,
-    onClose = onClose,
-)

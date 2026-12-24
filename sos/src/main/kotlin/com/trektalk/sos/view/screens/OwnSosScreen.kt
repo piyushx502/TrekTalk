@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.Question
 import com.trektalk.design.components.agoText
 import com.trektalk.design.components.hasPreciseLocation
 import com.trektalk.design.theme.LocalPageColors
@@ -58,6 +57,7 @@ import com.trektalk.sos.view.components.PageSign
 import com.trektalk.sos.view.components.ProblemLine
 import com.trektalk.sos.view.components.Room
 import com.trektalk.sos.view.components.RoomOf
+import com.trektalk.sos.view.components.SafeSheet
 import com.trektalk.sos.view.components.SosPage
 import com.trektalk.sos.view.components.SquadCards
 import com.trektalk.sos.view.components.TextLine
@@ -113,7 +113,8 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
 
 @Composable
 internal fun OwnSosScreen(state: SosState, sos: OwnSos, mayLocate: Boolean, actions: OwnActions) {
-    var ending by rememberSaveable { mutableStateOf(false) }
+    // An answer for one SOS must not end the next one.
+    var ending by rememberSaveable(sos.sosId) { mutableStateOf(false) }
     FullScreen(
         title = stringResource(R.string.sos_is_on),
         onDismiss = actions.onHide,
@@ -121,20 +122,7 @@ internal fun OwnSosScreen(state: SosState, sos: OwnSos, mayLocate: Boolean, acti
         parts = ownParts(state, sos, mayLocate, actions, onAskEnd = { ending = true }),
     )
     if (ending) {
-        Question(
-            title = stringResource(R.string.safe_question),
-            text = stringResource(
-                when {
-                    sos.squads.isEmpty() -> R.string.safe_text_nobody
-                    sos.squads.size == 1 -> R.string.safe_text
-                    else -> R.string.safe_text_squads
-                },
-            ),
-            confirm = stringResource(R.string.i_am_safe),
-            dismiss = stringResource(R.string.keep_sos),
-            onConfirm = actions.onEnd,
-            onClose = { ending = false },
-        )
+        SafeSheet(sos.squads.size, onEnd = actions.onEnd, onClose = { ending = false })
     }
 }
 

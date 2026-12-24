@@ -15,6 +15,7 @@ import android.media.audiofx.NoiseSuppressor
 import com.trektalk.shared.data.voice.Loudspeaker
 import com.trektalk.shared.data.voice.Microphone
 import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.voice.LoudnessMeter
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -31,6 +32,12 @@ private fun AudioManager.isInCall() = mode != AudioManager.MODE_NORMAL && mode !
 
 class PhoneMicrophone(context: Context) : Microphone {
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val meter = LoudnessMeter()
+
+    @Volatile
+    private var level = 0f
+
+    override fun level() = level
 
     @SuppressLint("MissingPermission") // The button asks for it first.
     override fun record(keepGoing: () -> Boolean): Flow<OpusPacket> = flow {
@@ -58,11 +65,14 @@ class PhoneMicrophone(context: Context) : Microphone {
                         if (count <= 0) throw IOException("Microphone stopped")
                         filled += count
                     }
+                    sound.forEachSample(meter::add)
+                    level = meter.take()
                     encoder.encode(sound).forEach { emit(it) }
                 }
                 encoder.finish().forEach { emit(it) }
             }
         } finally {
+            level = 0f
             effects.forEach { it.release() }
             recorder.release()
         }
@@ -118,15 +128,24 @@ class PhoneLoudspeaker(context: Context) : Loudspeaker {
         written += count / 2
     }
 
-    override suspend fun finish() = withContext(Dispatchers.IO) {
+    override suspend fun finish() = end { last ->
+        for (sound in last.decoder.finish()) last.write(sound)
+        last.track.stop()
+        // stop() still plays what is in the buffer, but release() would cut it off.
+        var checks = 0
+        while (last.track.playbackHeadPosition < last.written && checks++ < 50) delay(20)
+    }
+
+    override suspend fun cutOff() = end { last ->
+        last.track.pause()
+        last.track.flush()
+    }
+
+    private suspend fun end(silence: suspend (Playing) -> Unit) = withContext(Dispatchers.IO) {
         val last = playing ?: return@withContext
         playing = null
         try {
-            for (sound in last.decoder.finish()) last.write(sound)
-            last.track.stop()
-            // stop() still plays what is in the buffer, but release() would cut it off.
-            var checks = 0
-            while (last.track.playbackHeadPosition < last.written && checks++ < 50) delay(20)
+            silence(last)
         } finally {
             last.decoder.close()
             last.track.release()
