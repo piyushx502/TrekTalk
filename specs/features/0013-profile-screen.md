@@ -1,6 +1,6 @@
 # Spec: Profile screen
 
-**Status:** the owner approved the drawings P1 to P17 and this text on 2026-12-24, and asked that privacy is covered too. Built on the branch `profile-screen`; not yet tested on a phone.
+**Status:** the owner approved the drawings P1 to P17 and this text on 2026-12-24, and asked that privacy is covered too. Built, and installed on the owner's phone; the list in `docs/phone-tests.md` is still open.
 
 ## What this feature is for
 
@@ -13,7 +13,7 @@ One place for what belongs to you: your name, your totals and records, your safe
 3. **Your name** is on a dark green card with its first letter in a mint, rounded square. A tap opens a sheet to change it. Below it stands the distance of all your treks, such as **214.3 km**.
 4. **Three tiles:** **Treks**, **Time** and **Climb**, for all treks together.
 5. **This year:** the year and its kilometres, and a bar for each of the 12 months. This month is dark green, in dark mode mint. Sliding sideways leads to another year; 2026 is the first, because there was no app before. A tap on a month opens it: its bar spreads out into its days. The days can be moved sideways, a tap on one shows its kilometres, and the small arrow by the name of the month, or going back, leads to the year (the owner, 2026-12-24).
-6. **Your records:** **Longest trek**, **Most climb** and **Highest place**, each with its day. A tap opens the page of that trek, and the arrow back leads to Profile. A tap on the tile **Treks** opens the list in History. (Both asked for by the owner on 2026-12-24.)
+6. **Your records:** **Longest trek**, **Most climb** and **Highest place**, each with its day. A tap opens the page of that trek, and the arrow back leads to Profile. A tap on the tile **Treks** opens the list in History, and going back leads to Profile. (Both asked for by the owner on 2026-12-24.)
 7. **Offline maps:** a card with a small map, the number of areas, the space they use, and the progress of a download. A tap opens the offline maps.
 8. **Safety:** **Emergency contact**, **Trek check** with the number of points to look at, and **Privacy**.
 9. **The app:** **Usual recording mode**, **Light or dark**, and **About TrekTalk** with the version.

@@ -158,6 +158,8 @@ private fun ground(navController: NavHostController): Color {
  */
 internal fun NavHostController.open(option: BottomNavOptions) {
     if (option == BottomNavOptions.Profile && popBackStack(ProfileHome, inclusive = false)) return
+    // It may stand on top of Profile. Opening it anew would lose the way back.
+    if (option == BottomNavOptions.History && currentDestination.isIn(option)) return
     navigate(option.home) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -165,8 +167,5 @@ internal fun NavHostController.open(option: BottomNavOptions) {
     }
 }
 
-/** The list of all treks, also if one of them was left open there. */
-internal fun NavHostController.openHistory() {
-    open(BottomNavOptions.History)
-    popBackStack(HistoryHome, inclusive = false)
-}
+/** The list of all treks on top of Profile, so that going back leads there again. */
+internal fun NavHostController.openHistory() = navigate(HistoryHome) { launchSingleTop = true }
