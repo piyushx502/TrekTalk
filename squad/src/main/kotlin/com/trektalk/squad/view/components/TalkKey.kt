@@ -27,7 +27,7 @@ const val MAX_TALK_SECONDS = MAX_TALK_PACKETS * OPUS_PACKET_MILLIS / 1000
 
 /** What the button in the middle of the tabs is at the moment. */
 sealed interface TalkLook {
-    /** No longer used here: without a squad the button is [Busy]. The tabs still know this look. */
+    /** This phone is in no squad. */
     data object Join : TalkLook
     data object Ready : TalkLook
 
@@ -66,11 +66,12 @@ fun rememberTalkKey(
     TalkVibration(voice.isTalking)
     // Somebody who was removed from the squad has nobody to talk to.
     LaunchedEffect(canTalk) { if (!canTalk) voiceViewModel.stopTalking() }
-    val look = talkLook(canTalk, voice)
+    val look = talkLook(squad, voice)
     val whyNot = whyNoTalk(squad)?.let { stringResource(it) } ?: whyBusy(voice)
     return TalkKey(
         look,
         description = when (look) {
+            TalkLook.Join -> stringResource(R.string.squad_join_one)
             TalkLook.Ready -> stringResource(R.string.squad_hold_to_talk)
             is TalkLook.Talking -> stringResource(R.string.squad_seconds_left, look.secondsLeft)
             else -> whyNot
@@ -83,18 +84,20 @@ fun rememberTalkKey(
         onStart = start,
         onStop = voiceViewModel::stopTalking,
         onTap = {
-            if (look == TalkLook.Busy) {
-                if (squad.isSetUp && squad.squads.isEmpty()) onOpenSquad()
-                onMessage(whyNot)
+            when (look) {
+                TalkLook.Join -> onOpenSquad()
+                TalkLook.Busy -> onMessage(whyNot)
+                else -> Unit
             }
         },
     )
 }
 
-internal fun talkLook(canTalk: Boolean, voice: VoiceState): TalkLook {
+internal fun talkLook(squad: SquadState, voice: VoiceState): TalkLook {
     val secondsLeft = voice.secondsLeft
     return when {
-        !canTalk -> TalkLook.Busy
+        squad.squads.isEmpty() && squad.isKnown -> TalkLook.Join
+        squad.talkRoomId == null -> TalkLook.Busy
         secondsLeft != null -> TalkLook.Talking(secondsLeft)
         voice.isChannelTaken -> TalkLook.Busy
         else -> TalkLook.Ready

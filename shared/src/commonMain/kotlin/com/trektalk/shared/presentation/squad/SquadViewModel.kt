@@ -44,6 +44,8 @@ data class SquadState(
     val offered: Invite? = null,
     val isBusy: Boolean = false,
     val isRecording: Boolean = false,
+    /** False for the moment until the squads are read. */
+    val isKnown: Boolean = true,
 ) {
     /** The squad of the running trek, or null. */
     val trekSquad: SquadSummary?
@@ -93,7 +95,7 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
                 true, asking.name, summaries, company, talkRoomId, asking.waitingNumber, asking.notice, asking.offered,
                 asking.isBusy, isRecording,
             )
-        }.asState(this, SquadState(name = squads.name.value), SharingStarted.Eagerly)
+        }.asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
     }
 
     fun setName(name: String) {

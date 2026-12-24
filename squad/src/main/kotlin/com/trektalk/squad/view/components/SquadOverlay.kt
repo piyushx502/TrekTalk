@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -35,6 +36,7 @@ fun SquadOverlay(
     onMessage: (String) -> Unit,
     onOpenSquad: () -> Unit,
     isSquadOpen: () -> Boolean,
+    sosButton: @Composable (Modifier) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by rememberUpdatedState(onMessage)
@@ -70,10 +72,10 @@ fun SquadOverlay(
                 if (ownName != null) viewModel.setName(ownName)
                 viewModel.ask()
             },
-            onDecline = viewModel::declineInvite,
+            onDecline = viewModel::declineInvite, sosButton,
         )
 
-        notice != null -> key(notice) { NoticeSheet(notice, onSeen = viewModel::noticeSeen) }
+        notice != null -> key(notice) { NoticeSheet(notice, onSeen = viewModel::noticeSeen, sosButton) }
     }
 }
 
