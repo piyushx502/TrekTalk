@@ -5,7 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
@@ -131,9 +131,20 @@ class TrekPictures : Pictures() {
 
     @Test fun privacySideways() = picture("privacy", Look.Sideways) { InApp(Look.Sideways) { PrivacyScreen() } }
 
-    /** Too tall for the picture, so that its end can be seen too. */
+    @Test fun privacyMiddle() = picture("privacy-middle", Look.Light) {
+        InApp(Look.Light) { PrivacyScreen(rememberLazyListState(2)) }
+    }
+
     @Test fun privacyEnd() = picture("privacy-end", Look.Light) {
-        Box(Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).height(1560.dp)) { PrivacyScreen() }
+        InApp(Look.Light) { PrivacyScreen(rememberLazyListState(9)) }
+    }
+
+    @Test fun privacyLargeEnd() = picture("privacy-end", Look.LargeText) {
+        InApp(Look.LargeText) { PrivacyScreen(rememberLazyListState(9)) }
+    }
+
+    @Test fun checkEnd() = picture("check-end", Look.Dark) {
+        InApp(Look.Dark) { Check(open = 2, rememberLazyListState(9)) }
     }
 
     @Test fun cardLight() = picture("card", Look.Light) { Card() }
@@ -158,7 +169,7 @@ private fun Trek(state: TrekState, open: Int, isAllowed: Boolean) = TrekScreen(
 )
 
 @Composable
-private fun Check(open: Int) = TrekCheckScreen(
+private fun Check(open: Int, list: LazyListState = rememberLazyListState()) = TrekCheckScreen(
     listOf(
         Check(R.string.check_battery_setting, open < 2, R.string.check_battery_setting_advice, Intent()),
         Check(R.string.check_location, true, R.string.check_location_advice, Intent()),
@@ -166,7 +177,7 @@ private fun Check(open: Int) = TrekCheckScreen(
         Check(R.string.check_notifications, true, R.string.check_notifications_advice, Intent()),
         Check(R.string.check_battery_level, open < 1, R.string.check_battery_level_advice, null),
     ),
-    onSettings = {}, onPrivacy = {},
+    onSettings = {}, onPrivacy = {}, list,
 )
 
 /** The tapped marker is remembered inside the screen, so the card is laid on a map of its own. */

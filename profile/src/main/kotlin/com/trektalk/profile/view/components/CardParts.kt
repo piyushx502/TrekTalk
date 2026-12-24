@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -22,18 +21,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.components.smallUnit
 import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.PageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
-
-private val PageColors.isDark: Boolean get() = ground.luminance() < 0.5f
-
-/** The card at the top is dark green in light and in dark mode. */
-internal val PageColors.head: Color get() = if (isDark) tile else key
-internal val PageColors.onHead: Color get() = if (isDark) content else onKey
-
-/** Less than this could not be read well enough. */
-internal val PageColors.quietOnHead: Color get() = onHead.copy(alpha = 0.8f)
 
 /** With larger text, two things no longer fit beside each other. */
 private const val LARGE_TEXT = 1.3f

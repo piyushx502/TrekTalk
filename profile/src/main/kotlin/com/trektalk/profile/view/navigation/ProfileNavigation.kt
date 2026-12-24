@@ -32,13 +32,14 @@ private fun NavBackStackEntry.once(open: () -> Unit): () -> Unit =
 fun NavGraphBuilder.profileScreens(
     squadViewModel: SquadViewModel, sosViewModel: SosViewModel, offlineMapsViewModel: OfflineMapsViewModel,
     version: String, openPoints: @Composable () -> Int,
-    onStart: () -> Unit, onMaps: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit, onAbout: () -> Unit,
+    onStart: () -> Unit, onTrek: (Long) -> Unit, onMaps: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     composable<ProfileHome> { entry ->
         val ways = remember(entry) {
             ProfileWays(
-                entry.once(onStart), entry.once(onMaps), entry.once(onCheck), entry.once(onPrivacy),
-                entry.once(onAbout),
+                entry.once(onStart), onTrek = { trekId -> entry.once { onTrek(trekId) }() }, entry.once(onMaps),
+                entry.once(onCheck), entry.once(onPrivacy), entry.once(onAbout),
             )
         }
         ProfileRoute(squadViewModel, sosViewModel, offlineMapsViewModel, version, openPoints(), ways)

@@ -13,8 +13,10 @@ class TrekTotalsTest {
 
     private fun millis(text: String) = Instant.parse(text).toEpochMilliseconds()
 
-    private fun trek(start: String, meters: Double, climb: Double? = null, highest: Double? = null) = FinishedTrek(
-        Trek(1, millis(start), millis(start) + 3_600_000, TrackingMode.Endurance),
+    private fun trek(
+        start: String, meters: Double, climb: Double? = null, highest: Double? = null, id: Long = 1,
+    ) = FinishedTrek(
+        Trek(id, millis(start), millis(start) + 3_600_000, TrackingMode.Endurance),
         TrekSummary(meters, climb, emptyList(), highestMeters = highest),
     )
 
@@ -22,17 +24,17 @@ class TrekTotalsTest {
 
     @Test
     fun `treks are added up and the best of each kind is found`() {
-        val may = trek("2026-05-23T03:00:00Z", 9_000.0, 1_140.0, 2_875.0)
-        val october = trek("2026-10-11T03:00:00Z", 18_400.0, 400.0, 1_900.0)
+        val may = trek("2026-05-23T03:00:00Z", 9_000.0, 1_140.0, 2_875.0, id = 4)
+        val october = trek("2026-10-11T03:00:00Z", 18_400.0, 400.0, 1_900.0, id = 7)
         val totals = trekTotals(listOf(may, october), now, india)
         assertEquals(2, totals.count)
         assertEquals(7_200_000, totals.durationMillis)
         val sums = assertNotNull(totals.sums)
         assertEquals(27_400.0, sums.distanceMeters)
         assertEquals(1_540.0, sums.climbMeters)
-        assertEquals(TrekRecord(18_400.0, october.trek.startedAt), sums.longest)
-        assertEquals(TrekRecord(1_140.0, may.trek.startedAt), sums.mostClimb)
-        assertEquals(TrekRecord(2_875.0, may.trek.startedAt), sums.highest)
+        assertEquals(TrekRecord(18_400.0, october.trek.startedAt, 7), sums.longest)
+        assertEquals(TrekRecord(1_140.0, may.trek.startedAt, 4), sums.mostClimb)
+        assertEquals(TrekRecord(2_875.0, may.trek.startedAt, 4), sums.highest)
     }
 
     @Test

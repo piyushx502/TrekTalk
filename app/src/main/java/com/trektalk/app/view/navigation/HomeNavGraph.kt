@@ -9,6 +9,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.trektalk.app.BuildConfig
 import com.trektalk.history.view.components.OpenCard
+import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.history.view.navigation.historyScreens
 import com.trektalk.maps.view.navigation.NewArea
@@ -71,6 +72,7 @@ fun HomeNavGraph(
             squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
             openPoints = { rememberChecks().count { !it.isReady } },
             onStart = { navController.open(BottomNavOptions.Trek) },
+            onTrek = { navController.navigate(ProfileTrek(it)) },
             onMaps = { navController.navigate(OfflineMapsHome) },
             onCheck = { navController.navigate(ProfileCheck) },
             onPrivacy = { navController.navigate(ProfilePrivacy) },

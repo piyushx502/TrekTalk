@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import com.trektalk.app.R
 import com.trektalk.design.R as DesignR
 import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
@@ -46,7 +47,7 @@ enum class BottomNavOptions(
         ProfileHome, R.string.profile, R.drawable.ic_nav_profile_outline, R.drawable.ic_nav_profile_solid,
         setOf(
             ProfileHome::class, About::class, OfflineMapsHome::class, NewArea::class, ProfileCheck::class,
-            ProfilePrivacy::class,
+            ProfilePrivacy::class, ProfileTrek::class,
         ),
     ),
     ;

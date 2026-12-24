@@ -1,6 +1,5 @@
 package com.trektalk.design.components
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -48,28 +47,6 @@ import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import kotlinx.coroutines.delay
-
-/** The name of a screen. With [hasBack] an arrow does the same as the phone's own way back. */
-@Composable
-fun ScreenTitle(
-    text: String, modifier: Modifier = Modifier, hasBack: Boolean = false, action: @Composable () -> Unit = {},
-) {
-    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .padding(start = if (hasBack) Space.xs else Space.l, end = Space.l),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (hasBack) IconAction(R.drawable.ic_back, stringResource(R.string.back), onClick = { back?.onBackPressed() })
-        Text(
-            text,
-            Modifier.weight(1f).padding(start = if (hasBack) Space.xs else 0.dp, top = Space.s, bottom = Space.s)
-                .semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        action()
-    }
-}
 
 /** The name of a part of a screen. */
 @Composable

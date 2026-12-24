@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.onHead
+import com.trektalk.design.theme.quietOnHead
 import com.trektalk.profile.R
 
 /** A mint square with a sign, a name and a line below it. Profile and About begin with this. */

@@ -31,6 +31,10 @@ data object HistoryHome
 @Serializable
 data class TrekDetails(val trekId: Long)
 
+/** The same page, opened from a record in Profile. It belongs to that tab, so that it stays marked. */
+@Serializable
+data class ProfileTrek(val trekId: Long)
+
 /** If the card of a page is not known, the page only fades. */
 private const val FADE_MILLIS = 200
 
@@ -47,6 +51,8 @@ fun NavGraphBuilder.historyScreens(
         val part = growth(card, trekId, isTabOpen)
         TrekDetailsRoute(trekId, from = card.placeOf(trekId), part = part)
     }
+    // There is no card here that it could grow out of. It comes like every other page.
+    composable<ProfileTrek> { TrekDetailsRoute(it.toRoute<ProfileTrek>().trekId, from = null, part = { 1f }) }
 }
 
 /**

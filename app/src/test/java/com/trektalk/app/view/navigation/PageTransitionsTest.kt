@@ -1,6 +1,7 @@
 package com.trektalk.app.view.navigation
 
 import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
@@ -26,7 +27,7 @@ class PageTransitionsTest {
     fun `a screen of the same tab is a page`() {
         assertEquals(PageChange.Page, pageChange(TrekCheck::class, Privacy::class))
         assertEquals(PageChange.Page, pageChange(Privacy::class, TrekCheck::class))
-        for (page in listOf(OfflineMapsHome::class, About::class, ProfileCheck::class)) {
+        for (page in listOf(OfflineMapsHome::class, About::class, ProfileCheck::class, ProfileTrek::class)) {
             assertEquals(PageChange.Page, pageChange(ProfileHome::class, page))
             assertEquals(PageChange.Page, pageChange(page, ProfileHome::class))
         }
