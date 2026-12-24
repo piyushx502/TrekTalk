@@ -22,7 +22,7 @@ Everything here is in `:core:design`. The look is called **Handset**, after a we
 | SOS red | `#B3261E` | `#B3261E` | Everything about an SOS |
 
 - All colours are in `Color.kt`, those of the deck in `DeckColors`. A colour is written down once. `ContrastTest` checks them: texts have a contrast of at least 4.5, borders and signs at least 3.
-- The app follows the phone's light or dark mode. Colours are not taken from the wallpaper, so the app looks the same on every phone.
+- The app follows the phone's light or dark mode, unless the user chose **Always light** or **Always dark** in Profile. `MainActivity` decides this and gives it to `TrekTalkTheme`, so a screen never asks the phone itself. Colours are not taken from the wallpaper, so the app looks the same on every phone.
 - **SOS red is only for SOS.** Material's own error colour is the same red, so the app replaces it with amber-brown. Talk is never red.
 - On SOS red, text is pure white. The SOS button has a white ring, because red alone is hard to see on the dark deck. Keys on red have the edge `SosEdge`.
 - Colour is never the only sign. A text or shape says the same.
@@ -36,13 +36,26 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 - The content goes on behind the bar. **Every screen must keep its last row and its keys above it:** `Deck` does so by itself, everything else uses `Modifier.aboveTabs()` or `tabRoom()`. Draw screens inside `InApp` in picture tests, so that the bar is in the picture.
 - What is touched is at its new place at once. Only the drawing moves.
 
-## The new look: History
+- All modules share their texts in the finished app. Give a text a name that no other module uses, such as `profile_treks`. `TextNamesTest` finds two different texts with the same name.
 
-History is the first whole screen in the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md) and of [the trek page](../features/0012-trek-page.md). Until the other screens follow, the deck rules above do not apply to it.
+## The new look: History, Profile and the offline maps
+
+These screens have the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md), of [the trek page](../features/0012-trek-page.md) and of [Profile](../features/0013-profile-screen.md). The deck rules above do not apply to them. Trek check and Privacy have it as well. The Trek and Squad tabs still have the Handset look.
+
+**For every page**
 
 - Its colours are in `PageColors` (`LocalPageColors`): cream or very dark green pages, cards without a line or a shadow, and dark green or mint for routes and the main button.
-- `PillButton` is its main button and `PillSign` a sign on a map. A press changes the colour a little. There is no ripple.
-- A list is made of rounded cards that fold at the line below the month and at the line above the tabs. `Fold` and `monthPlace` hold this as plain numbers.
+- The most important card stands at the top and is dark green: `head`, with `onHead` and `quietOnHead` for what is on it.
+- `PillButton` is the main button, and with `isQuiet` the other choice beside it. `PillSign` is a sign on a map, and the arrow back beside a title. A press changes the colour of both a little. There is no ripple.
+- `CardPage` is a page of cards: the title (`PageTitle`) stands still, and each `card` folds below it and above the tabs. `plain` is for words between the cards, which do not fold.
+- A card folds at a line, and `Fold` holds this as plain numbers. What is almost closed cannot be tapped.
+- Something to choose, to fill in or to answer opens in a `PageSheet`. It rises from below over the page and the tabs in 0.46 seconds, slowly and evenly, and never past its end. Its `close` lets it sink first and then does what was chosen.
+- A problem is a `ProblemLine`: amber, with a triangle and words.
+- Corners are larger than in the Handset look: 32 dp at the top of a sheet, 28 dp for a card, 20 dp for a field and a `PillSign`. Buttons and bars are round at their ends.
+
+**History and the page of a trek**
+
+- In the list, cards fold below the month instead of the title. `monthPlace` holds where the month stands.
 - A page grows out of its card (`TrekPage`, `OpenCard`). This map is drawn as part of the page (`canMove`), so it can move. All other maps cannot.
 - `RouteMap` is the map of a finished trek. `RouteLook` says what it shows at a moment: how much of the route is drawn, a mark, one kilometre, and what lies over the map. The map moves there by itself, unless a finger has moved it. `RouteSigns` draws the start, the end, the highest place and the mark. `MapSurface` is the empty map below both `RouteMap` and `TrackMap`.
 - The sheet of a trek has three stops (`SheetState`, `SheetStop`). Its date and distance always stay in sight. In a wide window it stands beside the map and does not move.
@@ -56,7 +69,7 @@ History is the first whole screen in the look of the tabs. The reasons are in th
 - **Anek Latin** for everything, in one file that holds every width and weight. Numbers are narrow and large with a small unit (`smallUnit`), words are normal. It may be shipped with the app; its licence is in `core/design/src/main/assets/licenses`, together with that of the icons (Material Symbols).
 - Nothing is smaller than 14 sp. Every digit has the same width, so a running number does not jump.
 - Distances (`Space`), heights of keys (`TouchSize`) and largest widths (`MaxWidth`) are in `Size.kt`. Nothing that can be touched is smaller than 48 dp.
-- Corners are small: 6 to 12 dp. They are in `Shape.kt`, with the shapes of the main keys (`KeyShape`).
+- Corners are small: 6 to 12 dp, except in the new look. They are in `Shape.kt`, with the shapes of the main keys (`KeyShape`).
 - Every screen must work with text at 200%, on its side, and on a tablet.
 - What can be scrolled shows it: a bar at the side, and a line where the text is cut (`scrollsVisibly`). A text that ends cleanly above a key would look complete.
 
@@ -79,13 +92,20 @@ History is the first whole screen in the look of the tabs. The reasons are in th
 | `QuietButton`, `IconAction` | The third choice, and a sign that can be touched |
 | `RulerBar`, `drawRuler` | The ruler, and a bar that fills up on it |
 | `ClimbChart` | The climb of a trek. A finger can choose a place on it |
-| `ScreenTitle`, `SectionTitle`, `Rule`, `InfoRow` | Titles, lines and rows |
+| `SectionTitle`, `Rule`, `InfoRow` | Titles, lines and rows |
 | `StateLine`, `Notice` | A state in a few words, and something the user should know. Screen readers hear changes |
 | `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
 | `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |
 | `TrekTalkDialog`, `Question` | A dialog that scrolls, and one that asks before something important |
 | `mapPicture` | A small still map |
-| `PillButton`, `PillSign` | What is pressed in the new look |
+| `PillButton`, `PillSign` | What is pressed in the new look. A button can be quiet |
+| `CardPage`, `card`, `plain`, `PageTitle` | A page of folding cards in the new look, and its title |
+| `Fold`, `Cutout`, `foldAt` | How a card folds at a line |
+| `PageSheet`, `SheetContent` | A sheet that rises from below. Pictures of sheets show its content alone |
+| `PageRow`, `CardSign` | A line of a card that leads on, and a sign inside a card that can be touched |
+| `PageField` | A field with its name above it, and a hint or a problem below |
+| `PillBar` | How far something is, such as a download. The number stands in words beside it |
+| `ProblemLine` | A problem in the new look |
 | `TrackMap` | The map with a route, this phone's position and the other members |
 | `RouteMap` | The map of a finished trek, with its signs and its steepness |
 | `FramedMap` | The map with a frame, to choose an area |

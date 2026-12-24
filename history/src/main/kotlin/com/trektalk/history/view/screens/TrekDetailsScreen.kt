@@ -61,7 +61,10 @@ import com.trektalk.design.components.RouteOnMap
 import com.trektalk.design.components.RoutePiece
 import com.trektalk.design.components.RouteTop
 import com.trektalk.design.components.ScreenPreviews
+import com.trektalk.design.components.find
 import com.trektalk.design.components.formatElevation
+import com.trektalk.design.components.part
+import com.trektalk.design.components.soft
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
@@ -82,12 +85,10 @@ import com.trektalk.history.view.components.SheetStop
 import com.trektalk.history.view.components.TrekDetailsList
 import com.trektalk.history.view.components.TrekHead
 import com.trektalk.history.view.components.TrekPage
-import com.trektalk.history.view.components.find
 import com.trektalk.history.view.components.kilometerKey
 import com.trektalk.history.view.components.movesSheet
 import com.trektalk.history.view.components.noticesTaps
 import com.trektalk.history.view.components.rememberOpening
-import com.trektalk.history.view.components.soft
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackStats

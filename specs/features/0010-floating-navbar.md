@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner on 2026-12-23, after trying the drawings.
 
+**Changed since:** the tabs are now Trek, Squad, **Talk**, History, Profile, see [spec 0013](0013-profile-screen.md). Maps is no longer a tab; the offline maps are opened from Profile.
+
 ## What this feature is for
 
 The tabs get a new look, and **Talk** moves into the middle of them. You can talk to your squad from every tab, also while you look at the map, without opening Squad first.

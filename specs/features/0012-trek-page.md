@@ -2,6 +2,8 @@
 
 **Status:** the owner approved the drawings and this description on 2026-12-24. Built on the branch `trek-page`, and waiting for the test on real phones.
 
+**Changed since:** the Maps tab named below is gone. The offline maps are opened from Profile and have the new look too, see [spec 0013](0013-profile-screen.md).
+
 ## What this feature is for
 
 The page of a finished trek in History shows more of the map, more numbers, and where the trek was hard.

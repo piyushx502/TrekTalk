@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner on 2026-12-22.
 
+**Changed since:** the offline maps are opened from Profile, no longer from the Trek tab, and have the new look, see [spec 0013](0013-profile-screen.md). Their rules are the same.
+
 ## What this feature is for
 
 Use the map without signal, and take a recorded trek to other apps.

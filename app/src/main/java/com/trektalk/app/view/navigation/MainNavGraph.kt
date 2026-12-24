@@ -29,7 +29,10 @@ import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.design.components.LocalMapStyle
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.maps.view.components.OfflineMapMessages
+import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -41,6 +44,7 @@ import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
 import com.trektalk.squad.view.navigation.SquadHome
+import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -75,6 +79,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
     val voiceViewModel: VoiceViewModel = koinViewModel()
     val sosViewModel: SosViewModel = koinViewModel()
     val offlineMapsViewModel: OfflineMapsViewModel = koinViewModel()
+    val usualMode by koinInject<AppSettings>().usualMode.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,7 +108,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
         ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
-                onMessage,
+                usualMode = { usualMode }, onMessage,
             )
 
             // After the screens, because opening a tab needs the tabs to exist.
@@ -137,16 +142,30 @@ private fun Tabs(navController: NavHostController, squadViewModel: SquadViewMode
 internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
-/** History already has the new look, also behind the bar of the phone. */
+/** The screens that already have the new look, also behind the bar of the phone. */
+private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + TrekCheck::class
+
 @Composable
 private fun ground(navController: NavHostController): Color {
     val entry by navController.currentBackStackEntryAsState()
-    val isNew = entry?.destination.isIn(BottomNavOptions.History)
+    val isNew = NewScreens.any { entry?.destination?.hasRoute(it) == true }
     return if (isNew) LocalPageColors.current.ground else MaterialTheme.colorScheme.background
 }
 
-internal fun NavHostController.open(option: BottomNavOptions) = navigate(option.home) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+/**
+ * Every tab comes back as it was left. Only Profile always opens on its first screen, because the offline maps would
+ * otherwise stand in its place.
+ */
+internal fun NavHostController.open(option: BottomNavOptions) {
+    if (option == BottomNavOptions.Profile && popBackStack(ProfileHome, inclusive = false)) return
+    // It may stand on top of Profile. Opening it anew would lose the way back.
+    if (option == BottomNavOptions.History && currentDestination.isIn(option)) return
+    navigate(option.home) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = option != BottomNavOptions.Profile
+    }
 }
+
+/** The list of all treks on top of Profile, so that going back leads there again. */
+internal fun NavHostController.openHistory() = navigate(HistoryHome) { launchSingleTop = true }

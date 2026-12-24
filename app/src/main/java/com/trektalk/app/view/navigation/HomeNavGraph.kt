@@ -7,12 +7,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.trektalk.app.BuildConfig
 import com.trektalk.history.view.components.OpenCard
+import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.history.view.navigation.historyScreens
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.maps.view.navigation.offlineMapScreens
+import com.trektalk.profile.view.navigation.About
+import com.trektalk.profile.view.navigation.profileScreens
+import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -21,7 +26,9 @@ import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.sos.view.components.EmergencyContact
 import com.trektalk.sos.view.components.SosButton
 import com.trektalk.squad.view.navigation.squadScreens
+import com.trektalk.trek.view.components.rememberChecks
 import com.trektalk.trek.view.navigation.Privacy
+import com.trektalk.trek.view.navigation.ProfileCheck
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.trekScreens
 
@@ -34,6 +41,7 @@ fun HomeNavGraph(
     voiceViewModel: VoiceViewModel,
     sosViewModel: SosViewModel,
     offlineMapsViewModel: OfflineMapsViewModel,
+    usualMode: () -> TrackingMode,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -54,9 +62,19 @@ fun HomeNavGraph(
         predictivePopExitTransition = { transitions.swipeExit(this) },
     ) {
         trekScreens(
-            trekViewModel, sosButton,
+            trekViewModel, usualMode, sosButton,
             onCheck = { navController.navigate(TrekCheck) },
+        )
+        profileScreens(
+            squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
+            openPoints = { rememberChecks().count { !it.isReady } },
+            onStart = { navController.open(BottomNavOptions.Trek) },
+            onHistory = { navController.openHistory() },
+            onTrek = { navController.navigate(ProfileTrek(it)) },
+            onMaps = { navController.navigate(OfflineMapsHome) },
+            onCheck = { navController.navigate(ProfileCheck) },
             onPrivacy = { navController.navigate(Privacy) },
+            onAbout = { navController.navigate(About) },
         )
         offlineMapScreens(
             offlineMapsViewModel,

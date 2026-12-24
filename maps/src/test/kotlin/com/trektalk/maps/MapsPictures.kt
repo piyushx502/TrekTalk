@@ -1,8 +1,10 @@
 package com.trektalk.maps
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -12,7 +14,14 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
+import com.trektalk.design.components.SheetContent
+import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.Space
+import com.trektalk.maps.view.components.DeleteChoice
+import com.trektalk.maps.view.components.SizeChoice
 import com.trektalk.maps.view.components.SizeResult
+import com.trektalk.maps.view.components.deleteQuestion
+import com.trektalk.maps.view.components.sizeQuestion
 import com.trektalk.maps.view.screens.NewAreaScreen
 import com.trektalk.maps.view.screens.OfflineMapsScreen
 import com.trektalk.shared.domain.maps.Area
@@ -54,7 +63,16 @@ class MapsPictures : Pictures() {
     fun listSideways() = list("areas", Look.Sideways, areas)
 
     @Test
-    fun empty() = list("areas-empty", Look.Light, emptyList())
+    fun emptyLight() = list("areas-empty", Look.Light, emptyList())
+
+    @Test
+    fun emptyDark() = list("areas-empty", Look.Dark, emptyList())
+
+    @Test
+    fun emptyLargeText() = list("areas-empty", Look.LargeText, emptyList())
+
+    @Test
+    fun emptySideways() = list("areas-empty", Look.Sideways, emptyList())
 
     @Test
     fun newAreaLight() = newArea(Look.Light)
@@ -90,4 +108,44 @@ class MapsPictures : Pictures() {
             SizeResult(SizeCheck.NoConnection)
         }
     }
+
+    /** What stands in a sheet, because a sheet itself is not part of a picture. */
+    private fun sheet(name: String, look: Look, title: @Composable () -> String?, content: @Composable () -> Unit) =
+        picture(name, look) {
+            Box(Modifier.fillMaxSize().background(LocalPageColors.current.ground).padding(top = Space.xl)) {
+                SheetContent(title()) { content() }
+            }
+        }
+
+    private fun sizeSheet(name: String, look: Look, check: SizeCheck) =
+        sheet(name, look, { sizeQuestion("Hampta Pass", check) }) { SizeChoice(check, onDownload = {}, onCancel = {}) }
+
+    private fun deleteSheet(look: Look) =
+        sheet("delete-area", look, { deleteQuestion(areas[3]) }) { DeleteChoice(onDelete = {}, onKeep = {}) }
+
+    private val ready = SizeCheck.Ready(Bounds(0.0, 0.0, 1.0, 1.0), 17_400_000, onMobileData = true)
+
+    @Test
+    fun sizeSheetLight() = sizeSheet("size-sheet", Look.Light, ready)
+
+    @Test
+    fun sizeSheetDark() = sizeSheet("size-sheet", Look.Dark, ready)
+
+    @Test
+    fun sizeSheetLargeText() = sizeSheet("size-sheet", Look.LargeText, ready)
+
+    @Test
+    fun sizeSheetWhileChecking() = sizeSheet("size-sheet-checking", Look.Dark, SizeCheck.Checking)
+
+    @Test
+    fun sizeSheetWithProblem() = sizeSheet("size-sheet-problem", Look.Light, SizeCheck.NoConnection)
+
+    @Test
+    fun deleteSheetLight() = deleteSheet(Look.Light)
+
+    @Test
+    fun deleteSheetDark() = deleteSheet(Look.Dark)
+
+    @Test
+    fun deleteSheetLargeText() = deleteSheet(Look.LargeText)
 }

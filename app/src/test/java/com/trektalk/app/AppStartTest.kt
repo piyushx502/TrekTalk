@@ -18,6 +18,7 @@ import com.trektalk.shared.domain.maps.expectedBytes
 import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
+import com.trektalk.shared.presentation.profile.ProfileViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
@@ -110,7 +111,7 @@ class AppStartTest {
         shadowOf(RuntimeEnvironment.getApplication().mainLooper).idle()
         val viewModels = setOf(
             TrekViewModel::class, HistoryViewModel::class, TrekDetailsViewModel::class, SquadViewModel::class,
-            VoiceViewModel::class, SosViewModel::class, OfflineMapsViewModel::class,
+            VoiceViewModel::class, SosViewModel::class, OfflineMapsViewModel::class, ProfileViewModel::class,
         )
         val types = parts.map { it.primaryType }.toSet()
         assertEquals(viewModels, types intersect viewModels)

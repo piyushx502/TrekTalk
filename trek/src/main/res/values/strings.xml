@@ -41,7 +41,10 @@
     <string name="check_notifications_advice">Allow them, so that you see an SOS and that a trek is being recorded.</string>
     <string name="check_battery_level">Battery level</string>
     <string name="check_battery_level_advice">Below 50%. Charge the phone or take a power bank.</string>
-    <string name="check_count">%1$d to fix</string>
+    <string name="check_count">%1$d of %2$d ready</string>
+    <string name="check_all_ready">Ready to go</string>
+    <string name="check_all_ready_text">Everything the app can check is in order.</string>
+    <string name="check_some_open_text">Fix the points below before you start.</string>
     <string name="check_more">Also before you go</string>
     <string name="check_more_map">Download the offline map.</string>
     <string name="check_more_squad">Open the app once with your squad the day before.</string>
@@ -54,7 +57,7 @@
     <string name="privacy_no_selling">No selling of data</string>
     <string name="privacy_never_text">The microphone is used only while you hold the button, and the camera only to scan an invite.</string>
     <string name="privacy_phone">On this phone</string>
-    <string name="privacy_phone_stays">Your treks, downloaded maps, emergency contact and squad keys</string>
+    <string name="privacy_phone_stays">Your treks with their totals and records, downloaded maps, emergency contact, the app\'s settings and squad keys</string>
     <string name="privacy_phone_text">They stay on this phone and are not part of Android\'s backup. Uninstalling the app deletes them.</string>
     <string name="privacy_squad">What your squad sees</string>
     <string name="privacy_squad_always">Your name, battery level and when you were last online</string>

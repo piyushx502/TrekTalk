@@ -1,0 +1,102 @@
+package com.trektalk.design.components
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.MaxWidth
+import com.trektalk.design.theme.Space
+import kotlinx.coroutines.launch
+
+private const val RISE_MILLIS = 460
+private val Even = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)
+
+/** Slow and even, and never past the end. */
+private object CalmMotion : MotionScheme {
+    private fun <T> calm(): FiniteAnimationSpec<T> = tween(RISE_MILLIS, easing = Even)
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = calm()
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = calm()
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = calm()
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = calm()
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = calm()
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = calm()
+}
+
+/**
+ * Something to choose or to answer. It rises from below over the page and the tabs. The [content] gets a function that
+ * lets the sheet sink first and then does what it is given.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PageSheet(
+    title: String?, onClose: () -> Unit, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
+) = MaterialTheme(motionScheme = CalmMotion) {
+    val page = LocalPageColors.current
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isClosing by remember { mutableStateOf(false) }
+    // The sheet can still be touched while it sinks. Only the first answer counts.
+    val close: (() -> Unit) -> Unit = { then ->
+        if (!isClosing) {
+            isClosing = true
+            scope.launch { sheet.hide() }.invokeOnCompletion {
+                onClose()
+                then()
+            }
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onClose, sheetState = sheet, sheetMaxWidth = MaxWidth.text,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = page.ground, contentColor = page.content,
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 10.dp, bottom = Space.l).size(40.dp, 5.dp).alpha(0.55f)
+                    .background(page.quiet, CircleShape),
+            )
+        },
+    ) { SheetContent(title) { content(close) } }
+}
+
+/** What stands in a [PageSheet]. Pictures of sheets show it alone. */
+@Composable
+fun SheetContent(title: String?, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+        .padding(start = Space.l, end = Space.l, bottom = Space.xl),
+) {
+    if (title != null) {
+        Text(
+            title, Modifier.padding(horizontal = Space.xs).semantics { heading() }, LocalPageColors.current.content,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
+    content()
+}
