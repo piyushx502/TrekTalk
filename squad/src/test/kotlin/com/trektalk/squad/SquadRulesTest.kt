@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -41,6 +43,7 @@ import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.CreateContent
 import com.trektalk.squad.view.components.Me
 import com.trektalk.squad.view.components.PeopleCard
+import com.trektalk.squad.view.components.SquadNews
 import com.trektalk.squad.view.components.TalkLook
 import com.trektalk.squad.view.components.freshColor
 import com.trektalk.squad.view.components.newCount
@@ -81,7 +84,12 @@ class SquadRulesTest {
         onDetails = { done += "details $it" },
     )
 
-    private fun show() = rule.setContent {
+    private val news = SquadNews()
+
+    private fun show() = rule.setContent { Screen() }
+
+    @Composable
+    private fun Screen() {
         TrekTalkTheme {
             SquadScreen(
                 state, voice, actions,
@@ -89,7 +97,7 @@ class SquadRulesTest {
                     remember { sosButtons++ }
                     Box(it.size(TouchSize.sos, TouchSize.sosHeight).testTag("SOS"))
                 },
-                emergencyContact = {},
+                emergencyContact = {}, news = news,
             )
         }
     }
@@ -200,6 +208,40 @@ class SquadRulesTest {
         rule.waitForIdle()
         rule.onNodeWithText("Leave squad").assertDoesNotExist()
         assertEquals("details null", done.last())
+    }
+
+    @Test
+    fun `the details survive a turn of the phone`() {
+        val turn = StateRestorationTester(rule)
+        turn.setContent { Screen() }
+        open(family)
+        tap("Leave squad")
+        turn.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.onNodeWithText("Leave Family?").assertExists()
+    }
+
+    @Test
+    fun `a new squad shows its invite once`() {
+        show()
+        news.created = "family"
+        rule.waitForIdle()
+        rule.onNodeWithText("Invite to Family").assertExists()
+        tap("Done")
+        rule.waitForIdle()
+        rule.onNodeWithText("Invite to Family").assertDoesNotExist()
+        assertNull(news.created)
+    }
+
+    @Test
+    fun `an open sheet says itself what went wrong`() {
+        show()
+        assertFalse(news.tell("Did not work"))
+        open(family)
+        assertTrue(news.tell("Did not work"))
+        rule.onNodeWithText("Did not work").assertExists()
+        news.clear()
+        rule.onNodeWithText("Did not work").assertDoesNotExist()
     }
 
     @Test

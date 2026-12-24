@@ -32,40 +32,45 @@ private val CardPadding = PaddingValues(Space.m)
 internal fun SquadList(
     state: SquadState, isOffline: Boolean, list: LazyListState, now: () -> Long, actions: SquadActions,
     emergencyContact: @Composable (Modifier) -> Unit, onOpen: (String) -> Unit,
-) = LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally) {
-    val waitingNumber = state.waitingNumber
-    if (waitingNumber != null) {
-        card(list, "waiting", padding = PaddingValues(14.dp)) {
-            WaitingFace(waitingNumber, state.isBusy, actions.onCancelRequest)
+) {
+    val openLabel = stringResource(R.string.squad_open_details)
+    LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally) {
+        val waitingNumber = state.waitingNumber
+        if (waitingNumber != null) {
+            card(list, "waiting", padding = PaddingValues(14.dp)) {
+                WaitingFace(waitingNumber, state.isBusy, actions.onCancelRequest)
+            }
+            if (state.squads.isEmpty()) plain("waiting hint") { Quiet(stringResource(R.string.squad_waiting_hint)) }
         }
-        if (state.squads.isEmpty()) plain("waiting hint") { Quiet(stringResource(R.string.squad_waiting_hint)) }
-    }
-    val trekSquad = state.trekSquad
-    val others = state.squads.filter { it.roomId != trekSquad?.roomId }
-    if (trekSquad != null) {
-        plain("trek") { ListHeading(stringResource(R.string.squad_trekking_now), peopleText(trekSquad.people)) }
-        squad(trekSquad, isOnTrek = true, isOffline, list, now, onOpen)
-        if (others.isNotEmpty()) {
-            plain("others") {
-                val count = pluralStringResource(R.plurals.squad_list_count, others.size, others.size)
-                ListHeading(stringResource(R.string.squad_others), count)
+        val trekSquad = state.trekSquad
+        val others = state.squads.filter { it.roomId != trekSquad?.roomId }
+        if (trekSquad != null) {
+            plain("trek") { ListHeading(stringResource(R.string.squad_trekking_now), peopleText(trekSquad.people)) }
+            squad(trekSquad, isOnTrek = true, isOffline, list, openLabel, now, onOpen)
+            if (others.isNotEmpty()) {
+                plain("others") {
+                    val count = pluralStringResource(R.plurals.squad_list_count, others.size, others.size)
+                    ListHeading(stringResource(R.string.squad_others), count)
+                }
             }
         }
-    }
-    for (other in others) squad(other, isOnTrek = false, isOffline, list, now, onOpen)
-    if (state.squads.isNotEmpty()) {
-        plain("position") {
-            val text = positionText(state)
-            if (text != null) Quiet(text)
+        for (other in others) squad(other, isOnTrek = false, isOffline, list, openLabel, now, onOpen)
+        if (state.squads.isNotEmpty()) {
+            plain("position") {
+                val text = positionText(state)
+                if (text != null) Quiet(text)
+            }
         }
+        card(list, "contact", padding = PaddingValues(0.dp)) { emergencyContact(Modifier) }
     }
-    card(list, "contact", padding = PaddingValues(0.dp)) { emergencyContact(Modifier) }
 }
 
 private fun LazyListScope.squad(
-    squad: SquadSummary, isOnTrek: Boolean, isOffline: Boolean, list: LazyListState, now: () -> Long,
-    onOpen: (String) -> Unit,
-) = card(list, "squad ${squad.roomId}", padding = CardPadding, onClick = { onOpen(squad.roomId) }) {
+    squad: SquadSummary, isOnTrek: Boolean, isOffline: Boolean, list: LazyListState, openLabel: String,
+    now: () -> Long, onOpen: (String) -> Unit,
+) = card(
+    list, "squad ${squad.roomId}", padding = CardPadding, onClick = { onOpen(squad.roomId) }, clickLabel = openLabel,
+) {
     SquadFace(squad, isOnTrek, isOffline, now)
 }
 
