@@ -53,7 +53,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 - You can talk live only during a trek with a squad, and that squad hears you. Without a trek, send a voice message in the chat of a squad.
 - During a trek, only its squad plays aloud. Without one, all squads play that are not muted.
 - Without signal, your talk waits for up to 30 minutes. If it cannot be sent by then, the app says **Not sent**.
-- Talks you missed, also those that were not played aloud, are in the details of the squad for 24 hours.
+- Talks you missed, also those that were not played aloud, are in the details of the squad for 15 days.
 - With the screen off, you receive voice and SOS only while you record a trek.
 
 ## SOS

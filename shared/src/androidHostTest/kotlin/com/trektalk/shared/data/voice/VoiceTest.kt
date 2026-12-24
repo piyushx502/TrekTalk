@@ -2,12 +2,17 @@ package com.trektalk.shared.data.voice
 
 import com.trektalk.shared.data.squad.FakeServer
 import com.trektalk.shared.data.squad.PhonesTest
+import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.message.ReceivedMessage
+import com.trektalk.shared.domain.message.toBytes
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.MissedTalk
 import com.trektalk.shared.domain.voice.RecordingState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.shared.domain.voice.TalkStatus
+import com.trektalk.shared.storage.VoiceMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -241,7 +246,7 @@ class VoiceTest : PhonesTest() {
     }
 
     @Test
-    fun `talks are deleted after 24 hours and when leaving`() = runTest {
+    fun `talks are kept for 15 days, and deleted when leaving`() = runTest {
         val server = server()
         val (asha, ravi) = trekWith(server, "Ravi")
         val room = asha.invite().roomId
@@ -250,15 +255,33 @@ class VoiceTest : PhonesTest() {
         talk(asha, 2_000)
         ravi.active.value = true
         advanceTimeBy(3_000)
+        val talk = ravi.missed().single()
+
+        // Simulating every second of 15 days would take minutes, so the talk is made older instead.
+        fun listWithAge(seconds: Long) = ravi.database.voiceDao().replace(
+            VoiceMessage(
+                room, talk.senderId, talk.talkId, talk.name, ravi.now() - seconds, talk.lengthMillis,
+                asha.microphone.spoken.toBytes(), RecordingState.New,
+            ),
+        )
+        val limit = 15 * 24 * 60 * 60L
+        listWithAge(limit - 120)
+        advanceTimeBy(61_000)
         assertEquals(1, ravi.missed().size)
-        ravi.active.value = false
-        advanceTimeBy(24 * 60 * 60 * 1000L + 61_000)
+        advanceTimeBy(121_000)
         assertTrue(ravi.missed().isEmpty())
-        // The server's copy is older than 24 hours too, and is not listed again.
-        ravi.store.setSyncedUntil(ravi.squads.roomIds.single(), null)
-        ravi.active.value = true
-        advanceTimeBy(3_000)
+        val clip = Content.VoiceClip(talk.talkId, asha.microphone.spoken)
+
+        // A copy that arrives too late is not listed again.
+        fun arrive(age: Long) = ravi.voice.received(
+            room,
+            ReceivedMessage(MessageId(talk.senderId, 1, 1), ravi.now() - age, clip),
+            live = false,
+        )
+        arrive(limit + 1)
         assertTrue(ravi.missed().isEmpty())
+        arrive(limit - 120)
+        assertEquals(1, ravi.missed().size)
         ravi.leave()
         runCurrent()
         assertTrue(ravi.database.voiceDao().observeMissed(room).first().isEmpty())
