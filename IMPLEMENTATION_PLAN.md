@@ -22,7 +22,7 @@ Update this list at the end of every step.
 - [ ] Improved trek page in History: a sheet to drag, tiles, each kilometre, steepness, and a map that follows the route (built on the branch `trek-page`; not yet tested on real phones). The spec is `specs/features/0012-trek-page.md`
 - [ ] New Profile tab with name, totals, records and settings; the offline maps are opened from it and have the new look (built on the branch `profile-screen` and installed on the owner's phone; the phone tests are still open). The spec is `specs/features/0013-profile-screen.md`. It is the third part of the new look
 - [ ] Several squads and safe SOS (built and merged into `main`; automatic tests pass, and it was tried on a virtual phone, including the update from 0.8.0; not yet tested on real phones). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are switched on by spec 0015
-- [ ] Squad list and choosing the squad of a trek (the spec `specs/features/0015-squad-list.md` and its drawings are approved; built on the branch `squad-list`, not yet tried on a virtual phone or on real phones). The owner ran `supabase/squad-looks.sql` and `supabase/indexes-and-checks.sql` on 2026-12-24
+- [ ] Squad list and choosing the squad of a trek (the spec `specs/features/0015-squad-list.md` and its drawings are approved; built; automatic tests pass, and it was tried on a virtual phone with the real server, including the update from 0.8.0, names and photos, and SOS; not yet tested on real phones or between two phones). `supabase/squad-looks.sql` is active on the real project
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
@@ -32,7 +32,7 @@ Update this list at the end of every step.
 
 **Map tiles:** OpenFreeMap puts a date into each tile address and changes it with every update. `StableTiles` hides the date from the map library, because downloaded areas are found by address and would otherwise go blank after an update.
 
-**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs, the new History and Profile. The next screen of the new look (Trek) starts with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
+**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs, the new History and Profile. The next part of the Squad screen is 0016, the chat: it needs its own spec and approval. The next screen of the new look (Trek) starts with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
 
 1. Done: the owner ran `supabase/storage-limits.sql` and `supabase/leaving-and-new-members.sql` in Supabase. All six live tests pass with them on the real project (2026-12-24).
 2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
