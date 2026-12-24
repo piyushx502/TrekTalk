@@ -60,6 +60,8 @@ import com.trektalk.squad.R
 /** What a sheet needs besides its head and its body: the handle, the edge below, and a strip of the page above it. */
 private val AroundSheet = 100.dp
 
+private val WideWindow = 600.dp
+
 /** In a lower window the whole sheet scrolls, and not only its body. */
 private val LeastBody = 150.dp
 
@@ -105,14 +107,15 @@ internal fun SheetBody(
 @Composable
 internal fun SheetHead(title: String, sosButton: @Composable (Modifier) -> Unit, text: String? = null) = Column {
     val page = LocalPageColors.current
+    val isWide = LocalWindowInfo.current.containerDpSize.width >= WideWindow
+    val titleRoom = if (isWide) 400.dp else 210.dp * LocalDensity.current.fontScale
     FlowRow(
         Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(Space.s),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            Modifier.padding(horizontal = Space.xs).widthIn(max = 210.dp * LocalDensity.current.fontScale)
-                .semantics { heading() },
+            Modifier.padding(horizontal = Space.xs).widthIn(max = titleRoom).semantics { heading() },
             page.content, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
         )
         sosButton(Modifier)
