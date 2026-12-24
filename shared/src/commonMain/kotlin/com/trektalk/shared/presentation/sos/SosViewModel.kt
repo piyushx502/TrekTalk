@@ -15,6 +15,7 @@ import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
 import com.trektalk.shared.domain.sos.SosAudience
 import com.trektalk.shared.domain.sos.TextAbility
+import com.trektalk.shared.domain.sos.TextAsk
 import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.domain.sos.dialable
 import com.trektalk.shared.domain.trek.TrackingMode
@@ -54,8 +55,9 @@ data class SosState(
     val text: TextStatus = TextStatus.ByHand,
     /** Whether the app may text by itself. */
     val textAbility: TextAbility = TextAbility.Impossible,
-    /** The user should be asked now whether it may. Never during an SOS. */
-    val isAskingToText: Boolean = false,
+    /** Whether a contact that is saved now gets the text by itself, if Android's question is answered with yes. */
+    val textsItself: Boolean = false,
+    val textAsk: TextAsk = TextAsk.No,
 ) {
     private val now: Long get() = whereabouts.now
 
@@ -101,7 +103,7 @@ class SosViewModel(
 ) : ViewModel() {
     private data class Choices(
         val emergencyNumber: String, val hiddenSosId: Long? = null, val opened: SosAlert? = null,
-        val isAsking: Boolean = false,
+        val textAsk: TextAsk = TextAsk.No,
     )
 
     private val choices = MutableStateFlow(Choices(store.emergencyNumber))
@@ -126,7 +128,8 @@ class SosViewModel(
     ) { state, around, text, ability, choices ->
         state.copy(
             whereabouts = around, text = text, textAbility = ability,
-            isAskingToText = choices.isAsking && state.own == null,
+            textsItself = ability == TextAbility.Allowed || (state.own == null && canAsk(ability)),
+            textAsk = if (state.own == null) choices.textAsk else TextAsk.No,
         )
     }
         .asState(
@@ -145,7 +148,7 @@ class SosViewModel(
     /** Only the held SOS button, or its question for screen readers, calls this. It also sends the text. */
     fun start() {
         // Whatever was asked before must not stand in the way now.
-        choices.update { it.copy(isAsking = false) }
+        choices.update { it.copy(textAsk = TextAsk.No) }
         sos.start()
     }
 
@@ -189,33 +192,38 @@ class SosViewModel(
         }
     }
 
-    /** It never leaves this phone. */
+    /** It never leaves this phone. Where it is typed, the app also says that it texts by itself. */
     fun setEmergencyNumber(number: String) {
         store.emergencyNumber = number
         choices.update { it.copy(emergencyNumber = number) }
         texts.contactChanged()
-        askToTextOnce()
+        askToTextOnce(TextAsk.OnlyAndroid)
     }
 
     /** A good moment for the question, if somebody has a contact from before the app could text. */
-    fun trekStarted() = askToTextOnce()
+    fun trekStarted() = askToTextOnce(TextAsk.Explain)
 
-    private fun askToTextOnce() {
+    private fun canAsk(ability: TextAbility) = ability == TextAbility.NotAllowed && !texts.wasAsked
+
+    private fun askToTextOnce(how: TextAsk) {
         val hasNumber = dialable(choices.value.emergencyNumber).isNotEmpty()
-        if (hasNumber && texts.ability.value == TextAbility.NotAllowed && !texts.wasAsked) askToText()
+        if (hasNumber && canAsk(texts.ability.value)) ask(how)
+    }
+
+    private fun ask(how: TextAsk) {
+        // A trek can start right after its contact was saved. One question is enough.
+        if (sos.own.value == null) choices.update { if (it.textAsk == TextAsk.No) it.copy(textAsk = how) else it }
     }
 
     val wasAskedToText: Boolean get() = texts.wasAsked
 
     /** The user wants to allow it. */
-    fun askToText() {
-        if (sos.own.value == null) choices.update { it.copy(isAsking = true) }
-    }
+    fun askToText() = ask(TextAsk.Explain)
 
     /** Whatever the answer was, the app does not ask again by itself. */
     fun textQuestionAnswered() {
         texts.wasAsked = true
-        choices.update { it.copy(isAsking = false) }
+        choices.update { it.copy(textAsk = TextAsk.No) }
     }
 
     fun checkTextAbility() = texts.checkAbility()

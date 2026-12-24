@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
@@ -109,7 +110,7 @@ fun PillBar(
 fun PageField(
     text: String, onText: (String) -> Unit, label: String, modifier: Modifier = Modifier, hint: String? = null,
     problem: String? = null, keyboard: KeyboardOptions = KeyboardOptions.Default,
-    actions: KeyboardActions = KeyboardActions.Default,
+    actions: KeyboardActions = KeyboardActions.Default, style: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
     val page = LocalPageColors.current
     Column(modifier) {
@@ -119,7 +120,7 @@ fun PageField(
         )
         BasicTextField(
             text, onText, Modifier.fillMaxWidth().semantics { contentDescription = label },
-            textStyle = MaterialTheme.typography.titleMedium.copy(color = page.content),
+            textStyle = style.copy(color = page.content),
             keyboardOptions = keyboard, keyboardActions = actions, singleLine = true,
             cursorBrush = SolidColor(page.content),
         ) { field ->

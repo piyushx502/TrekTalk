@@ -7,7 +7,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
@@ -42,7 +45,7 @@ internal enum class CompanyStep {
 internal fun CompanyQuestions(
     step: CompanyStep, onStep: (CompanyStep) -> Unit, state: TrekState, isContinuing: Boolean, hasContact: Boolean,
     sosButton: @Composable (Modifier) -> Unit, onStart: (TrekCompany) -> Unit, onChange: (TrekCompany) -> Unit,
-    onContact: (String) -> Unit,
+    onContact: (String) -> Unit, textsItself: Boolean,
 ) {
     val company = state.company
     val mustAsk = company.isLost && state.isRecording && !state.isSosActive && company.squads.isNotEmpty()
@@ -73,12 +76,14 @@ internal fun CompanyQuestions(
             answer(it)
         }
     }
+    // Outside of the sheet, so that it survives a turn of the phone.
+    var typed by rememberSaveable { mutableStateOf("") }
     when (step) {
         CompanyStep.StartContact, CompanyStep.ChangeContact -> PageSheet(null, close, sosButton) { sink ->
             ContactContent(
-                isStart,
+                isStart, typed, { typed = it }, textsItself,
                 onSave = { number ->
-                    // After the sheet is gone, because saving may lead to a question about texts.
+                    // After the sheet is gone, because saving may lead to a question of Android.
                     sink {
                         onContact(number)
                         answer(TrekCompany.OnlyMe)

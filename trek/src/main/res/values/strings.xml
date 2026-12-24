@@ -49,12 +49,9 @@
     <string name="company_key">Trekking with: %1$s</string>
     <string name="company_key_change">Trekking with: %1$s. Change</string>
     <string name="company_contact_question">Who should get your SOS?</string>
-    <string name="company_contact_text">You trek alone, so no squad gets it. During an SOS, this person gets a text with your position.</string>
-    <string name="company_contact_number">Their phone number</string>
-    <string name="company_contact_hint">It stays on this phone.</string>
+    <string name="company_contact_text">You trek alone, so no squad gets it.</string>
     <string name="company_contact_save_start">Save and start trek</string>
     <string name="company_contact_skip_start">Skip and start without one</string>
-    <string name="company_contact_save">Save number</string>
     <string name="company_contact_skip">Skip</string>
     <string name="trek_check">Trek check</string>
     <string name="trek_check_ready">Trek check: ready</string>

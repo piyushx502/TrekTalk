@@ -122,7 +122,10 @@ internal fun OwnSosScreen(state: SosState, sos: OwnSos, mayLocate: Boolean, acti
         parts = ownParts(state, sos, mayLocate, actions, onAskEnd = { ending = true }),
     )
     if (ending) {
-        SafeSheet(sos.squads.size, onEnd = actions.onEnd, onClose = { ending = false })
+        SafeSheet(
+            sos.squads.size, tellsContact = state.text is TextStatus.Sent, onEnd = actions.onEnd,
+            onClose = { ending = false },
+        )
     }
 }
 

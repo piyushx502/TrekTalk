@@ -148,11 +148,11 @@ class TrekPictures : Pictures() {
     @Test fun lostLarge() =
         question("company-lost", Look.LargeText, together.copy(chosen = null), CompanyQuestion.Lost)
 
-    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, {}, {}) }
+    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, "", {}, true, {}, {}) }
 
-    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, {}, {}) }
+    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, "", {}, true, {}, {}) }
 
-    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, {}, {}) }
+    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, "", {}, true, {}, {}) }
 
     private fun titled(
         name: String, look: Look, title: String, direction: LayoutDirection = LayoutDirection.Ltr,

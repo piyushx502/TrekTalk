@@ -16,6 +16,7 @@ import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.maps.SizeCheck
 import com.trektalk.shared.domain.maps.expectedBytes
+import com.trektalk.shared.domain.sos.TextAsk
 import com.trektalk.shared.domain.sos.TextReadiness
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadProblem
@@ -307,7 +308,8 @@ class ViewModelsTest : PhonesTest() {
         val asha = Phone(this, server(), "Asha")
         val model = asha.sosModel()
         show(model.state)
-        fun isAsking() = runCurrent().let { model.state.value.isAskingToText }
+        fun ask() = runCurrent().let { model.state.value.textAsk }
+        fun isAsking() = ask() != TextAsk.No
 
         model.trekStarted()
         assertFalse("nobody could get a text", isAsking())
@@ -321,16 +323,20 @@ class ViewModelsTest : PhonesTest() {
         assertFalse("not by itself after it either", isAsking())
 
         model.trekStarted()
-        assertTrue(isAsking())
+        assertEquals(TextAsk.Explain, ask())
         model.start()
         assertFalse("an SOS takes it away", isAsking())
         model.end()
         assertFalse(isAsking())
 
+        assertTrue("the sheet for the number explains it", model.state.value.textsItself)
         model.setEmergencyNumber("98765 43211")
-        assertTrue("it was not answered yet", isAsking())
+        assertEquals("so only Android asks", TextAsk.OnlyAndroid, ask())
+        model.trekStarted()
+        assertEquals("one question is enough", TextAsk.OnlyAndroid, ask())
         model.textQuestionAnswered()
         assertFalse(isAsking())
+        assertFalse("it was refused", model.state.value.textsItself)
         model.trekStarted()
         model.setEmergencyNumber("98765 43212")
         assertFalse("asked once", isAsking())
@@ -351,7 +357,8 @@ class ViewModelsTest : PhonesTest() {
             model.setEmergencyNumber("98765 43210")
             model.trekStarted()
             runCurrent()
-            assertFalse("$readiness", model.state.value.isAskingToText)
+            assertEquals("$readiness", TextAsk.No, model.state.value.textAsk)
+            assertEquals(readiness == TextReadiness.Ready, model.state.value.textsItself)
         }
     }
 
