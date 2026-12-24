@@ -1,6 +1,8 @@
 package com.trektalk.shared.domain.crypto
 
+import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.MessageLayout
+import com.trektalk.shared.domain.message.MessageType
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 
@@ -8,6 +10,19 @@ const val FORMAT_VERSION: Byte = 1
 
 /** Larger than any real message (a 15-second talk is about 32 KB), so junk cannot use up memory. */
 const val MAX_MESSAGE_BYTES = 64 * 1024
+
+/**
+ * Only for a voice message in the chat, which has about 126 KB for one minute. As text these are 200,000 characters,
+ * the most that the server takes.
+ */
+const val MAX_CHAT_VOICE_BYTES = 150_000
+
+/** False for everything that cannot be a message, before any of it is used. */
+fun hasMessageSize(message: ByteArray): Boolean {
+    if (message.size < MessageLayout.OVERHEAD_BYTES) return false
+    val isVoice = message[MessageLayout.VERSION_BYTES] == MessageType.ChatVoice.code
+    return message.size <= if (isVoice) MAX_CHAT_VOICE_BYTES else MAX_MESSAGE_BYTES
+}
 
 /** The readable start of a message. It is protected, so changing it makes the message invalid. */
 data class Header(
@@ -19,6 +34,8 @@ data class Header(
     /** Unix seconds when the content was captured. */
     val time: Long,
 ) {
+    val id: MessageId get() = MessageId(senderId, session, seq)
+
     internal fun toBytes(): ByteArray = Buffer().run {
         writeByte(version)
         writeByte(typeCode)
@@ -32,7 +49,7 @@ data class Header(
     companion object {
         /** Reads the header without checking that it is genuine. Null if the message is too short or too long. */
         fun read(message: ByteArray): Header? {
-            if (message.size !in MessageLayout.OVERHEAD_BYTES..MAX_MESSAGE_BYTES) return null
+            if (!hasMessageSize(message)) return null
             return Buffer().run {
                 write(message, 0, MessageLayout.HEADER_BYTES)
                 Header(readByte(), readByte(), readLong(), readInt(), readInt(), readInt().toLong() and 0xFFFF_FFFFL)
@@ -58,7 +75,7 @@ class MessageCrypto(squadKey: ByteArray) {
         val headerBytes = header.toBytes()
         val iv = randomBytes(MessageLayout.IV_BYTES)
         val message = headerBytes + iv + aesGcmSeal(key, iv, headerBytes, content)
-        require(message.size <= MAX_MESSAGE_BYTES) { "Message is too large" }
+        require(hasMessageSize(message)) { "Message is too large" }
         return message
     }
 
@@ -70,7 +87,7 @@ class MessageCrypto(squadKey: ByteArray) {
 
     /** Returns the content, or null if the message was changed or locked with another key. */
     internal fun open(message: ByteArray): ByteArray? {
-        if (message.size !in MessageLayout.OVERHEAD_BYTES..MAX_MESSAGE_BYTES) return null
+        if (!hasMessageSize(message)) return null
         val contentStart = MessageLayout.HEADER_BYTES + MessageLayout.IV_BYTES
         return aesGcmOpen(
             key,
