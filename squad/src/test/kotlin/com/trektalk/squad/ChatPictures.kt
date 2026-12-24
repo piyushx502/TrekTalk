@@ -265,9 +265,23 @@ class ChatPictures : Pictures() {
     }
 
     @Test
-    fun microphone() = sheet("microphone", Look.Light, "Record a voice message") {
-        MicrophoneContent(isRefused = false, {}, {})
-    }
+    fun microphone() = microphone(Look.Light)
+
+    @Test
+    fun microphoneDark() = microphone(Look.Dark)
+
+    @Test
+    fun microphoneLarge() = microphone(Look.LargeText)
+
+    @Test
+    fun microphoneRefused() = microphone(Look.Light, isRefused = true)
+
+    private fun microphone(look: Look, isRefused: Boolean = false) =
+        picture(if (isRefused) "sheet-microphone-refused" else "sheet-microphone", look) {
+            Box(Modifier.fillMaxWidth().background(LocalPageColors.current.ground).padding(top = 31.dp)) {
+                SheetContent("Allow the microphone?") { MicrophoneContent(isRefused, {}, {}) }
+            }
+        }
 
     /** Half way between the row and the page. */
     @Test

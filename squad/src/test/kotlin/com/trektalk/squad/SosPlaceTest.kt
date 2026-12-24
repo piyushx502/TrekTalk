@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.NoticeSheet
 import com.trektalk.squad.view.components.OfferedInvite
 import com.trektalk.squad.view.components.SquadNews
+import com.trektalk.squad.view.components.rememberMicrophone
 import com.trektalk.squad.view.screens.ChatActions
 import com.trektalk.squad.view.screens.ChatScreen
 import com.trektalk.squad.view.screens.ChatSounds
@@ -68,6 +70,7 @@ class SosPlaceTest(
     private var isOffered by mutableStateOf(false)
     private var isTold by mutableStateOf(false)
     private var isChat by mutableStateOf(false)
+    private var isTalk by mutableStateOf(false)
 
     private fun show() {
         RuntimeEnvironment.setQualifiers(qualifiers)
@@ -91,6 +94,9 @@ class SosPlaceTest(
                             state.copy(offered = Invite.create()), {}, {}, { SosStandIn(it.testTag("SOS")) },
                         )
                     }
+                    // The talk button stands on every page, so its question does too.
+                    val microphone = rememberMicrophone({ SosStandIn(it.testTag("SOS")) }) { }
+                    LaunchedEffect(isTalk) { if (isTalk) microphone.isAllowed() }
                     if (isTold) {
                         NoticeSheet(SquadNotice(Notice.Removed, LONG_NAME), {}, { SosStandIn(it.testTag("SOS")) })
                     }
@@ -152,6 +158,19 @@ class SosPlaceTest(
         rule.onNode(hasText(LONG_NAME) and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
         rule.waitForIdle()
         check("options")
+    }
+
+    @Test
+    fun `it keeps its place over the question about the microphone`() {
+        show()
+        isTalk = true
+        rule.waitForIdle()
+        check("microphone-list")
+        tap("Cancel")
+        isChat = true
+        rule.waitForIdle()
+        tapSign("Record a voice message")
+        check("microphone-chat")
     }
 
     @Test
