@@ -1,5 +1,8 @@
 package com.trektalk.shared.di
 
+import com.trektalk.shared.data.chat.ChatVoice
+import com.trektalk.shared.data.chat.RealChatVoice
+import com.trektalk.shared.data.chat.starts
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.data.settings.AppSettings
@@ -12,6 +15,7 @@ import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.squad.shouldConnect
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
+import com.trektalk.shared.data.voice.SoundTurns
 import com.trektalk.shared.data.voice.Voice
 import com.trektalk.shared.network.SupabaseTransport
 import com.trektalk.shared.presentation.history.HistoryViewModel
@@ -47,8 +51,10 @@ fun sharedModule(config: SharedConfig): Module = module {
     single { AppSettings(get()) }
     single { get<TrekDatabase>().trekDao() }
 
+    single { SoundTurns() }
+
     // These three need the squads, which need them. They ask for the squads only when something happens.
-    single { Voice(get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
+    single { Voice(get(), get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
     single {
         SquadMap(
             get(), { getOrNull() }, get(), get<PhoneStatus>()::batteryPercent,
@@ -65,6 +71,13 @@ fun sharedModule(config: SharedConfig): Module = module {
             get<TrekRepository>()::lastPosition,
             get<PhoneStatus>()::batteryPercent,
             get<TrekRecorder>().isRecording,
+        )
+    }
+    single<ChatVoice> {
+        // The chats are asked for only when something is sent or played.
+        RealChatVoice(
+            get(), get(), get(), { getOrNull() }, { getOrNull<SquadRepository>()?.roomIds.orEmpty() },
+            get<SosCenter>().starts(), get(),
         )
     }
     single { TrekRecorder(get(), get(), { getOrNull<SquadRepository>()?.chooseCompany(null) }) }

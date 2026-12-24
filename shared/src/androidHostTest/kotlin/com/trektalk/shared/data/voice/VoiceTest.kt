@@ -192,7 +192,7 @@ class VoiceTest : PhonesTest() {
     }
 
     @Test
-    fun `playing a missed talk can be stopped, and a live one waits for it`() = runTest {
+    fun `playing a missed talk can be stopped, and a live one stops it`() = runTest {
         val server = server()
         val (asha, ravi) = trekWith(server, "Ravi")
         ravi.active.value = false
@@ -215,7 +215,11 @@ class VoiceTest : PhonesTest() {
         advanceTimeBy(500)
         talk(asha, 2_000)
         advanceTimeBy(10_000)
-        assertEquals(old + asha.microphone.spoken, ravi.loudspeaker.heard)
+        val heard = ravi.loudspeaker.heard
+        assertEquals("the live talk is whole", asha.microphone.spoken, heard.takeLast(asha.microphone.spoken.size))
+        val before = heard.dropLast(asha.microphone.spoken.size)
+        assertTrue("${before.size}", before.size < old.size && before == old.take(before.size))
+        assertNull(ravi.voice.playing.value)
         assertEquals(1, ravi.missed().size)
     }
 
