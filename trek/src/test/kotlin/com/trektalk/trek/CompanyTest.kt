@@ -189,7 +189,9 @@ class CompanyTest {
         rule.waitForIdle()
         assertTrue(done.isEmpty())
         tap("Family")
-        tap("Start trek")
+        rule.onNodeWithText("Start trek").assertDoesNotExist()
+        rule.onAllNodes(hasText("Continue"))[1].performScrollTo().performClick()
+        rule.waitForIdle()
         assertEquals(listOf("start 2"), done)
     }
 

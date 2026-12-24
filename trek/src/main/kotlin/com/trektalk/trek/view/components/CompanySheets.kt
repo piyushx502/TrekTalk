@@ -53,7 +53,7 @@ import com.trektalk.trek.R
 private val RowShape = RoundedCornerShape(24.dp)
 
 /** Why the question is asked. */
-internal enum class CompanyQuestion { Start, Change, Lost }
+internal enum class CompanyQuestion { Start, Continue, Change, Lost }
 
 /** What stands in the sheet that asks who comes along. The [sosButton] is in it, because the sheet covers the other. */
 @Composable
@@ -120,11 +120,12 @@ internal fun CompanyContent(
     FlowRow(
         Modifier.fillMaxWidth().padding(top = Space.l), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp),
     ) {
-        if (question != CompanyQuestion.Start) {
+        if (question == CompanyQuestion.Change || question == CompanyQuestion.Lost) {
             PillButton(stringResource(DesignR.string.cancel), onCancel, Modifier.weight(1f), isQuiet = true)
         }
         val confirm = when (question) {
             CompanyQuestion.Start -> R.string.start_trek
+            CompanyQuestion.Continue -> R.string.continue_trek
             CompanyQuestion.Change -> R.string.company_change
             CompanyQuestion.Lost -> R.string.company_choose
         }
