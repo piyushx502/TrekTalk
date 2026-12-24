@@ -26,10 +26,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.theme.TrekTalkTheme
-import com.trektalk.history.view.components.OpenCard
 import com.trektalk.history.view.components.Opening
 import com.trektalk.history.view.components.SheetState
 import com.trektalk.history.view.components.SheetStop
@@ -109,7 +109,7 @@ class TrekScreensTest {
         card(27).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertEquals(listOf(1L), opened)
-        val place = checkNotNull(card.placeOf(1))
+        val place = checkNotNull(card.placeOf(1L))
         val whole = card(26).fetchSemanticsNode().boundsInRoot
         assertEquals("the whole card", whole.height, place.height, 1f)
         assertTrue("$place below $month", place.top >= month.bottom)
