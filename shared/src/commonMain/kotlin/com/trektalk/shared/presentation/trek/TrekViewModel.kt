@@ -100,7 +100,7 @@ class TrekViewModel(
             ),
         )
 
-    /** Starts a trek with [company], or continues the unfinished one in its mode and with its company, if it has one. */
+    /** Starts a trek with [company]. An unfinished one goes on in its mode, and with its company if it has one. */
     fun start(mode: TrackingMode, company: TrekCompany = TrekCompany.OnlyMe) {
         val unfinished = current.value?.trek
         if (unfinished == null || squads?.trekCompany?.value == null) squads?.chooseCompany(company)
