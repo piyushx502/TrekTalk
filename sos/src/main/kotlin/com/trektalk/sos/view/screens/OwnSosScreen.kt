@@ -43,6 +43,7 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.OwnSos
+import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
@@ -56,11 +57,16 @@ import com.trektalk.sos.view.components.PageParts
 import com.trektalk.sos.view.components.PageSign
 import com.trektalk.sos.view.components.ProblemLine
 import com.trektalk.sos.view.components.Room
+import com.trektalk.sos.view.components.RoomOf
 import com.trektalk.sos.view.components.SosPage
 import com.trektalk.sos.view.components.SquadCards
+import com.trektalk.sos.view.components.TextLine
+import com.trektalk.sos.view.components.isProblem
 import com.trektalk.sos.view.components.leftToRight
+import com.trektalk.sos.view.components.offersText
 import com.trektalk.sos.view.components.ownLook
 import com.trektalk.sos.view.components.seenBy
+import com.trektalk.sos.view.components.textWords
 import com.trektalk.sos.view.util.Reach
 import com.trektalk.sos.view.util.clockTime
 import com.trektalk.sos.view.util.coordinates
@@ -173,7 +179,7 @@ private fun ownParts(
                 stringResource(R.string.call_112), actions.onCall, isMain = true, icon = DesignR.drawable.ic_call,
                 height = when {
                     isHuge -> HugeCall
-                    sos.onlyContact && state.emergencyNumber.isEmpty() -> LargeKey
+                    sos.onlyContact && !isTextFirst(state) && state.text !is TextStatus.Sent -> LargeKey
                     else -> TouchSize.button
                 },
                 style = if (isHuge) type.headlineMedium else type.labelLarge,
@@ -190,6 +196,9 @@ private val LargeKey = 64.dp
 private val HugeCall = 88.dp
 private val HugeText = 72.dp
 
+/** The user must press send, and there is somebody to send it to. */
+private fun isTextFirst(state: SosState) = state.text == TextStatus.ByHand && state.emergencyNumber.isNotEmpty()
+
 /** A text to the emergency contact is no failure, so there the keys keep their usual size. */
 private fun isCallHuge(state: SosState, sos: OwnSos) = state.shouldCallInstead && !sos.onlyContact
 
@@ -199,23 +208,34 @@ private fun isCallHuge(state: SosState, sos: OwnSos) = state.shouldCallInstead &
  */
 @Composable
 private fun Texting(state: SosState, sos: OwnSos, room: Room, actions: OwnActions) {
-    if ((sos.onlyContact || sos.squads.isEmpty()) && state.squadCount > 0) {
+    val canTellSquads = (sos.onlyContact || sos.squads.isEmpty()) && state.squadCount > 0
+    if (canTellSquads) {
         // At the top, so that nothing else comes under the finger when this key is gone.
         val text = if (state.squadCount == 1) R.string.tell_squad else R.string.tell_squads
         PageKey(stringResource(text), actions.onTellSquads, icon = DesignR.drawable.ic_squad)
     }
-    val isMain = sos.onlyContact && state.emergencyNumber.isNotEmpty()
-    PageKey(
-        stringResource(R.string.text_contact), actions.onText, isMain = isMain, icon = DesignR.drawable.ic_sms,
-        height = when {
-            isMain -> LargeKey
-            isCallHuge(state, sos) && room != Room.Beside -> HugeText
-            else -> TouchSize.button
-        },
-    )
+    val isByHand = state.text == TextStatus.ByHand
+    // On a trek with "Only me", it is the most important line of the page and stands at the top.
+    if (!isByHand && !sos.onlyContact) TextLine(state.text)
+    val isMain = sos.onlyContact && isTextFirst(state)
+    val key = @Composable { onClick: () -> Unit ->
+        PageKey(
+            stringResource(R.string.text_contact), onClick, isMain = isMain, icon = DesignR.drawable.ic_sms,
+            height = when {
+                isMain -> LargeKey
+                isCallHuge(state, sos) && room != Room.Beside -> HugeText
+                else -> TouchSize.button
+            },
+        )
+    }
+    if (state.offersText) {
+        key(actions.onText)
+    } else if (canTellSquads) {
+        RoomOf { key {} }
+    }
     val limits = stringResource(R.string.not_emergency_services)
     Text(
-        if (sos.onlyContact) "${stringResource(R.string.text_not_seen)} $limits" else limits,
+        if (sos.onlyContact && isByHand) "${stringResource(R.string.text_not_seen)} $limits" else limits,
         color = LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
     )
 }
@@ -234,7 +254,8 @@ private fun OwnStatus(state: SosState, sos: OwnSos) = Column(
     )
     WhoKnows(state, sos, reach)
     val more = when (reach) {
-        Reach.OnlyContact -> R.string.trekking_alone
+        Reach.OnlyContact ->
+            if (state.text == TextStatus.ByHand) R.string.trekking_alone else R.string.trekking_alone_texted
         Reach.Partly, Reach.Sent -> R.string.it_repeats
         Reach.NoSquad, Reach.NotSent -> null
     }
@@ -252,10 +273,18 @@ private fun WhoKnows(state: SosState, sos: OwnSos, reach: Reach) {
     val type = MaterialTheme.typography
     val someone = stringResource(DesignR.string.someone)
     val lines = when (reach) {
-        Reach.OnlyContact -> listOf(stringResource(R.string.text_is_ready))
+        Reach.OnlyContact -> listOf(textWords(state.text))
 
+        // The emergency contact may still get it.
         Reach.NoSquad -> listOf(
-            stringResource(if (state.squadCount > 0) R.string.sos_left_squad else R.string.sos_no_squad),
+            stringResource(
+                when {
+                    state.text == TextStatus.ByHand ->
+                        if (state.squadCount > 0) R.string.sos_left_squad else R.string.sos_no_squad
+                    state.squadCount > 0 -> R.string.sos_left_squad_texted
+                    else -> R.string.sos_no_squad_texted
+                },
+            ),
         )
 
         Reach.NotSent -> listOf(stringResource(R.string.sos_not_sent))
@@ -268,7 +297,8 @@ private fun WhoKnows(state: SosState, sos: OwnSos, reach: Reach) {
         Reach.Sent -> state.answers.map { stringResource(R.string.has_seen_it, it.name ?: someone) }
             .ifEmpty { listOf(stringResource(R.string.sos_sent)) }
     }
-    val isProblem = reach == Reach.NoSquad || reach == Reach.NotSent
+    val isProblem = reach == Reach.NoSquad || reach == Reach.NotSent ||
+        (reach == Reach.OnlyContact && state.text.isProblem)
     val color = if (isProblem) MaterialTheme.colorScheme.error else LocalPageColors.current.content
     val large = type.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp, lineBreak = LineBreak.Heading)
     lines.forEachIndexed { index, line ->
@@ -286,6 +316,8 @@ private fun OwnFacts(state: SosState, sos: OwnSos) {
     if (sos.squads.size > 1) SquadCards(sos.squads)
     if (sos.onlyContact) ContactCard(state.emergencyNumber)
     PositionCard(state, sos)
+    // Somebody who sees a wrong number here can still call.
+    if (!sos.onlyContact && state.text != TextStatus.ByHand) ContactCard(state.emergencyNumber)
 }
 
 @Composable
@@ -309,6 +341,9 @@ private fun ContactCard(number: String) = PageCard {
     }
 }
 
+private fun isPositionInText(status: TextStatus) =
+    status == TextStatus.ByHand || (status is TextStatus.Sent && status.hasPosition)
+
 @Composable
 private fun PositionCard(state: SosState, sos: OwnSos) = PageCard {
     val page = LocalPageColors.current
@@ -326,12 +361,13 @@ private fun PositionCard(state: SosState, sos: OwnSos) = PageCard {
                 style = type.headlineSmall.copy(textDirection = TextDirection.Ltr),
                 autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = type.headlineSmall.fontSize),
             )
-            if (sos.onlyContact) {
+            if (sos.onlyContact && isPositionInText(state.text)) {
                 Text(stringResource(R.string.position_in_text), color = page.quiet, style = type.bodySmall)
             }
         }
     } else {
-        val text = if (sos.onlyContact) R.string.no_position_in_text else R.string.no_position_yet
+        val isLeftOut = sos.onlyContact && state.text == TextStatus.ByHand
+        val text = if (isLeftOut) R.string.no_position_in_text else R.string.no_position_yet
         Text(stringResource(text), Modifier.padding(vertical = Space.s), page.content, style = type.titleSmall)
     }
     // Only if every squad has it. Otherwise it would look as if all of them did.

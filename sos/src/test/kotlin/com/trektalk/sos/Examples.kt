@@ -5,6 +5,7 @@ import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
 import com.trektalk.shared.domain.sos.SosSquad
+import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.screens.OwnActions
@@ -38,6 +39,13 @@ internal val onlyContact = notSent.copy(
     own = justStarted.copy(onlyContact = true), squadCount = 3, emergencyNumber = "98765 43210",
 )
 internal val onlyContactNoNumber = onlyContact.copy(emergencyNumber = "")
+
+/** The app texts by itself: how far it got, and what the page looks like then. */
+internal val texts = listOf(
+    TextStatus.Sending(), TextStatus.Sending(isSlow = true), TextStatus.Trying, TextStatus.Failed, TextStatus.Unknown,
+    TextStatus.Sent(NOW - 60, hasPosition = false), TextStatus.Sent(NOW - 60, hasPosition = true),
+)
+internal fun SosState.texted(status: TextStatus) = copy(text = status, emergencyNumber = "+91 98765 43210")
 
 internal val noActions = OwnActions({}, {}, {}, {}, {}, {})
 
