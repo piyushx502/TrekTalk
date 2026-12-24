@@ -49,12 +49,9 @@
     <string name="company_key">Trekking with: %1$s</string>
     <string name="company_key_change">Trekking with: %1$s. Change</string>
     <string name="company_contact_question">Who should get your SOS?</string>
-    <string name="company_contact_text">You trek alone, so no squad gets it. TrekTalk prepares a text to this person, and you press send.</string>
-    <string name="company_contact_number">Their phone number</string>
-    <string name="company_contact_hint">It stays on this phone.</string>
+    <string name="company_contact_text">You trek alone, so no squad gets it.</string>
     <string name="company_contact_save_start">Save and start trek</string>
     <string name="company_contact_skip_start">Skip and start without one</string>
-    <string name="company_contact_save">Save number</string>
     <string name="company_contact_skip">Skip</string>
     <string name="trek_check">Trek check</string>
     <string name="trek_check_ready">Trek check: ready</string>
@@ -88,6 +85,9 @@
     <string name="privacy_never_text">The microphone is used only while you hold the button, and the camera only to scan an invite.</string>
     <string name="privacy_phone">On this phone</string>
     <string name="privacy_phone_stays">Your treks with their totals and records, downloaded maps, emergency contact, the app\'s settings and squad keys</string>
+    <string name="privacy_contact">What your emergency contact gets</string>
+    <string name="privacy_contact_text">A text with your position, only during your SOS, and one when you are safe</string>
+    <string name="privacy_contact_how">It is an ordinary SMS, so your phone company can read it and may charge for it. If you allow it, TrekTalk sends it by itself. Otherwise you press send. The number never reaches our server.</string>
     <string name="privacy_phone_text">They stay on this phone and are not part of Android\'s backup. Uninstalling the app deletes them.</string>
     <string name="privacy_squad">What your squad sees</string>
     <string name="privacy_squad_always">Your name, battery level and when you were last online</string>

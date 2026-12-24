@@ -8,6 +8,7 @@ import com.trektalk.shared.data.chat.starts
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.data.settings.AppSettings
+import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadListeners
 import com.trektalk.shared.data.squad.SquadMap
@@ -74,6 +75,14 @@ fun sharedModule(config: SharedConfig): Module = module {
             get<TrekRepository>()::lastPosition,
             get<PhoneStatus>()::batteryPercent,
             get<TrekRecorder>().isRecording,
+            texts = get(),
+        )
+    }
+    single {
+        val store = get<SquadStore>()
+        EmergencyTexts(
+            get(), get(), get<TrekDatabase>().sosDao(), { store.emergencyNumber }, get<TrekRepository>()::lastPosition,
+            get(), get(IO),
         )
     }
     single {
@@ -118,7 +127,7 @@ fun sharedModule(config: SharedConfig): Module = module {
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
     viewModel { SquadViewModel(getOrNull(), get()) }
     viewModel { VoiceViewModel(get()) }
-    viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get()) }
+    viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { OfflineMapsViewModel(get(), get()) }
     viewModel { ProfileViewModel(get(), get()) }
 }

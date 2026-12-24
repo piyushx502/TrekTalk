@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,12 +31,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.PageField
+import com.trektalk.design.components.ContactQuestion
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.SquadTile
 import com.trektalk.design.theme.LocalPageColors
@@ -161,28 +157,16 @@ internal fun Company.nameOf(company: TrekCompany?): String = when (company) {
 /** What stands in the sheet after "Only me" if no number is saved. */
 @Composable
 internal fun ContactContent(
-    isStart: Boolean, onSave: (String) -> Unit, onSkip: () -> Unit,
+    isStart: Boolean, number: String, onNumber: (String) -> Unit, textsItself: Boolean, onSave: (String) -> Unit,
+    onSkip: () -> Unit,
 ) {
-    var number by rememberSaveable { mutableStateOf("") }
-    val canSave = number.any { it.isDigit() }
     SheetHead(stringResource(R.string.company_contact_question))
     SheetText(stringResource(R.string.company_contact_text))
-    Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(Space.m)) {
-        PageField(
-            number, { typed -> number = typed.filter { it.isDigit() || it in "+ -()" }.take(30) },
-            stringResource(R.string.company_contact_number), hint = stringResource(R.string.company_contact_hint),
-            keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-            actions = KeyboardActions(onDone = { if (canSave) onSave(number.trim()) }),
-        )
-        PillButton(
-            stringResource(if (isStart) R.string.company_contact_save_start else R.string.company_contact_save),
-            { onSave(number.trim()) }, Modifier.fillMaxWidth(), enabled = canSave,
-        )
-        PillButton(
-            stringResource(if (isStart) R.string.company_contact_skip_start else R.string.company_contact_skip),
-            onSkip, Modifier.fillMaxWidth(), isQuiet = true,
-        )
-    }
+    ContactQuestion(
+        number, onNumber, textsItself, mayBeEmpty = false,
+        stringResource(if (isStart) R.string.company_contact_save_start else DesignR.string.contact_save), onSave,
+        stringResource(if (isStart) R.string.company_contact_skip_start else R.string.company_contact_skip), onSkip,
+    )
 }
 
 @Composable

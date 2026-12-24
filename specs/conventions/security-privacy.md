@@ -12,6 +12,8 @@ What protects the squad, and the rules for changing it. **No independent expert 
 | A person's internet address | No | Yes | No |
 | Your treks with their totals and records, emergency contact, downloaded areas, settings of the app | No | No | No |
 
+The emergency contact gets a position by SMS, only during the own SOS. An SMS is not encrypted: the phone companies can read it. The number and the text never reach the server.
+
 The map server, OpenFreeMap, sees the internet address and which parts of the map are loaded.
 
 ## How it is locked
@@ -36,13 +38,14 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 ## Rules for every change
 
 1. Never send the server a readable squad key, request key, name, position or voice.
-2. Never write keys, invites, names, positions or phone numbers to the log. `Invite.toString()` hides its content for this reason.
+2. Never write keys, invites, names, positions, phone numbers or the text to the emergency contact to the log. `Invite.toString()` hides its content for this reason.
 3. Never print, commit or ask for the values in `local.properties`. The app holds only the publishable key; the secret key of Supabase is not needed anywhere.
 4. Never invent encryption. Use what is there, and test it against published results.
 5. Never change a format without a test that messages, invites and keys from earlier versions still open.
 6. Database rules are tested against the real server, including what must be **refused**.
 7. A new permission needs a spec that says why. The app asks for it only when the user wants what needs it.
-8. If a change alters who sees what, also update the privacy page in the app, [the privacy policy](../../docs/privacy-policy.md) and this page.
+8. Only the held SOS button, or its replacement for screen readers, may lead to an SMS, and only to the saved contact. `EmergencyTexts` is the only place that sends one. It notes each try before Android gets it, so that no text goes out twice.
+9. If a change alters who sees what, also update the privacy page in the app, [the privacy policy](../../docs/privacy-policy.md) and this page.
 
 ## On the phone
 
