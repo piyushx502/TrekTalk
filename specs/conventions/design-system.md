@@ -105,6 +105,7 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 | `PageSheet`, `SheetContent` | A sheet that rises from below. Pictures of sheets show its content alone |
 | `PageRow`, `CardSign` | A line of a card that leads on, and a sign inside a card that can be touched |
 | `PageField` | A field with its name above it, and a hint or a problem below |
+| `ContactSheet`, `ContactQuestion` | Changes the emergency contact, or asks for it before a trek, and says what this person gets |
 | `PillBar` | How far something is, such as a download. The number stands in words beside it |
 | `ProblemLine` | A problem in the new look |
 | `TrackMap` | The map with a route, this phone's position and the other members |

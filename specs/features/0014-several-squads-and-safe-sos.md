@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner on 2026-12-24, including all five choices at the end.
 
-**Changed since:** [Spec 0015](0015-squad-list.md) switches several squads on and brings the choice of the squad for a trek (rule 2).
+**Changed since:** [Spec 0015](0015-squad-list.md) switches several squads on and brings the choice of the squad for a trek (rule 2). Since [spec 0020](0020-automatic-emergency-text.md) the text to the emergency contact sends itself if the user allows it (rule 15 and choice 3).
 
 **Changes when built:** rule 1 of [spec 0003](0003-squads-and-invites.md) (one squad at a time), and rules 1, 4 and 5 of [spec 0006](0006-squad-map-and-sos.md) (who gets a position and an SOS). Drawings: boards S10, S11, S16 and S17.
 

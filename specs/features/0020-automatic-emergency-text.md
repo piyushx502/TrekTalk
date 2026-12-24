@@ -1,6 +1,6 @@
 # Spec: The text to the emergency contact sends itself
 
-**Status:** approved by the owner on 2026-12-24 with all three recommendations. Not built yet.
+**Status:** approved by the owner on 2026-12-24 with all three recommendations. Built on the branch `automatic-emergency-text`; not yet tested on real phones.
 
 **Changes when built:** rule 15 and choice 3 of [spec 0014](0014-several-squads-and-safe-sos.md), where you press send yourself, and the line about SMS in step 6 of the plan.
 
@@ -43,6 +43,16 @@ Today an SOS opens your message app with a finished text, and you must still pre
 | The number is wrong | The app cannot know this. The page shows the number, as today |
 | SOS by mistake | Tap **I am safe**. The text cannot be called back, but the second one says that it is over |
 | The phone's own system asks again, as some makers do | The app shows the button at once, so nothing depends on it |
+
+## Settled while building
+
+- **How often it tries:** after 15, 30, 60 and then every 90 seconds, as long as the SOS lasts. Android asks the user if an app texts more than 30 times in half an hour, and this stays below. It goes on with the screen off, because an SOS records a trek. If Android ends the app, it goes on when the app is opened again.
+- **Refused:** after five refusals that are not about the signal, the page says **Text not sent**. Android does not tell "no credit" apart from other refusals.
+- **Not known:** if the app or the phone goes off just while a text is handed over, nobody can know whether it went out. The app never sends it again by itself. It says **TrekTalk does not know if your text was sent** and shows the button.
+- **After "I am safe" without signal** the app tries the last text for 12 hours, or until a new SOS starts. If the first text is not known to have been sent, this one is not sent either.
+- **The contact is changed during an SOS:** a text that has not gone out yet goes to the new number. If the old person was texted already, that person gets "I am safe", and for the new one there is the button.
+- **An old position** counts as a position, with its age in the text. So no second text follows.
+- **Where a number is typed,** the sheet itself explains the text, and Android asks right after it.
 
 ## How we will test it
 
