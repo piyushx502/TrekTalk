@@ -1,6 +1,6 @@
 # Spec: Squad chat with text and voice
 
-**Status:** approved by the owner on 2026-12-24, with boards S27 and S30 to S32. Not built yet. The owner wants neither S28 nor S29 for the invite code: new drawings follow, and the code stays as it is until one is approved.
+**Status:** approved by the owner on 2026-12-24, with boards S27 and S30 to S32. Not built yet. The owner chose S33, the mountain view, for the invite code. The code is built, the rest is not yet.
 
 **Drawings:** the [Squad drawings](https://claude.ai/artifact/69viz5vpZpnjX184sx71Lp). S2 to S7, S13 and S15 are approved. **New:** S27 the list (replaces S1 and S14), S28 and S29 the invite code (choose one), S30 to S32 saving photos. Notes for the builder are in the [handover](../../docs/handover-squad-chat.md).
 
@@ -19,7 +19,7 @@ The owner said that the Squad screen does not feel like a chat with a list of gr
 - **Holding a row** offers **Keep at the top** and **Mute**. Both stay in the details too.
 - The line about who sees your position moves into the squad's details.
 
-**The invite code (still being drawn).** It gets the app's colours, round shapes and hills. It must scan as well as the plain one.
+**The invite code (S33).** Its squares form a view: sky, sun, far and near hills. It is dark on light, also in dark mode, and larger than before. It must scan as well as the plain one.
 
 **Opening a chat (S2).** A tap on a row opens the chat. The row grows into the page, as in History. At the top are an arrow back, the squad's name with **4 of 6 online**, and the SOS button. A tap on the name opens the details sheet from spec 0015. The tabs at the bottom are hidden inside a chat. During a trek with this squad, **Hold to talk live** stands at the bottom instead.
 
@@ -151,10 +151,6 @@ Nothing before the building starts. When the code is ready, run one new database
 4. Nobody can hide that they have read a message.
 5. Text and voice are built together, by several agents.
 6. The order after this: notifications (0019), then photos and places (0018).
-
-## Still to choose
-
-The look of the invite code. Everything else is approved.
 
 ## How the work is split
 
