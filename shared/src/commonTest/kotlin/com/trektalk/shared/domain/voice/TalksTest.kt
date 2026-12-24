@@ -154,10 +154,15 @@ class TalksTest {
 
     @Test
     fun `a member with a broken app cannot fill the memory`() {
-        talks.add(7, Content.VoiceChunk(1, 60_000, false, listOf(packet(1))), 0)
-        talks.add(7, Content.VoiceChunk(1, 0, false, List(1_000) { packet(1) }), 0)
+        assertFalse(talks.add(7, Content.VoiceChunk(1, 60_000, false, listOf(packet(1))), 0))
+        assertFalse(talks.add(7, Content.VoiceChunk(1, -1, false, listOf(packet(1))), 0))
+        assertFalse(talks.add(7, Content.VoiceChunk(1, 0, false, emptyList()), 0))
+        assertFalse(talks.add(7, Content.VoiceChunk(1, 0, false, List(1_000) { packet(1) }), 0))
         assertEquals(NextSound.Nothing, talks.next(0))
-        for (id in 1L..1_000) talks.add(7, Content.VoiceChunk(id, 0, false, listOf(packet(1))), 0)
+        for (id in 1L..1_000) {
+            val kept = talks.add(7, Content.VoiceChunk(id, 0, false, listOf(packet(1))), 0)
+            assertEquals(id <= 12L, kept)
+        }
         assertEquals(12, (1L..1_000).count { talks.isLive(TalkId(7, it)) })
     }
 }

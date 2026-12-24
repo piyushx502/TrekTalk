@@ -1,5 +1,6 @@
 package com.trektalk.history.view.screens
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -102,6 +103,7 @@ import com.trektalk.shared.presentation.history.TrekDetailsEffect
 import com.trektalk.shared.presentation.history.TrekDetailsState
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import java.io.File
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -118,6 +120,7 @@ fun TrekDetailsRoute(
     trekId: Long,
     from: Rect?,
     part: () -> Float,
+    onBack: (() -> Unit)? = null,
     viewModel: TrekDetailsViewModel = koinViewModel {
         parametersOf(trekId)
     },
@@ -131,7 +134,7 @@ fun TrekDetailsRoute(
             }
         }
     }
-    TrekDetailsScreen(state, onExport = viewModel::export, from = from, part = part)
+    TrekDetailsScreen(state, onExport = viewModel::export, from = from, part = part, onBack = onBack)
 }
 
 /** [place] is where the sheet stands, [list] what is in it, and [opening] how the page begins. */
@@ -141,9 +144,13 @@ fun TrekDetailsScreen(
     from: Rect? = null, part: () -> Float = { 1f },
     place: SheetState = rememberSaveable(saver = SheetState.Saver) { SheetState() },
     list: LazyListState = rememberLazyListState(), opening: Opening = rememberOpening(),
+    onBack: (() -> Unit)? = null,
 ) {
     val view = state.view
-    val trek = remember(state) { state.preview ?: view?.let { FinishedTrek(it.trek, it.summary()) } }
+    val computedTrek by produceState<FinishedTrek?>(state.preview, state.preview, view, background) {
+        value = state.preview ?: view?.let { withContext(background) { FinishedTrek(it.trek, it.summary()) } }
+    }
+    val trek = state.preview ?: computedTrek
     val way = rememberWay(view, background)
     val steepness = MapColors.Steepness
     val route = remember(view, way) { if (view != null && way != null) view.route(way, steepness) else null }
@@ -232,7 +239,7 @@ fun TrekDetailsScreen(
             back = {
                 PillSign(
                     DesignR.drawable.ic_back, stringResource(DesignR.string.back),
-                    onClick = { dispatcher?.onBackPressed() },
+                    onClick = { onBack?.invoke() ?: dispatcher?.onBackPressed() },
                 )
             },
             // A finger that slides lets the opening go on.
@@ -275,7 +282,9 @@ private fun TrekView.route(way: TrekWay, colors: List<Color>): RouteOnMap {
 private suspend fun showBelowMap(
     index: Int, place: SheetState, list: LazyListState, hasAnimations: Boolean,
 ) = coroutineScope {
-    val sheet = launch { if (place.position != MIDDLE) place.moveTo(SheetStop.Middle) }
+    val sheet = launch {
+        if (place.height > 0f && place.position != MIDDLE) place.moveTo(SheetStop.Middle, animate = hasAnimations)
+    }
     val info = list.layoutInfo
     val row = info.find(kilometerKey(index)) ?: return@coroutineScope
     // How far the row is below everything else. It may itself be out of sight on the way.
@@ -289,8 +298,8 @@ private suspend fun showBelowMap(
             val begin = withFrameNanos { it }
             var rests = 0
             while (rests < 2) {
-                val passed = if (hasAnimations) (withFrameNanos { it } - begin) / 1_000_000f / SHOW_MILLIS else 1f
-                if (!hasAnimations) withFrameNanos { }
+                val now = withFrameNanos { it }
+                val passed = if (hasAnimations) (now - begin) / 1_000_000f / SHOW_MILLIS else 1f
                 val wanted = goal + (row.offset - goal) * (1 - soft(passed.coerceIn(0f, 1f)))
                 offset()?.let { scrollBy(it - wanted) }
                 // The page is laid out once more after the sheet has arrived.
@@ -320,7 +329,8 @@ private fun SheetHead(place: SheetState, isBeside: Boolean, trek: FinishedTrek?)
 private fun ColumnScope.Handle(place: SheetState) {
     val scope = rememberCoroutineScope()
     val color = LocalPageColors.current.quiet
-    fun move(stop: SheetStop) = place.follow(scope.launch { place.moveTo(stop) })
+    val hasAnimations = areAnimationsOn()
+    fun move(stop: SheetStop) = place.follow(scope.launch { place.moveTo(stop, animate = hasAnimations) })
     val details = stringResource(R.string.details)
     val moreMap = stringResource(R.string.more_map)
     val moreDetails = stringResource(R.string.more_details)
@@ -344,19 +354,35 @@ private fun ColumnScope.Handle(place: SheetState) {
     ) { Box(Modifier.size(40.dp, 5.dp).background(color.copy(alpha = 0.55f), CircleShape)) }
 }
 
+private const val GPX_KEEP_MILLIS = 60 * 60 * 1000L
+
 private suspend fun Context.shareGpx(name: String, text: String) {
+    val safeName = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifEmpty { "trek" }
     val file = withContext(Dispatchers.IO) {
-        val folder = File(cacheDir, "gpx")
-        folder.deleteRecursively() // Earlier exports are not needed any more.
-        folder.mkdirs()
-        File(folder, "$name.gpx").apply { writeText(text) }
+        try {
+            val folder = File(cacheDir, "gpx")
+            if (!folder.exists() && !folder.mkdirs()) return@withContext null
+            val cutoff = System.currentTimeMillis() - GPX_KEEP_MILLIS
+            folder.listFiles()?.forEach { old -> if (old.lastModified() < cutoff) old.delete() }
+            val target = File(folder, "$safeName-${System.currentTimeMillis()}.gpx")
+            if (!target.canonicalPath.startsWith(folder.canonicalPath + File.separator)) return@withContext null
+            target.apply { writeText(text) }
+        } catch (_: IOException) {
+            null
+        }
+    } ?: return
+    try {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val send = Intent(Intent.ACTION_SEND).setType("application/gpx+xml")
+            .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, safeName)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        startActivity(Intent.createChooser(send, null))
+    } catch (_: ActivityNotFoundException) {
+        // No app on this phone can share a file.
+    } catch (_: IllegalArgumentException) {
+        // FileProvider could not resolve the temporary file.
     }
-    val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-    val send = Intent(Intent.ACTION_SEND).setType("application/gpx+xml")
-        .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, name)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(null, uri)
-    startActivity(Intent.createChooser(send, null))
 }
 
 @ScreenPreviews

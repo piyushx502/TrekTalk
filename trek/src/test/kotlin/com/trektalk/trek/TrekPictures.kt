@@ -3,6 +3,7 @@ package com.trektalk.trek
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
@@ -19,19 +20,26 @@ import com.trektalk.design.Look
 import com.trektalk.design.Pictures
 import com.trektalk.design.components.MapAndPanel
 import com.trektalk.design.components.MapButton
+import com.trektalk.design.components.SheetContent
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
 import com.trektalk.shared.domain.squad.MarkerLook
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackStats
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.domain.trek.trackStats
+import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.view.components.Check
+import com.trektalk.trek.view.components.CompanyContent
+import com.trektalk.trek.view.components.CompanyQuestion
+import com.trektalk.trek.view.components.ContactContent
 import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.OnTheMap
 import com.trektalk.trek.view.components.PermissionExplanation
@@ -45,7 +53,8 @@ import org.junit.Test
 
 class TrekPictures : Pictures() {
     private val nothing = TrekState(whereabouts = Whereabouts(0))
-    private val recording = nothing.copy(current = trek(walk()), isRecording = true)
+    private val together = company(chosen = TrekCompany.OneSquad("1"))
+    private val recording = nothing.copy(current = trek(walk()), isRecording = true, company = together)
     private val justStarted = nothing.copy(current = trek(emptyList(), minutes = 0), isRecording = true)
 
     private fun trek(points: List<TrackPoint>, minutes: Int = 167, mode: TrackingMode = TrackingMode.Endurance) =
@@ -100,6 +109,43 @@ class TrekPictures : Pictures() {
     @Test fun interruptedLarge() = screen("interrupted", recording.copy(isRecording = false), Look.LargeText)
 
     @Test fun interruptedSideways() = screen("interrupted", recording.copy(isRecording = false), Look.Sideways)
+
+    @Test fun aloneDark() = screen("alone", recording.copy(company = company(TrekCompany.OnlyMe)), Look.Dark)
+
+    @Test fun noneChosen() = screen("none-chosen", recording.copy(company = company(null)), Look.Light)
+
+    private fun sheet(name: String, look: Look, content: @Composable () -> Unit) = picture(name, look) {
+        InApp(look) {
+            Box(Modifier.fillMaxSize().background(LocalPageColors.current.ground)) { SheetContent(null) { content() } }
+        }
+    }
+
+    private fun question(name: String, look: Look, company: Company, question: CompanyQuestion) = sheet(name, look) {
+        CompanyContent(company, 0, question, { Sos(it) }, onCancel = {}, onChoose = {})
+    }
+
+    @Test fun startLight() = question("company-start", Look.Light, together.copy(chosen = null), CompanyQuestion.Start)
+
+    @Test fun startDark() = question("company-start", Look.Dark, together.copy(chosen = null), CompanyQuestion.Start)
+
+    @Test fun startLarge() =
+        question("company-start", Look.LargeText, together.copy(chosen = null), CompanyQuestion.Start)
+
+    @Test fun startSideways() =
+        question("company-start", Look.Sideways, together.copy(chosen = null), CompanyQuestion.Start)
+
+    @Test fun changeLight() = question("company-change", Look.Light, together, CompanyQuestion.Change)
+
+    @Test fun lostLight() = question("company-lost", Look.Light, together.copy(chosen = null), CompanyQuestion.Lost)
+
+    @Test fun lostLarge() =
+        question("company-lost", Look.LargeText, together.copy(chosen = null), CompanyQuestion.Lost)
+
+    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, { Sos(it) }, {}, {}) }
+
+    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, { Sos(it) }, {}, {}) }
+
+    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, { Sos(it) }, {}, {}) }
 
     @Test fun permissionLight() = screen("permission", nothing, Look.Light, isAllowed = false)
 
@@ -164,8 +210,8 @@ private fun Sos(modifier: Modifier = Modifier) = Box(
 @Composable
 private fun Trek(state: TrekState, open: Int, isAllowed: Boolean) = TrekScreen(
     state, isAllowed, isDenied = !isAllowed, sosButton = { Sos(it) }, checkButton = { TrekCheckKey(open) {} },
-    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = {}, onFinish = {},
-    onFinishInterrupted = {}, background = Dispatchers.Unconfined,
+    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
+    onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {}, background = Dispatchers.Unconfined,
 )
 
 @Composable

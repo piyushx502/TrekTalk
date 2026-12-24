@@ -21,6 +21,8 @@ class FormatTest {
         assertEquals("0:00:00", formatDuration(-5_000))
         assertEquals("12:30 /km", formatPace(1000.0, 750_000))
         assertEquals("–", formatPace(10.0, 60_000))
+        assertEquals("–", formatPace(Double.NaN, 60_000))
+        assertEquals("–", formatPace(1000.0, -1000))
     }
 
     @Test
@@ -28,7 +30,11 @@ class FormatTest {
         assertEquals("1.23 km", formatDistance(1_234.0))
         assertEquals("250 m", formatElevation(250.4))
         assertEquals("999 m", formatAway(999.4))
+        assertEquals("1.0 km", formatAway(999.5))
         assertEquals("1.0 km", formatAway(1_000.0))
+        assertEquals("0 MB", formatMegabytes(0))
+        assertEquals("< 1 MB", formatMegabytes(500))
+        assertEquals("64 MB", formatMegabytes(64_000_000))
     }
 
     @Test

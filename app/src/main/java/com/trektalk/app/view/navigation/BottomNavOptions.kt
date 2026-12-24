@@ -11,8 +11,6 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
-import com.trektalk.shared.domain.squad.Squad
-import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck

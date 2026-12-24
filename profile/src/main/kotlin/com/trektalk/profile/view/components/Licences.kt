@@ -13,6 +13,7 @@ import com.trektalk.design.components.PageSheet
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
+import java.io.IOException
 
 private const val FOLDER = "licenses"
 
@@ -20,12 +21,19 @@ internal data class Licence(val name: String, val text: String)
 
 /** Such as Anek Latin for anek-latin-OFL.txt. What is after the last line is the kind of the licence. */
 internal fun licenceName(file: String): String =
-    file.substringBeforeLast('-').split('-').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+    file.substringBeforeLast('.').substringBeforeLast('-').split('-')
+        .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 
 /** The texts that are shipped with the app. This blocks, so call it on a background thread. */
-internal fun readLicences(assets: AssetManager): List<Licence> = assets.list(FOLDER).orEmpty().sorted().map { file ->
-    Licence(licenceName(file), assets.open("$FOLDER/$file").bufferedReader().use { it.readText().trim() })
-}
+internal fun readLicences(assets: AssetManager): List<Licence> = assets.list(FOLDER).orEmpty().sorted()
+    .mapNotNull { file ->
+        try {
+            val text = assets.open("$FOLDER/$file").bufferedReader().use { it.readText().trim() }
+            Licence(licenceName(file), text)
+        } catch (_: IOException) {
+            null
+        }
+    }
 
 @Composable
 internal fun LicencesSheet(licences: List<Licence>, onClose: () -> Unit) =

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -114,14 +115,14 @@ internal fun SquadScreen(
         header = { Header(state, sosButton) },
         body = {
             when {
-                invite != null -> InSquad(state, actions, emergencyContact)
+                invite != null -> key(invite.roomId) { InSquad(state, actions, emergencyContact) }
                 number != null -> Waiting(number)
                 else -> NoSquad(state, actions.onName, emergencyContact)
             }
         },
         deck = {
             when {
-                invite != null -> VoicePanel(voice, state.missed, actions.onPlayOrStop)
+                invite != null -> key(invite.roomId) { VoicePanel(voice, state.missed, actions.onPlayOrStop) }
                 number != null -> WaitingKeys(state.isBusy, actions.onCancelRequest)
                 else -> NoSquadKeys(state, actions)
             }

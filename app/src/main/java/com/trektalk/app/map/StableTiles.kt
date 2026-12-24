@@ -47,16 +47,27 @@ class StableTiles(private val clock: () -> Long = System::currentTimeMillis) : I
     }
 
     private fun proceed(chain: Interceptor.Chain, url: String) =
-        chain.proceed(chain.request().newBuilder().url(url.removeSuffix(STABLE).toHttpUrl()).build())
+        chain.proceed(
+            chain.request().newBuilder()
+                .url(url.removeSuffix(STABLE).toHttpUrl())
+                .removeHeader("Accept-Encoding")
+                .build(),
+        )
 
     private fun Response.change(change: (String) -> String): Response {
         if (code != 200) return this
         val type = body.contentType()
-        return newBuilder().body(change(body.string()).toResponseBody(type)).build()
+        return newBuilder()
+            .removeHeader("Content-Length")
+            .removeHeader("Content-Encoding")
+            .body(change(body.string()).toResponseBody(type))
+            .build()
     }
 
     private fun remember(planet: String) {
-        DATED.find(planet)?.let { newest = Newest(it.value, clock()) }
+        DATED.find(planet)?.value?.takeIf { "/../" !in it && !it.contains("/./") }?.let {
+            newest = Newest(it, clock())
+        }
     }
 
     @Synchronized

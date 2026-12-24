@@ -71,8 +71,11 @@ internal fun CompanyContent(
     val isOther = question != CompanyQuestion.Change || chosen != company.chosen
     val isChange = question == CompanyQuestion.Change && isOther
     SheetHead(
-        if (isChange) stringResource(R.string.company_change_question, company.nameOf(chosen))
-        else stringResource(R.string.company_question),
+        if (isChange) {
+            stringResource(R.string.company_change_question, company.nameOf(chosen))
+        } else {
+            stringResource(R.string.company_question)
+        },
         sosButton,
     )
     SheetText(
@@ -135,7 +138,8 @@ private fun changeText(company: Company, chosen: TrekCompany): String {
 
 @Composable
 private fun people(squad: SquadSummary, now: Long): String = stringResource(
-    R.string.company_people, pluralStringResource(R.plurals.company_count, squad.people, squad.people), squad.online(now),
+    R.string.company_people,
+    pluralStringResource(R.plurals.company_count, squad.people, squad.people), squad.online(now),
 )
 
 /** A squad without a name and without anybody else still needs something to call it. */
@@ -184,7 +188,8 @@ private fun SheetHead(title: String, sosButton: @Composable (Modifier) -> Unit) 
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     Text(
-        title, Modifier.padding(horizontal = Space.xs).widthIn(max = 210.dp * LocalDensity.current.fontScale)
+        title,
+        Modifier.padding(horizontal = Space.xs).widthIn(max = 210.dp * LocalDensity.current.fontScale)
             .semantics { heading() },
         LocalPageColors.current.content, style = MaterialTheme.typography.titleLarge,
     )
@@ -205,7 +210,7 @@ private fun Choice(
     val type = MaterialTheme.typography
     Row(
         Modifier.fillMaxWidth()
-            .selectable(isChosen, interactionSource = null, indication = null, role = Role.RadioButton, onClick = onChoose)
+            .selectable(isChosen, null, indication = null, role = Role.RadioButton, onClick = onChoose)
             .background(if (isChosen) page.tile else page.card, RowShape).heightIn(min = 76.dp).padding(10.dp),
         Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
     ) {

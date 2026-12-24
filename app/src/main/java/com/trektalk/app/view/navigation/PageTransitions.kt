@@ -32,6 +32,7 @@ internal fun pageChange(from: KClass<*>?, to: KClass<*>?): PageChange = when {
     // Before the others, because this map can move.
     setOf(from, to) == setOf(HistoryHome::class, TrekDetails::class) -> PageChange.Card
     from in MapScreens || to in MapScreens -> PageChange.WithMap
+    from == null || to == null -> PageChange.Tab
     tabOf(from) == tabOf(to) -> PageChange.Page
     else -> PageChange.Tab
 }

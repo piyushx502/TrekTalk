@@ -14,9 +14,14 @@ case "$phone" in
     ;;
 esac
 
-adb -s "$phone" install -r "$app"
-adb -s "$phone" install -r "$tests"
-output=$(adb -s "$phone" shell am instrument -w com.trektalk.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r')
+adb=adb
+if ! command -v "$adb" > /dev/null 2>&1 && [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/platform-tools/adb" ]; then
+  adb="$ANDROID_HOME/platform-tools/adb"
+fi
+
+"$adb" -s "$phone" install -r "$app"
+"$adb" -s "$phone" install -r "$tests"
+output=$("$adb" -s "$phone" shell am instrument -w com.trektalk.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r')
 echo "$output"
 
 # "am instrument" reports success even when a test fails, so its text decides. No tests at all is a failure too.

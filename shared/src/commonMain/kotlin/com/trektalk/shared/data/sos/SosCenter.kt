@@ -125,7 +125,14 @@ class SosCenter(
                 takeOverOldEnds(rooms)
             }
             dao.observeOwn().map { it?.sosId }.distinctUntilChanged()
-                .collectLatest { sosId -> if (sosId != null) keepSending(sosId) }
+                .collectLatest { sosId ->
+                    if (sosId != null) {
+                        keepSending(sosId)
+                    } else {
+                        queued.value = emptySet()
+                        stored.value = emptySet()
+                    }
+                }
         }
         tellEach(dao.observeUntoldEnds(), { it.sosId to it.roomId }) { end ->
             tell(end.roomId, Content.SosClear(end.sosId))
@@ -144,7 +151,20 @@ class SosCenter(
     private fun <T> tellEach(waiting: Flow<List<T>>, key: (T) -> Any, tell: suspend (T) -> Unit) {
         scope.launch {
             val started = mutableSetOf<Any>()
-            waiting.collect { all -> for (one in all) if (started.add(key(one))) launch { tell(one) } }
+            waiting.collect { all ->
+                for (one in all) {
+                    val id = key(one)
+                    if (started.add(id)) {
+                        launch {
+                            try {
+                                tell(one)
+                            } finally {
+                                started.remove(id)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -217,6 +237,7 @@ class SosCenter(
 
     private suspend fun keepSending(sosId: Long) = coroutineScope {
         queued.value = emptySet()
+        stored.value = emptySet()
         launch { findSquads(sosId) }
         val sending = mutableMapOf<String, Job>()
         dao.observeSquads(sosId).map { squads -> squads.map { it.roomId } }.distinctUntilChanged().collect { rooms ->

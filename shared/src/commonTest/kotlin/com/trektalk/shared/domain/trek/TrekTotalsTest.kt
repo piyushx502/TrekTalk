@@ -81,6 +81,9 @@ class TrekTotalsTest {
         assertEquals(listOf(2026, 2027, 2028), calendar.years.map { it.year })
         assertEquals(listOf(365, 365, 366), calendar.years.map { year -> year.dayMeters.sumOf { it.size } })
         assertEquals(listOf(2026), emptyCalendar(2019, 0, 1).years.map { it.year }, "a phone with a wrong date")
+        val leapFallback = emptyCalendar(2024, month = 1, day = 29)
+        assertEquals(1 to 28, leapFallback.month to leapFallback.day)
+        assertEquals(0L, Trek(1, startedAt = 10_000, endedAt = 5_000, mode = TrackingMode.Endurance).durationMillis)
     }
 
     @Test

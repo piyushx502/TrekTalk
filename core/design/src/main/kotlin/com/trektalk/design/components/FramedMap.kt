@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,21 +33,26 @@ data class FrameBounds(val south: Double, val west: Double, val north: Double, v
 fun FramedMap(start: MapPoint?, onBounds: (FrameBounds?) -> Unit, modifier: Modifier = Modifier) {
     // Only the first one counts, or the map would jump away while an area is being chosen.
     var firstPlace by remember { mutableStateOf(start) }
-    if (firstPlace == null) firstPlace = start
+    LaunchedEffect(start) { if (firstPlace == null && start != null) firstPlace = start }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val changed by rememberUpdatedState(onBounds)
     val inset = with(LocalDensity.current) { FRAME_INSET.toPx() }
 
-    DisposableEffect(map, size) {
-        val readyMap = map
-        val update = MapLibreMap.OnCameraIdleListener { changed(readyMap?.frame(size, inset)) }
+    DisposableEffect(map) {
+        val readyMap = map ?: return@DisposableEffect onDispose {}
         // The frame must not be tilted or turned, because an area is always a straight rectangle.
-        readyMap?.uiSettings?.isRotateGesturesEnabled = false
-        readyMap?.uiSettings?.isTiltGesturesEnabled = false
-        readyMap?.addOnCameraIdleListener(update)
+        readyMap.uiSettings.isRotateGesturesEnabled = false
+        readyMap.uiSettings.isTiltGesturesEnabled = false
+        onDispose {}
+    }
+
+    DisposableEffect(map, size, inset) {
+        val readyMap = map ?: return@DisposableEffect onDispose {}
+        val update = MapLibreMap.OnCameraIdleListener { changed(readyMap.frame(size, inset)) }
+        readyMap.addOnCameraIdleListener(update)
         update.onCameraIdle()
-        onDispose { readyMap?.removeOnCameraIdleListener(update) }
+        onDispose { readyMap.removeOnCameraIdleListener(update) }
     }
 
     Box(modifier.onSizeChanged { size = it }) {

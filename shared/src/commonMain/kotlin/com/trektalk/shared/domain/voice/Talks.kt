@@ -63,18 +63,23 @@ class LiveTalks {
     /** Talks that are over, so a late piece does not start them again. */
     private val over = LinkedHashSet<TalkId>()
 
+    /** Returns true if the piece was kept in an active talk. */
     @Synchronized
-    fun add(senderId: Long, piece: Content.VoiceChunk, now: Long) {
+    fun add(senderId: Long, piece: Content.VoiceChunk, now: Long): Boolean {
         val id = TalkId(senderId, piece.talkId)
-        if (id in over || piece.index >= MAX_PIECES || piece.opusPackets.size > 2 * PACKETS_PER_PIECE) return
+        val invalidPiece = piece.index !in 0 until MAX_PIECES ||
+            piece.opusPackets.size > 2 * PACKETS_PER_PIECE ||
+            (!piece.isLast && piece.opusPackets.isEmpty())
+        if (id in over || invalidPiece) return false
         var talk = talks.find { it.id == id }
         if (talk == null) {
-            if (talks.size >= MAX_WAITING_TALKS) return
+            if (talks.size >= MAX_WAITING_TALKS) return false
             talk = Talk(id, now).also(talks::addLast)
         }
         talk.pieces.getOrPut(piece.index) { piece.opusPackets }
         talk.newestAt = now
         if (piece.isLast) talk.lastIndex = piece.index
+        return true
     }
 
     /** Somebody is talking, or a talk still has to be played. */

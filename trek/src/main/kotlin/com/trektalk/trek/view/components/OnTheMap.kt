@@ -29,15 +29,16 @@ internal fun OnTheMap(
     val aboveCorner = height - SosCorner.height.roundToPx() - edge
 
     val placedKeys = keyParts.map { it.measure(limits.copy(minWidth = 0, minHeight = 0)) }
-    val gaps = gap * (placedKeys.size - 1)
-    val keyWidth = placedKeys.maxOf { it.width }
+    val gaps = if (placedKeys.size > 1) gap * (placedKeys.size - 1) else 0
+    val keyWidth = placedKeys.maxOfOrNull { it.width } ?: 0
     val isColumn = edge + placedKeys.sumOf { it.height } + gaps <= aboveCorner
-    val rowEnd = if (edge + placedKeys.maxOf { it.height } <= aboveCorner) edge else corner
+    val rowEnd = if (edge + (placedKeys.maxOfOrNull { it.height } ?: 0) <= aboveCorner) edge else corner
 
     val placedCard = cards.firstOrNull()?.let { card ->
-        val most = width - 2 * edge - if (isColumn) keyWidth + edge else 0
-        if (card.minIntrinsicHeight(most) <= aboveCorner - edge) {
-            card.measure(Constraints(maxWidth = most, maxHeight = aboveCorner - edge))
+        val most = (width - 2 * edge - if (isColumn) keyWidth + edge else 0).coerceAtLeast(0)
+        val freeAbove = (aboveCorner - edge).coerceAtLeast(0)
+        if (card.minIntrinsicHeight(most) <= freeAbove) {
+            card.measure(Constraints(maxWidth = most, maxHeight = freeAbove))
         } else {
             val beside = minOf(most, width - edge - corner).coerceAtLeast(0)
             val high = (height - edge - Credits.roundToPx()).coerceAtLeast(0)

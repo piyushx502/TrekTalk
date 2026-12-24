@@ -12,7 +12,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 
 /** How far [value] is on the way between two others, from 0 to 1. */
-fun part(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
+fun part(value: Float, from: Float, to: Float): Float =
+    if (to == from) {
+        if (value >= to) 1f else 0f
+    } else {
+        ((value - from) / (to - from)).coerceIn(0f, 1f)
+    }
 
 /** Begins and ends slowly, and never goes past the end. */
 fun soft(part: Float): Float = part * part * (3 - 2 * part)
@@ -50,9 +55,14 @@ data class Fold(val top: Float, val bottom: Float, val full: Float) {
 
     companion object {
         /** A card at [y] with this [full] height, between the line below the month and the one above the tabs. */
-        fun at(y: Float, full: Float, topLine: Float, endLine: Float) = Fold(
-            top = (topLine - y).coerceIn(0f, full), bottom = (y + full - endLine).coerceIn(0f, full), full = full,
-        )
+        fun at(y: Float, full: Float, topLine: Float, endLine: Float): Fold {
+            val safeFull = full.coerceAtLeast(0f)
+            return Fold(
+                top = (topLine - y).coerceIn(0f, safeFull),
+                bottom = (y + safeFull - endLine).coerceIn(0f, safeFull),
+                full = safeFull,
+            )
+        }
     }
 }
 

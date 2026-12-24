@@ -70,4 +70,10 @@ class MessageCryptoTest {
         val crypto = MessageCrypto(ByteArray(16) { 1 })
         assertFalse(crypto.seal(header, ByteArray(9)).contentEquals(crypto.seal(header, ByteArray(9))))
     }
+
+    @Test
+    fun `oversized messages are rejected before opening`() {
+        val crypto = MessageCrypto(ByteArray(16) { 1 })
+        assertNull(crypto.open(ByteArray(MAX_MESSAGE_BYTES + 1)))
+    }
 }

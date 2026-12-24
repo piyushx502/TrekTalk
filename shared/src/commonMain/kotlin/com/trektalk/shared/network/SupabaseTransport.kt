@@ -9,6 +9,8 @@ import com.trektalk.shared.data.squad.SquadServer
 import com.trektalk.shared.data.squad.StoredMessage
 import com.trektalk.shared.data.squad.Transport
 import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.shared.domain.crypto.MAX_MESSAGE_BYTES
+import com.trektalk.shared.domain.message.MessageLayout
 import com.trektalk.shared.domain.squad.Role
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
@@ -39,6 +41,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -159,7 +162,7 @@ class SupabaseTransport(
             put("p_squad_id", roomId)
             put("p_user_id", userId)
             put("p_key_version", keyVersion)
-            putJsonObject("p_keys") { for ((member, key) in lockedKeys) put(member, encode(key)) }
+            putKeys(lockedKeys)
         }
     }
 
@@ -167,7 +170,7 @@ class SupabaseTransport(
         call("renew_key") {
             put("p_squad_id", roomId)
             put("p_key_version", keyVersion)
-            putJsonObject("p_keys") { for ((member, key) in lockedKeys) put(member, encode(key)) }
+            putKeys(lockedKeys)
         }
     }
 
@@ -215,6 +218,10 @@ class SupabaseTransport(
     private fun JsonObjectBuilder.putInvite(invite: Invite) {
         put("p_squad_id", invite.roomId)
         put("p_join_secret", invite.joinSecretText)
+    }
+
+    private fun JsonObjectBuilder.putKeys(lockedKeys: Map<String, ByteArray>) {
+        putJsonObject("p_keys") { for ((member, key) in lockedKeys) put(member, encode(key)) }
     }
 
     private fun JsonObject.text(name: String) = getValue(name).jsonPrimitive.content
@@ -266,7 +273,7 @@ class SupabaseTransport(
         private val closeClient: suspend () -> Unit,
     ) : Connection {
         private val scope = CoroutineScope(SupervisorJob() + io)
-        private val received = Channel<ByteArray>(Channel.UNLIMITED)
+        private val received = Channel<ByteArray>(MAX_BUFFERED_MESSAGES, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private val channel = realtime.channel("squad:$roomId") { isPrivate = true }
         private var token = client.auth.currentAccessTokenOrNull()
 
@@ -278,9 +285,9 @@ class SupabaseTransport(
             // Start listening before subscribing, so that no message is missed in between.
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 channel.broadcastFlow(MESSAGE_EVENT).collect { broadcast ->
-                    (broadcast.payload as? BroadcastPayload.Binary)?.let {
-                        received.trySend(it.data)
-                    }
+                    (broadcast.payload as? BroadcastPayload.Binary)?.data
+                        ?.takeIf { it.size in MessageLayout.OVERHEAD_BYTES..MAX_MESSAGE_BYTES }
+                        ?.let(received::trySend)
                 }
             }
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -308,6 +315,7 @@ class SupabaseTransport(
         }
 
         override suspend fun store(id: String, message: ByteArray): Unit = answering {
+            signIn()
             try {
                 client.postgrest.from("squad_messages").insert(
                     buildJsonObject {
@@ -323,6 +331,7 @@ class SupabaseTransport(
         }
 
         override suspend fun fetchStored(since: String?, offset: Int): List<StoredMessage> = answering {
+            signIn()
             client.postgrest.from("squad_messages").select(Columns.list("payload", "created_at")) {
                 filter {
                     eq("squad_id", roomId)
@@ -354,11 +363,13 @@ class SupabaseTransport(
         override suspend fun close() {
             scope.cancel()
             received.close()
+            changed.close()
             closeClient()
         }
     }
 
     private companion object {
         const val PAGE_SIZE = 50
+        const val MAX_BUFFERED_MESSAGES = 256
     }
 }

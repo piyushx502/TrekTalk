@@ -33,7 +33,7 @@ internal fun Trek.dateText(now: LocalDate = LocalDate.now()): String {
     return start(if (year == now.year) "MMMMEEEEd" else "yMMMMEEEEd")
 }
 
-internal fun Trek.timeText(): String = clockText(startedAt)
+private fun Trek.timeText(): String = clockText(startedAt)
 
 /** The time of day, such as 8:01 AM. */
 internal fun clockText(time: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(time))

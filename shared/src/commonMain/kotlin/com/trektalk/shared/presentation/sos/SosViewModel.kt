@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /** After this long without being sent, calling 112 becomes the main thing on the screen. */
 private const val CALL_INSTEAD_SECONDS = 30
@@ -81,7 +82,7 @@ class SosViewModel(
     private val control: TrackingControl,
     whereabouts: WhereaboutsSource,
 ) : ViewModel() {
-    private class Choices(val emergencyNumber: String, val hiddenSosId: Long?, val opened: SosAlert?)
+    private data class Choices(val emergencyNumber: String, val hiddenSosId: Long?, val opened: SosAlert?)
 
     private val choices = MutableStateFlow(Choices(store.emergencyNumber, null, null))
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
@@ -127,15 +128,15 @@ class SosViewModel(
     fun close(alert: SosAlert) = sos.close(alert)
 
     fun open(alert: SosAlert?) {
-        choices.value = choices.value.run { Choices(emergencyNumber, hiddenSosId, alert) }
+        choices.update { it.copy(opened = alert) }
     }
 
     fun hideOwn() {
-        choices.value = choices.value.run { Choices(emergencyNumber, sos.own.value?.sosId, opened) }
+        choices.update { it.copy(hiddenSosId = sos.own.value?.sosId) }
     }
 
     fun openOwn() {
-        choices.value = choices.value.run { Choices(emergencyNumber, null, opened) }
+        choices.update { it.copy(hiddenSosId = null) }
     }
 
     /**
@@ -149,6 +150,6 @@ class SosViewModel(
     /** It never leaves this phone. */
     fun setEmergencyNumber(number: String) {
         store.emergencyNumber = number
-        choices.value = choices.value.run { Choices(number, hiddenSosId, opened) }
+        choices.update { it.copy(emergencyNumber = number) }
     }
 }

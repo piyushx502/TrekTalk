@@ -78,7 +78,7 @@ internal fun leftToRight(number: String): String =
 
 /** A list drops the rows that are pushed out of sight, and an open dialog would close together with its row. */
 @Composable
-internal fun KeepInList() {
+private fun KeepInList() {
     val list = LocalPinnableContainer.current
     DisposableEffect(list) {
         val pin = list?.pin()
@@ -96,8 +96,11 @@ private fun ContactDialog(number: String, onSave: (String) -> Unit, onClose: () 
             MainButton(
                 stringResource(R.string.save),
                 onClick = {
-                    onClose()
-                    onSave(text.trim())
+                    val saved = text.trim()
+                    if (saved.isEmpty() || saved.any { it in '0'..'9' }) {
+                        onClose()
+                        onSave(saved)
+                    }
                 },
                 isWide = false,
             )
@@ -108,7 +111,7 @@ private fun ContactDialog(number: String, onSave: (String) -> Unit, onClose: () 
         OutlinedTextField(
             value = text,
             onValueChange = { typed ->
-                text = typed.filter { it.isDigit() || it in "+ -()" }.take(30)
+                text = typed.filter { it in '0'..'9' || it in "+ -()" }.take(30)
             },
             label = { Text(stringResource(R.string.phone_number)) },
             singleLine = true,

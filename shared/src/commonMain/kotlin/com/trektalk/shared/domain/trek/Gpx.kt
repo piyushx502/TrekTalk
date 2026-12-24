@@ -12,7 +12,7 @@ import kotlinx.datetime.toLocalDateTime
 fun gpx(trek: Trek, points: List<TrackPoint>, zone: TimeZone = TimeZone.currentSystemDefault()): String = buildString {
     append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
     append("<gpx version=\"1.1\" creator=\"TrekTalk\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
-    append("<trk><name>").append(gpxName(trek, zone)).append("</name><trkseg>\n")
+    append("<trk><name>").append(gpxName(trek, zone).escapeXml()).append("</name><trkseg>\n")
     for (point in points) {
         append("<trkpt lat=\"").append(point.latitude.withDecimals(7))
         append("\" lon=\"").append(point.longitude.withDecimals(7)).append("\">")
@@ -38,8 +38,23 @@ private val NAME = LocalDateTime.Format {
     minute()
 }
 
+/** Escapes XML special characters defensively. */
+private fun String.escapeXml(): String = buildString(length) {
+    for (c in this@escapeXml) {
+        when (c) {
+            '&' -> append("&amp;")
+            '<' -> append("&lt;")
+            '>' -> append("&gt;")
+            '"' -> append("&quot;")
+            '\'' -> append("&apos;")
+            else -> append(c)
+        }
+    }
+}
+
 /** Always with a dot and ordinary digits, whatever the language of the phone is. */
 private fun Double.withDecimals(count: Int): String {
+    if (!isFinite()) return "0" + if (count > 0) "." + "0".repeat(count) else ""
     var scale = 1L
     repeat(count) { scale *= 10 }
     val number = (abs(this) * scale).roundToLong()

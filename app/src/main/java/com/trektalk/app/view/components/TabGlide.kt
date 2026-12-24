@@ -23,7 +23,7 @@ private const val LONGER = 62f
 private fun mix(a: Float, b: Float, part: Float) = a + (b - a) * part
 
 /** From 0 to 1 with a gentle start and end. */
-private fun soft(part: Float): Float {
+internal fun soft(part: Float): Float {
     val t = part.coerceIn(0f, 1f)
     return t * t * (3 - 2 * t)
 }

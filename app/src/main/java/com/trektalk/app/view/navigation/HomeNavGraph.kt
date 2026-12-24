@@ -63,28 +63,28 @@ fun HomeNavGraph(
     ) {
         trekScreens(
             trekViewModel, sosViewModel, usualMode, sosButton,
-            onCheck = { navController.navigate(TrekCheck) },
+            onCheck = { navController.navigate(TrekCheck) { launchSingleTop = true } },
         )
         profileScreens(
             squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
             openPoints = { rememberChecks().count { !it.isReady } },
             onStart = { navController.open(BottomNavOptions.Trek) },
             onHistory = { navController.openHistory() },
-            onTrek = { navController.navigate(ProfileTrek(it)) },
-            onMaps = { navController.navigate(OfflineMapsHome) },
-            onCheck = { navController.navigate(ProfileCheck) },
-            onPrivacy = { navController.navigate(Privacy) },
-            onAbout = { navController.navigate(About) },
+            onTrek = { navController.navigate(ProfileTrek(it)) { launchSingleTop = true } },
+            onMaps = { navController.navigate(OfflineMapsHome) { launchSingleTop = true } },
+            onCheck = { navController.navigate(ProfileCheck) { launchSingleTop = true } },
+            onPrivacy = { navController.navigate(Privacy) { launchSingleTop = true } },
+            onAbout = { navController.navigate(About) { launchSingleTop = true } },
         )
         offlineMapScreens(
             offlineMapsViewModel,
-            onAdd = { navController.navigate(NewArea) },
+            onAdd = { navController.navigate(NewArea) { launchSingleTop = true } },
             onDone = { navController.popBackStack(OfflineMapsHome, inclusive = false) },
         )
         squadScreens(squadViewModel, voiceViewModel, sosButton, emergencyContact, onMessage)
         historyScreens(
             card,
-            onOpen = { navController.navigate(TrekDetails(it)) },
+            onOpen = { navController.navigate(TrekDetails(it)) { launchSingleTop = true } },
             onStart = { navController.open(BottomNavOptions.Trek) },
             isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.History) },
         )

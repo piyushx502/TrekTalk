@@ -76,7 +76,7 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
     override suspend fun expectedBytes(bounds: Bounds): Long = try {
         bounds.expectedBytes(fetchSizes(bounds.sample()))
     } catch (e: IOException) {
-        Log.w(TAG, "Could not fetch tiles to find out the size", e)
+        Log.w(TAG, "Could not fetch tiles to find out the size: ${e::class.simpleName}")
         throw AppError.Offline(e)
     }
 
@@ -99,7 +99,16 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
             .header("User-Agent", HttpIdentifier.getIdentifier()).build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("The map server answered ${response.code}")
-            return response.body.bytes().size
+            val source = response.body.source()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val read = source.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > MAX_SAMPLE_TILE_BYTES) throw IOException("Sample tile too large")
+            }
+            return total
         }
     }
 
@@ -136,6 +145,9 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
         region.getStatus(
             object : OfflineRegion.OfflineRegionStatusCallback {
                 override fun onStatus(status: OfflineRegionStatus?) {
+                    if (region.id !in regions) return
+                    val current = mutableAreas.value?.find { it.id == region.id }
+                    if (current != null && current.state != AreaState.Paused) return
                     val name = region.metadata.toString(Charsets.UTF_8)
                     if (status == null) return put(Area(region.id, name, AreaState.Paused, 0, 0, region.bounds()))
                     put(status.toArea(region, name, AreaState.Paused))
@@ -143,6 +155,9 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
 
                 override fun onError(error: String?) {
                     Log.w(TAG, "Could not read an offline area: $error")
+                    if (region.id !in regions) return
+                    val current = mutableAreas.value?.find { it.id == region.id }
+                    if (current != null && current.state != AreaState.Paused) return
                     val name = region.metadata.toString(Charsets.UTF_8)
                     put(Area(region.id, name, AreaState.Paused, 0, 0, region.bounds()))
                 }
@@ -168,11 +183,12 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
                 }
 
                 override fun onError(error: OfflineRegionError) {
-                    // MapLibre tries again by itself.
+                    // MapLibre tries again by itself for connection errors.
                     if (error.reason == OfflineRegionError.REASON_CONNECTION) {
                         change(id) { it.copy(state = AreaState.WaitingForSignal) }
                     } else {
-                        Log.w(TAG, "Offline area: ${error.reason} ${error.message}")
+                        Log.w(TAG, "Offline area failed: ${error.reason}")
+                        change(id) { it.copy(state = AreaState.Paused) }
                     }
                 }
 
@@ -227,5 +243,6 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
 
     private companion object {
         const val TAG = "OfflineMaps"
+        const val MAX_SAMPLE_TILE_BYTES = 10 * 1024 * 1024
     }
 }

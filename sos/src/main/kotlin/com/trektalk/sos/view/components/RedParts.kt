@@ -101,6 +101,8 @@ internal fun NameSentence(text: String, name: String, modifier: Modifier = Modif
     )
 }
 
+private val NonDigits = Regex("[^\\d.,:%]+")
+
 /** The digits of "12 min ago" are large and the words are small. Without digits, the words are all there is. */
 internal fun largeDigits(text: String): AnnotatedString = buildAnnotatedString {
     if (text.none { it.isDigit() }) {
@@ -108,7 +110,7 @@ internal fun largeDigits(text: String): AnnotatedString = buildAnnotatedString {
         return@buildAnnotatedString
     }
     append(text)
-    Regex("[^\\d.,:%]+").findAll(text).forEach {
+    NonDigits.findAll(text).forEach {
         addStyle(SpanStyle(fontSize = 0.55.em), it.range.first, it.range.last + 1)
     }
 }

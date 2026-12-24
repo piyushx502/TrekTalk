@@ -43,7 +43,11 @@ internal fun flatCalendar(today: LocalDate = LocalDate.now()): TrekCalendar =
 
 /** Today, or else the last day with a trek. Each month has a [monthNumber], counted from January of the first year. */
 internal fun TrekCalendar.dayToShow(monthNumber: Int): Int {
-    if (monthNumber == years.lastIndex * MONTHS + month) return day
+    if (years.isEmpty()) return 1
+    if (monthNumber == years.lastIndex * MONTHS + month) {
+        val lastDays = years.last().dayMeters[month].size
+        return day.coerceIn(1, lastDays)
+    }
     val days = years[monthNumber / MONTHS].dayMeters[monthNumber % MONTHS]
     return days.indexOfLast { it > 0 }.coerceAtLeast(0) + 1
 }
@@ -56,10 +60,12 @@ internal fun TrekCalendar.dayToShow(monthNumber: Int): Int {
 internal fun YearCard(calendar: TrekCalendar?) {
     val shown = calendar ?: remember { flatCalendar() }
     val years = shown.years
+    if (years.isEmpty()) return
     val thisMonth = years.lastIndex * MONTHS + shown.month
     // One month always stands out: at first the present one, and later the one that was opened last.
     var marked by rememberSaveable(thisMonth) { mutableIntStateOf(thisMonth) }
-    var day by rememberSaveable(marked) { mutableIntStateOf(shown.dayToShow(marked)) }
+    val safeMarked = marked.coerceIn(0, years.size * MONTHS - 1)
+    var day by rememberSaveable(safeMarked) { mutableIntStateOf(shown.dayToShow(safeMarked)) }
     var isOpen by rememberSaveable(thisMonth) { mutableStateOf(false) }
     var wasMarked by remember { mutableStateOf(true) }
     val pager = rememberPagerState(years.lastIndex) { years.size }
@@ -78,17 +84,18 @@ internal fun YearCard(calendar: TrekCalendar?) {
         R.string.profile_month_total, name, if (calendar == null) unknown else kilometersText(meters),
     )
     val unknown = stringResource(R.string.profile_not_known)
-    val year = years[marked / MONTHS]
-    val month = marked % MONTHS
+    val year = years[safeMarked / MONTHS]
+    val month = safeMarked % MONTHS
+    val safeDay = day.coerceIn(1, year.dayMeters[month].size)
     Column {
         Crossfade(isOpen, animationSpec = tween(NAME_MILLIS), label = "name") { isMonth ->
             if (isMonth) {
                 CardHead(
                     monthAndYear(year.year, month), onBack = { isOpen = false },
-                    figure = total(shortDay(year.year, month, day), year.dayMeters[month][day - 1], UNKNOWN),
+                    figure = total(shortDay(year.year, month, safeDay), year.dayMeters[month][safeDay - 1], UNKNOWN),
                 )
             } else {
-                val seen = years[pager.currentPage]
+                val seen = years[pager.currentPage.coerceIn(years.indices)]
                 CardHead(
                     stringResource(
                         R.string.profile_year_total, seen.year.toString(),
@@ -108,11 +115,11 @@ internal fun YearCard(calendar: TrekCalendar?) {
                 ) { page ->
                     val first = page * MONTHS
                     MonthBars(
-                        years[page].monthMeters, marked = marked - first,
+                        years[page].monthMeters, marked = safeMarked - first,
                         name = { total(monthName(it), years[page].monthMeters[it], unknown) },
                         opened = { opened.value },
                         onOpen = { chosen: Int ->
-                            wasMarked = marked == first + chosen
+                            wasMarked = safeMarked == first + chosen
                             marked = first + chosen
                             isOpen = true
                         }.takeIf { calendar != null && !isOpen },
@@ -121,12 +128,13 @@ internal fun YearCard(calendar: TrekCalendar?) {
             }
             if (areDaysShown) {
                 val page = LocalPageColors.current
-                key(marked) {
+                key(safeMarked) {
                     DayBars(
-                        year.dayMeters[month], day,
+                        year.dayMeters[month], safeDay,
                         name = { total(longDay(year.year, month, it), year.dayMeters[month][it - 1], unknown) },
                         from = MonthBar(
-                            (month + 0.5f) / MONTHS, barHeight(year.monthMeters[month], year.monthMeters.max()),
+                            (month + 0.5f) / MONTHS,
+                            barHeight(year.monthMeters[month], year.monthMeters.maxOrNull() ?: 0.0),
                             if (wasMarked) page.key else page.bar,
                         ),
                         opened = { opened.value }, onChoose = { day = it },

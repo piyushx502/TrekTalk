@@ -55,9 +55,16 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         val lines = unlockLines(name, 3) ?: return null
         val invite = Invite.find(lines[0]) ?: return null
         val phoneKeys = PhoneKeys.parse(lines[1]) ?: return null
-        val squadKeys = lines[2].split(",").filter { it.isNotEmpty() }.associate {
-            val (version, key) = it.split(":")
-            version.toInt() to Base64.decode(key)
+        val squadKeys = try {
+            lines[2].split(",").filter { it.isNotEmpty() }.associate { entry ->
+                val parts = entry.split(":")
+                if (parts.size != 2) return null
+                parts[0].toInt() to Base64.decode(parts[1])
+            }
+        } catch (_: NumberFormatException) {
+            return null
+        } catch (_: IllegalArgumentException) {
+            return null
         }
         return Squad(invite, phoneKeys, senderId(invite.roomId), squadKeys)
     }
@@ -113,7 +120,8 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         get() {
             val lines = unlockLines("attempt", 3) ?: return null
             val invite = Invite.find(lines[0]) ?: return null
-            return PhoneKeys.parse(lines[1])?.let { JoinAttempt(invite, it, lines[2].toLong()) }
+            val askedAt = lines[2].toLongOrNull() ?: return null
+            return PhoneKeys.parse(lines[1])?.let { JoinAttempt(invite, it, askedAt) }
         }
         set(value) = settings.setText(
             "attempt",

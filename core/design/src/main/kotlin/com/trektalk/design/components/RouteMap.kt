@@ -129,46 +129,53 @@ fun RouteMap(
         }
     }
 
-    LaunchedEffect(ready, route) {
+    LaunchedEffect(ready, route, density.density, density.fontScale) {
         val (_, style) = ready ?: return@LaunchedEffect
         if (route.points.isEmpty()) return@LaunchedEffect
         val signs = RouteSigns(style, route, density.density, density.fontScale.coerceIn(1f, 1.5f))
-        val shade = RouteShade()
-        launch {
-            var isShown = false
-            // Once it is there, the coloured line stays as it is. Only what is pale lies over it.
-            snapshotFlow { now().drawn }.collect { drawn ->
-                val (edge, pieces) = withContext(Dispatchers.Default) { route.lines(drawn) }
-                style.getSourceAs<GeoJsonSource>(EDGE)?.setGeoJson(edge)
-                style.getSourceAs<GeoJsonSource>(PIECES)?.setGeoJson(pieces)
-                if (!isShown) shown()
-                isShown = true
+        try {
+            val shade = RouteShade()
+            launch {
+                var isShown = false
+                // Once it is there, the coloured line stays as it is. Only what is pale lies over it.
+                snapshotFlow { now().drawn }.collect { drawn ->
+                    val (edge, pieces) = withContext(Dispatchers.Default) { route.lines(drawn) }
+                    style.getSourceAs<GeoJsonSource>(EDGE)?.setGeoJson(edge)
+                    style.getSourceAs<GeoJsonSource>(PIECES)?.setGeoJson(pieces)
+                    if (!isShown) shown()
+                    isShown = true
+                }
             }
-        }
-        launch {
-            snapshotFlow { shade.pale }.collect { pale ->
-                // When it goes, it first fades.
-                if (pale.isEmpty()) return@collect
-                val lines = withContext(Dispatchers.Default) { route.lines(pale) }
-                style.getSourceAs<GeoJsonSource>(PALE)?.setGeoJson(lines)
+            launch {
+                snapshotFlow { shade.pale }.collect { pale ->
+                    // When it goes, it first fades.
+                    if (pale.isEmpty()) return@collect
+                    val lines = withContext(Dispatchers.Default) { route.lines(pale) }
+                    style.getSourceAs<GeoJsonSource>(PALE)?.setGeoJson(lines)
+                }
             }
-        }
-        var paleness = 0f
-        var last = 0L
-        while (true) {
-            val want = now()
-            if (hasAnimations) {
-                val frame = withFrameNanos { it }
-                shade.step(want, ((frame - last) / 1_000_000.0).coerceIn(0.0, LONGEST_FRAME_MILLIS))
-                last = frame
-            } else {
-                shade.jump(want)
+            var paleness = 0f
+            var last = 0L
+            while (true) {
+                val want = now()
+                if (hasAnimations) {
+                    val frame = withFrameNanos { it }
+                    shade.step(want, frameDeltaMillis(frame, last))
+                    last = frame
+                } else {
+                    shade.jump(want)
+                }
+                signs.show(shade, want.drawn)
+                val strength = if (shade.pale.isEmpty()) 0f else shade.strength
+                if (strength != paleness) style.getLayer(PALE)?.setProperties(lineOpacity(strength))
+                paleness = strength
+                if (shade.isAt(want)) {
+                    snapshotFlow { now().shown }.first { it != want.shown }
+                    last = 0L
+                }
             }
-            signs.show(shade, want.drawn)
-            val strength = if (shade.pale.isEmpty()) 0f else shade.strength
-            if (strength != paleness) style.getLayer(PALE)?.setProperties(lineOpacity(strength))
-            paleness = strength
-            if (shade.isAt(want)) snapshotFlow { now().shown }.first { it != want.shown }
+        } finally {
+            signs.remove()
         }
     }
 
@@ -181,9 +188,9 @@ fun RouteMap(
         }
     }
 
-    LaunchedEffect(ready, route, size) {
+    LaunchedEffect(ready, route, size, density.density) {
         val (map, _) = ready ?: return@LaunchedEffect
-        if (route.points.isEmpty() || size == IntSize.Zero) return@LaunchedEffect
+        if (route.points.isEmpty() || size == IntSize.Zero || density.density <= 0f) return@LaunchedEffect
         val aim = RouteAim(route, size.width, size.height, density.density)
         var glide: SightGlide? = null
         var last = 0L
@@ -195,7 +202,7 @@ fun RouteMap(
                 goal
             } else {
                 val frame = withFrameNanos { it }
-                val millis = ((frame - last) / 1_000_000.0).coerceIn(0.0, LONGEST_FRAME_MILLIS)
+                val millis = frameDeltaMillis(frame, last)
                 last = frame
                 from.step(goal, millis, if (want.isFollowed) FOLLOW_MILLIS else CALM_MILLIS)
             }
@@ -203,14 +210,18 @@ fun RouteMap(
             snapshotFlow { hand.isDown }.first { !it }
             if (hand.hasMoved) {
                 snapshotFlow { now() }.first { it != want }
+                last = 0L
                 hand.hasMoved = false
-                glide = map.sight(want, density.density)?.let { SightGlide(it, CALM_MILLIS) }
+                glide = map.sight(now(), density.density)?.let { SightGlide(it, CALM_MILLIS) }
                 continue
             }
             map.show(next, want, density.density)
             val moved = from ?: SightGlide(goal, CALM_MILLIS)
             glide = moved
-            if (moved.isAt(goal, density.density)) snapshotFlow { now() to hand.isDown }.first { it != want to false }
+            if (moved.isAt(goal, density.density)) {
+                snapshotFlow { now() to hand.isDown }.first { it != want to false }
+                last = 0L
+            }
         }
     }
 }
@@ -247,9 +258,15 @@ private fun RouteOnMap.lines(drawn: Float): Pair<LineString, FeatureCollection> 
     return light.between(0f, drawn).line() to FeatureCollection.fromFeatures(features)
 }
 
+private fun frameDeltaMillis(frame: Long, last: Long): Double =
+    if (last == 0L) 0.0 else ((frame - last) / 1_000_000.0).coerceIn(0.0, LONGEST_FRAME_MILLIS)
+
 private fun RouteOnMap.lines(parts: List<ClosedFloatingPointRange<Float>>): FeatureCollection =
     FeatureCollection.fromFeatures(
-        parts.map { Feature.fromGeometry(light.between(it.start, it.endInclusive).line()) },
+        parts.mapNotNull { part ->
+            val line = light.between(part.start, part.endInclusive)
+            if (line.size < 2) null else Feature.fromGeometry(line.line())
+        },
     )
 
 /** What the lines and signs depend on. The rest only moves the map. */

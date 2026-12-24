@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -51,7 +52,7 @@ fun rememberTalkKey(
 ): TalkKey {
     val squad by viewModel.state.collectAsStateWithLifecycle()
     val voice by voiceViewModel.state.collectAsStateWithLifecycle()
-    val hasSquad = squad.invite != null
+    val hasSquad = squad.canTalk
     val message by rememberUpdatedState(onMessage)
     val refused by rememberUpdatedState(stringResource(R.string.microphone_refused))
     val start = rememberTalkAction(voiceViewModel::startTalking, onRefused = { message(refused) })
@@ -108,7 +109,7 @@ private fun whyBusy(voice: VoiceState): String {
 @Composable
 private fun TalkVibration(isTalking: Boolean) {
     val context = LocalContext.current
-    var wasTalking by remember { mutableStateOf(false) }
+    var wasTalking by rememberSaveable { mutableStateOf(isTalking) }
     LaunchedEffect(isTalking) {
         if (isTalking != wasTalking) context.vibrate(if (isTalking) 60 else 30)
         wasTalking = isTalking

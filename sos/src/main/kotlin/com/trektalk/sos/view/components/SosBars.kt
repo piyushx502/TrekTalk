@@ -137,10 +137,10 @@ private fun ownText(line: OwnLine): String {
             if (line.answers.isEmpty()) sent else "$sent. ${seenBy(line.answers)}"
         }
 
-        Reach.Sent -> if (line.answers.isEmpty()) {
-            stringResource(R.string.sos_sent)
-        } else {
-            stringResource(R.string.has_seen_it, line.answers.joinToString { it.name ?: someone })
+        Reach.Sent -> when {
+            line.answers.isEmpty() -> stringResource(R.string.sos_sent)
+            line.answers.size == 1 -> stringResource(R.string.has_seen_it, line.answers.first().name ?: someone)
+            else -> seenBy(line.answers)
         }
     }
     return stringResource(R.string.own_sos_bar, status)

@@ -95,7 +95,7 @@ internal fun CompanyQuestions(
 internal fun CompanyKey(company: Company, canChange: Boolean, onChange: () -> Unit, modifier: Modifier = Modifier) {
     val squad = company.chosenSquad
     // Somebody without a squad treks alone, also if an SOS started the recording.
-    val name = if (company.squads.isEmpty()) stringResource(R.string.company_only_me) else company.nameOf(company.chosen)
+    val name = company.nameOf(if (company.squads.isEmpty()) TrekCompany.OnlyMe else company.chosen)
     val spoken = stringResource(if (canChange) R.string.company_key_change else R.string.company_key, name)
     Key(
         onChange, modifier, height = TouchSize.button, enabled = canChange, description = spoken,

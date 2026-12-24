@@ -31,7 +31,7 @@ fun Modifier.scrollsVisibly(color: Color, outside: Dp = 0.dp, state: ScrollState
             val x = size.width - width + outside.toPx()
             drawRoundRect(
                 color,
-                Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - x - width else x, state.value * part),
+                Offset(alongRuler(x, width), state.value * part),
                 Size(width, size.height * part), CornerRadius(width / 2),
             )
             if (state.canScrollForward) {

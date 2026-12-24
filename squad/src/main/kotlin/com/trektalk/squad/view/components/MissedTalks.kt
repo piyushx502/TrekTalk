@@ -116,7 +116,7 @@ private fun LengthRuler(lengthMillis: Int, isFull: Boolean, modifier: Modifier) 
             drawRect(color, Offset(alongRuler(0f, length), 0f), Size(length, top))
         } else {
             val line = Line.strong.toPx()
-            val inner = Size((length - line).coerceAtLeast(0f), top)
+            val inner = Size((length - line).coerceAtLeast(0f), (top - line).coerceAtLeast(0f))
             drawRect(color, Offset(alongRuler(line / 2, inner.width), line / 2), inner, style = Stroke(line))
         }
         drawRuler(MAX_TALK_SECONDS, LONG_MARK, color, top)

@@ -56,9 +56,11 @@ private const val LEAST_RANGE_METERS = 80.0
 private const val DRAW_MILLIS = 600
 private val Decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
+private val MARK_STEPS = listOf(0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0)
+
 /** Kilometres between two marks, so that there are neither two nor fifty of them. */
 private fun markKilometers(kilometers: Double): Double =
-    listOf(0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0).first { kilometers / it <= 16 || it == 50.0 }
+    MARK_STEPS.first { kilometers / it <= 16 || it == 50.0 }
 
 /**
  * The climb of a trek, standing on a ruler of kilometres. With [onChoose], a finger that slides along it chooses a
@@ -74,12 +76,13 @@ fun ClimbChart(
     chosenText: String? = null,
     onChoose: ((Int) -> Unit)? = null,
 ) {
-    if (heights.size < 2) return
+    if (heights.size < 2 || heights.last().meters <= 0.0) return
     val deck = LocalDeckColors.current
     // Only the first time. Coming back or turning the phone shows it at once.
     var wasDrawn by rememberSaveable { mutableStateOf(false) }
     val drawn = remember { Animatable(if (wasDrawn) 1f else 0f) }
     LaunchedEffect(Unit) {
+        if (wasDrawn) return@LaunchedEffect
         drawn.animateTo(1f, tween(DRAW_MILLIS, easing = Decelerate))
         wasDrawn = true
     }
@@ -95,8 +98,8 @@ fun ClimbChart(
                 val end = heights.last().meters
                 val lowest = heights.minOf { it.altitude }
                 val range = (heights.maxOf { it.altitude } - lowest).coerceAtLeast(LEAST_RANGE_METERS)
-                val base = size.height - RulerHeight.toPx()
-                val room = base - 14.dp.toPx() // For the mark, which is wider than the line.
+                val base = (size.height - RulerHeight.toPx()).coerceAtLeast(0f)
+                val room = (base - 14.dp.toPx()).coerceAtLeast(0f) // For the mark, which is wider than the line.
                 fun place(point: HeightPoint) = Offset(
                     (point.meters / end * size.width).toFloat().let {
                         if (layoutDirection == LayoutDirection.Rtl) size.width - it else it
@@ -139,8 +142,10 @@ fun ClimbChart(
 }
 
 private fun DrawScope.drawKilometers(kilometers: Double, mark: Double, base: Float, color: Color) {
+    if (!kilometers.isFinite() || kilometers <= 0.0 || mark <= 0.0) return
     // The way does not end on a mark, so the marks are laid on their own ruler inside the line.
-    val steps = ceil(kilometers / mark).toInt().coerceAtLeast(1)
+    val rawSteps = ceil(kilometers / mark)
+    val steps = if (rawSteps.isFinite()) rawSteps.coerceIn(1.0, 500.0).toInt() else return
     val full = (size.width * (steps * mark / kilometers)).toFloat()
     val line = 2.dp.toPx()
     drawRect(color, Offset(0f, base), Size(size.width, line))
@@ -161,6 +166,7 @@ private fun DrawScope.drawKilometers(kilometers: Double, mark: Double, base: Flo
 fun Modifier.choosesPlace(
     heights: List<HeightPoint>, chosen: Int?, onSlide: (Float?) -> Unit = {}, onChoose: (Int) -> Unit,
 ): Modifier {
+    if (heights.isEmpty()) return this
     val haptics = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(chosen)
@@ -177,7 +183,8 @@ fun Modifier.choosesPlace(
             }
         }
         .pointerInput(heights, isRtl) {
-            fun part(x: Float) = ((if (isRtl) size.width - x else x) / size.width).coerceIn(0f, 1f)
+            fun part(x: Float) =
+                if (size.width <= 0) 0f else ((if (isRtl) size.width - x else x) / size.width).coerceIn(0f, 1f)
             fun chooseAt(x: Float) {
                 val nearest = heights.nearest(part(x) * heights.last().meters)
                 val before = current?.let(heights::getOrNull)
@@ -212,6 +219,7 @@ fun Modifier.choosesPlace(
 
 /** The place that is nearest to so many [meters] of the way. */
 internal fun List<HeightPoint>.nearest(meters: Double): Int {
+    if (size <= 1) return 0
     val found = binarySearchBy(meters) { it.meters }
     if (found >= 0) return found
     val after = (-found - 1).coerceIn(0, lastIndex)

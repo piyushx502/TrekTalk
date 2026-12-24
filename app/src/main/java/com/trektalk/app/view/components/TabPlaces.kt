@@ -21,13 +21,13 @@ internal const val NAME_GAP = 4f
 internal class TabPlaces(
     val length: Float, private val nameRooms: List<Float>, nameEnd: Float, leastTab: Float = LEAST_TAB,
 ) {
-    private val side = sideRoom(length)
+    private val side = sideRoom(length).coerceAtLeast(0f)
 
     /** The container of the open tab. */
-    private val open = if (nameRooms.max() == 0f) {
-        CONTAINER
+    private val open = if (nameRooms.maxOrNull() == 0f || nameRooms.isEmpty()) {
+        CONTAINER.coerceAtMost(side)
     } else {
-        (TAB_ICON + nameRooms.max() + 2 * nameEnd).coerceAtMost(side - leastTab)
+        (TAB_ICON + nameRooms.max() + 2 * nameEnd).coerceAtMost((side - leastTab).coerceAtLeast(0f))
     }
 
     /** How much the container stretches to show a name. */
@@ -50,8 +50,6 @@ internal class TabPlaces(
     /** The middle of an icon. The open one stands with its name in the middle of the container. */
     fun icon(tab: Int, openTab: Int): Float =
         start(tab, openTab) + (size(tab, openTab) - if (tab == openTab) nameRooms[tab] else 0f) / 2
-
-    fun nameRoom(tab: Int): Float = nameRooms[tab]
 
     companion object {
         const val COUNT = 4
