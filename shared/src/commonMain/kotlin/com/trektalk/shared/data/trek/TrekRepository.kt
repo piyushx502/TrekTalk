@@ -34,6 +34,7 @@ class TrekRepository(
     private val phone: PhoneStatus,
     private val io: CoroutineContext,
     private val background: CoroutineContext,
+    private val onTrekOver: () -> Unit = {},
     private val nowMillis: () -> Long = ::millisNow,
 ) {
     /** The trek being recorded, or one that was interrupted. */
@@ -60,8 +61,9 @@ class TrekRepository(
 
     fun trek(trekId: Long): Flow<TrekView?> = dao.observeTrek(trekId).withPoints()
 
-    suspend fun finishInterrupted() = withContext(io) {
-        dao.finish(nowMillis(), interrupted = true)
+    suspend fun finishInterrupted() {
+        withContext(io) { dao.finish(nowMillis(), interrupted = true) }
+        onTrekOver()
     }
 
     private fun Flow<TrekEntity?>.withPoints(): Flow<TrekView?> = flatMapLatest { trek ->

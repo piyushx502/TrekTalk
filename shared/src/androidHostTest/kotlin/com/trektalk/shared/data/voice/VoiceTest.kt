@@ -122,8 +122,8 @@ class VoiceTest : PhonesTest() {
             assertEquals(LinkState.Connected, asha.link())
             assertEquals(TalkStatus.NotSent, asha.voice.status.value)
             assertTrue(server.stored.isEmpty())
-            ravi.squads.leave()
-            asha.squads.leave()
+            ravi.leave()
+            asha.leave()
             runCurrent()
         }
     }
@@ -250,7 +250,7 @@ class VoiceTest : PhonesTest() {
         ravi.active.value = true
         advanceTimeBy(3_000)
         assertTrue(ravi.missed().isEmpty())
-        ravi.squads.leave()
+        ravi.leave()
         runCurrent()
         assertTrue(ravi.database.voiceDao().observeMissed(room).first().isEmpty())
     }

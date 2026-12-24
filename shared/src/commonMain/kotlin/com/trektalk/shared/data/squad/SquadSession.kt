@@ -14,12 +14,14 @@ import com.trektalk.shared.domain.message.ReceiveResult
 import com.trektalk.shared.domain.message.ReceivedMessage
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
+import com.trektalk.shared.domain.squad.PictureChange
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.Squad
 import com.trektalk.shared.domain.voice.MAX_TALK_WAIT_SECONDS
 import com.trektalk.shared.network.AppError
 import com.trektalk.shared.storage.MemberEntity
 import com.trektalk.shared.storage.OutboxMessage
+import com.trektalk.shared.storage.SquadCard
 import com.trektalk.shared.storage.StoredAcceptedMessages
 import com.trektalk.shared.storage.TrekDatabase
 import com.trektalk.shared.storage.inTransaction
@@ -50,7 +52,13 @@ const val ONLINE_SECONDS = 90L
 const val WATCHING_SECONDS = 5L
 
 /** For squads that are neither on the trek nor on screen, to save the free limit. An SOS still arrives at once. */
-private const val QUIET_SECONDS = 5 * 60L
+const val QUIET_SECONDS = 5 * 60L
+
+/** One quiet report, with some room for a slow connection. */
+const val QUIET_ONLINE_SECONDS = QUIET_SECONDS + REPORT_SECONDS
+
+/** How often a phone reports to a squad, and how often it asks the server about it. Both in seconds. */
+data class Pace(val report: Long = REPORT_SECONDS, val check: Long = REPORT_SECONDS)
 
 /**
  * After a new squad key arrives, live messages with an older one are still accepted for this long, because other
@@ -70,10 +78,9 @@ class SquadSession(
     private val store: SquadStore,
     private val io: CoroutineContext,
     private val batteryPercent: () -> Int?,
-    private val watching: StateFlow<Boolean>,
     private val listener: SquadListener,
     private val now: () -> Long,
-    private val isQuiet: () -> Boolean = { false },
+    private val pace: () -> Pace,
 ) {
     /** What was made from one version of the squad key. */
     private inner class Keyed(val version: Int, val squadKey: ByteArray) {
@@ -156,7 +163,7 @@ class SquadSession(
             var lastReport: Long? = null
             while (true) {
                 val time = now()
-                if (!isQuiet() || lastReport == null || time - lastReport !in 0 until QUIET_SECONDS) {
+                if (lastReport == null || time - lastReport !in 0 until pace().report) {
                     sendPresence(connection)
                     lastReport = time
                 }
@@ -177,11 +184,8 @@ class SquadSession(
             }
         }
         val checking = launch {
-            fun nextCheck() = lastRefresh + when {
-                isQuiet() -> QUIET_SECONDS
-                watching.value && role.value.isInCharge -> WATCHING_SECONDS
-                else -> REPORT_SECONDS
-            }
+            fun nextCheck() = lastRefresh +
+                pace().check.coerceAtLeast(if (role.value.isInCharge) WATCHING_SECONDS else REPORT_SECONDS)
             while (true) {
                 // Short waits, to notice when the Squad tab is opened.
                 delay((nextCheck() - now()).coerceIn(1, WATCHING_SECONDS) * 1000)
@@ -234,13 +238,40 @@ class SquadSession(
             withContext(io) { useKey(state.keyVersion, key) }
         }
         withContext(io) { saveMembers(state) }
+        updateLook(state)
         mutableRole.value = state.members.find { it.userId == state.ownUserId }?.role ?: Role.Member
         val opened = state.requests.map { (id, card) -> id to lock.openCard(card) }
+        val known = mutableRequests.value.map { it.id }
+        if (opened.any { (id, card) -> card != null && id !in known }) withContext(io) { happened(now()) }
         mutableRequests.value = opened.mapNotNull { (id, card) ->
             card?.let { JoinRequest(id, it) }
         }
         // Nobody can tell who sent an unreadable request, and it would use up one of the waiting places.
         for ((id, card) in opened) if (card == null) declineUnreadable(id)
+    }
+
+    private fun happened(time: Long) {
+        val cards = database.squadCardDao()
+        cards.add(SquadCard(roomId, time))
+        cards.happened(roomId, time)
+    }
+
+    private suspend fun updateLook(state: SquadInfo) {
+        val cards = database.squadCardDao()
+        val card = withContext(io) {
+            cards.add(SquadCard(roomId, now()))
+            state.look?.let(lock::openLook)?.let { cards.setLook(roomId, it.name, it.color) }
+            cards.find(roomId)
+        }
+        if (card == null || card.pictureVersion == state.pictureVersion) return
+        val locked = try {
+            if (state.pictureVersion == 0) null else server.picture(roomId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return // The squad works without its picture. The next check tries again.
+        }
+        withContext(io) { cards.setPicture(roomId, locked?.version ?: 0, locked?.let { lock.openPicture(it.picture) }) }
     }
 
     private suspend fun declineUnreadable(requestId: String) {
@@ -401,7 +432,8 @@ class SquadSession(
             result = key.receiver.receive(message, now()) { received ->
                 val lastSeen = handle(received, live)
                 isUnknown = lastSeen == UNKNOWN_SENDER
-                cameOnline = lastSeen != null && now() - lastSeen > ONLINE_SECONDS
+                // Quiet squads report rarely. Answering each of those reports would cost more than it saves.
+                cameOnline = lastSeen != null && now() - lastSeen > QUIET_ONLINE_SECONDS
             }
             if (result != ReceiveResult.NotGenuine) break
         }
@@ -413,6 +445,7 @@ class SquadSession(
         val presence = message.content as? Content.Presence
         if (presence == null) {
             listener.received(roomId, message, live)
+            if (message.content is Content.VoiceClip) happened(message.time)
             return null
         }
         val senderId = message.id.senderId
@@ -439,6 +472,15 @@ class SquadSession(
 
     suspend fun setAdmin(userId: String, isAdmin: Boolean) = change {
         server.setAdmin(roomId, userId, isAdmin)
+    }
+
+    suspend fun setLook(name: String, color: Int, picture: PictureChange) = change {
+        val locked = when (picture) {
+            PictureChange.Keep -> null
+            PictureChange.Remove -> ByteArray(0)
+            is PictureChange.New -> lock.sealPicture(picture.bytes)
+        }
+        server.setLook(roomId, lock.sealLook(name, color), locked)
     }
 
     /** Everyone else gets a new squad key, so the removed person cannot read what is sent from now on. */

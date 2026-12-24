@@ -155,7 +155,8 @@ class SosCenter(
 
     private fun withSquads(sos: OwnSosEntity): Flow<OwnSos?> = combine(
         dao.observeSquads(sos.sosId), dao.observeAnswers(sos.sosId), database.memberDao().observeAll(),
-    ) { squads, answers, members ->
+        database.squadCardDao().observeAll(),
+    ) { squads, answers, members, cards ->
         OwnSos(
             sos.sosId, sos.startedAt, sos.endedAt, sos.onlyContact,
             squads.map { squad ->
@@ -164,6 +165,7 @@ class SosCenter(
                     members.filter { it.roomId == squad.roomId }.map { it.name },
                     // Answers without a squad are from version 0.8.0 and earlier, when there was only one.
                     answers.filter { it.roomId == squad.roomId || it.roomId.isEmpty() }.map { it.toAnswer() },
+                    cards.find { it.roomId == squad.roomId }?.name.orEmpty(),
                 )
             },
         )
