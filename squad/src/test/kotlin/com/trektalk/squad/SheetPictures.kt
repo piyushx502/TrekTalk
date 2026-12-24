@@ -32,6 +32,7 @@ import com.trektalk.squad.view.components.Me
 import com.trektalk.squad.view.components.NoticeContent
 import com.trektalk.squad.view.components.OfferedContent
 import com.trektalk.squad.view.components.PersonContent
+import com.trektalk.squad.view.components.PushQuestionContent
 import com.trektalk.squad.view.components.SheetBody
 import com.trektalk.squad.view.components.SheetHead
 import com.trektalk.squad.view.components.SureContent
@@ -52,6 +53,21 @@ class SheetPictures : Pictures() {
         name: String, look: Look, title: String, text: String? = null, problem: String? = null,
         content: @Composable ColumnScope.() -> Unit,
     ) = sheet(name, look) { SheetBody({ SheetHead(title, text) }, problem, content) }
+
+    private fun push(look: Look) =
+        sheet("push", look) {
+            SheetHead("Notifications while TrekTalk is closed", null)
+            PushQuestionContent({}, {})
+        }
+
+    @Test
+    fun push() = push(Look.Light)
+
+    @Test
+    fun pushDark() = push(Look.Dark)
+
+    @Test
+    fun pushLarge() = push(Look.LargeText)
 
     private val asked = trek.copy(requests = listOf(request("Lakshmi Venkataraman")))
 

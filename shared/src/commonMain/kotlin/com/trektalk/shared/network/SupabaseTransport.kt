@@ -1,5 +1,6 @@
 package com.trektalk.shared.network
 
+import com.trektalk.shared.data.push.PushServer
 import com.trektalk.shared.data.squad.Connection
 import com.trektalk.shared.data.squad.LockedPicture
 import com.trektalk.shared.data.squad.RequestState
@@ -7,6 +8,7 @@ import com.trektalk.shared.data.squad.SquadInfo
 import com.trektalk.shared.data.squad.SquadMember
 import com.trektalk.shared.data.squad.SquadServer
 import com.trektalk.shared.data.squad.StoredMessage
+import com.trektalk.shared.data.squad.StoredMessages
 import com.trektalk.shared.data.squad.StoredPlace
 import com.trektalk.shared.data.squad.Transport
 import com.trektalk.shared.domain.crypto.Invite
@@ -46,9 +48,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +66,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -69,6 +76,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 private const val MESSAGE_EVENT = "f"
@@ -100,8 +108,11 @@ class SupabaseTransport(
     private val io: CoroutineContext,
     signInStorage: SessionManager? = null,
 ) : SquadServer,
-    Transport {
+    Transport,
+    PushServer {
     private val signInLock = Mutex()
+    private val mutableNewUsers = MutableStateFlow(0)
+    override val newUsers: StateFlow<Int> = mutableNewUsers.asStateFlow()
 
     // Refreshing the sign-in is done in signIn(), so nothing keeps running while the squad is not in use.
     private val client = createSupabaseClient(url, key) {
@@ -230,6 +241,21 @@ class SupabaseTransport(
         return LockedPicture(answer.getValue("picture_version").jsonPrimitive.int, decode(picture))
     }
 
+    override suspend fun setPushAddress(address: String, muted: List<String>) {
+        call("set_push_address") {
+            put("p_address", address)
+            putJsonArray("p_muted") { muted.forEach(::add) }
+        }
+    }
+
+    override suspend fun deletePushAddress() {
+        call("delete_push_address") { }
+    }
+
+    override suspend fun sendTestAlarm() {
+        call("send_test_alarm") { }
+    }
+
     override suspend fun connect(roomId: String): Connection {
         answering { signIn() }
         // The library keeps reconnecting by itself. With one client for each connection, closing it ends that.
@@ -289,6 +315,7 @@ class SupabaseTransport(
         val session = auth.currentSessionOrNull()
         if (session == null) {
             auth.signInAnonymously()
+            mutableNewUsers.update { it + 1 }
         } else if (session.expiresAt - Clock.System.now() < 5.minutes) {
             try {
                 auth.refreshCurrentSession()
@@ -297,7 +324,36 @@ class SupabaseTransport(
                 if (e.statusCode !in setOf(400, 401, 403)) throw e
                 auth.clearSession()
                 auth.signInAnonymously()
+                mutableNewUsers.update { it + 1 }
             }
+        }
+    }
+
+    override fun stored(roomId: String): StoredMessages = SupabaseMessages(roomId)
+
+    private inner class SupabaseMessages(private val roomId: String) : StoredMessages {
+        override suspend fun fetchStored(
+            after: StoredPlace?, lane: Lane?, limit: Int,
+        ): List<StoredMessage> = answering {
+            signIn()
+            // Missed SOS messages are small too, and the connection waits for them.
+            val reader = if (lane == Lane.Urgent) client else patientClient
+            reader.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
+                filter { stored(roomId, after, lane) }
+                order("created_at", Order.ASCENDING)
+                order("id", Order.ASCENDING)
+                limit(limit.toLong())
+            }.decodeList<JsonObject>().map { row ->
+                StoredMessage(
+                    Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")), row.text("id"),
+                )
+            }
+        }
+
+        private fun readMessage(text: String): ByteArray? = try {
+            Base64.decode(text)
+        } catch (_: IllegalArgumentException) {
+            null
         }
     }
 
@@ -305,7 +361,8 @@ class SupabaseTransport(
         private val roomId: String,
         private val realtime: Realtime,
         private val closeClient: suspend () -> Unit,
-    ) : Connection {
+    ) : Connection,
+        StoredMessages by stored(roomId) {
         private val scope = CoroutineScope(SupervisorJob() + io)
         private val received = Channel<ByteArray>(MAX_BUFFERED_MESSAGES, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private val channel = realtime.channel("squad:$roomId") { isPrivate = true }
@@ -364,30 +421,6 @@ class SupabaseTransport(
                 // It was stored before.
                 if (e.code != UNIQUE_VIOLATION) throw e
             }
-        }
-
-        override suspend fun fetchStored(
-            after: StoredPlace?, lane: Lane?, limit: Int,
-        ): List<StoredMessage> = answering {
-            signIn()
-            // Missed SOS messages are small too, and the connection waits for them.
-            val reader = if (lane == Lane.Urgent) client else patientClient
-            reader.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
-                filter { stored(roomId, after, lane) }
-                order("created_at", Order.ASCENDING)
-                order("id", Order.ASCENDING)
-                limit(limit.toLong())
-            }.decodeList<JsonObject>().map { row ->
-                StoredMessage(
-                    Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")), row.text("id"),
-                )
-            }
-        }
-
-        private fun readMessage(text: String): ByteArray? = try {
-            Base64.decode(text)
-        } catch (_: IllegalArgumentException) {
-            null
         }
 
         override suspend fun keepAlive() = answering {

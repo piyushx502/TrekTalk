@@ -40,7 +40,8 @@ You are responsible for the answers, so read each one.
 | Question | Suggested answer |
 |---|---|
 | Does the app collect or share user data? | Yes, because of the random user number |
-| Which data? | **User IDs**, for app functionality, required |
+| Which data? | **User IDs**, for app functionality, required. **Device or other IDs**, for app functionality, optional, because notifications can be refused. This is the address of the phone for notifications |
+| Is it shared? | Google and Supabase work for the app as service providers, so this should not count as sharing. Check it against Google's page |
 | Is it encrypted on the way? | Yes |
 | Can users ask for deletion? | Yes, through the contact address in the privacy policy |
 | Location, voice, name | Google's page says that end-to-end encrypted data need not be listed if nobody in between can read it. This applies to what goes to the squad. Listing it anyway is the more cautious choice |
@@ -52,6 +53,10 @@ The map server sees which parts of the map are loaded. That can hint at a rough 
 > The user taps "Start trek" to record a route, or starts an SOS. The service records the position while the screen is locked and shares it with the group the user has joined. A notification is visible the whole time. It stops when the user taps "Finish trek".
 
 Google may ask for a short video of this.
+
+**Foreground service, type short service:** the alarm of an SOS on a closed phone uses it for up to 3 minutes. When this was written, Google's page asked for an explanation only for other types. If the form asks for one:
+
+> Another member of the user's group has started an SOS. The service plays the alarm for at most 3 minutes and ends when the user confirms it. A notification is visible the whole time.
 
 **Location permission:** only while in use. The app does not ask for background location.
 
@@ -87,6 +92,8 @@ The free plan is enough for tests and a few squads ([limits](https://supabase.co
 - **Speed:** six people cause about 4 messages a second. The limit is 100.
 - **Pause:** a free project pauses after a week without use. For a public app, that alone is a reason for the paid plan.
 - **Misuse:** `supabase/storage-limits.sql` and `supabase/chat.sql` limit what one person, one squad and everybody together can store. Somebody who creates many anonymous users could still use up the shared space for voice and chat, or fill the free 500 MB with false SOS. Watch the database size in the dashboard. Before a large release, also switch on Supabase's CAPTCHA protection, which needs a change in the app.
+
+- **Notifications:** Firebase charges nothing for them. Supabase includes 500,000 starts of the sending program each month, about 16,000 a day.
 
 ## 7. Build a version on GitHub
 

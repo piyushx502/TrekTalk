@@ -83,6 +83,115 @@ from (values
 
 There should be 11 lines, and each should say **yes**. If one says **NO**, or if there is an error, send Claude a picture of it.
 
+## The database file for the notifications
+
+Do this when Claude says that the server part of the notifications is ready. It takes about 30 minutes. It deletes nothing, phones with an older version keep working, and no phone gets a notification before the new version of the app is on it. If you have to stop in between, nothing breaks. Go on later where you stopped.
+
+Nothing you do here needs a secret in a chat. The database and the program agree on their own password by themselves, so there is none for you to copy.
+
+**1. The database file**
+
+1. Open [supabase.com/dashboard](https://supabase.com/dashboard) and choose the TrekTalk project.
+2. On the left, choose **SQL Editor**, then **New query**.
+3. Open the file `supabase/notifications.sql` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C.
+4. Click into the empty query in Supabase and press Ctrl+V. Nothing in it may be marked. Choose **Run**. If Supabase asks whether to run it, confirm.
+5. It should say **Success**. If there is a red text instead, nothing was changed:
+   - **Run chat.sql first:** do [the database file for the chat](#the-database-file-for-the-chat), then start again here.
+   - **This file was run before:** that is fine. Go on.
+   - Anything else: copy the text and send it to Claude.
+
+**2. The program**
+
+6. On the left, choose **Edge Functions**, then **Deploy a new function** and **Via Editor**.
+7. Click into the code that is already there and press Ctrl+A, then Delete.
+8. Open the file `supabase/functions/send-notifications/index.ts` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C. Click into the empty editor in Supabase and press Ctrl+V.
+9. Enter this as the name of the function, exactly like this:
+
+   ```
+   send-notifications
+   ```
+
+10. Choose **Deploy function** and wait until it is finished, about half a minute.
+11. Open the function `send-notifications` and look in its details for the switch about **JWT verification**. **Switch it off** and save. Otherwise Supabase turns the database away. The program checks its own password instead, so strangers still cannot use it.
+
+**3. The key from Google**
+
+12. Do [part B of the page about Firebase](firebase-setup.md#part-b-the-servers-key-about-15-minutes), then come back here.
+
+**4. Connect them**
+
+13. In **Edge Functions**, copy the address (URL) of `send-notifications`. It starts with `https://` and ends with `/functions/v1/send-notifications`. This address is not secret.
+14. In **SQL Editor**, choose **New query**, paste this, and put the address in the place of PASTE-HERE. The two marks ' stay.
+
+    ```
+    select public.connect_notifications('PASTE-HERE');
+    ```
+
+15. Choose **Run**. It should answer **Connected**. If it says that **pg_net is missing**, choose **Database** and **Extensions** on the left, look for `pg_net`, switch it on, and run it again.
+
+**5. Check it**
+
+16. Wait 20 seconds. Choose **New query** again, paste the text below, and choose **Run**. It only reads, and it shows no address and no key.
+
+```sql
+select checked, case when ok then 'yes' else 'NO' end as active
+from (values
+  ('Nobody can read the addresses directly', (
+    select count(*) = 5 and bool_and(relrowsecurity
+      and not has_table_privilege('anon', oid, 'select, insert, update, delete')
+      and not has_table_privilege('authenticated', oid, 'select, insert, update, delete'))
+    from pg_class where relnamespace = 'public'::regnamespace
+      and relname in ('push_addresses', 'push_queue', 'push_sos', 'push_tests', 'push_settings')
+  )),
+  ('An SOS and messages wake phones', (
+    select count(*) = 1 from pg_trigger
+    where tgrelid = 'public.squad_messages'::regclass and tgname = 'push_after_message' and tgenabled = 'O'
+  )),
+  ('Requests to join wake phones', (
+    select count(*) = 1 from pg_trigger
+    where tgrelid = 'public.squad_requests'::regclass and tgname = 'push_after_request' and tgenabled = 'O'
+  )),
+  ('Leaving the last squad deletes the address', (
+    select count(*) = 1 from pg_trigger
+    where tgrelid = 'public.squad_members'::regclass and tgname = 'push_after_leaving' and tgenabled = 'O'
+  )),
+  ('Phones can store and delete their address', (
+    select count(*) = 3 and bool_and(has_function_privilege('authenticated', oid, 'execute'))
+    from pg_proc where pronamespace = 'public'::regnamespace
+      and proname in ('set_push_address', 'delete_push_address', 'send_test_alarm')
+  )),
+  ('Phones cannot use what is only for the program', (
+    select count(*) = 5 and not bool_or(has_function_privilege('authenticated', oid, 'execute'))
+      and not bool_or(has_function_privilege('anon', oid, 'execute'))
+    from pg_proc where pronamespace = 'public'::regnamespace
+      and proname in ('push_secret', 'claim_push', 'finish_push', 'push_checked', 'connect_notifications')
+  )),
+  ('What could not be sent is tried again each minute', (
+    select count(*) = 1 and bool_and(active) from cron.job where command like '%public.start_waiting_push%'
+  )),
+  ('Old addresses are deleted', (
+    select count(*) = 1 and bool_and(active) from cron.job where command like '%public.clean_push%'
+  )),
+  ('The database can start programs', exists (select 1 from pg_extension where extname = 'pg_net')),
+  ('The address of the program is saved', (select url is not null from public.push_settings)),
+  ('The program answers', (select checked_at is not null from public.push_settings)),
+  ((select 'Google accepts the key' || coalesce(': ' || problem, '') from public.push_settings), (
+    select checked_at is not null and problem is null from public.push_settings
+  ))
+) as checks (checked, ok);
+```
+
+There should be 12 lines, and each should say **yes**. For this check, Google only looks at the key. No phone gets anything.
+
+| What you see | What to do |
+|---|---|
+| A red text that `push_settings` does not exist | Part 1 was not run. Start with step 1 |
+| **NO** at **The program answers** | Wait a minute and run the check again. If it stays, look at step 11: the switch must be off. Then repeat steps 13 to 16 |
+| **NO** at **Google accepts the key** | The line says why. If the key is missing or damaged, repeat steps 4 to 11 of part B. If Google does not let it send, the role in step 3 of part B is wrong. Then repeat steps 13 to 16 |
+| Any other **NO** | Send Claude a picture of it |
+
+Steps 13 to 16 can be repeated at any time. Each time, the database and the program get a new password.
+
 ## At home (about 30 minutes)
 
 - [ ] Your old treks are still in **History**.
@@ -184,6 +293,24 @@ There should be 11 lines, and each should say **yes**. If one says **NO**, or if
 - [ ] In **Profile**, tap **Treks**. History opens. Going back leads to Profile.
 - [ ] Tap each of your records. The right trek opens, and the arrow back leads to Profile.
 - [ ] Open **Trek check**, fix a point in Android's settings and come back. The point moves to **Ready** and the bar grows.
+
+## Notifications while the app is closed (about 30 minutes). Never call 112 as a test
+
+**First** the server part must be active, and both phones need the new version. Make a new squad with only your two phones. Close TrekTalk by swiping it away, not with **Force stop**.
+
+- [ ] After joining the squad, the app explains notifications once, then Android asks. Allow it on both phones.
+- [ ] Open **Trek check** on each phone. **SOS while TrekTalk is closed** is under **Ready**. On the Xiaomi, also follow the line about **Autostart**.
+- [ ] Tap **Send a test alarm to this phone**, close TrekTalk and lock the phone. It rings and says **TEST**. Do this on both.
+- [ ] Close TrekTalk on phone B, lock it and set it to silent. Send an SOS from phone A in the test squad. B rings. Tap **I have seen this**, and A shows it. Tap **I am safe** on A. B says that the SOS is over.
+- [ ] Repeat it after B has lain still for an hour, and in the morning after a night. Note how long it takes.
+- [ ] Swap the phones and repeat, because Xiaomi and Samsung differ.
+- [ ] Do not answer an SOS. B stops after about 3 minutes and rings again about 5 minutes after the first time.
+- [ ] Send a text and a voice message. The name and the squad appear, but not the words. A tap opens the chat, and the notification is gone after reading.
+- [ ] Mute the squad. A text is silent, an SOS rings.
+- [ ] Put B in flight mode, send an SOS from A, and switch flight mode off after 2 minutes. B rings once.
+- [ ] Ask to join the test squad again. The creator is told, and a tap opens the squad's details with **Accept** and **Decline**.
+- [ ] Start an SOS on A, close TrekTalk there, and tap **I have seen this** on B. A says that B has seen it.
+- [ ] Take the permission away in Android's settings and look at **Trek check**. It says that you will not notice an SOS, and its button leads back to the settings.
 
 ## Outdoors
 

@@ -66,6 +66,9 @@ data class SosAlert(
     /** The same for every copy, also when somebody shares two squads with this phone. */
     val key: String get() = "${userId ?: "$roomId $senderId"} $sosId"
 
+    /** Nobody has seen it on this phone, and it is new. */
+    fun isRinging(now: Long): Boolean = !seen && endedAt == null && alarmUntil > now
+
     /** The person may become known only after the first copy. */
     fun isSame(other: SosAlert?): Boolean = other != null && (
         key == other.key || (roomId == other.roomId && senderId == other.senderId && sosId == other.sosId)

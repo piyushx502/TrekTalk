@@ -173,7 +173,7 @@ internal fun ChatRoute(
     roomId: String, at: MessageId?, growth: ChatGrowth, squadViewModel: SquadViewModel,
     voiceViewModel: VoiceViewModel, talk: () -> TalkKey, sosButton: @Composable (Modifier) -> Unit,
     onMessage: (String) -> Unit, onBack: () -> Unit, onOpen: (String) -> Unit, onGone: () -> Unit,
-    viewModel: ChatViewModel = koinViewModel { parametersOf(roomId) },
+    viewModel: ChatViewModel = koinViewModel { parametersOf(roomId) }, hasDetails: Boolean = false,
 ) {
     val context = LocalContext.current
     val message by rememberUpdatedState(onMessage)
@@ -219,7 +219,7 @@ internal fun ChatRoute(
     ChatScreen(
         roomId, state, chat, sounds, readBy, squadActions, actions, sosButton,
         { message(it) }, talk = if (isTrekSquad) talk() else null, at = at, growth = growth,
-        news = squadNews, ownBattery = rememberBattery(),
+        news = squadNews, ownBattery = rememberBattery(), hasDetails = hasDetails,
     )
 }
 
@@ -242,6 +242,7 @@ internal fun ChatScreen(
     squadActions: SquadActions, actions: ChatActions, sosButton: @Composable (Modifier) -> Unit,
     onMessage: (String) -> Unit, talk: TalkKey? = null, at: MessageId? = null, growth: ChatGrowth = ChatGrowth(),
     news: SquadNews = remember { SquadNews() }, ownBattery: Int? = null, place: ChatPlace = rememberChatPlace(),
+    hasDetails: Boolean = false,
 ) {
     // Nothing that happens to a squad may take the page away from under a finger on its SOS button.
     val kept = keptDuringSos(state)
@@ -257,7 +258,7 @@ internal fun ChatScreen(
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var part by rememberSaveable { mutableStateOf<ChatPart?>(null) }
+    var part by rememberSaveable { mutableStateOf(ChatPart.Details.takeIf { hasDetails }) }
     // The message that a sheet is about.
     var partId by rememberSaveable { mutableStateOf<String?>(null) }
     var held by remember { mutableStateOf<Held?>(null) }

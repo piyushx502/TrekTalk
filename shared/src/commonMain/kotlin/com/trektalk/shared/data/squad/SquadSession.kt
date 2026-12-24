@@ -153,9 +153,17 @@ class SquadSession(
     private val mutableState = MutableStateFlow(LinkState.Connecting)
     private val mutableRole = MutableStateFlow(Role.Member)
     private val mutableRequests = MutableStateFlow(emptyList<JoinRequest>())
+
+    /** Null until the server was asked. After a start of the app nobody knows yet whether a request was answered. */
+    private val mutableKnownRequests = MutableStateFlow<List<JoinRequest>?>(null)
     val state: StateFlow<LinkState> = mutableState.asStateFlow()
     val role: StateFlow<Role> = mutableRole.asStateFlow()
     val requests: StateFlow<List<JoinRequest>> = mutableRequests.asStateFlow()
+    val knownRequests: StateFlow<List<JoinRequest>?> = mutableKnownRequests.asStateFlow()
+
+    /** Something of the server could not be opened with any key of this phone. */
+    @Volatile
+    private var hasUnreadable = false
 
     /** Connects, and reconnects with growing pauses. Ends only when cancelled or when the phone is not in a squad. */
     suspend fun run() {
@@ -188,6 +196,25 @@ class SquadSession(
             delay(pause * 1000)
             pause = (pause * 2).coerceAtMost(16)
         }
+    }
+
+    /**
+     * Asks the server once, without a live connection. The [lanes] are read one after the other, so an SOS belongs to
+     * the front. Returns false if something could not be opened. Throws if the server cannot be reached.
+     */
+    suspend fun fetchOnce(lanes: List<Lane>, asksForRequests: Boolean): Boolean {
+        val hadKey = keys.isNotEmpty()
+        val sawChat = store.sawChatServer(roomId)
+        // Without a key nothing can be opened, and an unknown server may not know the lanes.
+        val isServerUnknown = knowsChat == null && !sawChat
+        if (asksForRequests || !hadKey || isServerUnknown) refresh()
+        hasUnreadable = false
+        val stored = transport.stored(roomId)
+        val hasLanes = knowsChat ?: sawChat
+        for (lane in if (hasLanes) lanes else listOf(null).filter { lanes.isNotEmpty() }) {
+            catchUp.fetchMissed(stored, lane, isRoutine = true)
+        }
+        return !hasUnreadable
     }
 
     /** Returns when the connection is lost. */
@@ -305,6 +332,7 @@ class SquadSession(
         mutableRequests.value = opened.mapNotNull { (id, card) ->
             card?.let { JoinRequest(id, it) }
         }
+        mutableKnownRequests.value = mutableRequests.value
         // Nobody can tell who sent an unreadable request, and it would use up one of the waiting places.
         for ((id, card) in opened) if (card == null) declineUnreadable(id)
     }
@@ -440,7 +468,8 @@ class SquadSession(
         if (locked.isNotEmpty()) {
             // The key may have changed since the last look. If this fails, the same page is read again later.
             refresh()
-            withContext(io) { locked.forEach(::open) }
+            val again = withContext(io) { locked.map(::open) }
+            if (ReceiveResult.NotGenuine in again) hasUnreadable = true
         }
         return page.lastOrNull { results[it] != ReceiveResult.TooOld || !isClockWrong(it) }
     }

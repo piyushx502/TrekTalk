@@ -46,6 +46,7 @@ import com.trektalk.shared.domain.trek.TrackStats
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.shared.presentation.trek.TrekViewModel
@@ -62,6 +63,7 @@ import com.trektalk.trek.view.components.PhaseActions
 import com.trektalk.trek.view.components.PhasePanel
 import com.trektalk.trek.view.components.PhaseReadout
 import com.trektalk.trek.view.components.TrekCheckButton
+import com.trektalk.trek.view.components.TrekCheckKey
 import com.trektalk.trek.view.components.TrekPhase
 import com.trektalk.trek.view.components.hasRoomForClimb
 import com.trektalk.trek.view.components.phase
@@ -71,9 +73,10 @@ import kotlinx.coroutines.Dispatchers
 
 @Composable
 fun TrekRoute(
-    viewModel: TrekViewModel, sosViewModel: SosViewModel, usualMode: TrackingMode,
+    viewModel: TrekViewModel, sosViewModel: SosViewModel, pushViewModel: PushViewModel, usualMode: TrackingMode,
     sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
 ) {
+    val push by pushViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -93,6 +96,8 @@ fun TrekRoute(
     ) {
         allowed = context.hasPreciseLocation()
         denied = !allowed
+        // Notifications were asked for together with the location.
+        pushViewModel.look()
     }
 
     TrekScreen(
@@ -100,7 +105,7 @@ fun TrekRoute(
         isAllowed = allowed,
         isDenied = denied,
         sosButton = sosButton,
-        checkButton = { TrekCheckButton(onCheck) },
+        checkButton = { TrekCheckButton(push.push, onCheck) },
         onAllow = { permissionRequest.launch(requiredPermissions()) },
         onSettings = context::openAppSettings,
         onFollowPhone = viewModel::followPhone,
@@ -259,7 +264,7 @@ private fun Preview(current: TrekView?, isRecording: Boolean, isGpsOn: Boolean =
     Surface {
         TrekScreen(
             TrekState(current, isRecording, isGpsOn, whereabouts = Whereabouts(0)),
-            isAllowed = true, isDenied = false, sosButton = {}, checkButton = { TrekCheckButton {} },
+            isAllowed = true, isDenied = false, sosButton = {}, checkButton = { TrekCheckKey(2) {} },
             onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
             onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
         )

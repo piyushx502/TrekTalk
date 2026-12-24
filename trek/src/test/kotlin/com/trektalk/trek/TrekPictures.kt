@@ -29,6 +29,7 @@ import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.shared.data.push.PushState
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
 import com.trektalk.shared.domain.squad.MarkerLook
@@ -39,6 +40,7 @@ import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.domain.trek.trackStats
+import com.trektalk.shared.presentation.push.TestAlarm
 import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.view.components.Check
@@ -51,6 +53,7 @@ import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.OnTheMap
 import com.trektalk.trek.view.components.PermissionExplanation
 import com.trektalk.trek.view.components.TrekCheckKey
+import com.trektalk.trek.view.components.pushCheck
 import com.trektalk.trek.view.screens.PrivacyScreen
 import com.trektalk.trek.view.screens.TrekCheckScreen
 import com.trektalk.trek.view.screens.TrekScreen
@@ -208,6 +211,40 @@ class TrekPictures : Pictures() {
     @Test fun checkLarge() = picture("check", Look.LargeText) { InApp(Look.LargeText) { Check(open = 2) } }
 
     @Test fun checkSideways() = picture("check", Look.Sideways) { InApp(Look.Sideways) { Check(open = 2) } }
+
+    private fun push(name: String, look: Look, state: PushState, test: TestAlarm?, first: Int = 0) =
+        picture("check-push-$name", look) {
+            InApp(look) {
+                TrekCheckScreen(
+                    listOfNotNull(pushCheck(state, Intent())), onSettings = {}, rememberLazyListState(first),
+                    test = test, hasAutostart = true,
+                )
+            }
+        }
+
+    @Test fun pushNotAsked() = push("not-asked", Look.Light, PushState.NotAsked, null)
+
+    @Test fun pushRefusedDark() = push("refused", Look.Dark, PushState.Refused, null)
+
+    @Test fun pushRefusedLarge() = push("refused", Look.LargeText, PushState.Refused, null)
+
+    @Test fun pushNoGoogle() = push("no-google", Look.Light, PushState.NoGoogle, null)
+
+    @Test fun pushTest() = push("test", Look.Light, PushState.Ready, TestAlarm.No)
+
+    @Test fun pushTestDark() = push("test", Look.Dark, PushState.Ready, TestAlarm.Sent)
+
+    @Test fun pushTestLarge() = push("test", Look.LargeText, PushState.Ready, TestAlarm.Sent, first = 2)
+
+    private fun privacyGoogle(look: Look) = picture("privacy-google", look) {
+        InApp(look) { PrivacyScreen(rememberLazyListState(5)) }
+    }
+
+    @Test fun privacyGoogleLight() = privacyGoogle(Look.Light)
+
+    @Test fun privacyGoogleDark() = privacyGoogle(Look.Dark)
+
+    @Test fun privacyGoogleLarge() = privacyGoogle(Look.LargeText)
 
     @Test fun checkReady() = picture("check-ready", Look.Light) { InApp(Look.Light) { Check(open = 0) } }
 

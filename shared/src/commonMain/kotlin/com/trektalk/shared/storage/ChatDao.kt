@@ -180,6 +180,16 @@ interface ChatDao {
     @Query("SELECT * FROM chat_messages WHERE roomId = :roomId AND isRead = 0 ORDER BY time, session, seq LIMIT 1")
     fun firstUnread(roomId: String): ChatRow?
 
+    /** What others wrote or recorded and nobody has read here. Live talks are not among it. */
+    @Query(
+        "SELECT m.roomId, m.senderId, m.session, m.seq, m.kind, COALESCE(" +
+            "(SELECT p.name FROM members p WHERE p.roomId = m.roomId AND p.senderId = m.senderId LIMIT 1), " +
+            "(SELECT q.name FROM chat_people q WHERE q.roomId = m.roomId AND q.senderId = m.senderId)) AS name " +
+            "FROM chat_messages m WHERE m.isRead = 0 AND m.isMine = 0 AND m.isDeleted = 0 " +
+            "AND m.kind IN ('Text', 'Voice') ORDER BY m.time, m.session, m.seq",
+    )
+    fun observeUnread(): Flow<List<UnreadMessage>>
+
     /** The newest message of somebody else up to this place. */
     @Query(
         "SELECT * FROM chat_messages WHERE roomId = :roomId AND isRead = 1 AND isMine = 0 " +

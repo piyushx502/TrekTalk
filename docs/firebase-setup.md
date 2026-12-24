@@ -9,7 +9,7 @@ The menu names were compared with Google's and Supabase's help pages on 24 Decem
 | Name | `google-services.json` | A long name ending in `.json` |
 | Secret? | No, but it stays out of Git | **Yes. Whoever has it can send notifications in TrekTalk's name** |
 | Where it goes | The folder `app` | Only into Supabase |
-| When | Now | Only when Claude says so |
+| When | Now | As step 12 of [the database file for the notifications](phone-tests.md#the-database-file-for-the-notifications) |
 
 ## Part A: now (about 10 minutes)
 
@@ -42,7 +42,9 @@ The menu names were compared with Google's and Supabase's help pages on 24 Decem
 
 Nothing changes in the app yet. If you lose the file, download it again as in step 6.
 
-## Part B: later, only when Claude says so (about 15 minutes)
+## Part B: the server's key (about 15 minutes)
+
+Do this only when Claude says that the server part is ready, as step 12 of [the database file for the notifications](phone-tests.md#the-database-file-for-the-notifications).
 
 The server needs a key to be allowed to send. You make a user for the server that can **only** send notifications, and put its key into Supabase.
 
@@ -78,7 +80,7 @@ The server needs a key to be allowed to send. You make a user for the server tha
 9. Close the tab in Notepad, then Notepad. Do not save.
 10. In **Downloads**, click the file once, press **Shift+Delete** and confirm. This way it does not go to the recycle bin.
 11. Press **Windows+V**. If a list opens, choose **Clear all**. If Windows offers to switch the list on, close it.
-12. Tell Claude: "The key is in Supabase." Claude then checks with a test notification whether it works, without seeing the key.
+12. Go on with step 13 of [the database file for the notifications](phone-tests.md#the-database-file-for-the-notifications). The check there shows whether Google accepts the key, without showing the key.
 
 **If Google says that keys are not allowed,** a rule of an organisation blocks it. Stop and tell Claude. Do not switch off any rule.
 
@@ -89,5 +91,5 @@ Also do this if you are only unsure. No message can be read with the key, but so
 1. Open the same page as in step 1 of part B and choose the email address of `trektalk-notifications`, then **Keys**.
 2. Choose **Delete** beside the key and confirm. This cannot be undone. From then on, closed phones get no notifications until step 4 is done. Everything else keeps working.
 3. Access that was already handed out with the key can go on for a short time. If somebody is misusing it right now, delete the whole service account and start part B again from step 1.
-4. Do steps 4 to 12 of part B again. Saving under the same name replaces the old key.
+4. Do steps 4 to 11 of part B again. Saving under the same name replaces the old key. Then do steps 13 to 16 of [the database file for the notifications](phone-tests.md#the-database-file-for-the-notifications) to check it.
 5. Tell Claude that the key was replaced, not what it was.

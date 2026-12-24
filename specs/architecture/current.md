@@ -1,6 +1,6 @@
 # How the app is built
 
-TrekTalk is one Android app made of nine modules. The server is a Supabase project; the app has no server program of its own. See [api-contract.md](api-contract.md) for how the two talk, and [target.md](target.md) for the rules this layout must keep.
+TrekTalk is one Android app made of nine modules. The server is a Supabase project; its only program of our own wakes closed phones. See [api-contract.md](api-contract.md) for how the two talk, and [target.md](target.md) for the rules this layout must keep.
 
 ## Modules
 
@@ -46,7 +46,7 @@ A Kotlin Multiplatform module with one target, Android. Nearly everything is in 
 
 `domain` uses none of the others. `presentation` uses `data` and `domain`, never the server directly.
 
-What the phone itself must do is described in `:shared` by interfaces and written in `:app`: `Microphone`, `Loudspeaker`, `OfflineMaps`, `PhoneStatus`, `AppVisibility` and `TrackingControl`.
+What the phone itself must do is described in `:shared` by interfaces and written in `:app`: `Microphone`, `Loudspeaker`, `OfflineMaps`, `PhoneStatus`, `AppVisibility`, `TrackingControl`, `PushPhone`, `NoticeBoard` and `Siren`.
 
 ## Inside `:app`
 
@@ -54,7 +54,8 @@ What the phone itself must do is described in `:shared` by interfaces and writte
 |---|---|
 | `tracking` | The recording service (`TrackingService`) |
 | `voice` | `PhoneMicrophone`, `PhoneLoudspeaker`, `PhoneLoudness` and the Opus encoder of Android |
-| `sos` | `SosRinger`: the alarm and its notification |
+| `sos` | `SosRinger`: the noise of the alarm |
+| `push` | Notifications and signals from Google: `SignalService`, `GooglePushPhone`, `PhoneNoticeBoard`, `PhoneSiren`, `AlarmService`, `RenewJob`, and what a tap opens (`Tap`) |
 | `map` | Offline areas (`PhoneOfflineMaps`), and `StableTiles`, which keeps the addresses of map tiles the same after an update of the map |
 | `phone` | Battery, last known places, and whether the app is on screen |
 | `view` | The four tabs with Talk in the middle, and the navigation between all screens |
@@ -98,6 +99,15 @@ The phone is connected while the app is on screen, while a trek is being recorde
 
 **Sending.** Positions, reports and pieces of voice go only to phones that are connected now. Whole talks, everything in a chat and everything about an SOS go through the outbox, are stored on the server and are then sent live as well.
 
+## While the app is closed
+
+1. Google wakes the app with the kind of signal and the time. `SignalService` hands it to `PushSignals`.
+2. For an SOS, `SosAlarm` starts the siren at once, with the general text. `AlarmService` keeps the app running for up to 3 minutes.
+3. `SquadRepository.fetchOnce` asks the server once, SOS first, without a live connection.
+4. `Notices` compares what is saved with what is shown, and changes the notifications to match. It works the same way while the app is connected, so nothing appears twice.
+
+`SosAlarm` alone switches the siren, for the open and the closed app. `PushAddress` keeps the phone's address on the server, or takes it back. Why it is built this way is in [record 7](../../docs/adr/0007-waking-a-closed-app.md).
+
 ## What is saved on the phone
 
 The database file is `treks.db`, version 8. Its tables, with the layout of every version, are in `shared/schemas/`.
@@ -115,10 +125,12 @@ The database file is `treks.db`, version 8. Its tables, with the layout of every
 | `squad_cards` | The name, colour and picture of each squad |
 | `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |
 
-The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode and the choice of light or dark. Downloaded maps are kept by the map library.
+The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode and the choice of light or dark. So are the address for notifications and what was already shown. Downloaded maps are kept by the map library.
 
 The names of the database file and of the settings must never change. An update would otherwise start empty.
 
 ## Without a server
 
 The server address comes from `local.properties` when the app is built. If it is missing, `SharedConfig.hasServer` is false. The Squad tab then says that squads are not set up, and everything else works.
+
+The file from Firebase, `app/google-services.json`, is also optional. Without it nothing can wake the closed app, and Trek check says so.
