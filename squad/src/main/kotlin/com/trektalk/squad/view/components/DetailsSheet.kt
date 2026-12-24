@@ -32,7 +32,7 @@ private enum class DetailsPart { Invite, Look, Leave }
 
 /**
  * The details of a squad and everything that opens from them. All of it survives a turn of the phone. If the squad is
- * gone, because this phone left it or was removed, the sheet sinks by itself.
+ * gone, because this phone left it or was removed, the sheet sinks by itself. After a restart it waits for the squads.
  */
 @Composable
 internal fun DetailsSheet(
@@ -47,7 +47,7 @@ internal fun DetailsSheet(
     if (current != null) last.value = current
     val squad = last.value
     if (squad == null) {
-        LaunchedEffect(Unit) { onClose() }
+        LaunchedEffect(state.isKnown) { if (state.isKnown) onClose() }
         return
     }
     val open: (DetailsPart) -> Unit = {
@@ -64,7 +64,8 @@ internal fun DetailsSheet(
             )
         },
     ) { close ->
-        LaunchedEffect(current == null) { if (current == null) close {} }
+        val isOver = state.isKnown && current == null
+        LaunchedEffect(isOver) { if (isOver) close {} }
         val ways = DetailsWays(
             onAccept = { actions.onAccept(roomId, it) }, onDecline = { actions.onDecline(roomId, it) },
             onPerson = {
@@ -82,7 +83,7 @@ internal fun DetailsSheet(
     when (part) {
         DetailsPart.Invite -> if (!isGone) InviteSheet(current, news, actions, sosButton, closePart)
         DetailsPart.Look -> if (!isGone) LookSheet(current, state.isBusy, news, actions, sosButton, closePart)
-        DetailsPart.Leave -> LeaveSheet(current, state.trekSquad?.roomId == roomId, news, actions, sosButton, closePart)
+        DetailsPart.Leave -> LeaveSheet(current, state, news, actions, sosButton, closePart)
         null -> Unit
     }
     // Somebody may be gone, or this phone may have lost its role, while the sheet is open.
@@ -148,19 +149,28 @@ private fun LookSheet(
 
 @Composable
 private fun LeaveSheet(
-    squad: SquadSummary, isOnTrek: Boolean, news: SquadNews, actions: SquadActions,
+    squad: SquadSummary, state: SquadState, news: SquadNews, actions: SquadActions,
     sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit,
 ) = SquadSheet(
     news, onClose,
     head = { SheetHead(stringResource(R.string.squad_leave_question, squad.name()), sosButton) },
 ) { close ->
-    val texts = listOfNotNull(
-        if (isOnTrek) stringResource(R.string.squad_leave_trek) else null, stringResource(R.string.squad_leave_text),
-    )
     SureContent(
-        texts, stringResource(R.string.squad_leave), onCancel = { close {} },
+        leaveTexts(squad, state), stringResource(R.string.squad_leave), onCancel = { close {} },
         onConfirm = { close { actions.onLeave(squad.roomId) } },
     )
+}
+
+/** Only what is true for this squad. */
+@Composable
+internal fun leaveTexts(squad: SquadSummary, state: SquadState): List<String> = buildList {
+    if (squad.link == LinkState.SquadGone) {
+        add(stringResource(R.string.squad_leave_gone))
+        return@buildList
+    }
+    if (state.trekSquad?.roomId == squad.roomId) add(stringResource(R.string.squad_leave_trek))
+    add(stringResource(R.string.squad_leave_text))
+    if (state.squads.size > 1) add(stringResource(R.string.squad_leave_others))
 }
 
 @Composable

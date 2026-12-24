@@ -10,6 +10,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
@@ -56,6 +58,20 @@ class SquadPictures : Pictures() {
 
     @Test
     fun noneSideways() = squad("none", SquadState(), look = Look.Sideways)
+
+    @Test
+    fun noneLargeEnd() {
+        squad("none-end", SquadState(), look = Look.LargeText)
+        rule.onNodeWithText("Emergency contact").performScrollTo()
+        save("squad-none-end", Look.LargeText)
+    }
+
+    @Test
+    fun noneSidewaysEnd() {
+        squad("none-end", SquadState(), look = Look.Sideways)
+        rule.onNodeWithText("Emergency contact").performScrollTo()
+        save("squad-none-end", Look.Sideways)
+    }
 
     @Test
     fun waiting() = squad("waiting", waiting)
