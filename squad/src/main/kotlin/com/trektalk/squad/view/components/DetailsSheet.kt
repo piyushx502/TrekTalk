@@ -55,13 +55,10 @@ internal fun DetailsSheet(
         part = it
     }
     SquadSheet(
-        news, onClose,
+        news, onClose, sosButton,
         head = {
             val canLook = squad.role.isInCharge && squad.link != LinkState.SquadGone
-            DetailsHead(
-                squad, now, if (canLook) ({ open(DetailsPart.Look) }) else null, { open(DetailsPart.Invite) },
-                sosButton,
-            )
+            DetailsHead(squad, now, if (canLook) ({ open(DetailsPart.Look) }) else null, { open(DetailsPart.Invite) })
         },
     ) { close ->
         val isOver = state.isKnown && current == null
@@ -98,10 +95,10 @@ internal fun InviteSheet(
     squad: SquadSummary, news: SquadNews, actions: SquadActions, sosButton: @Composable (Modifier) -> Unit,
     onClose: () -> Unit,
 ) = SquadSheet(
-    news, onClose,
+    news, onClose, sosButton,
     head = {
         val title = stringResource(R.string.squad_invite_to, squad.name())
-        SheetHead(title, sosButton, stringResource(R.string.squad_invite_scan))
+        SheetHead(title, stringResource(R.string.squad_invite_scan))
     },
 ) { close -> InviteContent(squad.invite, actions.onShareInvite, onDone = { close {} }) }
 
@@ -129,8 +126,8 @@ private fun LookSheet(
         chosen = null
     }
     SquadSheet(
-        news, onClose,
-        head = { SheetHead(stringResource(R.string.squad_look), sosButton, stringResource(R.string.squad_look_text)) },
+        news, onClose, sosButton,
+        head = { SheetHead(stringResource(R.string.squad_look), stringResource(R.string.squad_look_text)) },
     ) { close ->
         LaunchedEffect(news.savedLook) { if (news.savedLook == squad.roomId) close {} }
         LookContent(
@@ -152,8 +149,8 @@ private fun LeaveSheet(
     squad: SquadSummary, state: SquadState, news: SquadNews, actions: SquadActions,
     sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit,
 ) = SquadSheet(
-    news, onClose,
-    head = { SheetHead(stringResource(R.string.squad_leave_question, squad.name()), sosButton) },
+    news, onClose, sosButton,
+    head = { SheetHead(stringResource(R.string.squad_leave_question, squad.name())) },
 ) { close ->
     SureContent(
         leaveTexts(squad, state), stringResource(R.string.squad_leave), onCancel = { close {} },
@@ -180,10 +177,10 @@ private fun PersonSheet(
 ) {
     var isRemoving by rememberSaveable { mutableStateOf(false) }
     SquadSheet(
-        news, onClose,
+        news, onClose, sosButton,
         head = {
             val title = if (isRemoving) stringResource(R.string.squad_remove_question, person.name) else person.name
-            SheetHead(title, sosButton)
+            SheetHead(title)
         },
     ) { close ->
         if (isRemoving) {
