@@ -118,6 +118,7 @@ class LongTrekTest : PhonesTest() {
     fun `at the hourly limit voice waits, and SOS and the connection go on`() = runTest {
         val server = server()
         val (asha, ravi) = squadOf(server, "Ravi")
+        asha.trekTogether()
         server.storeLimit = 0
         val attempts = server.attempts.size
         asha.voice.startTalking()

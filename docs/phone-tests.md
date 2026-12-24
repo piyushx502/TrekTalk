@@ -85,18 +85,40 @@ There should be 11 lines, and each should say **yes**. If one says **NO**, or if
 
 - [ ] Your old treks are still in **History**.
 - [ ] Create a squad on one phone. Scan its code with the other. Both show the same number. **Decline**, ask again, then **Accept**.
+- [ ] Without a trek, tap the microphone in the tabs. It says that talking needs a trek. Then start a trek with the squad on both phones.
 - [ ] Talk from each phone on mobile data. Is it understandable, and how long is the delay?
-- [ ] Start a trek on one phone, lock it, and talk from the other. You should hear it.
+- [ ] Lock one phone during the trek, and talk from the other. You should hear it.
 - [ ] Put one phone in airplane mode for 5 minutes and send it three talks. Each appears once under **Missed messages**.
 - [ ] Play music on one phone and talk from the other. The music gets quieter.
 - [ ] Record on one phone, lock it and set it to silent. Send an SOS from the other. The alarm is loud. Tap **I have seen this**. The sender sees your name. Tap **I am safe**.
-- [ ] Without a trek, hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
+- [ ] End the trek on both phones. Hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
 - [ ] In **Profile**, open **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
 - [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.
 - [ ] In a trek in **History**, slide a finger along the climb. The height changes and a mark moves along the route on the map.
 - [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
 - [ ] Remove the second phone from the squad. It says that it was removed.
+
+## Voice messages in the chat (about 25 minutes)
+
+- [ ] Hold the microphone in a chat, speak for 5 seconds and let go. The other phone gets it, and it sounds clear.
+- [ ] While recording, the level moves with your voice. The wave in the bubble looks like what you said, on both phones.
+- [ ] Lock a recording and speak until it stops by itself after 1 minute. Send it. All of it arrives, also over weak mobile data.
+- [ ] Record 1 minute in strong wind or beside a stream. Does it stop before the minute is over? Note at which second.
+- [ ] Tap the microphone only shortly. Nothing is sent.
+- [ ] Play a message and stop it in the middle. The sound ends at once. Play it again: it starts from the beginning.
+- [ ] Play music, then a voice message. The music gets quieter and comes back afterwards.
+- [ ] On a trek, play a long message and talk live from the other phone. The message stops, and the talk is heard from its first word.
+- [ ] On a trek, lock a recording and talk live from the other phone. The recording stops, the talk plays, and the recording can still be sent.
+- [ ] While a message plays, hold to talk live. The message stops at once. The other phone hears your first word and nothing of the message.
+- [ ] Call one phone from the other while it records, and answer. The recording is kept. During the call, neither recording nor playing works. Afterwards both work.
+- [ ] While recording, press the home button, and once more lock the screen. The recording is kept and was not sent.
+- [ ] Turn the phone on its side while recording. Note what happens.
+- [ ] Play a long message and switch the screen off. Note whether it goes on to its end.
+- [ ] In a test squad, lock a recording and send an SOS. It is sent as fast as without a recording, and the recording waits. Tap **I am safe**.
+- [ ] Send an SOS from the other phone while this one plays a message, and while it records. The alarm is loud at once.
+- [ ] Try it with Bluetooth headphones: record, play, and a live talk.
+- [ ] Open a chat with many new voice messages. Every bubble gets its wave, and scrolling stays smooth.
 
 ## Several squads (about 20 minutes). Never call 112 as a test
 
@@ -112,7 +134,7 @@ There should be 11 lines, and each should say **yes**. If one says **NO**, or if
 ## The new tabs (about 15 minutes)
 
 - [ ] Open every tab with one thumb while walking. Is each icon clear without its name? Does the movement past Talk look smooth?
-- [ ] Talk from the **Trek** tab and from the **Profile** tab. The other phone hears it.
+- [ ] During a trek with the squad, talk from the **Trek** tab and from the **Profile** tab. The other phone hears it.
 - [ ] Hold Talk for longer than 15 seconds. It ends by itself.
 - [ ] Look at the bar in bright sun, then in the dark.
 - [ ] Try Talk with gloves. It is smaller than the old key.

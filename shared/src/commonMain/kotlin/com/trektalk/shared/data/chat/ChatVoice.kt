@@ -32,7 +32,10 @@ interface ChatVoice {
     fun stop()
     fun discard()
 
-    /** False if it was too short, and then nothing is sent. */
+    /**
+     * False if it was too short, and then nothing is sent. When the finger is lifted, call it only if the recording is
+     * not [Recording.isStopped] yet: one that live talk, an SOS or a call has stopped waits for a tap.
+     */
     suspend fun send(replyTo: MessageId? = null): Boolean
     fun playOrStop(roomId: String, id: MessageId)
 }
