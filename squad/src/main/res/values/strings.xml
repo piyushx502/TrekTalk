@@ -54,7 +54,7 @@
     <string name="squad_already_in">You are already in this squad.</string>
     <string name="squad_ask_question">Ask to join this squad?</string>
     <string name="squad_ask_text">The creator or an admin will see your name and must accept you. After that, the members see your name and battery level.</string>
-    <string name="squad_ask_replaces">You are still waiting for another squad. If you ask here, that request is taken back.</string>
+    <string name="squad_ask_replaces">You already asked to join and are still waiting for an answer. This request replaces the earlier one.</string>
     <string name="squad_ask">Ask to join</string>
     <string name="squad_your_name">Your name</string>
     <string name="squad_your_name_first">Enter your name first.</string>
@@ -140,7 +140,9 @@
     <string name="squad_off">Off</string>
     <string name="squad_leave">Leave squad</string>
     <string name="squad_leave_question">Leave %1$s?</string>
-    <string name="squad_leave_text">You stay in your other squads. To come back to this one, you need an invite and must be accepted again.</string>
+    <string name="squad_leave_text">To come back, you need an invite and must be accepted again.</string>
+    <string name="squad_leave_others">You stay in your other squads.</string>
+    <string name="squad_leave_gone">This squad no longer exists. Leaving takes it off your list.</string>
     <string name="squad_leave_trek">Your trek goes on, but this squad no longer gets your position, your talk or your SOS.</string>
 
     <!-- Messages -->
@@ -159,7 +161,7 @@
     <string name="squad_problem_answered">Someone else already did this, or the person has left.</string>
     <string name="squad_problem_not_allowed">You are no longer allowed to do this. Your role in the squad has changed.</string>
     <string name="squad_problem_look">The name could not be saved, and neither could the picture. Nothing else has changed. Try again later.</string>
-    <string name="squad_problem_new_name">The squad was created, but its name could not be saved. Tap its name in the details to try again.</string>
+    <string name="squad_problem_new_name">The squad was created, but its name could not be saved. You can name it later: tap the squad in your list, then its name.</string>
     <string name="squad_problem_too_many_squads">You can create 20 squads at most.</string>
 
     <!-- Talk -->

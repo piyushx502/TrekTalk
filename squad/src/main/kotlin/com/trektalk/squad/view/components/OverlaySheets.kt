@@ -29,7 +29,8 @@ internal fun OfferedInvite(
     state: SquadState, onAsk: (ownName: String?) -> Unit, onDecline: () -> Unit,
     sosButton: @Composable (Modifier) -> Unit,
 ) {
-    // Closing the sheet is a no, unless the request is on its way.
+    // Closing the sheet is a no, unless the request is on its way. If that did not work, the sheet comes back and asks
+    // again, and then a no is a no.
     var isAsking by remember { mutableStateOf(false) }
     PageSheet(null, { if (!isAsking) onDecline() }) { close ->
         SheetHead(stringResource(R.string.squad_ask_question), sosButton)
@@ -37,7 +38,10 @@ internal fun OfferedInvite(
             needsOwnName = state.name.isBlank(), isWaiting = state.waitingNumber != null, state.isBusy,
             onAsk = {
                 isAsking = true
-                close { onAsk(it) }
+                close {
+                    onAsk(it)
+                    isAsking = false
+                }
             },
             onCancel = { close {} },
         )
