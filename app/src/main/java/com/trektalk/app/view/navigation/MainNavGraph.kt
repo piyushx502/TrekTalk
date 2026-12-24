@@ -28,6 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.trektalk.app.map.PhoneOfflineMaps
+import com.trektalk.app.push.Tap
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.HiddenTabs
 import com.trektalk.app.view.components.TalkTabs
@@ -39,6 +40,7 @@ import com.trektalk.maps.view.components.OfflineMapMessages
 import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
+import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -48,6 +50,7 @@ import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosButton
 import com.trektalk.sos.view.components.SosOverlay
 import com.trektalk.sos.view.components.TextQuestion
+import com.trektalk.squad.view.components.PushQuestion
 import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
@@ -79,7 +82,7 @@ private fun messageEdges(entry: NavBackStackEntry?): PaddingValues {
 
 /** The frame around every screen: an SOS on top, the tabs, and messages and dialogs over each screen. */
 @Composable
-fun MainNavGraph(squadViewModel: SquadViewModel) {
+fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: () -> Unit = {}) {
     // Sets up the map library, so it comes before the first map.
     val offlineMaps: PhoneOfflineMaps = koinInject()
     val navController = rememberNavController()
@@ -87,6 +90,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
     val trekViewModel: TrekViewModel = koinViewModel()
     val voiceViewModel: VoiceViewModel = koinViewModel()
     val sosViewModel: SosViewModel = koinViewModel()
+    val pushViewModel: PushViewModel = koinViewModel()
     val offlineMapsViewModel: OfflineMapsViewModel = koinViewModel()
     val sos = sosViewModel.state.collectAsStateWithLifecycle()
     val isSosOpen by remember(sos) { derivedStateOf { sos.value.isOwnShown || sos.value.shownAlert != null } }
@@ -121,8 +125,9 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
         ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
-                { currentTalk }, usualMode = { usualMode }, onMessage,
+                pushViewModel, { currentTalk }, usualMode = { usualMode }, onMessage,
             )
+            OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel)
 
             // After the screens, because opening a tab needs the tabs to exist.
             SquadOverlay(
@@ -133,6 +138,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
                 sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
             TextQuestion(sosViewModel, sosButton = { SosButton(sosViewModel, onMessage, it) })
+            PushQuestion(pushViewModel, sosButton = { SosButton(sosViewModel, onMessage, it) })
             SosOverlay(
                 sosViewModel,
                 onShowMap = {

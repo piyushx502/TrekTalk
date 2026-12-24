@@ -24,6 +24,7 @@ import com.trektalk.shared.domain.squad.cleanSquadName
 import com.trektalk.shared.domain.squad.ordered
 import com.trektalk.shared.domain.squad.squadTitle
 import com.trektalk.shared.network.AppError
+import com.trektalk.shared.storage.Lane
 import com.trektalk.shared.storage.SquadCard
 import com.trektalk.shared.storage.SquadCardDao
 import com.trektalk.shared.storage.TrekDatabase
@@ -33,6 +34,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -137,9 +140,9 @@ class SquadRepository(
         places.filter { isOnMap(it.roomId) }.map { it.toPosition() }
     }
 
-    private val muted: StateFlow<Set<String>> = database.squadCardDao().observeAll()
-        .map { cards -> cards.filter { it.isMuted }.map { it.roomId }.toSet() }
-        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+    val mutedRooms: Flow<Set<String>> = database.squadCardDao().observeAll()
+        .map { cards -> cards.filter { it.isMuted }.map { it.roomId }.toSet() }.distinctUntilChanged()
+    private val muted: StateFlow<Set<String>> = mutedRooms.stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     /** This phone's own request to join a squad, while it waits. */
     val attempt: StateFlow<JoinAttempt?> = mutableAttempt.asStateFlow()
@@ -325,6 +328,39 @@ class SquadRepository(
     suspend fun setAdmin(member: Member, isAdmin: Boolean) = inSquad(member.roomId) {
         it.setAdmin(member.userId, isAdmin)
     }
+
+    /**
+     * Asks the server once for the [lanes] of every squad, the first one for all of them before the next. For a phone
+     * that was woken for a moment and is not connected.
+     */
+    suspend fun fetchOnce(lanes: List<Lane>, asksForRequests: Boolean = false): Fetched {
+        val squads = joined.value.map { it.session }.filter { it.state.value != LinkState.SquadGone }
+        val steps = lanes.map(::listOf).ifEmpty { listOf(emptyList()) }
+        val results = steps.flatMap { step ->
+            coroutineScope { squads.map { async { fetchOnce(it, step, asksForRequests) } }.awaitAll() }
+        }
+        return results.maxOrNull() ?: Fetched.Everything
+    }
+
+    private suspend fun fetchOnce(session: SquadSession, lanes: List<Lane>, asksForRequests: Boolean): Fetched = try {
+        if (session.fetchOnce(lanes, asksForRequests)) Fetched.Everything else Fetched.Unreadable
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // This phone is no longer in that squad, so there is nothing to wait for. The next connection notices it too.
+        if (endsConnection(e)) Fetched.Everything else Fetched.Failed
+    }
+
+    /** Who waits to join, by roomId. A squad is missing until the server was asked about it. */
+    val knownRequests: Flow<Map<String, List<JoinRequest>>> = joined.flatMapLatest { all ->
+        if (all.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            combine(all.map { it.session.knownRequests }) { found ->
+                all.indices.mapNotNull { i -> found[i]?.let { all[i].squad.roomId to it } }.toMap()
+            }
+        }
+    }.distinctUntilChanged()
 
     private fun session(roomId: String) = joined.value.find { it.squad.roomId == roomId }?.session
 
@@ -517,6 +553,15 @@ class SquadRepository(
             },
         )
     }
+}
+
+/** How asking the server once went, from good to bad. */
+enum class Fetched {
+    Everything,
+
+    /** Something was there that this phone has no key for. */
+    Unreadable,
+    Failed,
 }
 
 /** [list] is true while the squads are on screen, and [roomId] is the one whose details are open. */

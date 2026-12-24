@@ -84,6 +84,9 @@ data class ChatLine(
     val hasReader: Boolean,
 )
 
+/** A message that nobody has read on this phone. [name] is null if this phone does not know the sender. */
+data class UnreadMessage(val roomId: String, @Embedded val id: MessageId, val kind: ChatKind, val name: String?)
+
 /** Kept apart, so that opening a chat does not load it. It goes away with its message. */
 @Entity(
     tableName = "chat_sounds",

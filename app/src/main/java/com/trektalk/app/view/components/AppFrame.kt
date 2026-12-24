@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,9 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -42,12 +47,15 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.trektalk.app.view.navigation.BottomNavOptions
+import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.LocalTabRoom
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.needsRail
 import com.trektalk.design.theme.Line
+import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
@@ -131,15 +139,24 @@ internal fun HiddenTabs(isHidden: Boolean, tabs: @Composable () -> Unit) {
  * can lie over the SOS button.
  */
 @Composable
-private fun Message(text: String, modifier: Modifier) = Text(
-    text,
-    modifier.padding(Space.l).widthIn(max = MaxWidth.action).fillMaxWidth()
-        .background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.small)
-        // In dark mode the message is as light as the map.
-        .border(Line.border, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).padding(Space.l),
-    color = MaterialTheme.colorScheme.inverseOnSurface,
-    style = MaterialTheme.typography.bodyLarge,
-)
+private fun Message(text: String, modifier: Modifier) {
+    val bar = LocalBarColors.current
+    Row(
+        modifier.padding(Space.l).widthIn(max = MaxWidth.action).fillMaxWidth()
+            // Like the tabs, but not see-through, because there is more to read.
+            .background(bar.ground.copy(alpha = 1f), MessageShape).border(Line.border, bar.edge, MessageShape)
+            .padding(Space.m),
+        Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(DesignR.drawable.ic_info), null,
+            Modifier.background(bar.mark, CircleShape).padding(Space.s).size(20.dp), tint = bar.onMark,
+        )
+        Text(text, Modifier.weight(1f), color = bar.content, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+private val MessageShape = RoundedCornerShape(28.dp)
 
 @ScreenPreviews
 @Composable

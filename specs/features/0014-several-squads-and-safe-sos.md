@@ -70,7 +70,7 @@ Little changes yet. You can still join only one squad, until the squad list is r
 | You leave a squad during your SOS | That squad is told **I am safe** first, or the app says that it could not tell them |
 | The update from the old version fails halfway | The old squad and its key are deleted only after the new copy has been checked |
 
-**Important limit, unchanged:** a closed app receives no SOS until push notifications come (spec 0019).
+**Important limit until [spec 0019](0019-notifications.md):** a closed app receives no SOS. Since then it can be woken, but this is never certain.
 
 ## How we will test it
 

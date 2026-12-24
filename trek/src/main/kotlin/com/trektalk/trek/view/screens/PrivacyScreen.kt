@@ -61,6 +61,11 @@ fun PrivacyScreen(list: LazyListState = rememberLazyListState()) =
             Fact(R.string.privacy_server_sees, R.string.privacy_server_sees_text)
             Fact(R.string.privacy_server_keeps, R.string.privacy_server_keeps_text)
         }
+        keeper(list, DesignR.drawable.ic_info, R.string.privacy_google) {
+            Fact(R.string.privacy_google_gets, R.string.privacy_google_gets_text)
+            Fact(R.string.privacy_google_sees, R.string.privacy_google_sees_text)
+            Fact(R.string.privacy_google_when, R.string.privacy_google_when_text)
+        }
         keeper(list, R.drawable.ic_trek_map, R.string.privacy_map) {
             Fact(R.string.privacy_map_sees, R.string.privacy_map_text)
         }

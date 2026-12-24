@@ -95,6 +95,7 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 | `ClimbChart` | The climb of a trek. A finger can choose a place on it |
 | `SectionTitle`, `Rule`, `InfoRow` | Titles, lines and rows |
 | `StateLine`, `Notice` | A state in a few words, and something the user should know. Screen readers hear changes |
+| Short messages (`AppFrame`) | Why something did not work, at the top for a few seconds. Green and round like the tabs. Touches go through |
 | `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
 | `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |
 | `mapPicture` | A small still map |

@@ -25,7 +25,7 @@
     <string name="squad_position_other">You are trekking with another squad. This one does not see your position.</string>
     <string name="squad_position_shared">%1$s sees your position while you record this trek.</string>
     <string name="squad_position_only_me">You are trekking with Only me. No squad sees your position.</string>
-    <string name="squad_position_off">You are not recording a trek. Your squads cannot see where you are, and with the screen off you do not get an SOS or voice.</string>
+    <string name="squad_position_off">You are not recording a trek. Your squads cannot see where you are, and with the screen off you hear no live talks. An SOS then depends on notifications and can fail to arrive.</string>
     <string name="squad_waiting">Waiting to be accepted</string>
     <string name="squad_waiting_number">Your number is %1$s. Tell it to the creator if they ask.</string>
     <string name="squad_waiting_hint">You can close the app while you wait. The request ends after 24 hours.</string>
@@ -304,4 +304,9 @@
     <string name="squad_microphone_text">It is used only while you talk live or record a voice message. What you say goes to one squad only.</string>
     <string name="squad_microphone_failed">The microphone is not available. Another app may be using it.</string>
     <string name="squad_microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening and writing work without it.</string>
+    <string name="push_question">Notifications while TrekTalk is closed</string>
+    <string name="push_question_what">Get an SOS and messages while TrekTalk is closed. Google delivers the signal, but cannot see who writes or what.</string>
+    <string name="push_question_next">An SOS can still fail to arrive, for example without signal. Android may ask you next.</string>
+    <string name="push_question_continue">Continue</string>
+    <string name="push_question_later">Not now</string>
 </resources>

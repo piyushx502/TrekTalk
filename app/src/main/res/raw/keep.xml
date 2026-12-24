@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Firebase looks these up by name, and Android the alarm sound. The names must stay as they are. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/sos_alarm,@string/google_app_id,@string/google_api_key,@string/gcm_defaultSenderId,@string/project_id,@string/google_storage_bucket" />

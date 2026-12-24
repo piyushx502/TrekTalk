@@ -58,6 +58,9 @@ class SupabaseErrorsTest {
             "too many waiting" to AppError.RateLimited.TooManyWaiting::class,
             "too many squads" to AppError.RateLimited.TooManySquads::class,
             "too many messages" to AppError.RateLimited.TooManyMessages::class,
+            "too many tests" to AppError.RateLimited.TooManyTests::class,
+            "no address" to AppError.NoAddress::class,
+            "notifications not connected" to AppError.NotOnServer::class,
         )
         assertEquals(
             expected,
@@ -70,6 +73,7 @@ class SupabaseErrorsTest {
     @Test
     fun `other answers are told apart by their status`() = runTest {
         assertTrue(errorFor(400, refusal("new row violates a check", "23514")) is AppError.Validation)
+        assertTrue(errorFor(404, refusal("Could not find the function", "PGRST202")) is AppError.NotOnServer)
         assertTrue(errorFor(401, refusal("JWT expired", "PGRST301")) is AppError.Unauthorized)
         assertTrue(errorFor(429, refusal("slow down")) is AppError.RateLimited.TooManyRequests)
         assertEquals(503, (errorFor(503, refusal("overloaded")) as AppError.Server).status)

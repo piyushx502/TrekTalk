@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
 import com.trektalk.design.components.PillBar
@@ -40,32 +44,49 @@ import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.design.theme.head
 import com.trektalk.design.theme.onHead
 import com.trektalk.design.theme.quietOnHead
+import com.trektalk.shared.data.push.PushState
+import com.trektalk.shared.presentation.push.PushViewModel
+import com.trektalk.shared.presentation.push.TestAlarm
 import com.trektalk.trek.R
 import com.trektalk.trek.view.components.Check
+import com.trektalk.trek.view.components.TestAlarmCard
+import com.trektalk.trek.view.components.canTest
 import com.trektalk.trek.view.components.largeFigure
+import com.trektalk.trek.view.components.needsAutostart
 import com.trektalk.trek.view.components.rememberChecks
 
 @Composable
-fun TrekCheckRoute() {
+fun TrekCheckRoute(viewModel: PushViewModel) {
     val context = LocalContext.current
-    TrekCheckScreen(rememberChecks(), onSettings = context::openSettings)
+    val push by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.look() }
+    TrekCheckScreen(
+        rememberChecks(push.push), onSettings = context::openSettings, onAsk = viewModel::ask,
+        test = push.test.takeIf { push.push.canTest }, onTest = viewModel::sendTestAlarm,
+        hasAutostart = needsAutostart && push.push != PushState.NoSquad,
+    )
 }
 
 private val CardPadding = PaddingValues(18.dp)
 
-/** Each open point has a card of its own, because something has to be done. What is ready needs only a glance. */
+/**
+ * Each open point has a card of its own, because something has to be done. What is ready needs only a glance. [test]
+ * is null if this phone cannot get a test alarm.
+ */
 @Composable
 fun TrekCheckScreen(
     checks: List<Check>, onSettings: (Intent) -> Unit, list: LazyListState = rememberLazyListState(),
+    onAsk: () -> Unit = {}, test: TestAlarm? = null, onTest: () -> Unit = {}, hasAutostart: Boolean = false,
 ) {
     val (ready, open) = checks.partition { it.isReady }
     CardPage(stringResource(R.string.trek_check), hasBack = true, list = list) {
         card(list, "summary", { LocalPageColors.current.head }, CardPadding) { Summary(ready.size, checks.size) }
         for (check in open) {
-            card(list, "open ${check.title}", padding = CardPadding) { OpenPoint(check, onSettings) }
+            card(list, "open ${check.title}", padding = CardPadding) { OpenPoint(check, onSettings, onAsk) }
         }
         if (ready.isNotEmpty()) card(list, "ready", padding = CardPadding) { ReadyPoints(ready) }
-        card(list, "before", padding = CardPadding) { BeforeYouGo() }
+        if (test != null) card(list, "test", padding = CardPadding) { TestAlarmCard(test, onTest) }
+        card(list, "before", padding = CardPadding) { BeforeYouGo(hasAutostart) }
     }
 }
 
@@ -95,7 +116,7 @@ private fun Summary(ready: Int, all: Int) {
 
 /** Something to fix. The button is below the text, because beside it large text would have no room. */
 @Composable
-private fun OpenPoint(check: Check, onSettings: (Intent) -> Unit) {
+private fun OpenPoint(check: Check, onSettings: (Intent) -> Unit, onAsk: () -> Unit) {
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
     val title = stringResource(check.title)
@@ -113,6 +134,7 @@ private fun OpenPoint(check: Check, onSettings: (Intent) -> Unit) {
                 Text(stringResource(check.advice), color = page.quiet, style = type.bodyLarge)
             }
         }
+        if (check.isQuestion) PillButton(stringResource(DesignR.string.allow), onAsk, Modifier.fillMaxWidth())
         check.settings?.let { settings ->
             PillButton(
                 stringResource(DesignR.string.open_settings), { onSettings(settings) }, Modifier.fillMaxWidth(),
@@ -151,10 +173,11 @@ private fun ReadyPoints(checks: List<Check>) = Column(verticalArrangement = Arra
 
 /** What the app cannot check by itself. */
 @Composable
-private fun BeforeYouGo() = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun BeforeYouGo(hasAutostart: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     val page = LocalPageColors.current
     CardTitle(stringResource(R.string.check_more))
-    for ((icon, text) in listOf(
+    for ((icon, text) in listOfNotNull(
+        (R.drawable.ic_trek_phone to R.string.check_more_autostart).takeIf { hasAutostart },
         R.drawable.ic_trek_map to R.string.check_more_map, R.drawable.ic_trek_squad to R.string.check_more_squad,
         R.drawable.ic_trek_phone to R.string.check_more_tell,
     )) {

@@ -89,9 +89,11 @@ class SosCenter(
     private val queued = MutableStateFlow(emptySet<Long>())
     private val stored = MutableStateFlow(emptySet<Long>())
 
-    val own: StateFlow<OwnSos?> = dao.observeOwn().distinctUntilChanged()
+    /** Like [own], but its first value is already what is saved. */
+    val savedOwn: Flow<OwnSos?> = dao.observeOwn().distinctUntilChanged()
         .flatMapLatest { if (it == null) flowOf(null) else withSquads(it) }
-        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    val own: StateFlow<OwnSos?> = savedOwn.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Who would get an SOS that is started now. */
     val audience: Flow<SosAudience> = flow {
@@ -106,18 +108,19 @@ class SosCenter(
     /** Everything that is still shown, also what is over or was seen. */
     val alerts: StateFlow<List<SosAlert>> = shownAlerts().stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    /** True while the alarm must sound. */
-    val alarm: Flow<Boolean> = shownAlerts().transformLatest { alerts ->
-        val until = alerts.filter {
-            !it.seen && it.endedAt == null
-        }.maxOfOrNull { it.alarmUntil } ?: 0
-        val left = until - now()
-        emit(left > 0)
-        if (left > 0) {
-            delay(left * 1000)
-            emit(false)
+    /** The [SosAlert.key] of each SOS that must sound the alarm. */
+    val ringing: Flow<Set<String>> = shownAlerts().transformLatest { alerts ->
+        while (true) {
+            val time = now()
+            val ringing = alerts.filter { it.isRinging(time) }
+            emit(ringing.map { it.key }.toSet())
+            val next = ringing.minOfOrNull { it.alarmUntil } ?: break
+            delay((next - time) * 1000)
         }
     }.distinctUntilChanged()
+
+    /** True while the alarm must sound. */
+    val alarm: Flow<Boolean> = ringing.map { it.isNotEmpty() }.distinctUntilChanged()
 
     init {
         scope.launch {
@@ -146,7 +149,8 @@ class SosCenter(
         }
     }
 
-    private fun shownAlerts(): Flow<List<SosAlert>> =
+    /** Like [alerts], but its first value is already what is saved. */
+    fun shownAlerts(): Flow<List<SosAlert>> =
         dao.observeAlerts().map { alerts -> alerts.map { it.toAlert() }.oneForEach() }
 
     /** Tells each one on its own, because a squad that this phone cannot send to yet may take a long time. */
@@ -194,6 +198,12 @@ class SosCenter(
     }.distinctUntilChanged()
 
     // This phone's own SOS
+
+    /** From storage, because [own] is still null for a moment after the app was started. */
+    suspend fun hasOwn(): Boolean = withContext(io) { dao.own() != null }
+
+    /** Everything about others that is saved, also what is no longer shown. */
+    suspend fun knownAlerts(): List<SosAlertEntity> = withContext(io) { dao.allAlerts() }
 
     fun audienceNow(): SosAudience {
         val squads = squads()
@@ -350,7 +360,7 @@ class SosCenter(
     override fun received(roomId: String, message: ReceivedMessage, live: Boolean) {
         val senderId = message.id.senderId
         when (val content = message.content) {
-            is Content.Sos -> sosReceived(roomId, senderId, message.time, content, live)
+            is Content.Sos -> sosReceived(roomId, senderId, message, content, live)
 
             is Content.SosClear -> {
                 // If only the end arrives, there is nothing to show.
@@ -369,11 +379,16 @@ class SosCenter(
         }
     }
 
-    private fun sosReceived(roomId: String, senderId: Long, time: Long, content: Content.Sos, live: Boolean) {
+    private fun sosReceived(
+        roomId: String, senderId: Long, message: ReceivedMessage, content: Content.Sos, live: Boolean,
+    ) {
+        val time = message.time
         val known = dao.alert(roomId, senderId, content.sosId)
         if (known?.endedAt != null) return
         // One that arrives live was sent just now, even if the sender's clock is slow.
-        val fresh = if (live) SOS_FRESH_SECONDS else SOS_FRESH_SECONDS - (now() - time)
+        // The same is true for what the server got just now. A phone sends only an SOS that still goes on.
+        val age = minOf(now() - time, message.storedAt?.let { (now() - it).coerceAtLeast(0) } ?: Long.MAX_VALUE)
+        val fresh = if (live) SOS_FRESH_SECONDS else SOS_FRESH_SECONDS - age
         val alarmUntil = if (fresh > 0) now() + fresh else 0
         val member = member(roomId, senderId)
         val userId = member?.userId ?: known?.userId

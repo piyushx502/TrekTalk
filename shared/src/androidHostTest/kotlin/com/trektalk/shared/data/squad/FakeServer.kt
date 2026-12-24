@@ -1,5 +1,6 @@
 package com.trektalk.shared.data.squad
 
+import com.trektalk.shared.data.push.PushServer
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.network.AppError
@@ -9,6 +10,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /** The clock of the server when a test begins. Phones have the same unless a test changes it. */
@@ -107,8 +109,42 @@ class FakeServer(private val clock: () -> Long) {
         live.toList().forEach { it.queue.close() }
     }
 
-    inner class Phone(val userId: String) : SquadServer, Transport {
+    /** How long the server takes to answer a phone that is not connected. */
+    var storedDelayMillis = 0L
+
+    /** Like a server on which the file for notifications was not run yet, if false. */
+    var knowsPush = true
+
+    /** The address of each phone and the squads it has muted. */
+    val addresses = mutableMapOf<String, Pair<String, List<String>>>()
+    var addressesSet = 0
+    var testAlarms = 0
+
+    inner class Phone(val userId: String) : SquadServer, Transport, PushServer {
         private var online = true
+        override val newUsers = MutableStateFlow(0)
+
+        private fun checkPush() {
+            check()
+            if (!knowsPush) throw AppError.NotOnServer()
+        }
+
+        override suspend fun setPushAddress(address: String, muted: List<String>) {
+            checkPush()
+            addressesSet++
+            addresses[userId] = address to muted
+        }
+
+        override suspend fun deletePushAddress() {
+            checkPush()
+            addresses -= userId
+        }
+
+        override suspend fun sendTestAlarm() {
+            checkPush()
+            if (userId !in addresses) throw AppError.NoAddress()
+            if (++testAlarms > 5) throw AppError.RateLimited.TooManyTests()
+        }
 
         // Hides the one of the server, so that a single phone can lose its signal.
         private fun check() {
@@ -305,6 +341,13 @@ class FakeServer(private val clock: () -> Long) {
         override suspend fun connect(roomId: String): Connection {
             roomAs(roomId)
             return Line(roomId).also { live += it }
+        }
+
+        override fun stored(roomId: String) = object : StoredMessages {
+            override suspend fun fetchStored(after: StoredPlace?, lane: Lane?, limit: Int): List<StoredMessage> {
+                delay(storedDelayMillis)
+                return Line(roomId).fetchStored(after, lane, limit)
+            }
         }
 
         inner class Line(private val roomId: String) : Connection {

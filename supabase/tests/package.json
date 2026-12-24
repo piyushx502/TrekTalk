@@ -1,0 +1,6 @@
+{
+  "name": "trektalk-server-tests",
+  "private": true,
+  "scripts": { "test": "bun test" },
+  "dependencies": { "@electric-sql/pglite": "0.6.4" }
+}
