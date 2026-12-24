@@ -43,6 +43,7 @@ import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosButton
 import com.trektalk.sos.view.components.SosOverlay
+import com.trektalk.sos.view.components.TextQuestion
 import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
@@ -124,6 +125,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
                 isSosOpen = isSosOpen,
                 sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
+            TextQuestion(sosViewModel, sosButton = { SosButton(sosViewModel, onMessage, it) })
             SosOverlay(
                 sosViewModel,
                 onShowMap = {

@@ -42,6 +42,9 @@
     <string name="profile_safety">Safety</string>
     <string name="profile_contact_title">Emergency contact</string>
     <string name="profile_not_set">Not set yet</string>
+    <string name="profile_sos_text">Text during an SOS</string>
+    <string name="profile_sos_text_itself">Sends itself</string>
+    <string name="profile_sos_text_by_hand">You must press send yourself</string>
     <string name="profile_trek_check">Trek check</string>
     <string name="profile_check_ready">Everything is ready</string>
     <plurals name="profile_check_points">
@@ -61,7 +64,7 @@
     <string name="profile_name_too_long">This name is too long.</string>
     <string name="profile_save_name">Save name</string>
     <string name="profile_phone_number">Phone number</string>
-    <string name="profile_contact_hint">Offered on the SOS screen for a ready-made SMS. The number stays on this phone.</string>
+    <string name="profile_contact_hint">Gets a text with your position during an SOS. The number stays on this phone.</string>
     <string name="profile_save_number">Save number</string>
     <string name="profile_endurance">Endurance</string>
     <string name="profile_endurance_text">A position about every 12 seconds. Saves battery on long treks.</string>
