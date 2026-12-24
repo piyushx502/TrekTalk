@@ -15,6 +15,7 @@ import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageSender
 import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.squad.Role
+import com.trektalk.shared.storage.Lane
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.MemorySessionManager
@@ -58,10 +59,12 @@ import org.robolectric.annotation.Config
 /** The second byte of a message is its type. The server uses it to let an SOS through. */
 private const val VOICE: Byte = 4
 private const val SOS: Byte = 5
+private const val CHAT_TEXT: Byte = 9
+private const val CHAT_VOICE: Byte = 10
 
 /**
  * Checks the real Supabase project with throwaway squads: ./gradlew :shared:testAndroidHostTest -PliveSupabase
- * One run needs about 31 anonymous sign-ins, and Supabase allows 30 an hour from one address.
+ * One run needs about 33 anonymous sign-ins, and Supabase allows 30 an hour from one address.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -234,6 +237,44 @@ class SupabaseLiveTest {
             for (phone in listOf(ravi, meera, asha)) phone.server.leave(asha.room)
         }
         assertRefused<AppError.NotFound> { asha.server.requestState(asha.invite) }
+    }
+
+    @Test
+    fun `with the file for the chat, messages are told apart and older keys are kept`() = runBlocking {
+        val asha = creator()
+        val ravi = Tester(asha.invite, "Ravi")
+        val line = asha.server.connect(asha.room)
+        try {
+            asha.letIn(ravi)
+            assertEquals("no key was replaced yet", emptySet<Int>(), asha.state().olderKeys?.keys)
+            val first = checkNotNull(asha.key())
+            // As large as the longest recording that the app makes.
+            val largest = Random.nextBytes(149_000).also { it[1] = CHAT_VOICE }
+            val messages = mapOf(
+                Lane.Urgent to byteArrayOf(1, SOS), Lane.Written to byteArrayOf(1, CHAT_TEXT), Lane.Voice to largest,
+            )
+            for (message in messages.values) line.store(UUID.randomUUID().toString(), message)
+            for ((lane, message) in messages) assertArrayEquals(message, line.fetchStored(null, lane).single().message)
+            val tooLarge = ByteArray(151_000).also { it[1] = CHAT_VOICE }
+            assertRefused<AppError.Validation> { line.store(UUID.randomUUID().toString(), tooLarge) }
+
+            // Voice has used up its 60, and text still gets through.
+            repeat(59) { line.store(UUID.randomUUID().toString(), byteArrayOf(it.toByte(), VOICE)) }
+            assertRefused<AppError.RateLimited.TooManyMessages> {
+                line.store(UUID.randomUUID().toString(), byteArrayOf(99, VOICE))
+            }
+            line.store(UUID.randomUUID().toString(), byteArrayOf(2, CHAT_TEXT))
+
+            ravi.server.leave(ravi.room)
+            val state = asha.state()
+            asha.renewKey(state.keyVersion, state.members)
+            val older = asha.state().olderKeys.orEmpty()
+            assertEquals(setOf(1), older.keys)
+            assertArrayEquals(first, asha.lock.openSquadKey(older.getValue(1), 1, asha.keys))
+        } finally {
+            line.close()
+            for (phone in listOf(ravi, asha)) phone.server.leave(asha.room)
+        }
     }
 
     @Test
