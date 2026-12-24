@@ -53,7 +53,7 @@ What the phone itself must do is described in `:shared` by interfaces and writte
 | Package | Holds |
 |---|---|
 | `tracking` | The recording service (`TrackingService`) |
-| `voice` | `PhoneMicrophone`, `PhoneLoudspeaker` and the Opus encoder of Android |
+| `voice` | `PhoneMicrophone`, `PhoneLoudspeaker`, `PhoneLoudness` and the Opus encoder of Android |
 | `sos` | `SosRinger`: the alarm and its notification |
 | `map` | Offline areas (`PhoneOfflineMaps`), and `StableTiles`, which keeps the addresses of map tiles the same after an update of the map |
 | `phone` | Battery, last known places, and whether the app is on screen |
@@ -108,7 +108,7 @@ The database file is `treks.db`, version 5. Its tables, with the layout of every
 | `outbox` | Locked messages that wait to be stored on the server |
 | `accepted_messages` | Numbers of messages already handled, for 48 hours |
 | `members`, `positions` | The squad and where its members were last |
-| `voice_messages` | Received talks, for 24 hours |
+| `voice_messages` | Received talks, for 15 days |
 | `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |
 
 The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode and the choice of light or dark. Downloaded maps are kept by the map library.

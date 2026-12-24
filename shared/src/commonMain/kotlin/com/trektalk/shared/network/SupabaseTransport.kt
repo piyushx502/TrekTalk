@@ -25,6 +25,7 @@ import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.broadcast.BroadcastPayload
@@ -74,6 +75,22 @@ private const val MESSAGE_EVENT = "f"
 private const val CHANGE_EVENT = "c"
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val UNIQUE_VIOLATION = "23505"
+
+/** The stored messages of a squad that follow [after]. Only a server with chat.sql knows the [lane]. */
+internal fun PostgrestFilterBuilder.stored(roomId: String, after: StoredPlace?, lane: Lane?) {
+    eq("squad_id", roomId)
+    if (lane != null) {
+        eq("is_urgent", lane == Lane.Urgent)
+        eq("is_written", lane == Lane.Written)
+    }
+    if (after == null) return
+    gte("created_at", after.storedAt)
+    val id = after.id ?: return
+    or {
+        gt("created_at", after.storedAt)
+        gt("id", id)
+    }
+}
 
 /** Leave [signInStorage] empty to keep the anonymous sign-in on the phone. */
 class SupabaseTransport(
@@ -354,20 +371,7 @@ class SupabaseTransport(
         ): List<StoredMessage> = answering {
             signIn()
             patientClient.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
-                filter {
-                    eq("squad_id", roomId)
-                    lane?.let {
-                        eq("is_urgent", it == Lane.Urgent)
-                        eq("is_written", it == Lane.Written)
-                    }
-                    after?.let { gte("created_at", it.storedAt) }
-                    after?.id?.let { id ->
-                        or {
-                            gt("created_at", after.storedAt)
-                            gt("id", id)
-                        }
-                    }
-                }
+                filter { stored(roomId, after, lane) }
                 order("created_at", Order.ASCENDING)
                 order("id", Order.ASCENDING)
                 limit(limit.toLong())

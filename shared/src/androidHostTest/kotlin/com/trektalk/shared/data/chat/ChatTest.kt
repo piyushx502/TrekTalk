@@ -19,6 +19,7 @@ import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.storage.Lane
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -73,6 +74,12 @@ class ChatTest : PhonesTest() {
 
     private fun Phone.connect() {
         active.value = true
+    }
+
+    /** Live talk belongs to a trek. */
+    private fun TestScope.trekWithoutEvents(vararg phones: Phone) {
+        phones.forEach { it.trekTogether() }
+        seconds(1)
     }
 
     private fun Phone.outbox() = database.messageDao().outbox(room())
@@ -378,7 +385,7 @@ class ChatTest : PhonesTest() {
         runCurrent()
         repeat(100) { asha.say("Chat $it") }
         repeat(3) { asha.chat.sendVoice(asha.room(), sound(3_000)) }
-        server.bytesPerSecond = 10_000
+        server.bytesPerSecond = 2_000
         asha.connect()
         advanceTimeBy(1_500)
         assertTrue("the chat is far from done", asha.outbox().size > 50)
@@ -387,6 +394,7 @@ class ChatTest : PhonesTest() {
         assertEquals("Asha", ravi.sos.alerts.value.single().name)
         assertTrue(asha.outbox().size > 50)
         asha.sos.end()
+        server.bytesPerSecond = null
         seconds(120)
         assertEquals(103, ravi.messages().size)
         assertTrue(asha.outbox().isEmpty())
@@ -411,6 +419,37 @@ class ChatTest : PhonesTest() {
         assertEquals(sound(3_000), ravi.chat.sound(ravi.room(), voice.id))
         ravi.chat.played(ravi.room(), voice.id)
         assertFalse((ravi.messages().single { it.id == voice.id }.body as ChatBody.Voice).isNew)
+    }
+
+    @Test
+    fun `the largest recording arrives whole, also after hours without signal`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        // 148,000 bytes with the lengths of the packets, the most that a recording can have.
+        val largest = sound(2_999, 47) + sound(1, 1_047)
+        assertEquals(148_000, largest.sumOf { it.bytes.size + 2 })
+        asha.say("Before")
+        ravi.disconnect()
+        server.loseSignal()
+        runCurrent()
+        val voice = RealChatVoice(
+            asha.microphone, asha.loudspeaker, asha.turns, { asha.chat }, { asha.squads.roomIds }, emptyFlow(),
+            backgroundScope,
+        )
+        asha.chat.sendVoice(asha.room(), largest, replyTo = asha.message("Before").id)
+        asha.microphone.packetBytes = 47
+        voice.start(asha.room())
+        advanceTimeBy(61_000)
+        assertTrue(voice.send())
+        seconds(5 * 3600)
+        server.signal = true
+        seconds(40)
+        ravi.connect()
+        seconds(5)
+        val voices = ravi.messages().filter { it.text() == "(voice)" }
+        assertEquals(listOf(largest, asha.microphone.spoken), voices.map { ravi.chat.sound(ravi.room(), it.id) })
+        assertEquals("Before", (voices.first().quote?.body as ChatBody.Text).text)
+        for (message in server.stored) assertTrue(checkNotNull(message.third.message).size <= 150_000)
     }
 
     @Test
@@ -482,6 +521,7 @@ class ChatTest : PhonesTest() {
         val (asha, ravi, meera) = squadOf(server, "Ravi", "Meera")
         meera.disconnect()
         runCurrent()
+        trekWithoutEvents(asha, ravi)
         asha.voice.startTalking()
         advanceTimeBy(3_000)
         asha.voice.stopTalking()
@@ -507,6 +547,7 @@ class ChatTest : PhonesTest() {
     fun `a live talk that waited too long is not sent, and can be tried again`() = runTest {
         val server = server()
         val (asha, ravi) = squadOf(server, "Ravi")
+        trekWithoutEvents(asha, ravi)
         server.loseSignal()
         runCurrent()
         asha.voice.startTalking()
