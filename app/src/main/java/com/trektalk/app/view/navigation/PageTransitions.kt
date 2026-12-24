@@ -11,10 +11,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.material3.MotionScheme
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
-import com.trektalk.history.view.components.GROW_MILLIS
+import com.trektalk.design.components.GROW_MILLIS
 import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.NewArea
+import com.trektalk.squad.view.navigation.SquadChat
+import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekHome
 import kotlin.reflect.KClass
 
@@ -28,9 +30,12 @@ private const val SLIDE_PART = 6
 
 internal enum class PageChange { Tab, Page, WithMap, Card }
 
+/** A list, and the page that a card of it grows into. */
+private val Cards = setOf(setOf(HistoryHome::class, TrekDetails::class), setOf(SquadHome::class, SquadChat::class))
+
 internal fun pageChange(from: KClass<*>?, to: KClass<*>?): PageChange = when {
     // Before the others, because this map can move.
-    setOf(from, to) == setOf(HistoryHome::class, TrekDetails::class) -> PageChange.Card
+    setOf(from, to) in Cards -> PageChange.Card
     from in MapScreens || to in MapScreens -> PageChange.WithMap
     from == null || to == null -> PageChange.Tab
     tabOf(from) == tabOf(to) -> PageChange.Page
@@ -82,7 +87,9 @@ internal class PageTransitions(private val motion: MotionScheme) {
     }
 
     /** While a finger swipes back, the page shrinks a little and shows the one below, which stands still. */
-    fun swipeExit(pages: Pages): ExitTransition = if (pages.initialState.screen() in MapScreens) {
+    fun swipeExit(pages: Pages): ExitTransition = if (
+        pages.initialState.screen() in MapScreens || pages.change() == PageChange.Card
+    ) {
         ExitTransition.None
     } else {
         scaleOut(motion.defaultSpatialSpec(), targetScale = 0.95f) + disappear()

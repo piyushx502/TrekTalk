@@ -3,6 +3,7 @@ package com.trektalk.app.view.navigation
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
+import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
 import com.trektalk.trek.view.navigation.TrekCheck
@@ -34,6 +35,7 @@ class BottomNavOptionsTest {
             OfflineMapsHome::class, NewArea::class, About::class, ProfileCheck::class, Privacy::class,
         )
         assertTrue(BottomNavOptions.Profile.screens.containsAll(inProfile))
+        assertTrue(SquadChat::class in BottomNavOptions.Squad.screens)
     }
 
     @Test

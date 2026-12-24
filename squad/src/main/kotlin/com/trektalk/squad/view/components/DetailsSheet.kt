@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,10 +23,10 @@ import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.squad.R
 import com.trektalk.squad.view.screens.SquadActions
+import kotlinx.coroutines.launch
 
 /** What lies over the details. */
 private enum class DetailsPart { Invite, Look, Leave }
@@ -36,7 +37,7 @@ private enum class DetailsPart { Invite, Look, Leave }
  */
 @Composable
 internal fun DetailsSheet(
-    roomId: String, state: SquadState, playing: TalkId?, ownBattery: Int?, news: SquadNews, actions: SquadActions,
+    roomId: String, state: SquadState, ownBattery: Int?, news: SquadNews, actions: SquadActions,
     now: () -> Long, sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit,
 ) {
     var part by rememberSaveable { mutableStateOf<DetailsPart?>(null) }
@@ -69,10 +70,12 @@ internal fun DetailsSheet(
                 news.clear()
                 personId = it.userId
             },
-            onPlayOrStop = actions.onPlayOrStop, onMuted = { actions.onMuted(roomId, it) },
-            onPinned = { actions.onPinned(roomId, it) }, onLeave = { open(DetailsPart.Leave) },
+            onMuted = { actions.onMuted(roomId, it) }, onPinned = { actions.onPinned(roomId, it) },
+            onLeave = { open(DetailsPart.Leave) },
         )
-        DetailsContent(squad, Me(state.name, ownBattery), playing, state.isBusy, now, ways)
+        DetailsContent(
+            squad, Me(state.name, ownBattery), positionText(state, roomId), state.isBusy, now, ways,
+        )
     }
     if (current == null) return
     val isGone = current.link == LinkState.SquadGone
@@ -163,10 +166,12 @@ private fun LeaveSheet(
 internal fun leaveTexts(squad: SquadSummary, state: SquadState): List<String> = buildList {
     if (squad.link == LinkState.SquadGone) {
         add(stringResource(R.string.squad_leave_gone))
+        add(stringResource(R.string.squad_leave_chat))
         return@buildList
     }
     if (state.trekSquad?.roomId == squad.roomId) add(stringResource(R.string.squad_leave_trek))
     add(stringResource(R.string.squad_leave_text))
+    add(stringResource(R.string.squad_leave_chat))
     if (state.squads.size > 1) add(stringResource(R.string.squad_leave_others))
 }
 
