@@ -24,6 +24,7 @@ Update this list at the end of every step.
 - [ ] Several squads and safe SOS (built and merged into `main`; automatic tests pass, and it was tried on a virtual phone, including the update from 0.8.0; not yet tested on real phones). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are switched on by spec 0015
 - [ ] Squad list and choosing the squad of a trek (the spec `specs/features/0015-squad-list.md` and its drawings are approved; built; automatic tests pass, and it was tried on a virtual phone with the real server, including the update from 0.8.0, names and photos, and SOS; not yet tested on real phones or between two phones). `supabase/squad-looks.sql` is active on the real project
 - [ ] Squad chat (the spec `specs/features/0016-squad-chat.md` is approved, with text and voice together; being built on the branch `squad-messages`). The handover is `docs/handover-squad-chat.md`
+- [ ] Automatic text to the emergency contact during an SOS (the spec `specs/features/0020-automatic-emergency-text.md` is approved; being built). Google Play must allow the SMS permission
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
@@ -217,7 +218,7 @@ The database commands are in `supabase/setup.sql` and then `supabase/join-approv
 - Send positions about every 12 seconds (Endurance, the default) or 3 seconds (Performance). Send `PRESENCE` every 30 seconds.
 - Show teammate markers with name, direction, battery and age, such as "seen 12 min ago". Fade them after 2 minutes and grey them after 10.
 - **SOS:** hold for 3 seconds. Save it first, then send every 30 seconds until cleared. Show who has acknowledged it. After the first acknowledgement, slow to every 2 minutes.
-- **SOS without signal:** show "NOT SENT, still trying" and keep retrying, even after the app restarts. After 30 seconds, offer "Call 112" and a pre-filled SMS to an emergency contact. The user sends the SMS, so no SMS permission is needed.
+- **SOS without signal:** show "NOT SENT, still trying" and keep retrying, even after the app restarts. After 30 seconds, offer "Call 112" and a pre-filled SMS to an emergency contact. Since spec 0020 the text sends itself if the user allows it; otherwise the user presses send.
 - State clearly that this does not replace emergency services.
 
 **Done when:** both phones show each other moving, and an SOS made in airplane mode is delivered after signal returns, including after the app was killed and reopened.
