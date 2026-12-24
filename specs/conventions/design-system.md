@@ -50,6 +50,7 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 - `CardPage` is a page of cards: the title (`PageTitle`) stands still, and each `card` folds below it and above the tabs. `plain` is for words between the cards, which do not fold.
 - A card folds at a line, and `Fold` holds this as plain numbers. What is almost closed cannot be tapped.
 - Something to choose, to fill in or to answer opens in a `PageSheet`. It rises from below over the page and the tabs in 0.46 seconds, slowly and evenly, and never past its end. Its `close` lets it sink first and then does what was chosen.
+- With a `sosButton`, the SOS button stays bright above the dimmed page, exactly where it is on the page (`SosOnPage`), and never in the sheet. The sheet ends below it, or stands beside it in a low, wide window. Where the page has none at the top, as on the Trek tab, it is at the top end.
 - A problem is a `ProblemLine`: amber, with a triangle and words.
 - Corners are larger than in the Handset look: 32 dp at the top of a sheet, 28 dp for a card, 20 dp for a field and a `PillSign`. Buttons and bars are round at their ends.
 

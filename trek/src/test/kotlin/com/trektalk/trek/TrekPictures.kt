@@ -121,7 +121,7 @@ class TrekPictures : Pictures() {
     }
 
     private fun question(name: String, look: Look, company: Company, question: CompanyQuestion) = sheet(name, look) {
-        CompanyContent(company, 0, question, { Sos(it) }, onCancel = {}, onChoose = {})
+        CompanyContent(company, 0, question, onCancel = {}, onChoose = {})
     }
 
     @Test fun startLight() = question("company-start", Look.Light, together.copy(chosen = null), CompanyQuestion.Start)
@@ -141,11 +141,11 @@ class TrekPictures : Pictures() {
     @Test fun lostLarge() =
         question("company-lost", Look.LargeText, together.copy(chosen = null), CompanyQuestion.Lost)
 
-    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, { Sos(it) }, {}, {}) }
+    @Test fun contactLight() = sheet("contact", Look.Light) { ContactContent(true, {}, {}) }
 
-    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, { Sos(it) }, {}, {}) }
+    @Test fun contactDark() = sheet("contact", Look.Dark) { ContactContent(true, {}, {}) }
 
-    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, { Sos(it) }, {}, {}) }
+    @Test fun contactLarge() = sheet("contact", Look.LargeText) { ContactContent(true, {}, {}) }
 
     @Test fun permissionLight() = screen("permission", nothing, Look.Light, isAllowed = false)
 

@@ -47,14 +47,13 @@ import com.trektalk.shared.domain.voice.MissedTalk
 import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.squad.R
 
-/** From this width on, the name stands between the picture and the buttons. */
+/** From this width on, the name stands between the picture and the button. */
 private val WideHead = 560.dp
 
 /** The picture, the name and the way to let more people in. [onLook] is null if this phone may not change them. */
 @Composable
 internal fun DetailsHead(
     squad: SquadSummary, now: () -> Long, onLook: (() -> Unit)?, onInvite: () -> Unit,
-    sosButton: @Composable (Modifier) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val isWide = maxWidth >= WideHead && !isTextLarge()
     val name = squad.name()
@@ -75,7 +74,6 @@ internal fun DetailsHead(
             if (squad.link != LinkState.SquadGone) {
                 PillSign(R.drawable.ic_squad_code, stringResource(R.string.squad_invite), onInvite)
             }
-            sosButton(Modifier)
         }
         if (!isWide) DetailsName(squad, name, now, onLook, Modifier.padding(horizontal = Space.xs))
     }
