@@ -10,6 +10,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,7 +42,9 @@ import com.trektalk.profile.view.components.tiles
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.AreaState
+import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.TrekCalendar
 import com.trektalk.shared.domain.trek.TrekRecord
 import com.trektalk.shared.domain.trek.TrekSums
 import com.trektalk.shared.domain.trek.TrekTotals
@@ -75,7 +78,11 @@ internal fun ProfileRoute(
     version: String, openPoints: Int, ways: ProfileWays, viewModel: ProfileViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val maps by offlineMapsViewModel.state.collectAsStateWithLifecycle()
+    val areas by offlineMapsViewModel.overview.collectAsStateWithLifecycle()
+    // The place is only for the small map, and only if there is no area that it could show.
+    val needsPlace = areas?.none { it.bounds != null } == true
+    val place by produceState<Place?>(null, needsPlace) { if (needsPlace) value = offlineMapsViewModel.place() }
+    val maps = OfflineMapsState(areas, position = place)
     // Both of these change all the time for reasons that do not matter here.
     val squad = squadViewModel.state.collectAsStateWithLifecycle()
     val name by remember(squad) { derivedStateOf { squad.value.name } }
@@ -120,7 +127,7 @@ fun ProfileScreen(
             // The tiles are cards themselves.
             card(list, "totals", color = null, PaddingValues(0.dp)) { TotalTiles(tiles(totals, ways.onHistory)) }
             card(list, "year", padding = PaddingValues(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 12.dp)) {
-                YearCard(totals?.sums?.year)
+                YearCard(totals?.sums?.calendar)
             }
             card(list, "records", padding = RowPadding) { RecordsCard(totals?.sums, ways.onTrek) }
         } else {
@@ -156,8 +163,9 @@ fun ProfileScreen(
 @Composable
 private fun ProfilePreview() = TrekTalkTheme {
     val day = TrekRecord(18_400.0, 1_791_700_000_000, trekId = 1)
-    val year = TrekYear(2026, 11, List(12) { it * 7 % 12 * 2_900.0 })
-    val sums = TrekSums(214_300.0, 8_420.0, day, day.copy(value = 1_140.0), day.copy(value = 2_875.0), year)
+    val year = TrekYear(2026, List(12) { month -> List(30) { month * 7 % 12 * 97.0 } })
+    val calendar = TrekCalendar(listOf(year), month = 11, day = 24)
+    val sums = TrekSums(214_300.0, 8_420.0, day, day.copy(value = 1_140.0), day.copy(value = 2_875.0), calendar)
     val area = Area(1, "Triund", AreaState.Downloading, percent = 46, bytes = 17_000_000)
     ProfileScreen(
         ProfileState(TrekTotals(23, 222_000_000, sums)), "Asha", canRename = true, "98000 00000", openPoints = 2,

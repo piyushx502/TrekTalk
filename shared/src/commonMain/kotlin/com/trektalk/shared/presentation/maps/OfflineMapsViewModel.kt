@@ -12,12 +12,15 @@ import com.trektalk.shared.domain.maps.SizeCheck
 import com.trektalk.shared.domain.maps.expectedBytes
 import com.trektalk.shared.network.AppError
 import com.trektalk.shared.presentation.asState
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
@@ -37,12 +40,23 @@ sealed interface OfflineMapsEffect {
     data object DownloadFailed : OfflineMapsEffect
 }
 
-class OfflineMapsViewModel(private val maps: OfflineMaps, whereabouts: WhereaboutsSource) : ViewModel() {
+class OfflineMapsViewModel(
+    private val maps: OfflineMaps, private val whereabouts: WhereaboutsSource,
+) : ViewModel() {
     private var checking: Job? = null
     private val check = MutableStateFlow<SizeCheck?>(null)
     private val position = whereabouts.position.asState(this, null)
     private val mutableEffects = Channel<OfflineMapsEffect>(Channel.BUFFERED)
     val effects: Flow<OfflineMapsEffect> = mutableEffects.receiveAsFlow()
+
+    /** The areas for somebody who only wants to see how they are. Steps too small to be seen are left out. */
+    val overview: StateFlow<List<Area>?> = maps.areas.distinctUntilChangedBy(::seen).asState(this, maps.areas.value)
+
+    private fun seen(areas: List<Area>?) =
+        areas?.map { it.copy(bytes = 0) } to areas?.sumOf { it.bytes }?.let { (it / 1e6).roundToInt() }
+
+    /** Looks once for where this phone is. The [state] keeps looking. */
+    suspend fun place(): Place? = whereabouts.position.first()?.let { Place(it.latitude, it.longitude) }
 
     val state: StateFlow<OfflineMapsState> = combine(maps.areas, check, position) {
             areas,

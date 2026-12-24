@@ -57,6 +57,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Try **Always light** and **Always dark** under **Light or dark**. The whole app changes at once, but the map stays light.
 - [ ] Download an area in **Offline maps**, go back to **Profile**, and watch the progress.
 - [ ] Open **Offline maps**, then tap the **Profile** tab. It shows Profile again.
+- [ ] In **Profile**, tap a month. It opens into its days. Slide them, tap one, and go back with the small arrow.
 - [ ] Tap each of your records. The right trek opens, and the arrow back leads to Profile.
 - [ ] Open **Trek check**, fix a point in Android's settings and come back. The point moves to **Ready** and the bar grows.
 

@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
@@ -83,6 +85,36 @@ class ProfilePictures : Pictures() {
 
     @Test
     fun yearLargeText() = page("profile-year", Look.LargeText) { Profile(first = 2) }
+
+    private fun open(name: String) = rule.onNodeWithContentDescription(name).performClick()
+
+    @Test
+    fun daysLight() = days(Look.Light)
+
+    @Test
+    fun daysDark() = days(Look.Dark)
+
+    @Test
+    fun daysLargeText() = days(Look.LargeText)
+
+    private fun days(look: Look) {
+        page("profile-days", look) { Profile(first = 2) }
+        open("December: 14.2 km")
+        rule.waitForIdle()
+        save("profile-days", look)
+    }
+
+    /** The movement cannot be seen in one picture, so it is saved in steps. */
+    @Test
+    fun opening() {
+        page("film-days-0", Look.Light) { Profile(first = 2) }
+        rule.mainClock.autoAdvance = false
+        open("October: 32.6 km")
+        for (step in 1..5) {
+            rule.mainClock.advanceTimeBy(125)
+            save("film-days-$step", Look.Light)
+        }
+    }
 
     @Test
     fun recordsLargeText() = page("profile-records", Look.LargeText) { Profile(first = 3) }
