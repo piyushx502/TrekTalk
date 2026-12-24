@@ -16,16 +16,23 @@ fun formatDuration(millis: Long): String {
 
 /** Average minutes per kilometre. Too little distance gives a meaningless number, so it shows a dash. */
 fun formatPace(meters: Double, millis: Long): String {
-    if (meters < 50) return "–"
+    if (!meters.isFinite() || meters < 50 || millis < 0) return "–"
     val secondsPerKm = (millis / meters).toLong()
     return String.format(Locale.getDefault(), "%d:%02d /km", secondsPerKm / 60, secondsPerKm % 60)
 }
 
 /** How far away someone is. Metres are only useful when they are near. */
-fun formatAway(meters: Double): String = if (meters < 1000) {
+fun formatAway(meters: Double): String = if (meters < 999.5) {
     String.format(Locale.getDefault(), "%.0f m", meters)
 } else {
     String.format(Locale.getDefault(), "%.1f km", meters / 1000)
+}
+
+/** Size in decimal megabytes, matching Android's storage display. */
+fun formatMegabytes(bytes: Long): String = when {
+    bytes <= 0 -> "0 MB"
+    bytes < 1_000_000 -> "< 1 MB"
+    else -> String.format(Locale.getDefault(), "%,.0f MB", bytes / 1e6)
 }
 
 /** How long ago something was. */

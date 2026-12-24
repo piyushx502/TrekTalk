@@ -45,6 +45,8 @@ data class SquadState(
     val isBusy: Boolean = false,
     /** This phone's position is shared only while a trek is recorded. */
     val isRecording: Boolean = false,
+    /** False when the trek has no target squad (for example "Only me"). */
+    val canTalk: Boolean = invite != null,
 ) {
     fun mayChange(member: Member): Boolean = role == Role.Creator || (role == Role.Admin && member.role == Role.Member)
 }
@@ -87,12 +89,12 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
             combine(squads.invite, squads.state, squads.role, squads.members, squads.requests, ::InSquad),
             combine(squads.name, waitingNumber, squads.canSwitch, squads.notice, offered, ::Asking),
             squads.missedTalks,
-            isBusy,
-            recorder.isRecording,
-        ) { inSquad, asking, missed, isBusy, isRecording ->
+            combine(isBusy, recorder.isRecording, squads.canTalk, ::Triple),
+        ) { inSquad, asking, missed, (isBusy, isRecording, canTalk) ->
             SquadState(
                 true, asking.name, inSquad.invite, inSquad.link, inSquad.role, inSquad.members, inSquad.requests,
                 missed, asking.waitingNumber, asking.canSwitch, asking.notice, asking.offered, isBusy, isRecording,
+                canTalk = canTalk,
             )
         }.asState(this, SquadState(name = squads.name.value), SharingStarted.Eagerly)
     }
@@ -103,7 +105,7 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
 
     /** Call while the squad is on screen. Requests are then looked for more often. */
     fun setWatching(watching: Boolean) {
-        squads?.watching?.value = watching
+        squads?.setWatching(watching)
     }
 
     /** Takes any text that has an invite in it. */
@@ -123,6 +125,7 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
     fun create() = run { create() }
 
     fun ask() {
+        if (isBusy.value) return
         val invite = offered.value ?: return
         offered.value = null
         run { ask(invite) }

@@ -1,7 +1,9 @@
 package com.trektalk.profile.view.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -36,11 +38,18 @@ fun NavGraphBuilder.profileScreens(
     onPrivacy: () -> Unit, onAbout: () -> Unit,
 ) {
     composable<ProfileHome> { entry ->
+        val start by rememberUpdatedState(onStart)
+        val history by rememberUpdatedState(onHistory)
+        val trek by rememberUpdatedState(onTrek)
+        val maps by rememberUpdatedState(onMaps)
+        val check by rememberUpdatedState(onCheck)
+        val privacy by rememberUpdatedState(onPrivacy)
+        val about by rememberUpdatedState(onAbout)
         val ways = remember(entry) {
             ProfileWays(
-                entry.once(onStart), entry.once(onHistory),
-                onTrek = { trekId -> entry.once { onTrek(trekId) }() }, entry.once(onMaps),
-                entry.once(onCheck), entry.once(onPrivacy), entry.once(onAbout),
+                entry.once { start() }, entry.once { history() },
+                onTrek = { trekId -> entry.once { trek(trekId) }() }, entry.once { maps() },
+                entry.once { check() }, entry.once { privacy() }, entry.once { about() },
             )
         }
         ProfileRoute(squadViewModel, sosViewModel, offlineMapsViewModel, version, openPoints(), ways)

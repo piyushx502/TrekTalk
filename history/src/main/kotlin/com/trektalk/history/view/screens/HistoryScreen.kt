@@ -26,8 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,6 +54,7 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.theme.areAnimationsOn
 import com.trektalk.history.R
 import com.trektalk.history.view.components.CardGap
 import com.trektalk.history.view.components.Hills
@@ -73,6 +76,8 @@ import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekSummary
 import com.trektalk.shared.presentation.history.HistoryState
 import com.trektalk.shared.presentation.history.HistoryViewModel
+import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -124,7 +129,9 @@ private fun TrekLog(
 ) {
     val months = remember(treks) { byMonth(treks) }
     val scope = rememberCoroutineScope()
+    val hasAnimations = areAnimationsOn()
     val gap = with(LocalDensity.current) { CardGap.toPx() }
+    var openingJob by remember { mutableStateOf<Job?>(null) }
     val inList = Modifier.widthIn(max = MaxWidth.list).fillMaxWidth().padding(horizontal = Space.l)
     // The list is as wide as the screen, so that it can also be scrolled beside the cards.
     LazyColumn(Modifier.fillMaxSize().aboveTabs(), list, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -137,14 +144,16 @@ private fun TrekLog(
                 TrekCard(
                     trek,
                     onOpen = {
-                        scope.launch {
-                            list.unfold(id, gap)
-                            val from = place.value?.takeIf { it.isAttached }
-                            val whole = screen.value?.takeIf { it.isAttached }
-                            if (from != null && whole != null) {
-                                card.open(trek, whole.localBoundingBoxOf(from, clipBounds = false))
+                        if (openingJob?.isActive != true) {
+                            openingJob = scope.launch {
+                                list.unfold(id, gap, hasAnimations)
+                                val from = place.value?.takeIf { it.isAttached }
+                                val whole = screen.value?.takeIf { it.isAttached }
+                                if (from != null && whole != null) {
+                                    card.open(trek, whole.localBoundingBoxOf(from, clipBounds = false))
+                                }
+                                onOpen(id)
                             }
-                            onOpen(id)
                         }
                     },
                     inList.padding(bottom = CardGap).onPlaced { place.value = it },
@@ -157,10 +166,15 @@ private fun TrekLog(
 }
 
 /** A folded card first comes out in full, because it grows into its page from there. */
-private suspend fun LazyListState.unfold(id: Long, gap: Float) {
+private suspend fun LazyListState.unfold(id: Long, gap: Float, hasAnimations: Boolean) {
     val fold = layoutInfo.fold(id, gap) ?: return
     val way = if (fold.top > 0f) -fold.top else fold.bottom
-    if (way != 0f) animateScrollBy(way, tween(UNFOLD_MILLIS, easing = FastOutSlowInEasing))
+    if (abs(way) < 1f) return
+    if (hasAnimations) {
+        animateScrollBy(way, tween(UNFOLD_MILLIS, easing = FastOutSlowInEasing))
+    } else {
+        dispatchRawDelta(way)
+    }
 }
 
 /** With large text the total stands below the name, so that every month is equally high. */

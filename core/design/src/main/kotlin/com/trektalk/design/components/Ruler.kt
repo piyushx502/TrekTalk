@@ -36,7 +36,8 @@ fun DrawScope.alongRuler(x: Float, width: Float = 0f): Float =
 fun DrawScope.drawRuler(steps: Int, longEvery: Int, color: Color, top: Float = size.height - RulerHeight.toPx()) {
     val line = RulerLine.toPx()
     drawRect(color, Offset(0f, top), Size(size.width, line))
-    val gap = (size.width - line) / steps
+    if (steps <= 0 || longEvery <= 0) return
+    val gap = (size.width - line).coerceAtLeast(0f) / steps
     // Marks that nearly touch would look like a second line.
     val shows = if (gap < 3 * line) longEvery else 1
     for (step in 0..steps step shows) {

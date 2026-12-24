@@ -18,7 +18,7 @@ class PhoneKeys private constructor(internal val privateKey: ByteArray, val publ
 
         fun parse(text: String): PhoneKeys? {
             val parts = text.split(".")
-            if (parts.size < 2) return null
+            if (parts.size != 2) return null
             return try {
                 val (private, public) = parts.map { Base64.decode(it) }
                 if (isPrivateKey(private)) PhoneKeys(private, public) else null
@@ -69,7 +69,9 @@ class InviteLock(private val invite: Invite) {
         }
         return Buffer().run {
             write(content)
-            MemberCard(readByteArray(PUBLIC_KEY_BYTES), readLong(), readByteArray().decodeToString())
+            val publicKey = readByteArray(PUBLIC_KEY_BYTES)
+            if (!isPublicKey(publicKey)) return null
+            MemberCard(publicKey, readLong(), readByteArray().decodeToString())
         }
     }
 

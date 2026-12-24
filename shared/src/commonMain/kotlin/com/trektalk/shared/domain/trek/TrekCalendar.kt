@@ -42,7 +42,9 @@ internal fun trekCalendar(treks: List<Pair<Trek, TrekSummary>>, today: LocalDate
             },
         )
     }
-    return TrekCalendar(years, today.month.number - 1, today.day)
+    val shownMonth = today.month.number - 1
+    val shownDay = today.day.coerceIn(1, years.last().dayMeters[shownMonth].size)
+    return TrekCalendar(years, shownMonth, shownDay)
 }
 
 internal fun dayOf(millis: Long, zone: TimeZone): LocalDate =

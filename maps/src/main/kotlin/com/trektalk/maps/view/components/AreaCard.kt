@@ -104,6 +104,6 @@ private fun Area.stateText(): String {
             AreaState.TooLarge -> R.string.area_over_limit
         },
     )
-    val isWhole = state == AreaState.Complete || state == AreaState.TooLarge
+    val isWhole = state == AreaState.Complete
     return if (isWhole) text else stringResource(R.string.maps_area_progress, text, percent)
 }

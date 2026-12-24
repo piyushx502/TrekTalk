@@ -1,5 +1,6 @@
 package com.trektalk.history.view.navigation
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.LinearEasing
@@ -49,7 +50,15 @@ fun NavGraphBuilder.historyScreens(
     composable<TrekDetails> { entry ->
         val trekId = entry.toRoute<TrekDetails>().trekId
         val part = growth(card, trekId, isTabOpen)
-        TrekDetailsRoute(trekId, from = card.placeOf(trekId), part = part)
+        val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        TrekDetailsRoute(
+            trekId,
+            from = card.placeOf(trekId),
+            part = part,
+            onBack = {
+                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) dispatcher?.onBackPressed()
+            },
+        )
     }
     // There is no card here that it could grow out of. It comes like every other page.
     composable<ProfileTrek> { TrekDetailsRoute(it.toRoute<ProfileTrek>().trekId, from = null, part = { 1f }) }
@@ -76,7 +85,7 @@ private fun AnimatedContentScope.growth(card: OpenCard, trekId: Long, isTabOpen:
     ) { if (it == EnterExitState.Visible) 1f else 0f }
     DisposableEffect(card, part) {
         if (card.isFor(trekId)) card.follow(part)
-        onDispose { card.left() }
+        onDispose { card.left(part) }
     }
     LaunchedEffect(part) {
         snapshotFlow { part.value }.first { it >= 1f }

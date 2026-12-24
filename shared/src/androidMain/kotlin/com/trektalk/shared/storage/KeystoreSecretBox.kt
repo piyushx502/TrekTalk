@@ -12,6 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Uses a key that is kept by Android and never leaves the phone's key storage. */
 class KeystoreSecretBox : SecretBox {
+    @Synchronized
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }

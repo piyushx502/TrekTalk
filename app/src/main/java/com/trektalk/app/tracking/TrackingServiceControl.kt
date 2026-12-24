@@ -14,6 +14,10 @@ class TrackingServiceControl(private val context: Context) : TrackingControl {
     }
 
     override fun finish() {
-        context.startService(Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_FINISH))
+        try {
+            context.startService(Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_FINISH))
+        } catch (_: IllegalStateException) {
+            // Android forbids starting a service from the background when it is not running anyway.
+        }
     }
 }

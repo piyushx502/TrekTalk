@@ -61,5 +61,6 @@ class GpxTest {
             check(gpx(trek.copy(endedAt = 1_800_000_024_000), List(50) { point(it * 12L, 100.0) }))
         }
         check(gpx(trek, emptyList()))
+        check(gpx(trek, listOf(point(0, Double.NaN), point(12, Double.POSITIVE_INFINITY))))
     }
 }

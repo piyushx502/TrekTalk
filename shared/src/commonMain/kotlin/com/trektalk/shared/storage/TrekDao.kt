@@ -64,7 +64,7 @@ interface TrekDao {
         when {
             lastPoint == null -> deleteTrek(trek.id)
             interrupted -> setEnded(trek.id, maxOf(lastPoint, trek.startedAt))
-            else -> setEnded(trek.id, now)
+            else -> setEnded(trek.id, maxOf(now, trek.startedAt))
         }
     }
 }

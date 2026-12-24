@@ -12,7 +12,7 @@ report() {
 while IFS= read -r line; do
   report "Not pinned to a full commit number: $line"
 done < <(grep -rnE '^[[:space:]]*(-[[:space:]]+)?uses:' .github/workflows .github/actions |
-  grep -vE 'uses:[[:space:]]+(\./|[A-Za-z0-9_./-]+@[0-9a-f]{40} # v[0-9])' || true)
+  grep -vE 'uses:[[:space:]]+["'"'"']?(\./|[A-Za-z0-9_./-]+@[0-9a-f]{40}["'"'"']? # v[0-9])' || true)
 
 # This trigger would give a stranger's change access to the secrets.
 while IFS= read -r line; do

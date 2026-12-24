@@ -4,7 +4,6 @@ import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.domain.millisNow
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.domain.trek.trackStats
 import com.trektalk.shared.domain.trek.trekSummary
@@ -79,7 +78,7 @@ class TrekRepository(
     fun lastPosition(): TrackPoint? {
         val known = phone.knownPlaces()
         val gps = listOfNotNull(dao.newestPoint()?.toPoint(), known.gps).maxByOrNull { it.time }
-        val other = listOfNotNull(known.gps, known.other).maxByOrNull { it.time }
+        val other = known.other
         return if (gps != null && (other == null || other.time - gps.time < GPS_PREFERRED_MILLIS)) gps else other
     }
 }

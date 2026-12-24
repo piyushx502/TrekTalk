@@ -37,7 +37,9 @@ private const val NAMES = "member-names"
  * The markers on the map. The names are drawn by Android itself, so they work in every language and offline
  * the map's own letters would first have to be downloaded.
  */
-internal class MapMarkers(private val style: Style, private val density: Float, private val textScale: Float) {
+internal class MapMarkers(private val style: Style, density: Float, textScale: Float) {
+    private val density = density.coerceAtLeast(0.1f)
+    private val textScale = textScale.coerceIn(1f, 1.5f)
     private val images = mutableSetOf<String>()
 
     init {
@@ -58,24 +60,30 @@ internal class MapMarkers(private val style: Style, private val density: Float, 
     }
 
     fun show(markers: List<MapMarker>) {
-        val features = markers.map { marker ->
+        val used = mutableSetOf<String>()
+        val features = markers.mapNotNull { marker ->
+            if (!marker.latitude.isFinite() || !marker.longitude.isFinite()) return@mapNotNull null
             val look = marker.look
-            val hasBearing = marker.bearing != null
+            val hasBearing = marker.bearing?.isFinite() == true
+            val dotKey = "dot $look $hasBearing"
+            val nameKey = "name $look ${marker.name}"
+            used += dotKey
+            used += nameKey
             Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
                 addStringProperty("id", marker.id.toString())
-                addStringProperty("dot", image("dot $look $hasBearing") { dot(look, hasBearing) })
-                addStringProperty(
-                    "name",
-                    image("name $look ${marker.name}") {
-                        name(look, marker.name)
-                    },
-                )
-                addNumberProperty("bearing", marker.bearing ?: 0f)
+                addStringProperty("dot", image(dotKey) { dot(look, hasBearing) })
+                addStringProperty("name", image(nameKey) { name(look, marker.name) })
+                addNumberProperty("bearing", marker.bearing?.takeIf { it.isFinite() } ?: 0f)
                 // Nobody else's marker may cover an SOS.
                 addNumberProperty("order", if (look == MapMarkerLook.Sos) 1 else 0)
             }
         }
         style.getSourceAs<GeoJsonSource>(MEMBERS)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        val stale = images - used
+        for (old in stale) {
+            style.removeImage(old)
+            images.remove(old)
+        }
     }
 
     /** The marker at this place on the screen, or null. */
@@ -98,7 +106,7 @@ internal class MapMarkers(private val style: Style, private val density: Float, 
      */
     private fun dot(look: MapMarkerLook, hasBearing: Boolean): Bitmap {
         val size = 36 * density
-        val bitmap = createBitmap(size.toInt(), size.toInt())
+        val bitmap = createBitmap(size.toInt().coerceAtLeast(1), size.toInt().coerceAtLeast(1))
         val canvas = Canvas(bitmap)
         val middle = size / 2
         val radius = (if (look == MapMarkerLook.Sos) 11 else 8) * density
@@ -150,7 +158,10 @@ internal class MapMarkers(private val style: Style, private val density: Float, 
         val height = paint.fontMetrics.run { descent - ascent } + padding
         val width = paint.measureText(text) + 2 * padding
         val gap = 19 * density // Room for the dot below.
-        val bitmap = createBitmap((width + 2 * line).toInt() + 1, (height + gap + 2 * line).toInt() + 1)
+        val bitmap = createBitmap(
+            ((width + 2 * line).toInt() + 1).coerceAtLeast(1),
+            ((height + gap + 2 * line).toInt() + 1).coerceAtLeast(1),
+        )
         val canvas = Canvas(bitmap)
         val corner = 4 * density
         val label = RectF(line, line, line + width, line + height)

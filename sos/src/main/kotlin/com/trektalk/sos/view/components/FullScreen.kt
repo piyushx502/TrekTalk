@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -107,7 +108,7 @@ internal fun SosPage(title: String, look: PageLook, parts: PageParts) =
             if (isPanelBeside(maxWidth, maxHeight)) {
                 Beside(parts, look)
             } else {
-                val height = maxHeight / LocalDensity.current.fontScale
+                val height = maxHeight / LocalDensity.current.fontScale.coerceAtLeast(0.1f)
                 val room = when {
                     height < EnoughHeight -> Room.Low
                     height < TallHeight -> Room.Enough
@@ -156,7 +157,7 @@ private fun Beside(parts: PageParts, look: PageLook) = Row(
         parts.status(this, Room.Beside)
         Facts(parts, Room.Beside)
     }
-    Box(Modifier.fillMaxHeight().widthIn(min = Line.strong).background(look.line))
+    Box(Modifier.fillMaxHeight().width(Line.strong).background(look.line))
     Column(Modifier.weight(1f).padding(horizontal = Space.l).padding(top = Space.m, bottom = Space.l)) {
         Box(Modifier.weight(1f), Alignment.BottomCenter) {
             Column(Modifier.scrollsVisibly(look.bar, outside = Space.m), Arrangement.spacedBy(Space.m)) {
