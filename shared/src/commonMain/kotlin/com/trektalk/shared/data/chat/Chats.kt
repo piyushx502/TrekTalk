@@ -6,7 +6,7 @@ import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.voice.OpusPacket
+import com.trektalk.shared.domain.message.OpusPacket
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 

@@ -1,7 +1,6 @@
 package com.trektalk.shared.data.chat
 
 import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.voice.OpusPacket
 import kotlinx.coroutines.flow.StateFlow
 
 /** [level] is the loudness now, from 0 to 1. */
