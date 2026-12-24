@@ -1,6 +1,6 @@
 # Spec: Squad list and choosing the squad of a trek
 
-**Status:** the owner approved this text on 2026-12-24, including all five recommendations at the end. The drawings listed there still need approval before anything is built.
+**Status:** the owner approved this text on 2026-12-24, including all five recommendations at the end. The drawings S18 to S26 still need approval before anything is built.
 
 **Changes when built:** the words "one squad" in [spec 0003](0003-squads-and-invites.md) and [spec 0004](0004-join-approval.md), and rule 2 of [spec 0014](0014-several-squads-and-safe-sos.md) (which squad a trek belongs to). Drawings: boards S1, S8, S9, S12 and S14, with the SOS button of S16.
 
@@ -127,4 +127,4 @@ The recommendation counts in each of them.
 4. **A muted squad that you trek with.** Recommended: its live talk plays aloud during that trek, because you chose to walk with these people. Afterwards it is muted again. This would be an exception to rule 19.
 5. **The map without a trek.** Recommended: it shows people from all your squads who share their position with you. The other way is to show nobody.
 
-**Drawings still to come:** the sheets for creating a squad, for the name and picture, and for the emergency contact, and the squad's name on the Trek tab. Claude draws them after this text is approved, and builds them only after the drawings are approved.
+**Drawings added after this text was approved,** waiting for the owner's approval: S18 the plus button, S19 creating a squad, S20 the invite, S21 waiting to be accepted, S22 and S26 name and picture, S23 "Only me" without an emergency contact, S24 the squad's name on the Trek tab, S25 changing the squad during a trek. Nothing is built before that.
