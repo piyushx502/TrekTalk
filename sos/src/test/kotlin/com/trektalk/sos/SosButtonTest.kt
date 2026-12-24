@@ -3,6 +3,7 @@ package com.trektalk.sos
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.LocalSheetMessage
+import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.domain.sos.SosAudience
 import com.trektalk.sos.view.components.HeldButton
@@ -51,6 +54,8 @@ class SosButtonTest {
     private var sent = 0
     private val messages = mutableListOf<String>()
 
+    private var sheetMessage: ((String) -> Unit)? = null
+
     private fun check(animationSpeed: Float = 1f, test: ComposeUiTest.() -> Unit) {
         val speed = object : MotionDurationScale {
             override val scaleFactor = animationSpeed
@@ -60,7 +65,9 @@ class SosButtonTest {
             setContent {
                 TrekTalkTheme {
                     Box(Modifier.fillMaxSize(), place) {
-                        HeldButton(next, onSend = { sent++ }, onMessage = { messages += it })
+                        CompositionLocalProvider(LocalSheetMessage provides sheetMessage) {
+                            HeldButton(next, onSend = { sent++ }, onMessage = { messages += it })
+                        }
                     }
                 }
             }
@@ -162,6 +169,29 @@ class SosButtonTest {
         mainClock.advanceTimeBy(1_600)
         assertEquals(1, sent)
         letGo()
+    }
+
+    @Test
+    fun `sheets know about the finger, until it is lifted`() = check {
+        press(1_000)
+        assertTrue(SosTouch.isHeld)
+        letGo()
+        assertFalse(SosTouch.isHeld)
+        press(4_000)
+        letGo()
+        assertFalse(SosTouch.isHeld)
+    }
+
+    @Test
+    fun `in a sheet, the message stands in the sheet`() {
+        val inSheet = mutableListOf<String>()
+        sheetMessage = { inSheet += it }
+        check {
+            press(1_000)
+            letGo()
+            assertEquals(1, inSheet.size)
+            assertTrue(messages.isEmpty())
+        }
     }
 
     @Test

@@ -37,6 +37,8 @@ fun SquadOverlay(
     onMessage: (String) -> Unit,
     onOpenSquad: () -> Unit,
     isSquadOpen: () -> Boolean,
+    /** The page of an SOS is open. Nothing may lie over Call 112. */
+    isSosOpen: Boolean,
     sosButton: @Composable (Modifier) -> Unit,
 ) {
     val newest by viewModel.state.collectAsStateWithLifecycle()
@@ -69,6 +71,8 @@ fun SquadOverlay(
     // One after the other, or two sheets would lie over each other.
     val notice = state.notice
     when {
+        isSosOpen -> Unit
+
         state.offered != null -> OfferedInvite(
             state,
             onAsk = { ownName ->
