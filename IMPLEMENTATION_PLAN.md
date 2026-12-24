@@ -20,7 +20,7 @@ Update this list at the end of every step.
 - [ ] Floating tabs with Talk in the middle (built on this PC; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones or put on GitHub). The spec is `specs/features/0010-floating-navbar.md`. It is the first part of a completely new look; the other screens follow, each with its own spec
 - [ ] New History screen (built; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones). The spec is `specs/features/0011-history-screen.md`. It is the second part of the new look
 - [ ] Improved trek page in History: a sheet to drag, tiles, each kilometre, steepness, and a map that follows the route (built on the branch `trek-page`; not yet tested on real phones). The spec is `specs/features/0012-trek-page.md`
-- [ ] Several squads and safe SOS (built on the branch `squad-chat`; automatic tests pass; not yet tested on phones, and `supabase/leaving-and-new-members.sql` has not been run). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are ready inside but switched off (`mayJoinSeveral` in `SquadRepository`) until spec 0015
+- [ ] Several squads and safe SOS (built on the branch `squad-chat`; automatic tests pass; not yet tested on phones). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are ready inside but switched off (`mayJoinSeveral` in `SquadRepository`) until spec 0015
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
@@ -32,7 +32,7 @@ Update this list at the end of every step.
 
 **Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs and the new History. The next screens of the new look (Trek, Squad, Maps) each start with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
 
-1. The owner runs `supabase/storage-limits.sql` and then `supabase/leaving-and-new-members.sql` in Supabase. The app works with and without them. They have been tested only on a local database.
+1. Done: the owner ran `supabase/storage-limits.sql` and `supabase/leaving-and-new-members.sql` in Supabase (reported on 2026-12-24). Still to do: check them on the real project with the live tests, after asking the owner.
 2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
 3. The owner goes through `docs/phone-tests.md`, and Claude fixes what it finds.
 4. Release: `docs/google-play.md`. The owner creates the signing key, fills in the contact in `docs/privacy-policy.md`, and arranges an independent review.

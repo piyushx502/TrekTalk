@@ -2,7 +2,7 @@
 
 The server is a Supabase project. Its side is in four files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all four files.
 
-> `storage-limits.sql` and `leaving-and-new-members.sql` have been tested only on a local database and have not been run on the real project yet. The app works with and without them. The last one stops without a change if the other three are missing.
+> `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner (reported on 2026-12-24). Their effect has been tested only on a local database so far. The app works with and without them. The last one stops without a change if the other three are missing.
 
 ## Signing in
 
