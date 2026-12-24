@@ -14,7 +14,7 @@ It is made for groups of 2 to 12 people, also where the signal is weak. If you w
 - **See your totals and records** in Profile, worked out on the phone.
 - **Form a squad** with a QR code or a shared invite. The creator or an admin accepts each person and can remove them.
 - **See the others on the map**, always with the age of their position. Positions are shared only while recording a trek or during your own SOS.
-- **Hold a button and talk** for up to 15 seconds. Who missed it can listen for 24 hours.
+- **Hold a button and talk** for up to 15 seconds. Who missed it can listen for 15 days.
 - **Send an SOS** by holding a button for 3 seconds. The app says clearly if it was not sent, and keeps trying.
 - **Check the phone before a trek**, for example its battery and location settings.
 

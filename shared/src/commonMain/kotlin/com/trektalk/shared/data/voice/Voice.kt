@@ -5,7 +5,6 @@ import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.message.ReceivedMessage
 import com.trektalk.shared.domain.message.opusPacketsFrom
 import com.trektalk.shared.domain.message.toBytes
@@ -34,7 +33,6 @@ import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,13 +41,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /** Records, sends and plays talks. */
 class Voice(
     private val microphone: Microphone,
     private val loudspeaker: Loudspeaker,
+    private val turns: SoundTurns,
     private val database: TrekDatabase,
     private val store: SquadStore,
     private val squads: () -> SquadRepository?,
@@ -61,11 +59,8 @@ class Voice(
     private val live = LiveTalks()
     private val rooms = MutableStateFlow(emptyMap<TalkId, String>())
     private val arrived = Channel<Unit>(Channel.CONFLATED)
-
-    /** Held for as long as one talk plays. */
-    private val speakerLock = Mutex()
     private var talkJob: Job? = null
-    private var missedJob: Job? = null
+    private var missedTurn: SoundTurns.Turn? = null
 
     @Volatile
     private var isHeld = false
@@ -156,11 +151,13 @@ class Voice(
         val startedAt = now()
         val cutter = TalkCutter(Random.nextLong())
         try {
-            microphone.record { isHeld && !cutter.isFull }.collect { packet ->
-                // Without signal this fails, and the others get the recording later.
-                cutter.add(packet)?.let { squads.sendLive(roomId, it) }
-                // Set by the first packet, so the button changes and vibrates when it really records.
-                mutableSecondsLeft.value = ((MAX_TALK_PACKETS - cutter.size) * OPUS_PACKET_MILLIS + 999) / 1000
+            turns.live {
+                microphone.record { isHeld && !cutter.isFull }.collect { packet ->
+                    // Without signal this fails, and the others get the recording later.
+                    cutter.add(packet)?.let { squads.sendLive(roomId, it) }
+                    // Set by the first packet, so the button changes and vibrates when it really records.
+                    mutableSecondsLeft.value = ((MAX_TALK_PACKETS - cutter.size) * OPUS_PACKET_MILLIS + 999) / 1000
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -216,10 +213,19 @@ class Voice(
         database.memberDao().all(roomId).find { it.senderId == senderId }?.name
 
     private suspend fun playLive() {
+        mutableBusy.value = true
+        try {
+            turns.live { playTalks() }
+        } finally {
+            mutableSpeaker.value = null
+            mutableBusy.value = false
+        }
+    }
+
+    private suspend fun playTalks() {
         var isPlaying = false
         try {
             while (true) {
-                mutableBusy.value = true
                 when (val next = live.next(millis())) {
                     NextSound.Nothing -> return
 
@@ -230,40 +236,21 @@ class Voice(
 
                     is NextSound.Play -> {
                         showSpeaker(next.talk)
-                        if (!isPlaying) speakerLock.lock()
                         isPlaying = true
-                        if (!play(next.packets)) live.drop(next.talk)?.let { finished(it) }
+                        // Otherwise it is listed as missed.
+                        if (!loudspeaker.tryToPlay(next.packets)) live.drop(next.talk)?.let { finished(it) }
                     }
 
                     is NextSound.End -> {
                         finished(next)
-                        if (isPlaying) stopLoudspeaker()
+                        if (isPlaying) loudspeaker.free()
                         isPlaying = false
                     }
                 }
             }
         } finally {
-            if (isPlaying) stopLoudspeaker()
-            mutableSpeaker.value = null
-            mutableBusy.value = false
+            if (isPlaying) loudspeaker.free()
         }
-    }
-
-    private suspend fun stopLoudspeaker() = withContext(NonCancellable) {
-        try {
-            loudspeaker.finish()
-        } catch (_: Exception) {
-            // The sound is over in any case.
-        }
-        speakerLock.unlock()
-    }
-
-    private suspend fun play(packets: List<OpusPacket>): Boolean = try {
-        loudspeaker.play(packets)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        false // Damaged sound, or the loudspeaker is not available. The talk is listed as missed.
     }
 
     private suspend fun showSpeaker(talk: TalkId) {
@@ -297,21 +284,20 @@ class Voice(
     /** Plays a missed talk, or stops it if it is playing. */
     fun playOrStop(talk: MissedTalk) {
         val id = TalkId(talk.senderId, talk.talkId)
-        val wasPlaying = mutablePlaying.value == id
-        val earlier = missedJob
-        missedJob = scope.launch {
-            earlier?.cancel()
-            earlier?.join()
-            if (wasPlaying || talkJob?.isActive == true) return@launch
+        if (mutablePlaying.value == id) {
+            missedTurn?.stop()
+            return
+        }
+        if (talkJob?.isActive == true) return
+        missedTurn = turns.start(scope, isRecording = false) {
             val packets = withContext(io) {
                 database.voiceDao().sound(talk.roomId, talk.senderId, talk.talkId)
             }
-                ?.let(::opusPacketsFrom) ?: return@launch
-            speakerLock.lock()
+                ?.let(::opusPacketsFrom) ?: return@start
             mutablePlaying.value = id
             try {
                 for ((i, part) in packets.chunked(PACKETS_PER_PIECE).withIndex()) {
-                    if (!play(part)) break
+                    if (!loudspeaker.tryToPlay(part)) break
                     if (i == 0) {
                         withContext(io) {
                             database.voiceDao()
@@ -326,7 +312,7 @@ class Voice(
                     }
                 }
             } finally {
-                stopLoudspeaker()
+                loudspeaker.free()
                 mutablePlaying.value = null
             }
         }
