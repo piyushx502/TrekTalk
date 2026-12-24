@@ -14,7 +14,7 @@ It is made for groups of 2 to 12 people, also where the signal is weak. If you w
 - **See your totals and records** in Profile, worked out on the phone.
 - **Form a squad** with a QR code or a shared invite. The creator or an admin accepts each person and can remove them.
 - **See the others on the map**, always with the age of their position. Positions are shared only while recording a trek or during your own SOS.
-- **Hold a button and talk** for up to 15 seconds. Who missed it can listen for 24 hours.
+- **Hold a button and talk** for up to 15 seconds. Who missed it can listen for 15 days.
 - **Send an SOS** by holding a button for 3 seconds. The app says clearly if it was not sent, and keeps trying.
 - **Check the phone before a trek**, for example its battery and location settings.
 
@@ -89,6 +89,10 @@ This is needed only once, and only for squads.
    1. [`supabase/setup.sql`](supabase/setup.sql)
    2. [`supabase/join-approval.sql`](supabase/join-approval.sql), which deletes any squads made before it
    3. [`supabase/storage-limits.sql`](supabase/storage-limits.sql), which limits how much one person can store
+   4. [`supabase/leaving-and-new-members.sql`](supabase/leaving-and-new-members.sql), for a new key when somebody leaves
+   5. [`supabase/indexes-and-checks.sql`](supabase/indexes-and-checks.sql), for speed and stricter checks
+   6. [`supabase/squad-looks.sql`](supabase/squad-looks.sql), for names and pictures of squads
+   7. [`supabase/chat.sql`](supabase/chat.sql), which makes room for the chat and keeps messages 15 days
 4. Put the two values into `local.properties` and build the app again.
 
 A free project pauses after a week without use, so open the app the day before a trek.

@@ -8,6 +8,7 @@ import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.voice.Loudness
 import com.trektalk.shared.data.voice.Loudspeaker
 import com.trektalk.shared.data.voice.Microphone
+import com.trektalk.shared.data.voice.SoundTurns
 import com.trektalk.shared.data.voice.Voice
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.message.OpusPacket
@@ -44,16 +45,23 @@ import org.robolectric.annotation.Config
 /** Every packet is different, so a test can tell which ones were heard. */
 class FakeMicrophone(private val name: String) : Microphone {
     var isBroken = false
+    var isInCall = false
     var failAfter = Int.MAX_VALUE
+
+    /** Makes every packet this large, if it is not 0. */
+    var packetBytes = 0
     val spoken = mutableListOf<OpusPacket>()
+
+    override fun level() = 0.5f
 
     override fun record(keepGoing: () -> Boolean) = flow {
         if (isBroken) throw IOException("in use")
         var count = 0
-        while (keepGoing()) {
+        while (keepGoing() && !isInCall) {
             delay(20)
             if (count++ >= failAfter) throw IOException("stopped")
-            emit(OpusPacket("$name ${spoken.size}".toByteArray()).also { spoken += it })
+            val words = "$name ${spoken.size}".toByteArray()
+            emit(OpusPacket(words.copyOf(maxOf(words.size, packetBytes))).also { spoken += it })
         }
     }
 }
@@ -62,6 +70,7 @@ class FakeLoudspeaker : Loudspeaker {
     var isInCall = false
     val heard = mutableListOf<OpusPacket>()
     var finished = 0
+    var cutOff = 0
 
     override suspend fun play(packets: List<OpusPacket>): Boolean {
         if (isInCall) return false
@@ -72,6 +81,10 @@ class FakeLoudspeaker : Loudspeaker {
 
     override suspend fun finish() {
         finished++
+    }
+
+    override suspend fun cutOff() {
+        cutOff++
     }
 }
 
@@ -118,6 +131,7 @@ abstract class PhonesTest {
         private var app = newScope()
         val microphone = FakeMicrophone(userName)
         val loudspeaker = FakeLoudspeaker()
+        lateinit var turns: SoundTurns
         lateinit var voice: Voice
         lateinit var map: SquadMap
         lateinit var sos: SosCenter
@@ -132,8 +146,9 @@ abstract class PhonesTest {
         }
 
         private fun open(): SquadRepository {
+            turns = SoundTurns()
             voice = Voice(
-                microphone, loudspeaker, database, store, {
+                microphone, loudspeaker, turns, database, store, {
                     squads
                 }, app, EmptyCoroutineContext, now, { scope.currentTime },
             )

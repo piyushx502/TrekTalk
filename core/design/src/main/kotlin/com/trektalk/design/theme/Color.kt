@@ -38,6 +38,18 @@ object MapColors {
     val PersonLongAgo = Color(0xFF5A6268)
 }
 
+/** The code of an invite. Its squares are dark and its grounds light, also in dark mode, or no camera reads it. */
+object CodeColors {
+    val Sky = Color(0xFF2B5F86)
+    val SkyGround = Color(0xFFEAF3F8)
+    val Sun = Color(0xFF9A4A12)
+    val SunGround = Color(0xFFFFE9C2)
+    val FarHills = Color(0xFF2C6B4C)
+    val FarGround = Color(0xFFDDF0DF)
+    val NearHills = Color(0xFF12301F)
+    val NearGround = Color(0xFFC6E5CD)
+}
+
 /**
  * The deck is the part of the screen that is touched. Its colours are not in Material's scheme, which knows only one
  * ground for everything.
