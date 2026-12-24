@@ -8,6 +8,65 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 2. Connect both phones by USB and tell Claude. Claude installs the new version over the old one, so the treks stay.
 3. On both phones, open **Trek check** and fix everything it lists at the top.
 
+## The database file for the chat
+
+Do this once, when Claude says that the chat is ready. It takes about 5 minutes. It deletes nothing, and phones with an older version keep working.
+
+1. Open [supabase.com/dashboard](https://supabase.com/dashboard) and choose the TrekTalk project.
+2. On the left, choose **SQL Editor**, then **New query**.
+3. Open the file `supabase/chat.sql` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C.
+4. Click into the empty query in Supabase and press Ctrl+V. Nothing in it may be marked, because then only the marked part runs. Choose **Run**.
+5. If Supabase warns about the query and asks whether to run it, confirm. The file replaces an old limit, and that looks like deleting.
+6. It should say **Success**. If there is a red text instead, nothing was changed:
+   - **Run indexes-and-checks.sql first:** do steps 2 to 5 with `supabase/indexes-and-checks.sql`, then again with `supabase/chat.sql`.
+   - **This file was run before:** that is fine. Go on with step 7.
+   - Anything else: copy the text and send it to Claude.
+7. Now check it. Choose **New query** again, paste the text below, and choose **Run**. It only reads.
+
+```sql
+select checked, case when ok then 'yes' else 'NO' end as active
+from (values
+  ('Messages stay 15 days', (
+    select count(*) = 1 and bool_and(active and command like '%15 days%')
+    from cron.job where command like '%public.squad_messages%'
+  )),
+  ('Older keys are deleted after 15 days', (
+    select count(*) = 1 and bool_and(active and command like '%15 days%')
+    from cron.job where command like '%public.squad_old_keys%'
+  )),
+  ('Voice messages of 1 minute fit', (
+    select count(*) = 1 and bool_and(pg_get_constraintdef(oid) like '%200000%')
+    from pg_constraint
+    where conrelid = 'public.squad_messages'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%payload%'
+  )),
+  ('Chat, voice and SOS are counted apart', (
+    select count(*) = 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+    where t.tgrelid = 'public.squad_messages'::regclass and t.tgname = 'limit_messages' and t.tgenabled = 'O'
+      and p.prosrc like '%is_written%'
+  )),
+  ('Older keys are kept', (
+    select count(*) = 1 from pg_trigger
+    where tgrelid = 'public.squads'::regclass and tgname = 'keep_old_keys' and tgenabled = 'O'
+  )),
+  ('Phones receive their older keys', (
+    select count(*) = 1 from pg_proc
+    where oid = to_regprocedure('public.squad_state(uuid)') and prosrc like '%squad_old_keys%'
+  )),
+  ('Nobody can read the older keys directly', (
+    select count(*) = 1 and bool_and(relrowsecurity
+      and not has_table_privilege('anon', oid, 'select, insert, update, delete')
+      and not has_table_privilege('authenticated', oid, 'select, insert, update, delete'))
+    from pg_class where oid = to_regclass('public.squad_old_keys')
+  )),
+  ('New members see only newer messages', (
+    select count(*) = 1 and bool_and(qual like '%joined_at%')
+    from pg_policies where schemaname = 'public' and tablename = 'squad_messages' and cmd = 'SELECT'
+  ))
+) as checks (checked, ok);
+```
+
+There should be 8 lines, and each should say **yes**. If one says **NO**, or if there is an error, send Claude a picture of it.
+
 ## At home (about 30 minutes)
 
 - [ ] Your old treks are still in **History**.

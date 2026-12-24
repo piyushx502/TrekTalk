@@ -89,6 +89,10 @@ This is needed only once, and only for squads.
    1. [`supabase/setup.sql`](supabase/setup.sql)
    2. [`supabase/join-approval.sql`](supabase/join-approval.sql), which deletes any squads made before it
    3. [`supabase/storage-limits.sql`](supabase/storage-limits.sql), which limits how much one person can store
+   4. [`supabase/leaving-and-new-members.sql`](supabase/leaving-and-new-members.sql), for a new key when somebody leaves
+   5. [`supabase/indexes-and-checks.sql`](supabase/indexes-and-checks.sql), for speed and stricter checks
+   6. [`supabase/squad-looks.sql`](supabase/squad-looks.sql), for names and pictures of squads
+   7. [`supabase/chat.sql`](supabase/chat.sql), which makes room for the chat and keeps messages 15 days
 4. Put the two values into `local.properties` and build the app again.
 
 A free project pauses after a week without use, so open the app the day before a trek.
