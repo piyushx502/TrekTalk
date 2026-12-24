@@ -82,7 +82,7 @@ class BarPictures : Pictures() {
 
     @Test fun rightToLeft() = picture("app-rtl", Look.Light) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            App(BottomNavOptions.Maps, TalkLook.Ready)
+            App(BottomNavOptions.Profile, TalkLook.Ready)
         }
     }
 

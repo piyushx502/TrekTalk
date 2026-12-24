@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.trektalk.design.components.Fold
 import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.components.formatPace

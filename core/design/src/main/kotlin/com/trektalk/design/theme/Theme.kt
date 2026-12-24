@@ -6,9 +6,9 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 
+/** Follows the phone, unless the user has chosen [isDark]. */
 @Composable
-fun TrekTalkTheme(content: @Composable () -> Unit) {
-    val isDark = isSystemInDarkTheme()
+fun TrekTalkTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalDeckColors provides if (isDark) DarkDeck else LightDeck,
         LocalBarColors provides if (isDark) DarkBar else LightBar,

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.maps.view.screens.NewAreaScreen
 import com.trektalk.shared.presentation.maps.OfflineMapsState
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,16 +55,18 @@ class NewAreaKeyboardTest {
 
     private var keyboard by mutableStateOf(0.dp)
 
-    @Test
-    fun `on a small phone the keyboard hides neither the field nor the key, and stays open`() {
-        rule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                TrekTalkTheme {
-                    NewAreaScreen(OfflineMapsState(), onCheck = {}, onCancelCheck = {}, onDownload = { _, _ -> })
-                    Keyboard(keyboard)
-                }
+    private fun show() = rule.setContent {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            TrekTalkTheme {
+                NewAreaScreen(OfflineMapsState(), onCheck = {}, onCancelCheck = {}, onDownload = { _, _ -> })
+                Keyboard(keyboard)
             }
         }
+    }
+
+    @Test
+    fun `on a small phone the keyboard hides neither the field nor the key, and stays open`() {
+        show()
         rule.onNodeWithText("New area").assertIsDisplayed()
         rule.onNode(hasSetTextAction()).performTextInput("Hampta")
         keyboard = 320.dp
@@ -74,5 +77,19 @@ class NewAreaKeyboardTest {
         keyboard = 0.dp
         rule.onNodeWithText("New area").assertIsDisplayed()
         rule.onNodeWithText("Hampta Pass").assertIsDisplayed()
+    }
+
+    /** Otherwise the map would be resized while typing, and something else would be inside the frame. */
+    @Test
+    fun `typing a name does not move the panel`() {
+        show()
+        fun places() = listOf("New area", "Check the size").map {
+            rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot
+        }
+        val before = places()
+        rule.onNodeWithText("Enter a name first.").assertExists()
+        rule.onNode(hasSetTextAction()).performTextInput("Hampta")
+        rule.onAllNodesWithText("Enter a name first.").assertCountEquals(0)
+        assertEquals(before, places())
     }
 }

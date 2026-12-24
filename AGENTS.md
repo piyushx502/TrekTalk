@@ -36,7 +36,7 @@ The tests against the real server run only on request, see [testing](specs/conve
 | `app/` | Starts everything. Recording service, microphone and loudspeaker, SOS alarm, offline map downloads, the four tabs with Talk in the middle |
 | `core/design/` | Colours, text styles, the map view and parts that several features use |
 | `shared/` | Everything without a screen: rules, encryption, storage, network, and the state of each screen |
-| `trek/`, `squad/`, `sos/`, `history/`, `maps/` | The screens of one feature each |
+| `trek/`, `squad/`, `sos/`, `history/`, `maps/`, `profile/` | The screens of one feature each |
 | `build-logic/` | Build settings that all modules share |
 | `gradle/libs.versions.toml` | The only place for library versions |
 | `supabase/` | The database commands, run by the owner in this order: `setup.sql`, `join-approval.sql`, `storage-limits.sql` |

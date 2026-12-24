@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntSize
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.Cutout
+import com.trektalk.design.components.Fold
 import com.trektalk.design.components.MapSquare
 import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatDuration

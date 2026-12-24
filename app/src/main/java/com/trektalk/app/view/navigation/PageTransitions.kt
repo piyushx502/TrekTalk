@@ -20,7 +20,7 @@ import kotlin.reflect.KClass
 
 /**
  * The screens with a map. Android draws it apart from the rest of the app, so it cannot fade or move with a page. Only
- * the map of a trek in History can.
+ * the map of a finished trek can, so it is missing here if it was opened from Profile. From History it moves by itself.
  */
 private val MapScreens = setOf(TrekHome::class, TrekDetails::class, NewArea::class)
 

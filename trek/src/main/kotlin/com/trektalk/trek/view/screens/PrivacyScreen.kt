@@ -1,143 +1,123 @@
 package com.trektalk.trek.view.screens
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.trektalk.design.components.CardPage
 import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.ScreenTitle
-import com.trektalk.design.components.SectionTitle
-import com.trektalk.design.components.aboveTabs
-import com.trektalk.design.components.alongRuler
-import com.trektalk.design.components.scrollsVisibly
-import com.trektalk.design.theme.Line
-import com.trektalk.design.theme.MaxWidth
+import com.trektalk.design.components.card
+import com.trektalk.design.theme.LocalBarColors
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.theme.head
+import com.trektalk.design.theme.onHead
+import com.trektalk.design.theme.quietOnHead
 import com.trektalk.trek.R
 
-/** First what never happens, then who gets what: each stop is one step further away from this phone. */
+private val CardPadding = PaddingValues(18.dp)
+
+/** First what never happens, then who gets what: each card is one step further away from this phone. */
 @Composable
-fun PrivacyScreen() {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        ScreenTitle(stringResource(R.string.privacy), Modifier.widthIn(max = MaxWidth.text), hasBack = true)
-        Column(
-            Modifier.weight(1f).scrollsVisibly(MaterialTheme.colorScheme.outline).fillMaxWidth().aboveTabs(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Band { Promises() }
-            Column(Modifier.widthIn(max = MaxWidth.text).padding(horizontal = Space.l, vertical = Space.xl)) {
-                Stop(R.string.privacy_phone, isFirst = true) {
-                    Fact(R.string.privacy_phone_stays, R.string.privacy_phone_text)
-                }
-                Stop(R.string.privacy_squad) {
-                    Fact(R.string.privacy_squad_always)
-                    Fact(R.string.privacy_squad_position, R.string.privacy_squad_position_text)
-                    Fact(R.string.privacy_squad_voice, R.string.privacy_squad_voice_text)
-                }
-                Stop(R.string.privacy_server) {
-                    Fact(R.string.privacy_server_not, R.string.privacy_server_text)
-                    Fact(R.string.privacy_server_sees, R.string.privacy_server_sees_text)
-                    Fact(R.string.privacy_server_keeps, R.string.privacy_server_keeps_text)
-                }
-                Stop(R.string.privacy_map, isLast = true) {
-                    Fact(R.string.privacy_map_sees, R.string.privacy_map_text)
-                }
-            }
-            Band {
-                Text(
-                    stringResource(R.string.privacy_delete), Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Fact(R.string.privacy_delete_app, R.string.privacy_delete_app_text)
-                Fact(R.string.privacy_delete_leave, R.string.privacy_delete_leave_text)
-                Fact(R.string.privacy_delete_last, R.string.privacy_delete_last_text)
-            }
+fun PrivacyScreen(list: LazyListState = rememberLazyListState()) =
+    CardPage(stringResource(R.string.privacy), hasBack = true, list = list) {
+        card(list, "never", { LocalPageColors.current.head }, CardPadding) { Promises() }
+        keeper(list, R.drawable.ic_trek_phone, R.string.privacy_phone) {
+            Fact(R.string.privacy_phone_stays, R.string.privacy_phone_text)
+        }
+        keeper(list, R.drawable.ic_trek_squad, R.string.privacy_squad) {
+            Fact(R.string.privacy_squad_always)
+            Fact(R.string.privacy_squad_position, R.string.privacy_squad_position_text)
+            Fact(R.string.privacy_squad_voice, R.string.privacy_squad_voice_text)
+        }
+        keeper(list, R.drawable.ic_trek_server, R.string.privacy_server) {
+            Fact(R.string.privacy_server_not, R.string.privacy_server_text)
+            Fact(R.string.privacy_server_sees, R.string.privacy_server_sees_text)
+            Fact(R.string.privacy_server_keeps, R.string.privacy_server_keeps_text)
+        }
+        keeper(list, R.drawable.ic_trek_map, R.string.privacy_map) {
+            Fact(R.string.privacy_map_sees, R.string.privacy_map_text)
+        }
+        keeper(list, R.drawable.ic_trek_bin, R.string.privacy_delete) {
+            Fact(R.string.privacy_delete_app, R.string.privacy_delete_app_text)
+            Fact(R.string.privacy_delete_leave, R.string.privacy_delete_leave_text)
+            Fact(R.string.privacy_delete_last, R.string.privacy_delete_last_text)
         }
     }
-}
-
-/** A part of the page on a ground of its own, from edge to edge. */
-@Composable
-private fun Band(content: @Composable ColumnScope.() -> Unit) = Box(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.TopCenter,
-) {
-    Column(
-        Modifier.widthIn(max = MaxWidth.text).fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xl),
-        Arrangement.spacedBy(Space.l), content = content,
-    )
-}
 
 @Composable
-private fun ColumnScope.Promises() {
-    SectionTitle(stringResource(R.string.privacy_never))
-    Column {
-        for (promise in listOf(
-            R.string.privacy_no_account, R.string.privacy_no_ads, R.string.privacy_no_tracking,
-            R.string.privacy_no_selling,
-        )) {
-            Text(stringResource(promise), style = MaterialTheme.typography.headlineMedium)
-        }
-    }
-    Text(stringResource(R.string.privacy_never_text), style = MaterialTheme.typography.bodyLarge)
-}
-
-/** Who has something of yours. A line connects the stops, and the first is this phone. */
-@Composable
-private fun Stop(
-    @StringRes title: Int, isFirst: Boolean = false, isLast: Boolean = false, facts: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().drawBehind {
-            val mark = 14.dp.toPx()
-            val line = Line.strong.toPx()
-            // In the middle of the first line of the title, whatever the size of the text is.
-            val top = 14.sp.toPx() - mark / 2
-            val from = if (isFirst) top else 0f
-            val to = if (isLast) top else size.height
-            val x = alongRuler((mark - line) / 2, line)
-            drawRect(colors.outline, Offset(x, from), Size(line, to - from))
-            val color = if (isFirst) colors.tertiary else colors.onSurface
-            drawRect(color, Offset(alongRuler(0f, mark), top), Size(mark, mark))
-        }.padding(start = Space.xxl, bottom = if (isLast) 0.dp else Space.xxl),
-        Arrangement.spacedBy(Space.m),
-    ) {
+private fun Promises() {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
         Text(
-            stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+            stringResource(R.string.privacy_never), Modifier.semantics { heading() }, page.quietOnHead,
+            style = type.labelMedium,
         )
+        Column {
+            for (promise in listOf(
+                R.string.privacy_no_account, R.string.privacy_no_ads, R.string.privacy_no_tracking,
+                R.string.privacy_no_selling,
+            )) {
+                Text(stringResource(promise), color = page.onHead, style = type.headlineMedium)
+            }
+        }
+        Text(stringResource(R.string.privacy_never_text), color = page.quietOnHead, style = type.bodyLarge)
+    }
+}
+
+/** A card about somebody or something that has a part of what is yours. */
+private fun LazyListScope.keeper(
+    list: LazyListState, @DrawableRes icon: Int, @StringRes title: Int, facts: @Composable () -> Unit,
+) = card(list, "keeper $title", padding = CardPadding) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            val sign = LocalBarColors.current
+            Box(Modifier.size(48.dp).background(sign.mark, RoundedCornerShape(18.dp)), Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(26.dp), tint = sign.onMark)
+            }
+            Text(
+                stringResource(title), Modifier.weight(1f).semantics { heading() }, LocalPageColors.current.content,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
         facts()
     }
 }
 
 /** What matters in a few words, and below it the rest. */
 @Composable
-private fun Fact(@StringRes title: Int, @StringRes text: Int? = null) =
-    Column(Modifier.semantics(mergeDescendants = true) { }, Arrangement.spacedBy(2.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        if (text != null) Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
+private fun Fact(@StringRes title: Int, @StringRes text: Int? = null) {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    Column(Modifier.semantics(mergeDescendants = true) { }, Arrangement.spacedBy(3.dp)) {
+        Text(stringResource(title), color = page.content, style = type.titleSmall)
+        if (text != null) Text(stringResource(text), color = page.quiet, style = type.bodyLarge)
     }
+}
 
 @ScreenPreviews
 @Composable
-private fun PrivacyPreview() = TrekTalkTheme { Surface { PrivacyScreen() } }
+private fun PrivacyPreview() = TrekTalkTheme { PrivacyScreen() }

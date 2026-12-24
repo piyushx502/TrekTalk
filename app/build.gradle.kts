@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":sos"))
     implementation(project(":history"))
     implementation(project(":maps"))
+    implementation(project(":profile"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

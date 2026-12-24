@@ -5,13 +5,17 @@ import androidx.annotation.StringRes
 import com.trektalk.app.R
 import com.trektalk.design.R as DesignR
 import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
+import com.trektalk.profile.view.navigation.About
+import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.shared.domain.squad.Squad
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
+import com.trektalk.trek.view.navigation.ProfileCheck
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import kotlin.reflect.KClass
@@ -28,19 +32,22 @@ enum class BottomNavOptions(
 ) {
     Trek(
         TrekHome, R.string.trek, R.drawable.ic_nav_trek_outline, R.drawable.ic_nav_trek_solid,
-        setOf(TrekHome::class, TrekCheck::class, Privacy::class),
+        setOf(TrekHome::class, TrekCheck::class),
     ),
     Squad(
         SquadHome, DesignR.string.squad, R.drawable.ic_nav_squad_outline, R.drawable.ic_nav_squad_solid,
         setOf(SquadHome::class),
     ),
-    Maps(
-        OfflineMapsHome, R.string.maps, R.drawable.ic_nav_map_outline, R.drawable.ic_nav_map_solid,
-        setOf(OfflineMapsHome::class, NewArea::class),
-    ),
     History(
         HistoryHome, R.string.history, R.drawable.ic_nav_history_outline, R.drawable.ic_nav_history_solid,
         setOf(HistoryHome::class, TrekDetails::class),
+    ),
+    Profile(
+        ProfileHome, R.string.profile, R.drawable.ic_nav_profile_outline, R.drawable.ic_nav_profile_solid,
+        setOf(
+            ProfileHome::class, About::class, OfflineMapsHome::class, NewArea::class, ProfileCheck::class,
+            Privacy::class, ProfileTrek::class,
+        ),
     ),
     ;
 

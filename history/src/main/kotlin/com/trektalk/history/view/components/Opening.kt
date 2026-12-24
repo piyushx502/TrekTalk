@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import com.trektalk.design.components.soft
 import com.trektalk.design.theme.areAnimationsOn
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope

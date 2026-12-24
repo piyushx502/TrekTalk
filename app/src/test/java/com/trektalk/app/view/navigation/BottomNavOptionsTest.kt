@@ -2,7 +2,9 @@ package com.trektalk.app.view.navigation
 
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
+import com.trektalk.profile.view.navigation.About
 import com.trektalk.trek.view.navigation.Privacy
+import com.trektalk.trek.view.navigation.ProfileCheck
 import com.trektalk.trek.view.navigation.TrekCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,13 +28,16 @@ class BottomNavOptionsTest {
     }
 
     @Test
-    fun `the trek check belongs to the trek, and a new area to the maps`() {
-        assertTrue(BottomNavOptions.Trek.screens.containsAll(setOf(TrekCheck::class, Privacy::class)))
-        assertEquals(setOf(OfflineMapsHome::class, NewArea::class), BottomNavOptions.Maps.screens)
+    fun `the trek check belongs to the trek, and the maps to the profile`() {
+        assertTrue(TrekCheck::class in BottomNavOptions.Trek.screens)
+        val inProfile = setOf(
+            OfflineMapsHome::class, NewArea::class, About::class, ProfileCheck::class, Privacy::class,
+        )
+        assertTrue(BottomNavOptions.Profile.screens.containsAll(inProfile))
     }
 
     @Test
     fun `the tabs are in the order of the bar`() {
-        assertEquals(listOf("Trek", "Squad", "Maps", "History"), BottomNavOptions.entries.map { it.name })
+        assertEquals(listOf("Trek", "Squad", "History", "Profile"), BottomNavOptions.entries.map { it.name })
     }
 }

@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="no_areas">No areas yet. Download the area of your trek while you have a good connection. The map then works there without signal.</string>
+    <string name="no_areas_title">No areas yet</string>
+    <string name="no_areas_text">Download the area of your trek while you have a good connection. The map then works there without signal.</string>
+    <string name="maps_on_this_phone">On this phone</string>
+    <plurals name="maps_area_count">
+        <item quantity="one">%1$d area</item>
+        <item quantity="other">%1$d areas</item>
+    </plurals>
+    <!-- The number of areas and the room they take, such as 3 areas, 64 MB -->
+    <string name="maps_area_total">%1$s, %2$s</string>
     <string name="add_area">Add an area</string>
     <string name="map_credits">Map: OpenFreeMap © OpenMapTiles. Data from OpenStreetMap contributors.</string>
     <string name="area_name">Name of the area</string>
@@ -18,6 +26,10 @@
     <string name="area_waiting">Waiting for signal</string>
     <string name="area_paused">Paused</string>
     <string name="area_complete">Ready</string>
+    <!-- What is happening and how much is here, such as Downloading, 46% -->
+    <string name="maps_area_progress">%1$s, %2$d%%</string>
+    <!-- Stands above the size -->
+    <string name="maps_about">About</string>
     <string name="resume">Resume</string>
     <string name="delete">Delete</string>
     <string name="keep">Keep</string>

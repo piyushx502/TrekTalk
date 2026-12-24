@@ -35,10 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.roundToIntSize
 import androidx.compose.ui.util.lerp
+import com.trektalk.design.components.Cutout
 import com.trektalk.design.components.LocalTabRoom
 import com.trektalk.design.components.ROUTE_EDGE
 import com.trektalk.design.components.isPanelBeside
 import com.trektalk.design.components.panelWidth
+import com.trektalk.design.components.part
+import com.trektalk.design.components.soft
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
