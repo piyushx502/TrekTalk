@@ -48,6 +48,9 @@ interface MessageDao {
     @Query("DELETE FROM outbox WHERE type = :type")
     fun dropFromOutbox(type: Byte)
 
+    @Query("DELETE FROM outbox WHERE type = :type AND squadId = :squadId")
+    fun dropFromOutbox(type: Byte, squadId: String)
+
     @Query("DELETE FROM outbox WHERE squadId = :squadId")
     fun clearOutbox(squadId: String)
 
@@ -56,6 +59,9 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM outbox WHERE type = :type")
     fun countInOutbox(type: Byte): Int
+
+    @Query("SELECT COUNT(*) FROM outbox WHERE type = :type AND squadId = :squadId")
+    fun countInOutbox(type: Byte, squadId: String): Int
 
     /** Returns how many were deleted. */
     @Query("DELETE FROM outbox WHERE type = :type AND createdAt < :time")

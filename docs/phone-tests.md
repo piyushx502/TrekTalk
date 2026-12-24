@@ -17,6 +17,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Put one phone in airplane mode for 5 minutes and send it three talks. Each appears once under **Missed messages**.
 - [ ] Play music on one phone and talk from the other. The music gets quieter.
 - [ ] Record on one phone, lock it and set it to silent. Send an SOS from the other. The alarm is loud. Tap **I have seen this**. The sender sees your name. Tap **I am safe**.
+- [ ] Without a trek, hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
 - [ ] In **Profile**, open **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
 - [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.

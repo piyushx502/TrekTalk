@@ -200,7 +200,7 @@ class SquadPictures : Pictures() {
 @Composable
 private fun Screen(state: SquadState, voice: VoiceState) = SquadScreen(
     state, voice, noActions,
-    sosButton = { Box(it.size(TouchSize.sos).background(SosRed, CircleShape)) },
+    sosButton = { Box(it.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)) },
     emergencyContact = {
         InfoRow(
             "Emergency contact", it, "Add a phone number",

@@ -48,20 +48,26 @@ import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.SosAlert
+import com.trektalk.shared.domain.sos.SosAnswer
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
+import com.trektalk.sos.view.util.Reach
 import com.trektalk.sos.view.util.WhiteStatusIcons
+import com.trektalk.sos.view.util.hasIt
+import com.trektalk.sos.view.util.reach
 
 /** What the bars say. The state itself changes every second, because it has a clock. */
 internal data class SosLines(val own: OwnLine?, val others: List<OtherLine>)
 
-internal data class OwnLine(val answers: List<String?>, val hasSquad: Boolean, val isSent: Boolean)
+internal data class OwnLine(
+    val reach: Reach, val answers: List<SosAnswer> = emptyList(), val sent: Int = 0, val squads: Int = 0,
+)
 
 internal data class OtherLine(val alert: SosAlert, val isOld: Boolean, val mayClose: Boolean)
 
 internal fun SosState.toLines() = SosLines(
-    own = own?.let { OwnLine(answers.map { answer -> answer.name }, roomId != null, isSent) },
+    own = own?.let { OwnLine(it.reach, answers, it.squads.count { squad -> squad.hasIt }, it.squads.size) },
     others = reminders.map { OtherLine(it, isOld(it), mayClose(it)) },
 )
 
@@ -93,7 +99,7 @@ internal fun SosBars(
         ) {
             lines.own?.let { Bar(ownText(it), BarLook.Active, onOpenOwn) }
             lines.others.forEachIndexed { index, line ->
-                key(line.alert.roomId, line.alert.senderId, line.alert.sosId) {
+                key(line.alert.key) {
                     if (index > 0 || lines.own != null) WhiteRule()
                     Bar(
                         otherText(line), lookOf(line),
@@ -119,12 +125,23 @@ private fun WhiteRule() = Box(Modifier.fillMaxWidth().height(Line.strong).backgr
 @Composable
 private fun ownText(line: OwnLine): String {
     val someone = stringResource(DesignR.string.someone)
-    val status = when {
-        line.answers.isNotEmpty() ->
-            stringResource(R.string.has_seen_it, line.answers.joinToString { it ?: someone })
-        !line.hasSquad -> stringResource(R.string.sos_no_squad_short)
-        line.isSent -> stringResource(R.string.sos_sent)
-        else -> stringResource(R.string.sos_not_sent)
+    val status = when (line.reach) {
+        Reach.OnlyContact -> stringResource(R.string.only_contact_short)
+
+        Reach.NoSquad -> stringResource(R.string.sos_no_squad_short)
+
+        Reach.NotSent -> stringResource(R.string.sos_not_sent)
+
+        Reach.Partly -> {
+            val sent = stringResource(R.string.sent_to_some, line.sent, line.squads)
+            if (line.answers.isEmpty()) sent else "$sent. ${seenBy(line.answers)}"
+        }
+
+        Reach.Sent -> if (line.answers.isEmpty()) {
+            stringResource(R.string.sos_sent)
+        } else {
+            stringResource(R.string.has_seen_it, line.answers.joinToString { it.name ?: someone })
+        }
     }
     return stringResource(R.string.own_sos_bar, status)
 }

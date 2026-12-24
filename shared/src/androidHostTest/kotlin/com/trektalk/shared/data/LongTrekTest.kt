@@ -85,10 +85,10 @@ class LongTrekTest : PhonesTest() {
             val points = phone.database.trekDao().observePoints(treks[i]).first()
             assertEquals(steps, points.size)
             assertEquals(LinkState.Connected, phone.link())
-            assertEquals(0, phone.database.messageDao().outbox(checkNotNull(phone.squads.roomId)).size)
+            assertEquals(0, phone.database.messageDao().outbox(phone.squads.roomIds.single()).size)
             assertTrue(phone.voice.status.value == TalkStatus.Sent)
             // Everything the others said was either heard live or is in the list, and never twice.
-            val listed = phone.database.voiceDao().observeMissed(checkNotNull(phone.squads.roomId)).first()
+            val listed = phone.database.voiceDao().observeMissed(phone.squads.roomIds.single()).first()
             assertTrue(listed.all { it.state == RecordingState.New })
             val missed = listed.map {
                 opusPacketsFrom(checkNotNull(phone.database.voiceDao().sound(it.roomId, it.senderId, it.talkId)))

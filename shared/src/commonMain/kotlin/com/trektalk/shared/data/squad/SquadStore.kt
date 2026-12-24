@@ -7,12 +7,13 @@ import com.trektalk.shared.domain.crypto.sha256
 import com.trektalk.shared.domain.squad.JoinAttempt
 import com.trektalk.shared.domain.squad.Notice
 import com.trektalk.shared.domain.squad.Squad
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.storage.LocalSettings
 import com.trektalk.shared.storage.SecretBox
 import kotlin.io.encoding.Base64
 import kotlinx.io.Buffer
 
-/** Remembers the squad between app starts. */
+/** Remembers the squads between app starts. */
 class SquadStore(private val settings: LocalSettings, private val secrets: SecretBox) {
     var name: String
         get() = settings.text("name").orEmpty()
@@ -22,8 +23,31 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         get() = settings.text("notice")?.let { name -> Notice.entries.find { it.name == name } }
         set(value) = settings.setText("notice", value?.name)
 
-    fun load(): Squad? {
-        val lines = unlockLines("squad", 3) ?: return null
+    /** Every squad this phone is in, in the order it joined them. */
+    fun loadAll(): List<Squad> {
+        takeOverSingleSquad()
+        return rooms.mapNotNull { read(nameFor(it)) }
+    }
+
+    /** Until version 0.8.0 there was one squad with a fixed name. It is removed only after the copy can be read. */
+    private fun takeOverSingleSquad() {
+        val old = read("squad") ?: return
+        if (old.roomId !in rooms) {
+            settings.text("syncedUntil")?.let { setSyncedUntil(old.roomId, it) }
+            save(old)
+        }
+        val copy = read(nameFor(old.roomId)) ?: return
+        if (copy.squadKeys.keys.containsAll(old.squadKeys.keys)) settings.remove("squad", "syncedUntil")
+    }
+
+    private var rooms: List<String>
+        get() = settings.text("squads")?.split(",")?.filter { it.isNotEmpty() }.orEmpty()
+        set(value) = settings.setText("squads", value.joinToString(","), safely = true)
+
+    private fun nameFor(roomId: String) = "squad $roomId"
+
+    private fun read(name: String): Squad? {
+        val lines = unlockLines(name, 3) ?: return null
         val invite = Invite.find(lines[0]) ?: return null
         val phoneKeys = PhoneKeys.parse(lines[1]) ?: return null
         val squadKeys = lines[2].split(",").filter { it.isNotEmpty() }.associate {
@@ -38,11 +62,34 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         val keys = squad.squadKeys.entries.joinToString(",") { (version, key) ->
             "$version:${Base64.encode(key)}"
         }
-        settings.setText("squad", lockLines(squad.invite.toLink(), squad.phoneKeys.toText(), keys), safely = true)
+        val locked = lockLines(squad.invite.toLink(), squad.phoneKeys.toText(), keys)
+        settings.setText(nameFor(squad.roomId), locked, safely = true)
+        if (squad.roomId !in rooms) rooms += squad.roomId
     }
 
     /** Forgets the squad and its keys. */
-    fun forgetSquad() = settings.remove("squad", "syncedUntil")
+    fun forgetSquad(roomId: String) {
+        rooms -= roomId
+        settings.remove(nameFor(roomId), "syncedUntil $roomId")
+        if (trekCompany == TrekCompany.OneSquad(roomId)) trekCompany = null
+    }
+
+    /** Null as long as nothing was chosen. */
+    var trekCompany: TrekCompany?
+        get() = when (val value = settings.text("trekCompany")) {
+            null -> null
+            "" -> TrekCompany.OnlyMe
+            else -> TrekCompany.OneSquad(value)
+        }
+        set(value) = settings.setText(
+            "trekCompany",
+            when (value) {
+                null -> null
+                TrekCompany.OnlyMe -> ""
+                is TrekCompany.OneSquad -> value.roomId
+            },
+            safely = true,
+        )
 
     var attempt: JoinAttempt?
         get() {
@@ -73,10 +120,10 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         get() = settings.text("emergencyNumber").orEmpty()
         set(value) = settings.setText("emergencyNumber", value)
 
-    /** The server's time of the newest stored message that was handled. */
-    var syncedUntil: String?
-        get() = settings.text("syncedUntil")
-        set(value) = settings.setText("syncedUntil", value)
+    /** The server's time of the newest stored message of this squad that was handled. */
+    fun syncedUntil(roomId: String): String? = settings.text("syncedUntil $roomId")
+
+    fun setSyncedUntil(roomId: String, time: String?) = settings.setText("syncedUntil $roomId", time)
 
     /** The same phone gets the same ID when it joins a squad again, and unrelated IDs in different squads. */
     fun senderId(roomId: String): Long {

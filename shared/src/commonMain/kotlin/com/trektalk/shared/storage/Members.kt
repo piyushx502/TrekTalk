@@ -26,6 +26,9 @@ interface MemberDao {
     @Query("SELECT * FROM members WHERE roomId = :roomId ORDER BY name COLLATE NOCASE, userId")
     fun observe(roomId: String): Flow<List<MemberEntity>>
 
+    @Query("SELECT * FROM members ORDER BY name COLLATE NOCASE, userId")
+    fun observeAll(): Flow<List<MemberEntity>>
+
     @Query("SELECT * FROM members WHERE roomId = :roomId")
     fun all(roomId: String): List<MemberEntity>
 

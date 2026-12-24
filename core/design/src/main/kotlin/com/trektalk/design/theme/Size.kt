@@ -19,8 +19,9 @@ object TouchSize {
     val button = 56.dp
     val mainButton = 72.dp
 
-    /** The round SOS button. Everything that must not cover it needs this too. */
-    val sos = 80.dp
+    /** How wide the SOS button is. Everything that must not cover it needs this too. */
+    val sos = 104.dp
+    val sosHeight = 56.dp
 }
 
 /** Wider than this, lines are hard to read and buttons hard to reach. */

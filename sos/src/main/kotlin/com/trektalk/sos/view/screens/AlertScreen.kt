@@ -38,11 +38,12 @@ import com.trektalk.sos.view.components.LargeDial
 import com.trektalk.sos.view.components.NameSentence
 import com.trektalk.sos.view.components.NorthDial
 import com.trektalk.sos.view.components.OLD_SECONDS
+import com.trektalk.sos.view.components.PageParts
 import com.trektalk.sos.view.components.PlaceFact
-import com.trektalk.sos.view.components.RedPage
-import com.trektalk.sos.view.components.RedParts
+import com.trektalk.sos.view.components.RedLook
 import com.trektalk.sos.view.components.Room
 import com.trektalk.sos.view.components.SosKey
+import com.trektalk.sos.view.components.SosPage
 import com.trektalk.sos.view.components.beware
 import com.trektalk.sos.view.components.largeDigits
 import com.trektalk.sos.view.util.bearing
@@ -62,6 +63,7 @@ internal fun AlertScreen(
 ) = FullScreen(
     title = alertTitle(state, alert),
     onDismiss = { if (alert.seen || alert.endedAt != null) onHide() },
+    look = RedLook,
     parts = alertParts(state, alert, onSeen, onHide, onShowMap),
 )
 
@@ -73,11 +75,11 @@ internal fun AlertPage(
     onSeen: () -> Unit,
     onHide: () -> Unit,
     onShowMap: (Place) -> Unit,
-) = RedPage(alertTitle(state, alert), alertParts(state, alert, onSeen, onHide, onShowMap))
+) = SosPage(alertTitle(state, alert), RedLook, alertParts(state, alert, onSeen, onHide, onShowMap))
 
 private fun alertParts(
     state: SosState, alert: SosAlert, onSeen: () -> Unit, onHide: () -> Unit, onShowMap: (Place) -> Unit,
-) = RedParts(
+) = PageParts(
     status = {
         Box(Modifier.padding(horizontal = Space.l).padding(top = Space.l, bottom = Space.xs)) {
             val name = alert.name ?: stringResource(DesignR.string.someone)

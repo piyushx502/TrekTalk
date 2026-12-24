@@ -127,11 +127,24 @@ class ContrastTest {
         check("square of the letter", bar.mark, ground, SIGN)
     }
 
-    /** The red itself is hardly visible on the dark deck, so its white ring must be. */
+    /** The red itself is hardly visible on a dark ground, so its outline must be. */
     @Test
     fun `the SOS button can be found`() {
         check("text", Color.White, SosRed, TEXT)
         check("red on the light deck", SosRed, LightDeck.ground, SIGN)
-        check("ring on the dark deck", Color.White, DarkDeck.ground, SIGN)
+        check("text while it is held", Color.White, SosHeld, TEXT)
+        check("red on a light page", SosRed, LightPage.ground, SIGN)
+        for (ground in listOf(DarkDeck.ground, DarkPage.ground, DarkColors.surface)) {
+            check("outline on a dark ground", DarkPage.sosOutline, ground, SIGN)
+        }
+    }
+
+    @Test
+    fun `the pages about an SOS can be read`() {
+        for ((page, colors) in listOf(LightPage to LightColors, DarkPage to DarkColors)) {
+            for (ground in listOf(page.ground, page.card)) check("NOT SENT", colors.error, ground, TEXT)
+            check("seconds left", page.sos, page.card, TEXT)
+            check("bar of the seconds", page.sos, page.sosTrack, SIGN)
+        }
     }
 }
