@@ -3,6 +3,7 @@ package com.trektalk.profile.view.components
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,15 +35,16 @@ import com.trektalk.profile.R
 import com.trektalk.shared.domain.trek.TrekTotals
 import java.util.Locale
 
-/** A [value] of null is not known. */
+/** A [value] of null is not known. With [onOpen] a tap leads on. */
 internal class Tile(
     @DrawableRes val icon: Int, @StringRes val label: Int, val value: String?, val spoken: String? = null,
+    val onOpen: (() -> Unit)? = null,
 )
 
-internal fun tiles(totals: TrekTotals?): List<Tile> = listOf(
+internal fun tiles(totals: TrekTotals?, onHistory: () -> Unit): List<Tile> = listOf(
     Tile(
         DesignR.drawable.ic_top, R.string.profile_treks,
-        totals?.let { String.format(Locale.getDefault(), "%,d", it.count) },
+        totals?.let { String.format(Locale.getDefault(), "%,d", it.count) }, onOpen = onHistory,
     ),
     Tile(
         DesignR.drawable.ic_time, DesignR.string.time, totals?.let { hoursText(it.durationMillis) },
@@ -72,16 +75,30 @@ internal fun TotalTiles(tiles: List<Tile>) =
 private fun TotalTile(tile: Tile, modifier: Modifier) {
     val page = LocalPageColors.current
     val small = MaterialTheme.typography.bodySmall
+    val touch = if (tile.onOpen == null) {
+        Modifier.semantics(mergeDescendants = true) { }
+    } else {
+        Modifier.clickable(
+            interactionSource = null, indication = null, role = Role.Button,
+            onClickLabel = stringResource(R.string.profile_open_history), onClick = tile.onOpen,
+        )
+    }
     Column(
-        modifier.background(page.card, RoundedCornerShape(20.dp)).semantics(mergeDescendants = true) { }
+        modifier.background(page.card, RoundedCornerShape(20.dp)).then(touch)
             .padding(start = Space.m, end = Space.xs, top = 11.dp, bottom = 9.dp),
     ) {
         Row(Modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Icon(painterResource(tile.icon), null, Modifier.size(18.dp), tint = page.quiet)
             Text(
-                stringResource(tile.label), color = page.quiet, maxLines = 1, style = small,
+                stringResource(tile.label), Modifier.weight(1f), page.quiet, maxLines = 1, style = small,
                 autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = small.fontSize),
             )
+            if (tile.onOpen != null) {
+                Icon(
+                    painterResource(DesignR.drawable.ic_chevron), null, Modifier.padding(end = Space.xs).size(16.dp),
+                    tint = page.quiet,
+                )
+            }
         }
         Figure(tile.value, spoken = tile.spoken)
     }

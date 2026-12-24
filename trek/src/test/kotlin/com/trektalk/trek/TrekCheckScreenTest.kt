@@ -46,7 +46,7 @@ class TrekCheckScreenTest {
                     Check(R.string.check_location, true, R.string.check_location_advice, Intent("location")),
                     Check(R.string.check_battery_level, open < 2, R.string.check_battery_level_advice, null),
                 ),
-                onSettings = { done += checkNotNull(it.action) }, onPrivacy = { done += "privacy" },
+                onSettings = { done += checkNotNull(it.action) },
             )
         }
     }
@@ -70,8 +70,9 @@ class TrekCheckScreenTest {
         // Nothing in Android's settings charges a battery.
         rule.onNode(hasContentDescription("Open settings: Battery level")).assertDoesNotExist()
         rule.onNode(hasContentDescription("Open settings: Precise location")).assertDoesNotExist()
-        find(hasText("Privacy")).performClick()
-        assertEquals(listOf("battery", "privacy"), done)
+        assertEquals(listOf("battery"), done)
+        // It is in Profile, and once is enough.
+        rule.onNode(hasText("Privacy")).assertDoesNotExist()
     }
 
     @Test

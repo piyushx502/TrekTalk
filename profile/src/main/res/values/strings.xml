@@ -84,4 +84,5 @@
     <string name="profile_licences">Licences</string>
     <string name="profile_licences_text">Font and icons made by others</string>
     <string name="profile_open_trek">Open this trek</string>
+    <string name="profile_open_history">Open History</string>
 </resources>

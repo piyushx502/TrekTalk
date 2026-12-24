@@ -177,7 +177,7 @@ private fun Check(open: Int, list: LazyListState = rememberLazyListState()) = Tr
         Check(R.string.check_notifications, true, R.string.check_notifications_advice, Intent()),
         Check(R.string.check_battery_level, open < 1, R.string.check_battery_level_advice, null),
     ),
-    onSettings = {}, onPrivacy = {}, list,
+    onSettings = {}, list,
 )
 
 /** The tapped marker is remembered inside the screen, so the card is laid on a map of its own. */

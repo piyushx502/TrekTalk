@@ -57,7 +57,8 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Where the page leads to. */
 @Immutable
 class ProfileWays(
-    val onStart: () -> Unit = {}, val onTrek: (Long) -> Unit = {}, val onMaps: () -> Unit = {},
+    val onStart: () -> Unit = {}, val onHistory: () -> Unit = {}, val onTrek: (Long) -> Unit = {},
+    val onMaps: () -> Unit = {},
     val onCheck: () -> Unit = {}, val onPrivacy: () -> Unit = {}, val onAbout: () -> Unit = {},
 )
 
@@ -117,7 +118,7 @@ fun ProfileScreen(
         }
         if (hasTreks) {
             // The tiles are cards themselves.
-            card(list, "totals", color = null, PaddingValues(0.dp)) { TotalTiles(tiles(totals)) }
+            card(list, "totals", color = null, PaddingValues(0.dp)) { TotalTiles(tiles(totals, ways.onHistory)) }
             card(list, "year", padding = PaddingValues(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 12.dp)) {
                 YearCard(totals?.sums?.year)
             }

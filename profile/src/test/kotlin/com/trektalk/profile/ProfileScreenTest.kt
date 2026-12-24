@@ -62,7 +62,8 @@ class ProfileScreenTest {
             ProfileScreen(
                 state, name, canRename, number, openPoints, maps, "0.8.0",
                 ProfileWays(
-                    onStart = { done += "start" }, onTrek = { done += "trek $it" }, onMaps = { done += "maps" },
+                    onStart = { done += "start" }, onHistory = { done += "history" },
+                    onTrek = { done += "trek $it" }, onMaps = { done += "maps" },
                     onCheck = { done += "check" },
                     onPrivacy = { done += "privacy" }, onAbout = { done += "about" },
                 ),
@@ -100,6 +101,14 @@ class ProfileScreenTest {
         find(both("Longest trek", "18.4 km") and hasText(dayText(longest.startedAt)))
         find(both("Most climb", "1,140 m"))
         find(both("Highest place", "2,875 m") and hasText(dayText(highest.startedAt)))
+    }
+
+    @Test
+    fun `the number of treks leads to History`() {
+        show()
+        find(both("Treks", "23")).performClick()
+        find(both("Time", "61:40 h")).performClick()
+        assertEquals(listOf("history"), done)
     }
 
     @Test

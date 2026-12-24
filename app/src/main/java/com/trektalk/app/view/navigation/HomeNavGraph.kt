@@ -29,7 +29,6 @@ import com.trektalk.squad.view.navigation.squadScreens
 import com.trektalk.trek.view.components.rememberChecks
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
-import com.trektalk.trek.view.navigation.ProfilePrivacy
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.trekScreens
 
@@ -65,17 +64,16 @@ fun HomeNavGraph(
         trekScreens(
             trekViewModel, usualMode, sosButton,
             onCheck = { navController.navigate(TrekCheck) },
-            onPrivacy = { navController.navigate(Privacy) },
-            onPrivacyFromProfile = { navController.navigate(ProfilePrivacy) },
         )
         profileScreens(
             squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
             openPoints = { rememberChecks().count { !it.isReady } },
             onStart = { navController.open(BottomNavOptions.Trek) },
+            onHistory = { navController.openHistory() },
             onTrek = { navController.navigate(ProfileTrek(it)) },
             onMaps = { navController.navigate(OfflineMapsHome) },
             onCheck = { navController.navigate(ProfileCheck) },
-            onPrivacy = { navController.navigate(ProfilePrivacy) },
+            onPrivacy = { navController.navigate(Privacy) },
             onAbout = { navController.navigate(About) },
         )
         offlineMapScreens(

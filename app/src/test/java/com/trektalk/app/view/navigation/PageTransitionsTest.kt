@@ -25,9 +25,10 @@ class PageTransitionsTest {
 
     @Test
     fun `a screen of the same tab is a page`() {
-        assertEquals(PageChange.Page, pageChange(TrekCheck::class, Privacy::class))
-        assertEquals(PageChange.Page, pageChange(Privacy::class, TrekCheck::class))
-        for (page in listOf(OfflineMapsHome::class, About::class, ProfileCheck::class, ProfileTrek::class)) {
+        val pages = listOf(
+            OfflineMapsHome::class, About::class, ProfileCheck::class, Privacy::class, ProfileTrek::class,
+        )
+        for (page in pages) {
             assertEquals(PageChange.Page, pageChange(ProfileHome::class, page))
             assertEquals(PageChange.Page, pageChange(page, ProfileHome::class))
         }

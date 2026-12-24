@@ -5,7 +5,6 @@ import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
-import com.trektalk.trek.view.navigation.ProfilePrivacy
 import com.trektalk.trek.view.navigation.TrekCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,9 +29,9 @@ class BottomNavOptionsTest {
 
     @Test
     fun `the trek check belongs to the trek, and the maps to the profile`() {
-        assertTrue(BottomNavOptions.Trek.screens.containsAll(setOf(TrekCheck::class, Privacy::class)))
+        assertTrue(TrekCheck::class in BottomNavOptions.Trek.screens)
         val inProfile = setOf(
-            OfflineMapsHome::class, NewArea::class, About::class, ProfileCheck::class, ProfilePrivacy::class,
+            OfflineMapsHome::class, NewArea::class, About::class, ProfileCheck::class, Privacy::class,
         )
         assertTrue(BottomNavOptions.Profile.screens.containsAll(inProfile))
     }

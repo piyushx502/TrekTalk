@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.trek.view.navigation.TrekCheck
@@ -36,6 +37,7 @@ class OpenTabTest {
             composable<TrekHome> { }
             composable<TrekCheck> { }
             composable<HistoryHome> { }
+            composable<TrekDetails> { }
             composable<ProfileHome> { }
             composable<OfflineMapsHome> { }
         }
@@ -65,6 +67,15 @@ class OpenTabTest {
         go { open(BottomNavOptions.History) }
         go { open(BottomNavOptions.Profile) }
         assertOpen(ProfileHome::class)
+    }
+
+    @Test
+    fun `the list of History opens, also if a trek was left open there`() {
+        go { open(BottomNavOptions.History) }
+        go { navigate(TrekDetails(1)) }
+        go { open(BottomNavOptions.Profile) }
+        go { openHistory() }
+        assertOpen(HistoryHome::class)
     }
 
     @Test

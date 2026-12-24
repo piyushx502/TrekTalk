@@ -29,6 +29,7 @@ import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.design.components.LocalMapStyle
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.maps.view.components.OfflineMapMessages
 import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.shared.data.settings.AppSettings
@@ -43,7 +44,6 @@ import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
 import com.trektalk.squad.view.navigation.SquadHome
-import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import org.koin.compose.koinInject
@@ -143,8 +143,7 @@ internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
 /** The screens that already have the new look, also behind the bar of the phone. */
-private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens +
-    setOf(TrekCheck::class, Privacy::class)
+private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + TrekCheck::class
 
 @Composable
 private fun ground(navController: NavHostController): Color {
@@ -164,4 +163,10 @@ internal fun NavHostController.open(option: BottomNavOptions) {
         launchSingleTop = true
         restoreState = option != BottomNavOptions.Profile
     }
+}
+
+/** The list of all treks, also if one of them was left open there. */
+internal fun NavHostController.openHistory() {
+    open(BottomNavOptions.History)
+    popBackStack(HistoryHome, inclusive = false)
 }
