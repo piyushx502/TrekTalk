@@ -74,14 +74,14 @@ internal fun HeadRow(
 @Composable
 internal fun NameRow(name: String, canRename: Boolean, onRename: () -> Unit) {
     val hasName = name.isNotBlank()
-    val label = stringResource(if (hasName) R.string.change_name else R.string.add_name)
+    val label = stringResource(if (hasName) R.string.profile_change_name else R.string.profile_add_name)
     HeadRow(
-        if (hasName) name else stringResource(R.string.your_name),
+        if (hasName) name else stringResource(R.string.profile_your_name),
         stringResource(
             when {
-                !canRename -> R.string.no_squads
-                hasName -> R.string.squad_sees_name
-                else -> R.string.tap_to_add_name
+                !canRename -> R.string.profile_no_squads
+                hasName -> R.string.profile_squad_sees_name
+                else -> R.string.profile_tap_to_add_name
             },
         ),
         if (canRename) {
@@ -109,7 +109,8 @@ internal fun AllDistance(meters: Double?, modifier: Modifier = Modifier) {
     }
     val words: @Composable (Modifier) -> Unit = {
         Text(
-            stringResource(R.string.in_all_treks), it, page.quietOnHead, style = MaterialTheme.typography.labelMedium,
+            stringResource(R.string.profile_in_all_treks), it, page.quietOnHead,
+            style = MaterialTheme.typography.labelMedium,
         )
     }
     if (isLargeText()) {

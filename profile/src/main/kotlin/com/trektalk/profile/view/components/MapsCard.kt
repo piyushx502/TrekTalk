@@ -85,19 +85,26 @@ internal fun MapsCard(maps: OfflineMapsState) {
     val figure = when {
         areas == null -> null
 
-        areas.isEmpty() -> stringResource(R.string.no_areas)
+        areas.isEmpty() -> stringResource(R.string.profile_no_areas)
 
         else -> stringResource(
-            R.string.areas_and_size, pluralStringResource(R.plurals.areas, areas.size, areas.size),
+            R.string.profile_areas_and_size, pluralStringResource(R.plurals.profile_areas, areas.size, areas.size),
             megabytesText(areas.sumOf { it.bytes }),
         )
     }
     val line = when {
-        area == null -> stringResource(if (areas.isNullOrEmpty()) R.string.without_signal else R.string.areas_ready)
-        area.state == AreaState.Downloading -> stringResource(R.string.area_downloading, area.name, area.percent)
-        area.state == AreaState.WaitingForSignal -> stringResource(R.string.area_waiting, area.name)
-        area.state == AreaState.TooLarge -> stringResource(R.string.area_too_large, area.name)
-        else -> stringResource(R.string.area_paused, area.name)
+        area == null && areas.isNullOrEmpty() -> stringResource(R.string.profile_without_signal)
+
+        area == null -> stringResource(R.string.profile_areas_ready)
+
+        area.state == AreaState.Downloading ->
+            stringResource(R.string.profile_area_downloading, area.name, area.percent)
+
+        area.state == AreaState.WaitingForSignal -> stringResource(R.string.profile_area_waiting, area.name)
+
+        area.state == AreaState.TooLarge -> stringResource(R.string.profile_area_too_large, area.name)
+
+        else -> stringResource(R.string.profile_area_paused, area.name)
     }
     val spoken = listOfNotNull(title, figure, line).joinToString(". ")
     Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {

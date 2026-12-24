@@ -42,23 +42,24 @@ fun AboutScreen(version: String, io: CoroutineDispatcher = Dispatchers.IO) {
     val list = rememberLazyListState()
     val assets = LocalContext.current.assets
     var showsLicences by rememberSaveable { mutableStateOf(false) }
-    CardPage(stringResource(R.string.about_title), hasBack = true, list = list) {
+    CardPage(stringResource(R.string.profile_about_title), hasBack = true, list = list) {
         card(list, "app", { LocalPageColors.current.head }, PaddingValues(18.dp)) {
             HeadRow(
-                stringResource(R.string.trektalk), stringResource(R.string.version, version),
+                stringResource(R.string.profile_trektalk), stringResource(R.string.profile_version, version),
                 Modifier.semantics(mergeDescendants = true) { }, R.drawable.ic_profile_trek, iconSize = 42.dp,
             )
         }
         card(list, "facts", padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
             Column {
-                Fact(stringResource(R.string.your_data), stringResource(R.string.your_data_text))
-                Fact(stringResource(DesignR.string.map), stringResource(R.string.map_text))
-                Fact(stringResource(R.string.emergency), stringResource(R.string.emergency_text))
+                Fact(stringResource(R.string.profile_your_data), stringResource(R.string.profile_your_data_text))
+                Fact(stringResource(DesignR.string.map), stringResource(R.string.profile_map_text))
+                Fact(stringResource(R.string.profile_emergency), stringResource(R.string.profile_emergency_text))
             }
         }
         card(list, "licences", padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
             PageRow(
-                R.drawable.ic_profile_about, stringResource(R.string.licences), stringResource(R.string.licences_text),
+                R.drawable.ic_profile_about, stringResource(R.string.profile_licences),
+                stringResource(R.string.profile_licences_text),
                 onClick = { showsLicences = true },
             )
         }

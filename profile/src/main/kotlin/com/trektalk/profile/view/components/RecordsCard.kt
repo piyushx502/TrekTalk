@@ -28,17 +28,20 @@ import com.trektalk.shared.domain.trek.TrekSums
 /** The best treks. [sums] is null until every trek is worked out. */
 @Composable
 internal fun RecordsCard(sums: TrekSums?) = Column {
-    CardHead(stringResource(R.string.records), Modifier.padding(bottom = 6.dp))
+    CardHead(stringResource(R.string.profile_records), Modifier.padding(bottom = 6.dp))
     val longest = sums?.longest
     RecordRow(
-        R.drawable.ic_profile_way, stringResource(R.string.longest_trek), longest,
+        R.drawable.ic_profile_way, stringResource(R.string.profile_longest_trek), longest,
         longest?.let { kilometersText(it.value) },
     )
     val climb = sums?.mostClimb
-    RecordRow(DesignR.drawable.ic_up, stringResource(R.string.most_climb), climb, climb?.let { metersText(it.value) })
+    RecordRow(
+        DesignR.drawable.ic_up, stringResource(R.string.profile_most_climb), climb,
+        climb?.let { metersText(it.value) },
+    )
     val highest = sums?.highest
     RecordRow(
-        DesignR.drawable.ic_top, stringResource(R.string.highest_place), highest,
+        DesignR.drawable.ic_top, stringResource(R.string.profile_highest_place), highest,
         highest?.let { metersText(it.value) },
     )
 }

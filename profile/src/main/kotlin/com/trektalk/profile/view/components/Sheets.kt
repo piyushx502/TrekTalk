@@ -30,8 +30,8 @@ import com.trektalk.shared.domain.trek.TrackingMode
 private const val MAX_NUMBER_LENGTH = 30
 
 internal enum class NameProblem(@StringRes val text: Int) {
-    Empty(R.string.name_first),
-    TooLong(R.string.name_too_long),
+    Empty(R.string.profile_name_first),
+    TooLong(R.string.profile_name_too_long),
 }
 
 /** Why this name cannot be saved, or null. Spaces around it do not count, because they are not saved. */
@@ -55,7 +55,7 @@ internal fun NameSheet(name: String, onSave: (String) -> Unit, onClose: () -> Un
     // Nobody has done anything wrong yet when the sheet opens without a name.
     var wasTouched by rememberSaveable { mutableStateOf(false) }
     val problem = nameProblem(typed)
-    PageSheet(stringResource(R.string.your_name), onClose) { close ->
+    PageSheet(stringResource(R.string.profile_your_name), onClose) { close ->
         NameForm(
             typed,
             onText = {
@@ -77,19 +77,19 @@ internal fun NameSheet(name: String, onSave: (String) -> Unit, onClose: () -> Un
 @Composable
 internal fun NameForm(text: String, onText: (String) -> Unit, problem: NameProblem?, onSave: () -> Unit) {
     PageField(
-        text, onText, stringResource(R.string.name_label), Modifier.padding(top = Space.l, bottom = Space.l),
-        hint = stringResource(R.string.name_hint), problem = problem?.let { stringResource(it.text) },
+        text, onText, stringResource(R.string.profile_name_label), Modifier.padding(top = Space.l, bottom = Space.l),
+        hint = stringResource(R.string.profile_name_hint), problem = problem?.let { stringResource(it.text) },
         keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         actions = KeyboardActions(onDone = { onSave() }),
     )
-    PillButton(stringResource(R.string.save_name), onSave, Modifier.fillMaxWidth())
+    PillButton(stringResource(R.string.profile_save_name), onSave, Modifier.fillMaxWidth())
 }
 
 /** An empty number is saved too. That is how it is removed. */
 @Composable
 internal fun ContactSheet(number: String, onSave: (String) -> Unit, onClose: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf(number) }
-    PageSheet(stringResource(R.string.contact_title), onClose) { close ->
+    PageSheet(stringResource(R.string.profile_contact_title), onClose) { close ->
         ContactForm(
             typed, onText = { typed = numberFrom(it) },
             onSave = {
@@ -103,37 +103,39 @@ internal fun ContactSheet(number: String, onSave: (String) -> Unit, onClose: () 
 @Composable
 internal fun ContactForm(text: String, onText: (String) -> Unit, onSave: () -> Unit) {
     PageField(
-        text, onText, stringResource(R.string.phone_number), Modifier.padding(top = Space.l, bottom = Space.l),
-        hint = stringResource(R.string.contact_hint),
+        text, onText, stringResource(R.string.profile_phone_number), Modifier.padding(top = Space.l, bottom = Space.l),
+        hint = stringResource(R.string.profile_contact_hint),
         keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
         actions = KeyboardActions(onDone = { onSave() }),
     )
-    PillButton(stringResource(R.string.save_number), onSave, Modifier.fillMaxWidth())
+    PillButton(stringResource(R.string.profile_save_number), onSave, Modifier.fillMaxWidth())
 }
 
 @Composable
 internal fun ModeSheet(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit, onClose: () -> Unit) =
-    PageSheet(stringResource(R.string.usual_mode), onClose) { close -> ModeForm(chosen, onChoose) { close { } } }
+    PageSheet(stringResource(R.string.profile_usual_mode), onClose) { close ->
+        ModeForm(chosen, onChoose) { close { } }
+    }
 
 @Composable
 internal fun ModeForm(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit, onDone: () -> Unit) {
     ModeChoices(chosen, onChoose)
     Text(
-        stringResource(R.string.usual_mode_text),
+        stringResource(R.string.profile_usual_mode_text),
         Modifier.padding(start = Space.xs, end = Space.xs, bottom = Space.l), LocalPageColors.current.quiet,
         style = MaterialTheme.typography.bodySmall,
     )
-    PillButton(stringResource(R.string.done), onDone, Modifier.fillMaxWidth())
+    PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
 }
 
 @Composable
 internal fun AppearanceSheet(chosen: Appearance, onChoose: (Appearance) -> Unit, onClose: () -> Unit) =
-    PageSheet(stringResource(R.string.light_or_dark), onClose) { close ->
+    PageSheet(stringResource(R.string.profile_light_or_dark), onClose) { close ->
         AppearanceForm(chosen, onChoose) { close { } }
     }
 
 @Composable
 internal fun AppearanceForm(chosen: Appearance, onChoose: (Appearance) -> Unit, onDone: () -> Unit) {
     AppearanceChoices(chosen, onChoose)
-    PillButton(stringResource(R.string.done), onDone, Modifier.fillMaxWidth())
+    PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
 }

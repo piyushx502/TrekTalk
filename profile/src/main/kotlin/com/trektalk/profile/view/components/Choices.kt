@@ -36,31 +36,31 @@ import com.trektalk.shared.domain.trek.TrackingMode
 @get:StringRes
 internal val TrackingMode.title: Int
     get() = when (this) {
-        TrackingMode.Endurance -> R.string.endurance
-        TrackingMode.Performance -> R.string.performance
+        TrackingMode.Endurance -> R.string.profile_endurance
+        TrackingMode.Performance -> R.string.profile_performance
     }
 
 @get:StringRes
 private val TrackingMode.text: Int
     get() = when (this) {
-        TrackingMode.Endurance -> R.string.endurance_text
-        TrackingMode.Performance -> R.string.performance_text
+        TrackingMode.Endurance -> R.string.profile_endurance_text
+        TrackingMode.Performance -> R.string.profile_performance_text
     }
 
 @get:StringRes
 internal val Appearance.title: Int
     get() = when (this) {
-        Appearance.LikePhone -> R.string.like_phone
-        Appearance.Light -> R.string.always_light
-        Appearance.Dark -> R.string.always_dark
+        Appearance.LikePhone -> R.string.profile_like_phone
+        Appearance.Light -> R.string.profile_always_light
+        Appearance.Dark -> R.string.profile_always_dark
     }
 
 @get:StringRes
 private val Appearance.text: Int
     get() = when (this) {
-        Appearance.LikePhone -> R.string.like_phone_text
-        Appearance.Light -> R.string.always_light_text
-        Appearance.Dark -> R.string.always_dark_text
+        Appearance.LikePhone -> R.string.profile_like_phone_text
+        Appearance.Light -> R.string.profile_always_light_text
+        Appearance.Dark -> R.string.profile_always_dark_text
     }
 
 @Composable

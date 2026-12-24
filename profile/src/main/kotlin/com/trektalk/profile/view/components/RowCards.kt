@@ -24,14 +24,14 @@ import com.trektalk.shared.domain.trek.TrackingMode
 internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs)) {
     val page = LocalPageColors.current
     Text(
-        stringResource(R.string.empty_title), Modifier.semantics { heading() }, page.content,
+        stringResource(R.string.profile_empty_title), Modifier.semantics { heading() }, page.content,
         style = MaterialTheme.typography.titleMedium,
     )
     Text(
-        stringResource(R.string.empty_text), Modifier.padding(top = Space.s, bottom = Space.l), page.quiet,
+        stringResource(R.string.profile_empty_text), Modifier.padding(top = Space.s, bottom = Space.l), page.quiet,
         style = MaterialTheme.typography.bodyMedium,
     )
-    PillButton(stringResource(R.string.go_to_trek), onStart, Modifier.fillMaxWidth())
+    PillButton(stringResource(R.string.profile_go_to_trek), onStart, Modifier.fillMaxWidth())
 }
 
 /** [openPoints] is how much the trek check still asks for. */
@@ -39,24 +39,25 @@ internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs
 internal fun SafetyCard(
     emergencyNumber: String, openPoints: Int, onContact: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit,
 ) = Column {
-    CardHead(stringResource(R.string.safety), Modifier.padding(bottom = Space.xs))
+    CardHead(stringResource(R.string.profile_safety), Modifier.padding(bottom = Space.xs))
     val hasNumber = emergencyNumber.isNotBlank()
     PageRow(
-        R.drawable.ic_profile_phone, stringResource(R.string.contact_title),
-        if (hasNumber) phoneNumberText(emergencyNumber) else stringResource(R.string.not_set), onContact,
+        R.drawable.ic_profile_phone, stringResource(R.string.profile_contact_title),
+        if (hasNumber) phoneNumberText(emergencyNumber) else stringResource(R.string.profile_not_set), onContact,
         isProblem = !hasNumber,
     )
     PageRow(
-        R.drawable.ic_profile_list, stringResource(R.string.trek_check),
+        R.drawable.ic_profile_list, stringResource(R.string.profile_trek_check),
         if (openPoints > 0) {
-            pluralStringResource(R.plurals.check_points, openPoints, openPoints)
+            pluralStringResource(R.plurals.profile_check_points, openPoints, openPoints)
         } else {
-            stringResource(R.string.check_ready)
+            stringResource(R.string.profile_check_ready)
         },
         onCheck, isProblem = openPoints > 0,
     )
     PageRow(
-        R.drawable.ic_profile_lock, stringResource(R.string.privacy), stringResource(R.string.privacy_text), onPrivacy,
+        R.drawable.ic_profile_lock, stringResource(R.string.profile_privacy),
+        stringResource(R.string.profile_privacy_text), onPrivacy,
     )
 }
 
@@ -65,16 +66,18 @@ internal fun AppCard(
     usualMode: TrackingMode, appearance: Appearance, version: String, onMode: () -> Unit, onAppearance: () -> Unit,
     onAbout: () -> Unit,
 ) = Column {
-    CardHead(stringResource(R.string.the_app), Modifier.padding(bottom = Space.xs))
+    CardHead(stringResource(R.string.profile_the_app), Modifier.padding(bottom = Space.xs))
     PageRow(
-        R.drawable.ic_profile_mode, stringResource(R.string.usual_mode), stringResource(usualMode.title), onMode,
+        R.drawable.ic_profile_mode, stringResource(R.string.profile_usual_mode),
+        stringResource(usualMode.title), onMode,
     )
     PageRow(
-        R.drawable.ic_profile_moon, stringResource(R.string.light_or_dark), stringResource(appearance.title),
+        R.drawable.ic_profile_moon, stringResource(R.string.profile_light_or_dark), stringResource(appearance.title),
         onAppearance,
     )
     PageRow(
-        R.drawable.ic_profile_about, stringResource(R.string.about_title), stringResource(R.string.version, version),
+        R.drawable.ic_profile_about, stringResource(R.string.profile_about_title),
+        stringResource(R.string.profile_version, version),
         onAbout,
     )
 }

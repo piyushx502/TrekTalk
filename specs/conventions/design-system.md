@@ -36,6 +36,8 @@ The tabs are a dark green pill with Talk in the middle. The reasons are in [the 
 - The content goes on behind the bar. **Every screen must keep its last row and its keys above it:** `Deck` does so by itself, everything else uses `Modifier.aboveTabs()` or `tabRoom()`. Draw screens inside `InApp` in picture tests, so that the bar is in the picture.
 - What is touched is at its new place at once. Only the drawing moves.
 
+- All modules share their texts in the finished app. Give a text a name that no other module uses, such as `profile_treks`. `TextNamesTest` finds two different texts with the same name.
+
 ## The new look: History, Profile and the offline maps
 
 These screens have the look of the tabs. The reasons are in the specs of [the list](../features/0011-history-screen.md), of [the trek page](../features/0012-trek-page.md) and of [Profile](../features/0013-profile-screen.md). The deck rules above do not apply to them. Trek, Squad, Trek check and Privacy still have the Handset look, also when Trek check and Privacy are opened from Profile.
