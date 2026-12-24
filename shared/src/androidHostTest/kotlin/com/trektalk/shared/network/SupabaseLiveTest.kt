@@ -2,6 +2,7 @@ package com.trektalk.shared.network
 
 import android.app.Application
 import com.trektalk.shared.data.squad.RequestState
+import com.trektalk.shared.data.squad.SquadMember
 import com.trektalk.shared.domain.crypto.Header
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.InviteLock
@@ -53,9 +54,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** The second byte of a message is its type. The server uses it to let an SOS through. */
+private const val VOICE: Byte = 4
+private const val SOS: Byte = 5
+
 /**
  * Checks the real Supabase project with throwaway squads: ./gradlew :shared:testAndroidHostTest -PliveSupabase
- * One run needs about 20 anonymous sign-ins, and Supabase allows 30 an hour from one address.
+ * One run needs about 31 anonymous sign-ins, and Supabase allows 30 an hour from one address.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -102,6 +107,15 @@ class SupabaseLiveTest {
                 it.userId to lock.sealSquadKey(key, state.keyVersion + 1, card.publicKey)
             }
             server.remove(room, userId, state.keyVersion, keys)
+        }
+
+        suspend fun renewKey(version: Int, members: List<SquadMember>) {
+            val key = createSquadKey()
+            val keys = members.associate {
+                val card = checkNotNull(lock.openCard(it.card))
+                it.userId to lock.sealSquadKey(key, version + 1, card.publicKey)
+            }
+            server.renewKey(room, version, keys)
         }
     }
 
@@ -168,6 +182,57 @@ class SupabaseLiveTest {
             ravi.server.leave(ravi.room)
         }
         assertRefused<AppError.NotFound> { ravi.server.requestState(ravi.invite) }
+    }
+
+    @Test
+    fun `a new key follows when somebody leaves, and new members read only what is newer`() = runBlocking {
+        val asha = creator()
+        val ravi = Tester(asha.invite, "Ravi")
+        val meera = Tester(asha.invite, "Meera")
+        val fromAsha = asha.server.connect(asha.room)
+        try {
+            fromAsha.store(UUID.randomUUID().toString(), byteArrayOf(1, SOS))
+            asha.letIn(ravi)
+            val before = asha.state()
+            assertFalse("nobody has left", before.isKeyDue)
+            assertRefused<AppError.Conflict.AlreadyAnswered> { asha.renewKey(before.keyVersion, before.members) }
+
+            // Ravi came after the first message.
+            val fromRavi = ravi.server.connect(ravi.room)
+            assertTrue("older messages stay hidden", fromRavi.fetchStored(null, 0).isEmpty())
+            fromAsha.store(UUID.randomUUID().toString(), byteArrayOf(2, SOS))
+            assertArrayEquals(byteArrayOf(2, SOS), fromRavi.fetchStored(null, 0).single().message)
+            assertEquals("the older member reads both", 2, fromAsha.fetchStored(null, 0).size)
+
+            asha.letIn(meera)
+            val oldKey = checkNotNull(asha.key())
+            val withRavi = asha.state()
+            ravi.server.leave(ravi.room)
+            assertTrue("he reads nothing", fromRavi.fetchStored(null, 0).isEmpty())
+            fromRavi.close()
+            assertRefused<AppError.Forbidden.NotAMember> { ravi.state() }
+
+            val state = asha.state()
+            assertTrue("a new key is due", state.isKeyDue)
+            assertRefused<AppError.Forbidden.NotAllowed> { meera.renewKey(state.keyVersion, state.members) }
+            assertRefused<AppError.Conflict.SquadChanged> { asha.renewKey(state.keyVersion, withRavi.members) }
+            asha.renewKey(state.keyVersion, state.members)
+            assertFalse(asha.state().isKeyDue)
+            assertArrayEquals(asha.key(), meera.key())
+            assertFalse(oldKey.contentEquals(asha.key()))
+
+            // storage-limits.sql: 60 ordinary messages an hour, and an SOS still gets through.
+            val refusedAt = (1..61).firstOrNull { number ->
+                failure { fromAsha.store(UUID.randomUUID().toString(), byteArrayOf(number.toByte(), VOICE)) }
+                    ?.also { assertTrue("${it::class.simpleName}", it is AppError.RateLimited.TooManyMessages) } != null
+            }
+            assertEquals(61, refusedAt)
+            fromAsha.store(UUID.randomUUID().toString(), byteArrayOf(3, SOS))
+        } finally {
+            fromAsha.close()
+            for (phone in listOf(ravi, meera, asha)) phone.server.leave(asha.room)
+        }
+        assertRefused<AppError.NotFound> { asha.server.requestState(asha.invite) }
     }
 
     @Test
