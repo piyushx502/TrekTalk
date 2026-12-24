@@ -1,12 +1,9 @@
 package com.trektalk.squad.view.screens
 
-import android.Manifest
 import android.content.ClipData
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -56,9 +53,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SosTouch
-import com.trektalk.design.components.hasPermission
 import com.trektalk.design.components.keptDuringSos
-import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -98,7 +93,6 @@ import com.trektalk.squad.view.components.HoldWays
 import com.trektalk.squad.view.components.InviteSheet
 import com.trektalk.squad.view.components.LeadStrip
 import com.trektalk.squad.view.components.MessageWays
-import com.trektalk.squad.view.components.MicrophoneContent
 import com.trektalk.squad.view.components.ReactionsContent
 import com.trektalk.squad.view.components.ReadContent
 import com.trektalk.squad.view.components.RecordWays
@@ -113,6 +107,7 @@ import com.trektalk.squad.view.components.clockText
 import com.trektalk.squad.view.components.deleteQuestion
 import com.trektalk.squad.view.components.name
 import com.trektalk.squad.view.components.rememberChatPlace
+import com.trektalk.squad.view.components.rememberMicrophone
 import com.trektalk.squad.view.components.rememberSeconds
 import com.trektalk.squad.view.components.shareInvite
 import com.trektalk.squad.view.components.shownRequests
@@ -274,7 +269,8 @@ internal fun ChatScreen(
     StopRecording(sounds.recording, actions.record.onStop)
     KeepScreenOn(sounds.recording)
     val draft = rememberDraft(chat, actions.onDraft)
-    val microphone = rememberMicrophone { part = ChatPart.Microphone }
+    val refused = stringResource(R.string.squad_microphone_refused)
+    val microphone = rememberMicrophone(sosButton, onRefused = { onMessage(refused) })
     val notHere = stringResource(R.string.chat_not_available)
     val copied = stringResource(R.string.chat_copied)
     val clipboard = LocalClipboard.current
@@ -403,8 +399,8 @@ internal fun ChatScreen(
     LaunchedEffect(part) { squadActions.onDetails(roomId.takeIf { part == ChatPart.Details }) }
     val shown = remember(partId, chat.lines) { messageIdOf(partId)?.let { chat.lines.message(it)?.message } }
     ChatSheets(
-        part, { part = null }, shown, kept, squad, readBy, ownBattery, news, squadActions, actions, microphone,
-        now::longValue, sosButton, roomId,
+        part, { part = null }, shown, kept, squad, readBy, ownBattery, news, squadActions, actions, now::longValue,
+        sosButton, roomId,
     )
 }
 
@@ -474,39 +470,12 @@ private fun rememberDraft(chat: ChatState, onDraft: (String, Boolean) -> Unit): 
     return draft
 }
 
-/** Whether this phone may record. If not, [isAllowed] opens the explanation. */
-internal class Microphone(
-    val isAllowed: () -> Boolean,
-    val isRefused: Boolean,
-    /** Android asks, or its settings open. */
-    val onAllow: () -> Unit,
-)
-
-@Composable
-private fun rememberMicrophone(onExplain: () -> Unit): Microphone {
-    val context = LocalContext.current
-    val explain by rememberUpdatedState(onExplain)
-    var isRefused by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isRefused = !it }
-    return remember(context, request, isRefused) {
-        Microphone(
-            isAllowed = {
-                context.hasPermission(Manifest.permission.RECORD_AUDIO).also { if (!it) explain() }
-            },
-            isRefused = isRefused,
-            onAllow = {
-                if (isRefused) context.openAppSettings() else request.launch(Manifest.permission.RECORD_AUDIO)
-            },
-        )
-    }
-}
-
 /** One at a time, and each with the SOS button above it. */
 @Composable
 private fun ChatSheets(
     part: ChatPart?, onClose: () -> Unit, message: ChatEntry.Message?, state: SquadState, squad: SquadSummary?,
     readBy: ReadBy?, ownBattery: Int?, news: SquadNews, squadActions: SquadActions, actions: ChatActions,
-    microphone: Microphone, now: () -> Long, sosButton: @Composable (Modifier) -> Unit, roomId: String,
+    now: () -> Long, sosButton: @Composable (Modifier) -> Unit, roomId: String,
 ) {
     when (part) {
         ChatPart.Details -> DetailsSheet(roomId, state, ownBattery, news, squadActions, now, sosButton, onClose)
@@ -542,12 +511,6 @@ private fun ChatSheets(
                     close { (if (isForAll) actions.onDeleteForAll else actions.onDeleteForMe)(message.id) }
                 }
             }
-        }
-
-        ChatPart.Microphone -> SquadSheet(
-            news, onClose, sosButton, head = { SheetHead(stringResource(R.string.chat_microphone_title)) },
-        ) { close ->
-            MicrophoneContent(microphone.isRefused, { close(microphone.onAllow) }, { close {} })
         }
 
         null -> Unit

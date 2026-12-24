@@ -30,7 +30,6 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
-import com.trektalk.shared.data.voice.Microphone
 import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.chat.ChatPerson
 import com.trektalk.shared.domain.chat.ReactionCount
@@ -43,7 +42,7 @@ import com.trektalk.shared.domain.squad.Role as MemberRole
 import com.trektalk.squad.R
 
 /** What can lie over a chat. */
-internal enum class ChatPart { Details, Invite, ReadBy, Reactions, DeleteForMe, DeleteForAll, Microphone }
+internal enum class ChatPart { Details, Invite, ReadBy, Reactions, DeleteForMe, DeleteForAll }
 
 /** Who has read an own message, and who has not. [members] tell when somebody was last seen. */
 @Composable
@@ -148,22 +147,6 @@ internal fun deleteQuestion(message: ChatEntry.Message, isForAll: Boolean): Int 
     !message.isOut -> R.string.chat_delete_waiting_question
     isForAll -> R.string.chat_delete_all_question
     else -> R.string.chat_delete_me_question
-}
-
-/** Why the microphone is needed. Android asks after that, or its settings open if it no longer does. */
-@Composable
-internal fun MicrophoneContent(isRefused: Boolean, onAllow: () -> Unit, onCancel: () -> Unit) {
-    SheetText(
-        stringResource(if (isRefused) R.string.chat_microphone_refused else R.string.chat_microphone_text),
-        Modifier.padding(top = Space.s),
-    )
-    Answers(
-        Answer(stringResource(DesignR.string.cancel), onClick = onCancel),
-        Answer(
-            stringResource(if (isRefused) DesignR.string.open_settings else DesignR.string.allow), onClick = onAllow,
-        ),
-        Modifier.padding(top = Space.l),
-    )
 }
 
 /** Somebody wants to join. The answer is given in the details. */

@@ -105,7 +105,8 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
 
     // Above the frame, so that turning the phone does not close its question.
     val talk = rememberTalkKey(
-        squadViewModel, voiceViewModel, onMessage, onOpenSquad = { navController.open(BottomNavOptions.Squad) },
+        squadViewModel, voiceViewModel, { SosButton(sosViewModel, onMessage, it) }, onMessage,
+        onOpenSquad = { navController.open(BottomNavOptions.Squad) },
     )
 
     val currentTalk by rememberUpdatedState(talk)

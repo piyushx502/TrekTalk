@@ -255,9 +255,6 @@
     <string name="chat_stop_recording">Stop recording</string>
     <string name="chat_recording_elsewhere">There is a voice message in another chat that was not sent yet. Send or delete it first.</string>
     <string name="chat_recording_waits">Your voice message to %1$s is not sent yet</string>
-    <string name="chat_microphone_title">Record a voice message</string>
-    <string name="chat_microphone_text">TrekTalk needs the microphone for this. It is used only while you record or talk, and what you say goes to one squad only.</string>
-    <string name="chat_microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Writing works without it.</string>
     <string name="chat_live_hold">Hold to talk live</string>
     <string name="chat_live_first">Finish talking live first</string>
     <string name="chat_live_busy_recording">Finish your voice message first</string>
@@ -296,8 +293,8 @@
     <string name="squad_talk_waiting">Waiting for signal to send your talk</string>
     <string name="squad_talk_sent">Sent</string>
     <string name="squad_talk_not_sent">Not sent. There was no signal for too long.</string>
-    <string name="squad_microphone_title">Talk to your squad</string>
-    <string name="squad_microphone_text">TrekTalk needs the microphone. It is used only while you hold the button. What you say goes to one squad only.</string>
+    <string name="squad_microphone_title">Allow the microphone?</string>
+    <string name="squad_microphone_text">It is used only while you talk live or record a voice message. What you say goes to one squad only.</string>
     <string name="squad_microphone_failed">The microphone is not available. Another app may be using it.</string>
-    <string name="squad_microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening works without it.</string>
+    <string name="squad_microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening and writing work without it.</string>
 </resources>

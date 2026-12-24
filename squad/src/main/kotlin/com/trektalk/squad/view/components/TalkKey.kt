@@ -102,14 +102,15 @@ fun Modifier.heldToTalk(description: String, key: () -> TalkKey, onHeld: (Boolea
  */
 @Composable
 fun rememberTalkKey(
-    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, onMessage: (String) -> Unit, onOpenSquad: () -> Unit,
+    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, sosButton: @Composable (Modifier) -> Unit,
+    onMessage: (String) -> Unit, onOpenSquad: () -> Unit,
 ): TalkKey {
     val squad by viewModel.state.collectAsStateWithLifecycle()
     val voice by voiceViewModel.state.collectAsStateWithLifecycle()
     val canTalk = squad.talkRoomId != null
     val message by rememberUpdatedState(onMessage)
     val refused by rememberUpdatedState(stringResource(R.string.squad_microphone_refused))
-    val start = rememberTalkAction(voiceViewModel::startTalking, onRefused = { message(refused) })
+    val microphone = rememberMicrophone(sosButton, onRefused = { message(refused) })
     TalkVibration(voice.isTalking)
     // Somebody who was removed from the squad has nobody to talk to.
     LaunchedEffect(canTalk) { if (!canTalk) voiceViewModel.stopTalking() }
@@ -128,7 +129,7 @@ fun rememberTalkKey(
             is TalkLook.Talking -> stringResource(R.string.squad_stop_talking)
             else -> null
         },
-        onStart = start,
+        onStart = { if (microphone.isAllowed()) voiceViewModel.startTalking() },
         onStop = voiceViewModel::stopTalking,
         onTap = {
             when (look) {
