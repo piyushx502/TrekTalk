@@ -26,6 +26,27 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 - [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
 - [ ] Remove the second phone from the squad. It says that it was removed.
 
+## Voice messages in the chat (about 25 minutes)
+
+- [ ] Hold the microphone in a chat, speak for 5 seconds and let go. The other phone gets it, and it sounds clear.
+- [ ] While recording, the level moves with your voice. The wave in the bubble looks like what you said, on both phones.
+- [ ] Lock a recording and speak until it stops by itself after 1 minute. Send it. All of it arrives, also over weak mobile data.
+- [ ] Record 1 minute in strong wind or beside a stream. Does it stop before the minute is over? Note at which second.
+- [ ] Tap the microphone only shortly. Nothing is sent.
+- [ ] Play a message and stop it in the middle. The sound ends at once. Play it again: it starts from the beginning.
+- [ ] Play music, then a voice message. The music gets quieter and comes back afterwards.
+- [ ] On a trek, play a long message and talk live from the other phone. The message stops, and the talk is heard from its first word.
+- [ ] On a trek, lock a recording and talk live from the other phone. The recording stops, the talk plays, and the recording can still be sent.
+- [ ] While a message plays, hold to talk live. The message stops at once. The other phone hears your first word and nothing of the message.
+- [ ] Call one phone from the other while it records, and answer. The recording is kept. During the call, neither recording nor playing works. Afterwards both work.
+- [ ] While recording, press the home button, and once more lock the screen. The recording is kept and was not sent.
+- [ ] Turn the phone on its side while recording. Note what happens.
+- [ ] Play a long message and switch the screen off. Note whether it goes on to its end.
+- [ ] In a test squad, lock a recording and send an SOS. It is sent as fast as without a recording, and the recording waits. Tap **I am safe**.
+- [ ] Send an SOS from the other phone while this one plays a message, and while it records. The alarm is loud at once.
+- [ ] Try it with Bluetooth headphones: record, play, and a live talk.
+- [ ] Open a chat with many new voice messages. Every bubble gets its wave, and scrolling stays smooth.
+
 ## Several squads (about 20 minutes). Never call 112 as a test
 
 - [ ] After the update, the squad and all treks are still there on both phones.
