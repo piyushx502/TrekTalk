@@ -2,7 +2,6 @@ package com.trektalk.shared.data.maps
 
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.Bounds
-import com.trektalk.shared.domain.maps.expectedBytes
 import kotlinx.coroutines.flow.StateFlow
 
 /** The areas of the map that work without signal. Use from the main thread. */
