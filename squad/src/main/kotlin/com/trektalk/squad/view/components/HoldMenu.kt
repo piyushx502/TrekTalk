@@ -47,10 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,6 +61,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -123,8 +128,16 @@ internal fun HoldMenu(
     val density = LocalDensity.current
     val isMine = message.person.isMe
     val closeLabel = stringResource(DesignR.string.cancel)
+    val barTop = LocalView.current.let { view ->
+        ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.systemBars())?.top ?: 0
+    }
     Box(
-        Modifier.fillMaxSize().drawBehind { drawRect(dim, alpha = dim.alpha * shown.value) }
+        Modifier.fillMaxSize().drawBehind {
+            // The page begins below the bar of the phone, and the bar belongs to what is dimmed.
+            val above = barTop.toFloat()
+            val whole = Size(size.width, size.height + above)
+            drawRect(dim, Offset(0f, -above), whole, alpha = dim.alpha * shown.value)
+        }
             .clickable(null, indication = null, onClickLabel = closeLabel) { close { }() },
     )
     // How far the message is from its place in the chat once everything has come.
@@ -148,7 +161,9 @@ internal fun HoldMenu(
                 .padding(horizontal = Space.s).padding(bottom = Space.m),
             Arrangement.spacedBy(Around), if (isMine) Alignment.End else Alignment.Start,
         ) {
-            val left = with(density) { from.left.toDp() - Space.s }.coerceAtLeast(0.dp)
+            // In a wide window the column stands in the middle.
+            val aside = (this@BoxWithConstraints.maxWidth - MaxWidth.list).coerceAtLeast(0.dp) / 2
+            val left = with(density) { from.left.toDp() - aside - Space.s }.coerceAtLeast(0.dp)
             val fades = Modifier.graphicsLayer { alpha = shown.value }
             if (message.isOut && message.body != ChatBody.Deleted) {
                 val mine = message.reactions.find { count -> count.people.any { it.isMe } }?.reaction
@@ -203,16 +218,17 @@ private fun HoldActions(
 ) {
     val isDeleted = message.body == ChatBody.Deleted
     val isComplete = message.isOut && !isDeleted
+    // Zero for a message of somebody else, and while nobody else is in the squad.
+    val readers = readBy?.run { read.size + notYet.size }.takeIf { message.person.isMe && isComplete } ?: 0
     if (isComplete) {
         HoldRow(R.drawable.ic_chat_reply, stringResource(R.string.chat_reply), close(ways.onReply))
     }
     if (message.body is ChatBody.Text) {
         HoldRow(R.drawable.ic_chat_copy, stringResource(R.string.chat_copy), close(ways.onCopy))
     }
-    if (message.person.isMe && isComplete && readBy != null) {
-        val all = readBy.read.size + readBy.notYet.size
+    if (readBy != null && readers > 0) {
         HoldRow(
-            R.drawable.ic_chat_ticks, stringResource(R.string.chat_read_by, readBy.read.size, all),
+            R.drawable.ic_chat_ticks, stringResource(R.string.chat_read_by, readBy.read.size, readers),
             close(ways.onReadBy), leadsOn = true,
         )
     }

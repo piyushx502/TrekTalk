@@ -162,6 +162,23 @@ class TrekQuestionsTest {
     }
 
     @Test
+    fun `there is only one SOS button, with a sheet and without, and a held one stays`() {
+        rule.setContent { Page() }
+        rule.waitForIdle()
+        assertEquals(1, count("SOS"))
+        ask()
+        assertEquals(1, count("SOS"))
+        rule.runOnUiThread { SosTouch.began() }
+        rule.waitForIdle()
+        assertEquals("the one of the page is not taken from under a finger", 2, count("SOS"))
+        rule.runOnUiThread { SosTouch.ended() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Keep recording").performClick()
+        checkKept()
+        assertEquals(1, count("SOS"))
+    }
+
+    @Test
     fun `keep recording, a tap beside the sheet and the way back keep recording`() {
         open()
         rule.onNodeWithText("Keep recording").performClick()

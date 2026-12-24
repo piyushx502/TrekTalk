@@ -1,13 +1,13 @@
 # TrekTalk user guide
 
-TrekTalk records your trek and keeps a small group in touch: positions, voice and SOS. It does not replace emergency services. In an emergency, call 112.
+TrekTalk records your trek and keeps a small group in touch: positions, messages, voice and SOS. It does not replace emergency services. In an emergency, call 112.
 
 ## Before the trek
 
 1. On the **Trek** tab or in **Profile**, tap **Trek check** and fix everything it lists at the top. The battery setting matters most: without it, the phone may stop the recording.
 2. In **Profile**, at the far right of the tabs, tap **Offline maps**, then **Add an area**, and download the area while you have Wi-Fi.
 3. Open the app with your squad the day before, and check that everyone shows as online.
-4. Set an emergency contact in **Profile** or on the **Squad** tab, so that they get a text with your position during an SOS. Android asks whether TrekTalk may send SMS. If you refuse, you press send yourself.
+4. Set an emergency contact in **Profile**, so that they get a text with your position during an SOS. Android asks whether TrekTalk may send SMS. If you refuse, you press send yourself.
 5. Tell someone who is not coming where you are going and when you will be back.
 
 ## Recording
@@ -30,13 +30,24 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 ## Your squad
 
 - You can be in any number of squads, for example family and friends. The **Squad** tab lists them.
-- Tap the plus to create a squad or to join one. After creating it, the invite is shown. The others scan the code, or paste the shared message.
-- Tap a squad to see its people, missed talks and invite. There you can also mute it, keep it at the top or leave it. **An SOS always rings, also from a muted squad.**
+- Tap the plus at the bottom right to create a squad or to join one. After creating it, the invite is shown. The others scan the code, or paste the shared message.
+- Tap a squad to open its chat. Tap its name at the top of the chat to see its people, missed talks and invite. There you can also mute it, keep it at the top or leave it. **An SOS always rings, also from a muted squad.**
 - The creator and admins can change the name, the colour and the picture. Everyone in the squad sees them.
 - The creator or an admin must accept each person. If they are not next to you, compare the four-digit number on both phones first.
 - Make a second person an admin, in case the creator's phone is lost.
 - A squad holds up to 12 phones.
 - Others see your position only while you record a trek with them, or during your SOS. Always look at how old a position is.
+
+## The chat
+
+- Write a message and send it, or hold the microphone beside it to record a voice message of up to 1 minute. Slide up while you hold it to go on without holding. You need no trek for this.
+- Hold a message to react, reply, copy, see who has read it, or delete it. **Delete for everyone** works for 24 hours, and only for your own messages.
+- One tick means sent. Two mean that at least one person has read it.
+- Without signal, a message says **Waiting for signal** and goes out by itself later, also after you closed the app.
+- **Every message is deleted after 15 days, for the whole squad.** If your phone was offline for longer, the chat says that older messages are gone.
+- Voice messages never play by themselves. Tap one to hear it.
+- The magnifying glass on the Squad tab searches your squads and the messages on this phone.
+- Everyone in the squad needs a version of the app with the chat. Older ones do not show it.
 
 ## Who comes along
 

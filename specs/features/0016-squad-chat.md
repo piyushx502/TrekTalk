@@ -1,6 +1,6 @@
 # Spec: Squad chat with text and voice
 
-**Status:** approved by the owner on 2026-12-24, with boards S27 and S30 to S32. Not built yet. The owner chose S33, the mountain view, for the invite code. The code is built, the rest is not yet.
+**Status:** approved by the owner on 2026-12-24, with boards S27 and S30 to S32. The owner chose S33, the mountain view, for the invite code. Built on 2026-12-24 on the branch `squad-messages`; automatic tests pass, and it was tried on one virtual phone. Not yet tested on real phones or between two phones. `supabase/chat.sql` has not been run on the real project yet.
 
 **Drawings:** the [Squad drawings](https://claude.ai/artifact/69viz5vpZpnjX184sx71Lp). S2 to S7, S13 and S15 are approved. **New:** S27 the list (replaces S1 and S14), S28 and S29 the invite code (choose one), S30 to S32 saving photos. Notes for the builder are in the [handover](../../docs/handover-squad-chat.md).
 

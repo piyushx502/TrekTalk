@@ -6,7 +6,7 @@ What protects the squad, and the rules for changing it. **No independent expert 
 
 | | The squad | The server | Others with an invite |
 |---|---|---|---|
-| Names, positions, voice, SOS | Yes | No | No |
+| Names, positions, messages, voice, SOS | Yes | No | No |
 | That a phone is in a squad, and its role | Yes | Yes | No |
 | Type, time and size of each message | Yes | Yes | No |
 | A person's internet address | No | Yes | No |
@@ -32,7 +32,7 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 
 - The server enforces who may join, read, send, accept and remove. Hiding a button in the app is not protection.
 - When someone is removed, the squad gets a new key. Live messages with an older key are accepted for 2 more minutes.
-- A message counts once, and one older than 48 hours is refused.
+- A message counts once, and a position, live talk or SOS older than 48 hours is refused. Recorded talks and everything in a chat count for 15 days, as long as the server keeps them.
 - The check number of four digits lets two people compare that a request is genuine.
 
 ## Rules for every change
@@ -50,7 +50,7 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 ## On the phone
 
 - Android's backup and transfer to a new phone are off, so treks and keys stay where they are.
-- Treks, received talks, names of members and the emergency contact are in the app's private storage. Other apps cannot read it, but it has no extra lock. Only the squad's keys and invite have one.
+- Treks, chats, received talks, names of members and the emergency contact are in the app's private storage. Other apps cannot read it, but it has no extra lock. Only the squad's keys and invite have one.
 - Totals and records are worked out on the phone. They, the usual recording mode and the choice of light or dark go neither to the squad nor to the server. Of everything in Profile, the squad gets only the name.
 - An exported GPX file has the route, times and heights. It has no names and nothing about the squad or phone.
 - An invite link that opens the app is only an offer. The user must confirm it.
@@ -60,7 +60,7 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 | Permission | Why |
 |---|---|
 | Precise location | Recording, SOS, own place on the map. Only while in use; background location is not asked for |
-| Microphone | Only while the talk button is held |
+| Microphone | Only while the talk button is held or a voice message is recorded |
 | Camera | Only to scan an invite |
 | Notifications | The recording notice and SOS |
 

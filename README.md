@@ -39,7 +39,7 @@ The [plan](IMPLEMENTATION_PLAN.md) has the current status and the next action. T
 ## How it works
 
 - **The app** is written in Kotlin with Jetpack Compose. It needs Android 10 or newer.
-- **The server** is a [Supabase](https://supabase.com) project. It passes messages on and stores voice messages and SOS alerts for 24 hours. There is no server program of our own.
+- **The server** is a [Supabase](https://supabase.com) project. It passes messages on and stores chat messages, talks and SOS alerts for 15 days, all of them locked. There is no server program of our own.
 - **The map** is drawn by [MapLibre](https://maplibre.org) with data from [OpenFreeMap](https://openfreemap.org). It needs no account or key.
 - **The encryption** is end to end, with published standards (AES-GCM, HKDF and P-256). The squad's keys stay on the members' phones, locked by the Android Keystore. The server gets them only in locked form.
 

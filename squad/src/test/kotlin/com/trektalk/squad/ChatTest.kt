@@ -116,7 +116,7 @@ class ChatTest {
         onGone = { done += "gone" },
     )
 
-    private val asked = ReadBy(listOf(meera, ravi), listOf(tenzin))
+    private var asked = ReadBy(listOf(meera, ravi), listOf(tenzin))
 
     @Composable
     private fun Screen(at: MessageId? = null, direction: LayoutDirection = LayoutDirection.Ltr) =
@@ -276,6 +276,15 @@ class ChatTest {
         assertTrue("reply 4" in done)
         hold("Live talk")
         rule.onNodeWithText("Copy").assertDoesNotExist()
+    }
+
+    @Test
+    fun `who read a message is not offered while nobody else is in the squad`() {
+        asked = ReadBy(emptyList(), emptyList())
+        show()
+        hold("Yes, five minutes")
+        rule.onNodeWithText("Reply").assertIsDisplayed()
+        rule.onNodeWithText("Read by", substring = true).assertDoesNotExist()
     }
 
     @Test
