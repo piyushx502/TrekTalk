@@ -51,7 +51,7 @@ class SheetPictures : Pictures() {
     private fun titled(
         name: String, look: Look, title: String, text: String? = null, problem: String? = null,
         content: @Composable ColumnScope.() -> Unit,
-    ) = sheet(name, look) { SheetBody({ SheetHead(title, { SosStandIn(it) }, text) }, problem, content) }
+    ) = sheet(name, look) { SheetBody({ SheetHead(title, text) }, problem, content) }
 
     private val asked = trek.copy(requests = listOf(request("Lakshmi Venkataraman")))
 
@@ -59,7 +59,7 @@ class SheetPictures : Pictures() {
         sheet("details-$name", look) {
             val isInCharge = squad.role.isInCharge
             SheetBody(
-                { DetailsHead(squad, { now }, if (isInCharge) ({ }) else null, {}, { SosStandIn(it) }) },
+                { DetailsHead(squad, { now }, if (isInCharge) ({ }) else null, {}) },
             ) { DetailsContent(squad, Me("Asha", 80), playing, isBusy = false, { now }, DetailsWays()) }
         }
 

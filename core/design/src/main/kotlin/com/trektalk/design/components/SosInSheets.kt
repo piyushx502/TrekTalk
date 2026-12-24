@@ -67,21 +67,32 @@ val LocalSheetMessage = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 private const val MESSAGE_MILLIS = 5_000L
 
+/** The message that a sheet shows. */
+internal class SheetMessage {
+    var current by mutableStateOf<ShortMessage?>(null)
+
+    fun show(text: String) {
+        current = ShortMessage(text)
+    }
+}
+
 /**
- * A message lies over the lower edge of a sheet, so nothing moves and the SOS button at the top stays free. A tap takes
+ * A message lies over the lower edge of a sheet, so nothing moves and the SOS button above it stays free. A tap takes
  * it away and goes no further, because a button that cannot be undone may be hidden below it.
  */
 @Composable
-internal fun SheetWithMessages(content: @Composable () -> Unit) = Box {
-    var message by remember { mutableStateOf<ShortMessage?>(null) }
-    CompositionLocalProvider(LocalSheetMessage provides { message = ShortMessage(it) }, content)
+internal fun SheetWithMessages(
+    shown: SheetMessage = remember { SheetMessage() }, content: @Composable () -> Unit,
+) = Box {
+    val message = shown.current
+    CompositionLocalProvider(LocalSheetMessage provides shown::show, content)
     val manager = LocalAccessibilityManager.current
     LaunchedEffect(message) {
         if (message == null) return@LaunchedEffect
         // Some people have asked their phone for more time to read.
         val wanted = manager?.calculateRecommendedTimeoutMillis(MESSAGE_MILLIS, containsText = true) ?: 0
         delay(maxOf(wanted, MESSAGE_MILLIS))
-        message = null
+        shown.current = null
     }
     // Always there, so that screen readers notice when the text comes.
     Box(
@@ -91,7 +102,7 @@ internal fun SheetWithMessages(content: @Composable () -> Unit) = Box {
         message?.let {
             Text(
                 it.text,
-                Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { message = null } }
+                Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { shown.current = null } }
                     .background(page.content, RoundedCornerShape(20.dp))
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 page.ground, style = MaterialTheme.typography.titleSmall,
@@ -101,4 +112,4 @@ internal fun SheetWithMessages(content: @Composable () -> Unit) = Box {
 }
 
 /** Not a data class: the same words a second time are a new message, which stays as long as the first. */
-private class ShortMessage(val text: String)
+internal class ShortMessage(val text: String)

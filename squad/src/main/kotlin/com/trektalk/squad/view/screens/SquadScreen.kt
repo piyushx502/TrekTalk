@@ -172,7 +172,7 @@ private fun AddSheets(
     val close = { onOpen(null) }
     when (open) {
         AddSheet.Choose -> SquadSheet(
-            news, close, head = { SheetHead(stringResource(R.string.squad_another), sosButton) },
+            news, close, sosButton, head = { SheetHead(stringResource(R.string.squad_another)) },
         ) { sink ->
             AddContent(
                 state.isBusy, onCreate = { sink { onOpen(AddSheet.Create) } },
@@ -181,7 +181,7 @@ private fun AddSheets(
         }
 
         AddSheet.Create -> SquadSheet(
-            news, close, head = { SheetHead(stringResource(R.string.squad_create), sosButton) },
+            news, close, sosButton, head = { SheetHead(stringResource(R.string.squad_create)) },
         ) { sink ->
             LaunchedEffect(news.created) { if (news.created != null) sink {} }
             // A second tap while the sheet sinks would make a second squad.
@@ -193,7 +193,7 @@ private fun AddSheets(
         }
 
         AddSheet.Join -> SquadSheet(
-            news, close, head = { SheetHead(stringResource(R.string.squad_join), sosButton) },
+            news, close, sosButton, head = { SheetHead(stringResource(R.string.squad_join)) },
         ) { sink ->
             // The question whether to ask lies over everything, so this sheet is no longer needed.
             LaunchedEffect(state.offered) { if (state.offered != null) sink {} }

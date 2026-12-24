@@ -74,9 +74,9 @@ internal fun CompanyQuestions(
         }
     }
     when (step) {
-        CompanyStep.StartContact, CompanyStep.ChangeContact -> PageSheet(null, close) { sink ->
+        CompanyStep.StartContact, CompanyStep.ChangeContact -> PageSheet(null, close, sosButton) { sink ->
             ContactContent(
-                isStart, sosButton,
+                isStart,
                 onSave = { number ->
                     onContact(number)
                     sink { answer(TrekCompany.OnlyMe) }
@@ -93,9 +93,9 @@ internal fun CompanyQuestions(
                 company.isLost -> CompanyQuestion.Lost
                 else -> CompanyQuestion.Change
             }
-            PageSheet(null, close) { sink ->
+            PageSheet(null, close, sosButton) { sink ->
                 CompanyContent(
-                    company, state.whereabouts.now, question, sosButton, onCancel = { sink {} },
+                    company, state.whereabouts.now, question, onCancel = { sink {} },
                     onChoose = { sink { choose(it) } },
                 )
             }
