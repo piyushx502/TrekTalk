@@ -6,33 +6,40 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import com.trektalk.design.components.InfoRow
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.theme.SosRed
+import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.Role
+import com.trektalk.shared.domain.squad.SquadLook
+import com.trektalk.shared.domain.squad.SquadSummary
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.voice.MissedTalk
 import com.trektalk.shared.domain.voice.RecordingState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.voice.VoiceState
 
-private val noActions = SquadActions({}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
-
-private fun inSquad(): SquadState {
+private fun squads(): SquadState {
     val now = System.currentTimeMillis() / 1000
-    return SquadState(
-        name = "Asha", invite = Invite.create(), link = LinkState.Connected, role = Role.Creator,
-        members = listOf(
-            Member("room", "1", 1, "Meera", Role.Admin, batteryPercent = 64, lastSeen = now),
-            Member("room", "2", 2, "Tenzin", Role.Member, batteryPercent = 18, lastSeen = now - 700),
-            Member("room", "3", 3, "Ishaan", Role.Member),
+    val trek = SquadSummary(
+        "trek", Invite.create(), SquadLook("Sahyadri group", 0), LinkState.Connected, Role.Creator,
+        listOf(
+            Member("trek", "1", 1, "Meera", Role.Admin, batteryPercent = 64, lastSeen = now),
+            Member("trek", "2", 2, "Tenzin", Role.Member, batteryPercent = 18, lastSeen = now - 700),
         ),
-        missed = listOf(MissedTalk("room", 1, 1, "Meera", now - 900, 7_300, RecordingState.New)),
+        missed = listOf(MissedTalk("trek", 1, 1, "Meera", now - 900, 7_300, RecordingState.New)),
+    )
+    val family = trek.copy(
+        roomId = "family", look = SquadLook("Family", 1), missed = emptyList(), isPinned = true, isMuted = true,
+    )
+    return SquadState(
+        name = "Asha", squads = listOf(trek, family), company = TrekCompany.OneSquad("trek"), talkRoomId = "trek",
         isRecording = true,
     )
 }
@@ -41,8 +48,8 @@ private fun inSquad(): SquadState {
 private fun Preview(state: SquadState, voice: VoiceState = VoiceState()) = TrekTalkTheme {
     Surface(Modifier.fillMaxSize()) {
         SquadScreen(
-            state, voice, noActions,
-            sosButton = { Surface(it.size(104.dp, 56.dp), CircleShape, SosRed) { } },
+            state, voice, SquadActions(),
+            sosButton = { Surface(it.size(TouchSize.sos, TouchSize.sosHeight), CircleShape, SosRed) { } },
             emergencyContact = { InfoRow("Emergency contact", it) },
         )
     }
@@ -50,15 +57,11 @@ private fun Preview(state: SquadState, voice: VoiceState = VoiceState()) = TrekT
 
 @ScreenPreviews
 @Composable
-private fun InSquadPreview() = Preview(inSquad())
+private fun SquadListPreview() = Preview(squads())
 
 @ScreenPreviews
 @Composable
-private fun TalkingPreview() = Preview(inSquad(), VoiceState(secondsLeft = 11))
-
-@ScreenPreviews
-@Composable
-private fun ListeningPreview() = Preview(inSquad(), VoiceState(speaker = Speaker("Meera"), isBusy = true))
+private fun ListeningPreview() = Preview(squads(), VoiceState(speaker = Speaker("Meera"), isBusy = true))
 
 @ScreenPreviews
 @Composable
