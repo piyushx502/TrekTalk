@@ -128,7 +128,7 @@ class TrekScreenTest {
                 ?: node.config[SemanticsProperties.Text].first().text
         }
         // Without a squad there is nothing to change.
-        assertEquals(setOf("Show my location", "Finish trek"), touched.toSet())
+        assertEquals(setOf("Trekking with: Only me", "Show my location", "Finish trek"), touched.toSet())
         rule.onNodeWithContentDescription("Trekking with: Only me").assertIsNotEnabled()
     }
 

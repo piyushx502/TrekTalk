@@ -8,6 +8,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,6 +92,9 @@ internal fun CompanyQuestions(
     }
 }
 
+/** From this text size on, the name is more important than the picture beside it. */
+private const val LARGE_TEXT = 1.3f
+
 /** On the map while recording: who gets the position and an SOS. */
 @Composable
 internal fun CompanyKey(company: Company, canChange: Boolean, onChange: () -> Unit, modifier: Modifier = Modifier) {
@@ -101,15 +106,18 @@ internal fun CompanyKey(company: Company, canChange: Boolean, onChange: () -> Un
         onChange, modifier, height = TouchSize.button, enabled = canChange, description = spoken,
         padding = PaddingValues(horizontal = Space.s),
     ) {
-        if (squad != null) {
-            SquadTile(name, squad.look.color, squad.look.picture?.bytes, size = 38.dp)
-        } else {
-            Icon(painterResource(DesignR.drawable.ic_contact), null, Modifier.size(28.dp))
+        // With large text, the name needs all the room there is.
+        if (LocalDensity.current.fontScale < LARGE_TEXT) {
+            if (squad != null) {
+                SquadTile(name, squad.look.color, squad.look.picture?.bytes, size = 38.dp)
+            } else {
+                Icon(painterResource(R.drawable.ic_trek_person), null, Modifier.size(28.dp))
+            }
         }
         Text(
             name, Modifier.weight(1f, fill = false).clearAndSetSemantics { }, maxLines = 1,
             overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
         )
-        if (canChange) Icon(painterResource(DesignR.drawable.ic_down), null, Modifier.size(22.dp))
+        if (canChange) Icon(painterResource(DesignR.drawable.ic_chevron), null, Modifier.size(22.dp).rotate(90f))
     }
 }
