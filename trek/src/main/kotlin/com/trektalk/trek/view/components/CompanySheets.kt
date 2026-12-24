@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -95,7 +96,12 @@ internal fun CompanyContent(
                 people(squad, now)
             }
             Choice(squad.name(), detail, each == chosen, { picked = squad.roomId }) {
-                SquadTile(squad.name(), squad.look.color, squad.look.picture?.bytes)
+                // The ticked row may have the same colour as the tile.
+                val edge = if (each == chosen) LocalPageColors.current.card else Color.Transparent
+                SquadTile(
+                    squad.name(), squad.look.color, squad.look.picture?.bytes,
+                    Modifier.border(3.dp, edge, RoundedCornerShape(16.dp)),
+                )
             }
         }
         Choice(
@@ -108,7 +114,7 @@ internal fun CompanyContent(
                     if (chosen == TrekCompany.OnlyMe) page.card else page.tile, RoundedCornerShape(16.dp),
                 ),
                 Alignment.Center,
-            ) { Icon(painterResource(DesignR.drawable.ic_contact), null, Modifier.size(28.dp), page.content) }
+            ) { Icon(painterResource(R.drawable.ic_trek_person), null, Modifier.size(28.dp), page.content) }
         }
     }
     FlowRow(
