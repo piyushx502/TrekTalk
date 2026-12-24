@@ -94,7 +94,7 @@
     <string name="privacy_squad_position">Your position</string>
     <string name="privacy_squad_position_text">Only while you record a trek with them, or during your SOS.</string>
     <string name="privacy_squad_voice">What you say and write</string>
-    <string name="privacy_squad_voice_text">Live talk, and in the chat your messages, your reactions and what you have read.</string>
+    <string name="privacy_squad_voice_text">Live talk, and in the chat your messages, your reactions, what you have read, and that you started or finished a trek with them.</string>
     <string name="privacy_server">On the server</string>
     <string name="privacy_server_text">Messages are locked on your phone, and only your squad can open them. The server is run by Supabase.</string>
     <string name="privacy_server_not">It cannot read names, pictures, positions, messages or voice</string>
@@ -111,6 +111,6 @@
     <string name="privacy_delete_leave">Leaving the squad</string>
     <string name="privacy_delete_leave_text">Removes your locked name from it on the server. Messages, talks and SOS you already sent stay there, locked, for up to 15 days. The random number stays, without a name.</string>
     <string name="privacy_delete_last">When the last person leaves</string>
-    <string name="privacy_delete_last_text">The squad and all its messages are deleted.</string>
+    <string name="privacy_delete_last_text">The squad and all its messages are deleted. How much was sent, without its content, stays for up to 16 days, so that nobody can fill the server.</string>
     <string name="open_settings_for">Open settings: %1$s</string>
 </resources>

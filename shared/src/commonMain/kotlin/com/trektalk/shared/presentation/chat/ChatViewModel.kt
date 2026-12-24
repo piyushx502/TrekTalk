@@ -58,6 +58,7 @@ sealed interface ChatEffect {
     /** A recording in another chat still waits to be sent or thrown away. */
     data object RecordingElsewhere : ChatEffect
     data object MicrophoneFailed : ChatEffect
+    data object PlayingFailed : ChatEffect
 }
 
 /**
@@ -129,6 +130,14 @@ class ChatViewModel(
                         hasFailed = true
                         mutableEffects.send(ChatEffect.MicrophoneFailed)
                         voice.microphoneFailureSeen()
+                    }
+                }
+            }
+            viewModelScope.launch {
+                voice.playingFailed.collect { failed ->
+                    if (failed) {
+                        mutableEffects.send(ChatEffect.PlayingFailed)
+                        voice.playingFailureSeen()
                     }
                 }
             }

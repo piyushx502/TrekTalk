@@ -75,13 +75,13 @@ interface Connection {
     /** Ends when the connection is lost. Collect it only once. */
     val incoming: Flow<ByteArray>
 
-    /** Another phone changed who is in the squad. Collect it only once. */
+    /** Another phone changed who is in the squad, or stored a voice message. Collect it only once. */
     val changes: Flow<Unit>
 
     /** Reaches only the phones that are connected now. */
     suspend fun send(message: ByteArray)
 
-    /** Tells the connected phones to ask the server who is in the squad. */
+    /** Tells the connected phones to ask the server who is in the squad, and for new voice messages. */
     suspend fun announceChange()
 
     /** Keeps a message for phones that are offline. Storing the same [id], a UUID, again does nothing. */

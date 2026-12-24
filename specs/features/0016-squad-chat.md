@@ -62,7 +62,7 @@ The owner said that the Squad screen does not feel like a chat with a list of gr
 
 7. Each person has at most one reaction on a message. A new one replaces it.
 8. A message counts as read when it was visible on the screen with the chat open, not when it arrived.
-9. To save the free limit, the phone tells the others what you have read at most every 10 seconds, as "everything up to here".
+9. To save the free limit, the phone tells the others what you have read at most every 10 seconds, as "everything up to here". In a very lively chat it does so every minute or every 5 minutes, so that these notes never use up the allowance for what you write.
 10. **Delete for everyone** works for 24 hours, only for your own messages. **Message deleted** stays in its place on every phone. A phone without signal shows the message until it is connected again.
 11. **Delete for me** removes it only from this phone, and it never comes back.
 12. A phone accepts a deletion only if it comes from the sender of the message.
@@ -94,8 +94,8 @@ The owner said that the Squad screen does not feel like a chat with a list of gr
 | The microphone is not allowed | The app explains why it needs it. Writing works |
 | A call comes in while recording | The recording stops and is kept, so you can send or delete it |
 | Recording is shorter than half a second | Nothing is sent. The app says **Hold to record** |
-| A voice message cannot be loaded | Its bubble says so and offers **Try again** |
-| Someone has version 0.8.0 or older | They see no chat and get no voice messages. Live talk, position and SOS work as before. The chat does not say who that is |
+| The sound of a voice message is missing or damaged | The app says so. There is no **Try again**, because the sound arrives together with its message |
+| Someone has version 0.8.0 or older | They see no chat and get no voice messages. Live talk, position and SOS work as before with a good signal. **With a weak signal such a phone can fail to connect,** because it loads all voice messages first. So everyone should update before the chat is used. The chat does not say who that is |
 | Two people have the same name | The letter tile and colour differ by person, not by name |
 | The phone's clock is wrong | A time in the future counts as the time of arrival |
 | The database file has not been run | Chat still works within the old limits: 24 hours, and the allowance shared with talk. The app says so |

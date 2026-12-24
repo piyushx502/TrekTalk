@@ -220,6 +220,7 @@ class SosCenter(
         )
         texts?.starting(sos.sosId)
         scope.launch(io) {
+            texts?.aboutToSave(sos.sosId)
             // Pressing the button again during an SOS starts nothing, and must not text again.
             if (dao.startOwn(sos, rooms)) texts?.started(sos.sosId)
         }

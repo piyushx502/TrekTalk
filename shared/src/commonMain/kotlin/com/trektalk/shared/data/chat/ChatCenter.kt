@@ -67,6 +67,14 @@ import kotlinx.coroutines.withContext
 
 /** The others are told what was read at most this often, because it reaches every phone and uses up the free limit. */
 private const val READ_NOTE_SECONDS = 10L
+
+/** In a lively chat they come less often, or they would use up the allowance for what this person writes. */
+private const val MANY_NOTES = 40
+private const val MANY_NOTES_SECONDS = 60L
+private const val MOST_NOTES_SECONDS = 300L
+
+/** Without chat.sql, everything shares an allowance of 60 an hour. */
+private const val MANY_NOTES_OLD_SERVER = 10
 private const val CLEAN_UP_MILLIS = 10 * 60_000L
 
 /** Clocks of two phones may differ by this without anybody noticing. */
@@ -93,6 +101,7 @@ class ChatCenter(
     private val dao = database.chatDao()
     private val usedUp = MutableStateFlow(emptySet<Pair<String, Lane>>())
     private val mutableIsServerOld = MutableStateFlow(false)
+    private val noteTimes = ArrayDeque<Long>()
     private val reader = ChatReader(database, store, usedUp, io, now)
 
     override val isServerOld: StateFlow<Boolean> = mutableIsServerOld.asStateFlow()
@@ -172,6 +181,8 @@ class ChatCenter(
         withContext(io) {
             database.inTransaction { addMessage(roomId, ReceivedMessage(id, time, content), ChatState.NoKey, null) }
         }
+        // The key may have come in this moment.
+        sendWithoutKey(roomId)
     }
 
     private suspend fun sendWithoutKey(roomId: String) {
@@ -505,7 +516,10 @@ class ChatCenter(
         val time = now()
         if (time < EARLIEST_TIME) return@inTransaction
         val latest = time + 60
-        dao.bringBack(latest, time, time + KEEP_CHAT_SECONDS)
+        // A second apart, so that they stay in order.
+        dao.after(latest).forEachIndexed { i, row ->
+            dao.setTime(row.roomId, row.id, time - i, time - i + KEEP_CHAT_SECONDS)
+        }
         dao.bringBackReactions(latest, time)
         dao.bringBackDeletions(latest, time)
         dao.deleteOld(time)
@@ -562,10 +576,12 @@ class ChatCenter(
                 if (roomId in waiting) continue
                 scope.launch {
                     while (waiting.add(roomId)) {
-                        val since = lastTold[roomId]?.let { now() - it } ?: READ_NOTE_SECONDS
+                        val pause = noteSeconds()
+                        val since = lastTold[roomId]?.let { now() - it } ?: pause
                         // A clock that was set back must not hold it up for long.
-                        delay((READ_NOTE_SECONDS - since).coerceIn(0, READ_NOTE_SECONDS) * 1000)
+                        delay((pause - since).coerceIn(0, pause) * 1000)
                         lastTold[roomId] = now()
+                        noteTimes += now()
                         tellWhatWasRead(roomId)
                         // Before it looks again, so that nothing read at this moment is forgotten.
                         waiting -= roomId
@@ -573,6 +589,16 @@ class ChatCenter(
                     }
                 }
             }
+        }
+    }
+
+    private fun noteSeconds(): Long {
+        noteTimes.removeAll { now() - it !in 0 until 3600 }
+        val many = if (isServerOld.value) MANY_NOTES_OLD_SERVER else MANY_NOTES
+        return when {
+            noteTimes.size < many -> READ_NOTE_SECONDS
+            noteTimes.size < 2 * many && !isServerOld.value -> MANY_NOTES_SECONDS
+            else -> MOST_NOTES_SECONDS
         }
     }
 

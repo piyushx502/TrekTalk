@@ -45,6 +45,9 @@ class FakeServer(private val clock: () -> Long) {
     val attempts = mutableListOf<Long>()
     var failStoreReplies = 0
 
+    /** Like a phone that has just changed its network: what it stores arrives, but nobody hears it live. */
+    var losesLive = false
+
     /** Like a server on which squad-looks.sql was not run yet. */
     var knowsLooks = true
     var picturesRead = 0
@@ -319,11 +322,13 @@ class FakeServer(private val clock: () -> Long) {
                 check()
                 sent += message
                 messages += message
+                if (losesLive) return
                 others().forEach { it.queue.trySend(message) }
             }
 
             override suspend fun announceChange() {
                 check()
+                if (losesLive) return
                 others().forEach { it.changed().trySend(Unit) }
             }
 

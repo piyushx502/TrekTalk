@@ -97,6 +97,7 @@ class EmergencyTexts(
             dao.observeOwn().map { it?.sosId }.distinctUntilChanged().collect { wakeUps.trySend(Unit) }
         }
         scope.launch {
+            finishStarting()
             while (true) {
                 val pause = try {
                     lock.withLock { withContext(io) { next().also { show() } } }
@@ -150,13 +151,46 @@ class EmergencyTexts(
         starting.value = sosId
     }
 
+    /** Blocks. Just before the SOS is saved. Lets no error out, because the SOS comes first. */
+    fun aboutToSave(sosId: Long) {
+        try {
+            records.beginning = sosId
+        } catch (_: Exception) {
+            // Only matters if the app is closed in this very moment.
+        }
+    }
+
+    /** The app was closed after the user's SOS was saved, and before [started]. */
+    private suspend fun finishStarting() {
+        try {
+            lock.withLock {
+                withContext(io) {
+                    val sosId = records.beginning
+                    if (sosId != null && dao.own()?.sosId == sosId) begin(sosId)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The user has the button.
+        }
+    }
+
+    /** Needs the lock. What is already noted about this SOS stays, or a text could go out twice. */
+    private fun begin(sosId: Long) {
+        if (records.load()?.sosId != sosId) {
+            records.save(TextRecord(sosId))
+            inFlight = null
+        }
+        records.beginning = null
+    }
+
     /** Only for an SOS that the user has just started, and only after it is saved. */
     fun started(sosId: Long) {
         scope.launch {
             try {
                 lock.withLock {
-                    withContext(io) { records.save(TextRecord(sosId)) }
-                    inFlight = null
+                    withContext(io) { begin(sosId) }
                 }
                 wakeUps.trySend(Unit)
             } catch (e: CancellationException) {

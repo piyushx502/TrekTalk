@@ -98,9 +98,11 @@ class RealChatVoice(
     private val mutableRecording = MutableStateFlow<Recording?>(null)
     private val mutablePlaying = MutableStateFlow<Playing?>(null)
     private val mutableMicrophoneFailed = MutableStateFlow(false)
+    private val mutablePlayingFailed = MutableStateFlow(false)
     override val recording: StateFlow<Recording?> = mutableRecording.asStateFlow()
     override val playing: StateFlow<Playing?> = mutablePlaying.asStateFlow()
     override val microphoneFailed: StateFlow<Boolean> = mutableMicrophoneFailed.asStateFlow()
+    override val playingFailed: StateFlow<Boolean> = mutablePlayingFailed.asStateFlow()
 
     init {
         // It only listens, so an SOS never waits for this.
@@ -114,6 +116,10 @@ class RealChatVoice(
 
     override fun microphoneFailureSeen() {
         mutableMicrophoneFailed.value = false
+    }
+
+    override fun playingFailureSeen() {
+        mutablePlayingFailed.value = false
     }
 
     // Recording
@@ -218,13 +224,13 @@ class RealChatVoice(
             return
         }
         val new = Listening(roomId, id)
-        val turn = turns.start(scope, isRecording = false) { play(new) } ?: return
+        val turn = turns.start(scope, isRecording = false) { turn -> play(new, turn) } ?: return
         new.turn = turn
         listening = new
         turn.job.invokeOnCompletion { if (listening === new) listening = null }
     }
 
-    private suspend fun play(message: Listening) {
+    private suspend fun play(message: Listening, turn: SoundTurns.Turn) {
         val chats = chats() ?: return
         val packets = chats.sound(message.roomId, message.id).orEmpty()
         if (packets.isEmpty()) return
@@ -233,7 +239,10 @@ class RealChatVoice(
             mutablePlaying.value = Playing(message.roomId, message.id, 0f)
             var played = 0
             for (part in packets.chunked(PACKETS_PER_STEP)) {
-                if (!loudspeaker.tryToPlay(part)) break
+                if (!loudspeaker.tryToPlay(part)) {
+                    if (!turn.isStopped) mutablePlayingFailed.value = true
+                    break
+                }
                 if (played == 0) chats.played(message.roomId, message.id)
                 played += part.size
                 mutablePlaying.value = Playing(message.roomId, message.id, played.toFloat() / packets.size)

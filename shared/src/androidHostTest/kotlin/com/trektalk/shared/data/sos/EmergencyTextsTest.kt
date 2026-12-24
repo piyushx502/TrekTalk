@@ -258,6 +258,23 @@ class EmergencyTextsTest : PhonesTest() {
     }
 
     @Test
+    fun `the app closed right after the SOS was saved still texts, and only once`() = runTest {
+        val asha = phone()
+        asha.settings.setText("sosToText", "7")
+        asha.restart()
+        seconds(60)
+        assertTrue("without an SOS there is no text", asha.given.isEmpty())
+        asha.database.sosDao().addOwn(OwnSosEntity(7, asha.now()))
+        asha.restart()
+        runCurrent()
+        assertEquals(1, asha.given.size)
+        asha.settings.setText("sosToText", "7")
+        asha.restart()
+        seconds(3600)
+        assertEquals(1, asha.given.size)
+    }
+
+    @Test
     fun `an SOS from before the update does not text`() = runTest {
         val asha = phone()
         asha.database.sosDao().addOwn(OwnSosEntity(7, asha.now()))
