@@ -1,5 +1,8 @@
 package com.trektalk.shared.domain.message
 
+import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
+import com.trektalk.shared.domain.chat.Reaction
+import com.trektalk.shared.domain.crypto.MAX_CHAT_VOICE_BYTES
 import com.trektalk.shared.domain.crypto.MAX_MESSAGE_BYTES
 import kotlin.random.Random
 import kotlin.test.Test
@@ -30,6 +33,14 @@ class ContentCodecTest {
         Content.SosAck(9, 10),
         Content.SosClear(11),
         Content.Text("Camp at the river"),
+        Content.ChatText("Wo seid ihr?\nआशा 🏔️", "Asha आशा", MessageId(-5, Int.MIN_VALUE, 7)),
+        Content.ChatText("x", ""),
+        Content.ChatVoice(packets, "Ravi", MessageId(1, 2, 3)),
+        Content.ChatReaction(MessageId(1, 2, 3), Reaction.Flag),
+        Content.ChatReaction(MessageId(1, 2, 3), null),
+        Content.ChatRead(MessageId(1, 2, 3), 4_000_000_000),
+        Content.ChatDelete(-2, 3),
+        Content.ChatTrek(true, "Asha"),
     )
 
     @Test
@@ -57,6 +68,38 @@ class ContentCodecTest {
     fun `a full 15-second talk fits`() {
         val talk = Content.VoiceClip(1, List(750) { OpusPacket(ByteArray(40)) })
         assertTrue(encodeContent(talk).size + MessageLayout.OVERHEAD_BYTES < MAX_MESSAGE_BYTES)
+    }
+
+    @Test
+    fun `the longest text and one minute of voice fit into what the server takes`() {
+        val name = "x".repeat(MAX_NAME_BYTES)
+        val text = Content.ChatText("आ".repeat(MAX_CHAT_TEXT), name, MessageId(1, 2, 3))
+        val textBytes = encodeContent(text).size + MessageLayout.OVERHEAD_BYTES
+        assertTrue((textBytes + 2) / 3 * 4 <= 6_000, "it must count as written")
+        val voice = Content.ChatVoice(List(MAX_VOICE_MESSAGE_PACKETS) { OpusPacket(ByteArray(47)) }, name)
+        assertTrue(encodeContent(voice).size + MessageLayout.OVERHEAD_BYTES <= MAX_CHAT_VOICE_BYTES)
+        assertEquals(200_000, (MAX_CHAT_VOICE_BYTES + 2) / 3 * 4)
+    }
+
+    @Test
+    fun `chat messages outside the limits are neither made nor accepted`() {
+        val long = "x".repeat(MAX_CHAT_TEXT + 1)
+        for (text in listOf("", " \n ", long)) {
+            assertFailsWith<IllegalArgumentException> { encodeContent(Content.ChatText(text, "")) }
+            assertFailsWith<MalformedContentException> {
+                decodeContent(MessageType.ChatText, byteArrayOf(0, 0) + text.encodeToByteArray())
+            }
+        }
+        val packet = byteArrayOf(0, 1, 9)
+        val tooMany = ByteArray(packet.size * (MAX_VOICE_MESSAGE_PACKETS + 1)) { packet[it % packet.size] }
+        for (sound in listOf(ByteArray(0), tooMany)) {
+            assertFailsWith<MalformedContentException> {
+                decodeContent(MessageType.ChatVoice, byteArrayOf(0, 0) + sound)
+            }
+        }
+        assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatReaction, ByteArray(16) + 7) }
+        assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatDelete, ByteArray(9)) }
+        assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatTrek, byteArrayOf(1, 49)) }
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.trektalk.shared.data.squad
 
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.Role
+import com.trektalk.shared.storage.Lane
 import kotlinx.coroutines.flow.Flow
 
 enum class RequestState { Waiting, Accepted, None }
@@ -21,6 +22,11 @@ class SquadInfo(
     val look: ByteArray? = null,
     /** Changes with every new picture. 0 means that there is none. */
     val pictureVersion: Int = 0,
+    /**
+     * The squad keys before this one, by version and locked for this phone, for messages that are still stored.
+     * Null if chat.sql was not run on the server yet.
+     */
+    val olderKeys: Map<Int, ByteArray>? = null,
 )
 
 /** The picture of a squad, locked. */
@@ -81,8 +87,11 @@ interface Connection {
     /** Keeps a message for phones that are offline. Storing the same [id], a UUID, again does nothing. */
     suspend fun store(id: String, message: ByteArray)
 
-    /** Messages stored since [since], oldest first, starting at [offset]. The times are the server's. */
-    suspend fun fetchStored(since: String?, offset: Int): List<StoredMessage>
+    /**
+     * At most [limit] stored messages that follow [after], the oldest first. A place in the list would not do, because
+     * the server deletes old messages meanwhile. With [lane] only messages of that kind, which needs chat.sql.
+     */
+    suspend fun fetchStored(after: StoredPlace?, lane: Lane? = null, limit: Int = 50): List<StoredMessage>
 
     /** Call regularly, so that access does not expire. */
     suspend fun keepAlive()
@@ -90,5 +99,10 @@ interface Connection {
     suspend fun close()
 }
 
-/** [message] is null if the stored text could not be read. */
-class StoredMessage(val storedAt: String, val message: ByteArray?)
+/** [message] is null if the stored text could not be read. [storedAt] is the server's time. */
+class StoredMessage(val storedAt: String, val message: ByteArray?, val id: String = "") {
+    val place: StoredPlace get() = StoredPlace(storedAt, id)
+}
+
+/** The last message that was read. Without an [id], everything from [storedAt] on follows. */
+data class StoredPlace(val storedAt: String, val id: String? = null)

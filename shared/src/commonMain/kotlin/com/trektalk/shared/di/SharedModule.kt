@@ -1,6 +1,8 @@
 package com.trektalk.shared.di
 
+import com.trektalk.shared.data.chat.ChatCenter
 import com.trektalk.shared.data.chat.ChatVoice
+import com.trektalk.shared.data.chat.Chats
 import com.trektalk.shared.data.chat.RealChatVoice
 import com.trektalk.shared.data.chat.starts
 import com.trektalk.shared.data.phone.AppVisibility
@@ -34,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /** For work that waits for storage or the network. */
@@ -54,7 +57,7 @@ fun sharedModule(config: SharedConfig): Module = module {
 
     single { SoundTurns() }
 
-    // These three need the squads, which need them. They ask for the squads only when something happens.
+    // These four need the squads, which need them. They ask for the squads only when something happens.
     single { Voice(get(), get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
     single {
         SquadMap(
@@ -82,6 +85,11 @@ fun sharedModule(config: SharedConfig): Module = module {
             get(), get(IO),
         )
     }
+    single {
+        ChatCenter(
+            get(), { getOrNull() }, get(), get(), get(IO), get<TrekRecorder>().isRecording, get(),
+        )
+    } bind Chats::class
     single<ChatVoice> {
         // The chats are asked for only when something is sent or played.
         RealChatVoice(
@@ -108,7 +116,7 @@ fun sharedModule(config: SharedConfig): Module = module {
                 ),
                 io = get(IO),
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
-                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>()),
+                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>()),
                 isRecording = get<TrekRecorder>().isRecording,
             )
         }
