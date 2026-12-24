@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.EmptyState
 import com.trektalk.design.components.aboveTabs
+import com.trektalk.design.components.keptDuringSos
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.presentation.squad.SquadState
@@ -111,6 +112,8 @@ internal fun SquadScreen(
     val now = rememberSeconds()
     val add: (AddSheet) -> Unit = {
         news.clear()
+        // One that could not be shown must not close the sheet for the next squad.
+        news.created = null
         adding = it
     }
     val isEmpty = state.squads.isEmpty() && state.waitingNumber == null
@@ -127,7 +130,10 @@ internal fun SquadScreen(
                 if (!state.isKnown) {
                     // Nothing for a moment, or everybody would be told at every start that they have no squad.
                 } else if (isEmpty) {
-                    NoSquad(state.isBusy, onCreate = { add(AddSheet.Create) }, onJoin = { add(AddSheet.Join) })
+                    NoSquad(
+                        state.isBusy, onCreate = { add(AddSheet.Create) }, onJoin = { add(AddSheet.Join) },
+                        emergencyContact,
+                    )
                 } else {
                     SquadList(state, isOffline, list, now::longValue, actions, emergencyContact) {
                         news.clear()
@@ -140,16 +146,18 @@ internal fun SquadScreen(
     }
 
     LaunchedEffect(details) { actions.onDetails(details) }
+    // Nothing that happens to a squad may take a sheet away from under a finger on its SOS button.
+    val sheetState = keptDuringSos(state)
     details?.let { roomId ->
         key(roomId) {
-            DetailsSheet(roomId, state, voice.playing, ownBattery, news, actions, now::longValue, sosButton) {
+            DetailsSheet(roomId, sheetState, voice.playing, ownBattery, news, actions, now::longValue, sosButton) {
                 details = null
             }
         }
     }
-    AddSheets(adding, { adding = it }, state, news, actions, sosButton)
+    AddSheets(adding, { adding = it }, sheetState, news, actions, sosButton)
     // After the sheet with the name has sunk.
-    val created = state.squad(news.created)
+    val created = sheetState.squad(news.created)
     if (created != null && adding == null) {
         InviteSheet(created, news, actions, sosButton) { news.created = null }
     }
@@ -176,7 +184,9 @@ private fun AddSheets(
             news, close, head = { SheetHead(stringResource(R.string.squad_create), sosButton) },
         ) { sink ->
             LaunchedEffect(news.created) { if (news.created != null) sink {} }
-            CreateContent(state.name.isBlank(), freshColor(state.squads), state.isBusy) { ownName, name, color ->
+            // A second tap while the sheet sinks would make a second squad.
+            val isBusy = state.isBusy || news.created != null
+            CreateContent(state.name.isBlank(), freshColor(state.squads), isBusy) { ownName, name, color ->
                 if (ownName != null) actions.onName(ownName)
                 actions.onCreate(name, color)
             }

@@ -1,7 +1,9 @@
 package com.trektalk.squad.view.components
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +29,9 @@ import com.trektalk.squad.view.screens.SquadActions
 
 private val CardPadding = PaddingValues(Space.m)
 
+/** Something without a height would not count as being in sight. */
+private val TopEdge = 1.dp
+
 /** The request that waits, the squad of the trek, and the others. [now] is read as late as possible. */
 @Composable
 internal fun SquadList(
@@ -35,6 +40,8 @@ internal fun SquadList(
 ) {
     val openLabel = stringResource(R.string.squad_open_details)
     LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally) {
+        // The list keeps the first thing in sight in its place. New things come below this one, so they are seen.
+        item("top", contentType = "top") { Spacer(Modifier.height(TopEdge)) }
         val waitingNumber = state.waitingNumber
         if (waitingNumber != null) {
             card(list, "waiting", padding = PaddingValues(14.dp)) {
