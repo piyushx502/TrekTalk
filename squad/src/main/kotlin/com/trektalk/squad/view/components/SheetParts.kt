@@ -54,7 +54,10 @@ import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.head
 import com.trektalk.squad.R
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.take
 
 /** What a sheet needs besides its head and its body: the handle and the edge below. */
 private val AroundSheet = 68.dp
@@ -140,13 +143,17 @@ internal fun CardTitle(text: String) = Text(
 internal fun LetterTile(name: String, color: Color = LocalPageColors.current.tile) = Box(
     Modifier.size(44.dp).background(color, RoundedCornerShape(13.dp)).clearAndSetSemantics { }, Alignment.Center,
 ) {
-    val letter = name.trim().let { if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
     // The square does not grow with the phone's text, so the letter does not either.
     val height = with(LocalDensity.current) { 21.dp.toSp() }
     Text(
-        letter.uppercase(), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
+        firstLetter(name), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
         fontWeight = FontWeight.Bold,
     )
+}
+
+/** The first sign as people see it, so that an emoji is not cut in half. */
+internal fun firstLetter(name: String): String = name.trim().let {
+    if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase()
 }
 
 /** An answer with its words for screen readers, if the [text] alone is not enough. */

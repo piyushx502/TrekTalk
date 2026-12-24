@@ -5,12 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,8 +20,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +34,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
@@ -36,108 +43,185 @@ import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SquadTile
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.chat.ChatBody
+import com.trektalk.shared.domain.chat.ChatEntry
+import com.trektalk.shared.domain.chat.ChatPreview
+import com.trektalk.shared.domain.chat.SendState
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.squad.R
 
-/** The name of a part of the list, and how much is in it. */
-@Composable
-internal fun ListHeading(title: String, count: String) {
-    val name = @Composable { modifier: Modifier ->
-        Text(title, modifier, LocalPageColors.current.content, style = MaterialTheme.typography.titleMedium)
-    }
-    val number = @Composable { modifier: Modifier ->
-        Text(count, modifier, LocalPageColors.current.quiet, style = MaterialTheme.typography.labelMedium)
-    }
-    val place = Modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() }
-    if (isTextLarge()) {
-        Column(place) {
-            name(Modifier)
-            number(Modifier)
-        }
-    } else {
-        Row(place, Arrangement.spacedBy(Space.m)) {
-            name(Modifier.weight(1f).alignByBaseline())
-            number(Modifier.alignByBaseline())
-        }
-    }
-}
+/** The room beside a row, and its picture. A line between two rows begins after the picture. */
+internal val RowSide = Space.l
+private val PictureSize = 56.dp
+private val PictureGap = 14.dp
+private val PictureRadius = 17.dp
+internal val RowHeight = 80.dp
 
-/** What stands on the card of a squad. With [isAllOffline] the page says that there is no connection. */
+/**
+ * One squad in the list, as in every chat app: its picture and name, what was said last, and what is new. With
+ * [isAllOffline] the page says that there is no connection. [preview] is null until the chats are read.
+ */
 @Composable
-internal fun SquadFace(squad: SquadSummary, isOnTrek: Boolean, isAllOffline: Boolean, now: () -> Long) = Row(
-    Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+internal fun SquadRow(
+    squad: SquadSummary, preview: ChatPreview?, isOnTrek: Boolean, isAllOffline: Boolean, now: () -> Long,
+    modifier: Modifier = Modifier, hasLine: Boolean = false,
 ) {
     val page = LocalPageColors.current
-    val type = MaterialTheme.typography
     val name = squad.name()
-    SquadTile(name, squad.look.color, squad.look.picture?.bytes, size = 88.dp, radius = 16.dp)
-    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-        if (isOnTrek || squad.isPinned || squad.isMuted) CardSigns(squad, isOnTrek)
+    Row(
+        modifier.fillMaxWidth().background(if (isOnTrek) page.chat.row else Color.Transparent).drawBehind {
+            if (!hasLine) return@drawBehind
+            val start = (RowSide + PictureSize + PictureGap).toPx()
+            val end = RowSide.toPx()
+            val isRtl = layoutDirection == LayoutDirection.Rtl
+            drawLine(
+                page.chat.line, Offset(if (isRtl) end else start, size.height),
+                Offset(size.width - if (isRtl) start else end, size.height), 1.dp.toPx(),
+            )
+        }.heightIn(min = RowHeight).padding(horizontal = RowSide, vertical = Space.m),
+        Arrangement.spacedBy(PictureGap), Alignment.CenterVertically,
+    ) {
+        SquadTile(name, squad.look.color, squad.look.picture?.bytes, size = PictureSize, radius = PictureRadius)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            NameLine(name, squad.newCount(preview) > 0, preview?.last?.time, isOnTrek, now)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { LastLine(squad, preview, isAllOffline, now) }
+                if (squad.isPinned) SmallSign(R.drawable.ic_squad_pin, stringResource(R.string.squad_is_pinned))
+                if (squad.isMuted) SmallSign(R.drawable.ic_squad_mute, stringResource(R.string.squad_is_muted))
+                val count = squad.newCount(preview)
+                if (count > 0) CountSign(count)
+            }
+        }
+    }
+}
+
+/** With large text, the time stands below the name, or nothing would be left of either. */
+@Composable
+private fun NameLine(name: String, isNew: Boolean, time: Long?, isOnTrek: Boolean, now: () -> Long) {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    val isLarge = isTextLarge()
+    val title = @Composable { modifier: Modifier ->
         Text(
-            name, color = page.content, maxLines = if (isTextLarge()) 3 else 1, overflow = TextOverflow.Ellipsis,
-            style = type.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            name, modifier, page.content, maxLines = if (isLarge) 2 else 1, overflow = TextOverflow.Ellipsis,
+            style = type.titleMedium,
         )
+    }
+    val sign = @Composable { if (isOnTrek) OnTrek() }
+    val clock = @Composable {
+        if (time != null) {
+            Text(
+                shortTimeText(time, now()), color = if (isNew) page.chat.fresh else page.quiet, maxLines = 1,
+                style = if (isNew) type.labelSmall else type.bodySmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
+            )
+        }
+    }
+    if (isLarge) {
+        title(Modifier)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            sign()
+            clock()
+        }
+    } else {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SquadLine(squad, isAllOffline, now) }
-            val count = squad.newCount()
-            if (count > 0) NewCount(count)
+            Row(Modifier.weight(1f), Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
+                title(Modifier.weight(1f, fill = false))
+                sign()
+            }
+            clock()
         }
     }
 }
 
 @Composable
-private fun CardSigns(squad: SquadSummary, isOnTrek: Boolean) = Row(
-    Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
-) {
-    if (squad.isPinned) SmallSign(R.drawable.ic_squad_pin, stringResource(R.string.squad_is_pinned))
-    if (squad.isMuted) SmallSign(R.drawable.ic_squad_mute, stringResource(R.string.squad_is_muted))
-    if (isOnTrek) {
-        val page = LocalPageColors.current
-        Spacer(Modifier.weight(1f))
-        Text(
-            stringResource(R.string.squad_on_trek),
-            Modifier.background(page.tile, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
-            page.content, maxLines = 1, style = MaterialTheme.typography.labelSmall,
+private fun OnTrek() {
+    val page = LocalPageColors.current
+    Text(
+        stringResource(R.string.squad_on_trek),
+        Modifier.background(page.key, RoundedCornerShape(10.dp)).padding(horizontal = Space.s, vertical = 1.dp),
+        page.onKey, maxLines = 1, style = MaterialTheme.typography.labelSmall,
+    )
+}
+
+/** What is most urgent about a squad: that it is gone, that somebody waits, or what was said last. */
+@Composable
+private fun LastLine(squad: SquadSummary, preview: ChatPreview?, isAllOffline: Boolean, now: () -> Long) {
+    val last = preview?.last
+    val request = squad.shownRequests.firstOrNull()
+    when {
+        squad.link == LinkState.SquadGone -> ProblemLine(stringResource(R.string.squad_no_longer_exists))
+
+        request != null -> OneLine(stringResource(R.string.squad_wants_to_join, request.name), isNew = true)
+
+        last is ChatEntry.Message -> LastMessage(last, squad.newCount(preview) > 0)
+
+        last is ChatEntry.Event -> OneLine(last.text(), isNew = false)
+
+        squad.link == LinkState.NoConnection && !isAllOffline ->
+            ProblemLine(stringResource(R.string.squad_no_connection))
+
+        squad.members.isEmpty() -> OneLine(onlineText(squad, now()), isNew = false)
+
+        preview != null -> OneLine(stringResource(R.string.chat_say_hello), isNew = false)
+
+        else -> OneLine(peopleText(squad.people), isNew = false)
+    }
+}
+
+@Composable
+private fun LastMessage(message: ChatEntry.Message, isNew: Boolean) {
+    if (message.state == SendState.Failed) {
+        ProblemLine(stringResource(R.string.chat_not_sent))
+        return
+    }
+    val page = LocalPageColors.current
+    val spoken = stringResource(R.string.chat_says, message.person.shownName(), message.body.spokenText())
+    val state = message.state?.text()
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = listOfNotNull(spoken, state).joinToString(". ") },
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+    ) {
+        when (message.state) {
+            SendState.Sent -> Ticks(isRead = false)
+            SendState.Read -> Ticks(isRead = true)
+            SendState.Waiting, SendState.WaitingForAllowance -> LineSign(DesignR.drawable.ic_time)
+            else -> Unit
+        }
+        if (message.body is ChatBody.Voice) LineSign(R.drawable.ic_chat_mic, if (isNew) page.content else page.quiet)
+        OneLine(
+            stringResource(R.string.chat_says, message.person.shownName(), message.body.shortText()), isNew,
         )
     }
 }
 
 @Composable
-private fun SquadLine(squad: SquadSummary, isAllOffline: Boolean, now: () -> Long) {
-    val isGone = squad.link == LinkState.SquadGone
-    if (isGone || (squad.link == LinkState.NoConnection && !isAllOffline)) {
-        ProblemLine(stringResource(if (isGone) R.string.squad_no_longer_exists else R.string.squad_no_connection))
-        return
-    }
-    val text = when (squad.link) {
-        LinkState.Connected -> onlineText(squad, now())
-        LinkState.Connecting -> stringResource(R.string.squad_connecting)
-        // Without a connection nobody knows who is online.
-        else -> peopleText(squad.people)
-    }
-    val hasNews = squad.newCount() > 0
-    Text(
-        text, color = LocalPageColors.current.run { if (hasNews) content else quiet },
-        style = MaterialTheme.typography.run {
-            if (hasNews) labelMedium.copy(fontSize = 16.sp, lineHeight = 22.sp) else bodyMedium
-        },
-    )
-}
+private fun LineSign(@DrawableRes icon: Int, color: Color = LocalPageColors.current.quiet) =
+    Icon(painterResource(icon), null, Modifier.size(18.dp), tint = color)
+
+@Composable
+private fun OneLine(text: String, isNew: Boolean) = Text(
+    text, color = LocalPageColors.current.run { if (isNew) content else quiet }, maxLines = if (isTextLarge()) 2 else 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.run {
+        if (isNew) labelMedium.copy(fontSize = 16.sp, lineHeight = 24.sp) else bodyMedium.copy(lineHeight = 24.sp)
+    },
+)
 
 @Composable
 private fun SmallSign(@DrawableRes icon: Int, description: String) =
     Icon(painterResource(icon), description, Modifier.size(20.dp), tint = LocalPageColors.current.quiet)
 
+/** How much is new. */
 @Composable
-private fun NewCount(count: Int) {
+internal fun CountSign(count: Int, modifier: Modifier = Modifier) {
     val page = LocalPageColors.current
     val spoken = stringResource(R.string.squad_new_count, count)
     Text(
         "$count",
-        Modifier.semantics { contentDescription = spoken }.background(page.key, RoundedCornerShape(10.dp))
-            .widthIn(min = 26.dp).padding(horizontal = Space.s, vertical = 3.dp),
-        page.onKey, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
+        modifier.semantics { contentDescription = spoken }.background(page.key, CircleShape)
+            .widthIn(min = 24.dp).padding(horizontal = 7.dp, vertical = 3.dp),
+        page.onKey, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
     )
 }
 

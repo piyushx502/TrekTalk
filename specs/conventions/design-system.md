@@ -97,7 +97,6 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 | `StateLine`, `Notice` | A state in a few words, and something the user should know. Screen readers hear changes |
 | `EmptyState`, `LoadingState`, `BusyBar` | Nothing here yet, loading, and working on something |
 | `PersonDisc`, `BatteryLevel` | A person's first letter, and how full a battery is |
-| `TrekTalkDialog`, `Question` | A dialog that scrolls, and one that asks before something important |
 | `mapPicture` | A small still map |
 | `PillButton`, `PillSign` | What is pressed in the new look. A button can be quiet |
 | `CardPage`, `card`, `plain`, `PageTitle` | A page of folding cards in the new look, and its title |

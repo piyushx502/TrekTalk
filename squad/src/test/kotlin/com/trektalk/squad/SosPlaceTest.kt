@@ -3,8 +3,8 @@ package com.trektalk.squad
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +33,10 @@ import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.NoticeSheet
 import com.trektalk.squad.view.components.OfferedInvite
 import com.trektalk.squad.view.components.SquadNews
+import com.trektalk.squad.view.components.rememberMicrophone
+import com.trektalk.squad.view.screens.ChatActions
+import com.trektalk.squad.view.screens.ChatScreen
+import com.trektalk.squad.view.screens.ChatSounds
 import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
 import java.io.File
@@ -65,6 +69,8 @@ class SosPlaceTest(
     private val long = trek.copy(look = trek.look.copy(name = LONG_NAME))
     private var isOffered by mutableStateOf(false)
     private var isTold by mutableStateOf(false)
+    private var isChat by mutableStateOf(false)
+    private var isTalk by mutableStateOf(false)
 
     private fun show() {
         RuntimeEnvironment.setQualifiers(qualifiers)
@@ -73,15 +79,24 @@ class SosPlaceTest(
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 TrekTalkTheme {
-                    SquadScreen(
-                        state, VoiceState(), SquadActions(), sosButton = { SosStandIn(it.testTag("SOS")) },
-                        emergencyContact = { Text("Emergency contact", it) }, news = news,
-                    )
+                    if (isChat) {
+                        ChatScreen(
+                            "trek", state, talked, ChatSounds(), null, SquadActions(), ChatActions(),
+                            { SosStandIn(it.testTag("SOS")) }, {}, news = news,
+                        )
+                    } else {
+                        SquadScreen(
+                            state, VoiceState(), listed, SquadActions(), { SosStandIn(it.testTag("SOS")) }, news = news,
+                        )
+                    }
                     if (isOffered) {
                         OfferedInvite(
                             state.copy(offered = Invite.create()), {}, {}, { SosStandIn(it.testTag("SOS")) },
                         )
                     }
+                    // The talk button stands on every page, so its question does too.
+                    val microphone = rememberMicrophone({ SosStandIn(it.testTag("SOS")) }) { }
+                    LaunchedEffect(isTalk) { if (isTalk) microphone.isAllowed() }
                     if (isTold) {
                         NoticeSheet(SquadNotice(Notice.Removed, LONG_NAME), {}, { SosStandIn(it.testTag("SOS")) })
                     }
@@ -96,6 +111,8 @@ class SosPlaceTest(
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
+
+    private fun openDetails() = tap(LONG_NAME)
 
     private fun tapSign(description: String) {
         rule.onNodeWithContentDescription(description).performSemanticsAction(SemanticsActions.OnClick)
@@ -136,9 +153,42 @@ class SosPlaceTest(
     }
 
     @Test
-    fun `it keeps its place over the details and the sheets on top of them`() {
+    fun `it keeps its place over what a held row offers`() {
         show()
-        tap(LONG_NAME)
+        rule.onNode(hasText(LONG_NAME) and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
+        rule.waitForIdle()
+        check("options")
+    }
+
+    @Test
+    fun `it keeps its place over the question about the microphone`() {
+        show()
+        isTalk = true
+        rule.waitForIdle()
+        check("microphone-list")
+        tap("Cancel")
+        isChat = true
+        rule.waitForIdle()
+        tapSign("Record a voice message")
+        check("microphone-chat")
+    }
+
+    @Test
+    fun `it is at the same place in the list, in the search and in a chat`() {
+        show()
+        val place = buttons().single()
+        tap("Search in chats")
+        assertEquals("search on $window", place, buttons().single())
+        isChat = true
+        rule.waitForIdle()
+        assertEquals("chat on $window", place, buttons().single())
+    }
+
+    @Test
+    fun `it keeps its place over the details and the sheets on top of them`() {
+        isChat = true
+        show()
+        openDetails()
         check("details")
         tapSign("Invite with a QR code")
         check("invite")
@@ -149,8 +199,9 @@ class SosPlaceTest(
 
     @Test
     fun `it keeps its place over the sheet about a person`() {
+        isChat = true
         show()
-        tap(LONG_NAME)
+        openDetails()
         rule.onNode(hasText("Meera") and hasText("64", substring = true))
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()

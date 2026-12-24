@@ -128,6 +128,31 @@ class ContrastTest {
         }
     }
 
+    @Test
+    fun `the chats and their list can be read`() {
+        for ((page, scheme) in listOf(LightPage to LightColors, DarkPage to DarkColors)) {
+            val chat = page.chat
+            // The own bubbles are on the tile, those of the others on the card.
+            for (ground in listOf(page.tile, page.card, chat.row)) {
+                check("message", page.content, ground, TEXT)
+                check("time", page.quiet, ground, TEXT)
+                check("not sent", scheme.error, ground, TEXT)
+                check("play", page.key, ground, SIGN)
+            }
+            for (ground in listOf(page.tile, page.card)) check("sound wave", chat.wave, ground, SIGN)
+            assertTrue("played part of a wave", contrast(page.content, chat.wave) > 2)
+            for (ground in listOf(page.ground, chat.row)) check("time of what is new", chat.fresh, ground, TEXT)
+            // Lines in the middle and the field stand over the hills.
+            for (hill in chat.hills) {
+                check("day", page.quiet, hill, TEXT)
+                check("who is talking", page.content, hill, TEXT)
+                check("not connected", scheme.error, hill, TEXT)
+            }
+            check("live talk", chat.onLive, chat.live, TEXT)
+            check("key of the live talk", chat.live, chat.hills.last(), SIGN)
+        }
+    }
+
     private fun checkNameCard(ground: Color, text: Color, bar: BarColors) {
         check("name", text, ground, TEXT)
         check("quiet text", text.copy(alpha = 0.8f).compositeOver(ground), ground, TEXT)

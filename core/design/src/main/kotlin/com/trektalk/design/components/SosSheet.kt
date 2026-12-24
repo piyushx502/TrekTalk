@@ -30,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +63,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 
 /** Where the SOS button of the open page is in the window. Null if the page has none at the top. */
-private var placeOnPage: IntRect? by mutableStateOf(null)
+private var placeOnPage: IntRect? by mutableStateOf(null, referentialEqualityPolicy())
 
 /** Around the SOS button of a page. The button of every sheet over this page is at exactly the same place. */
 @Composable
@@ -75,7 +76,8 @@ fun SosOnPage(content: @Composable () -> Unit) {
     Box(
         Modifier.onGloballyPositioned {
             val place = IntRect(it.positionInWindow().round(), it.size)
-            if (placeOnPage != place) {
+            // Two pages can have it at the same place. The one that comes says so too, or it goes with the other.
+            if (last[0] != place) {
                 last[0] = place
                 placeOnPage = place
             }

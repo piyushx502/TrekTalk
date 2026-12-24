@@ -8,7 +8,6 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -18,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -28,7 +26,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
@@ -43,6 +40,9 @@ import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.OfferedInvite
 import com.trektalk.squad.view.components.SquadNews
 import com.trektalk.squad.view.components.leaveTexts
+import com.trektalk.squad.view.screens.ChatActions
+import com.trektalk.squad.view.screens.ChatScreen
+import com.trektalk.squad.view.screens.ChatSounds
 import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
 import kotlinx.coroutines.flow.first
@@ -72,6 +72,9 @@ class SquadSheetsTest {
     private val news = SquadNews()
     private val done = mutableListOf<String>()
     private var state by mutableStateOf(asha)
+
+    /** The squad whose chat is open, or null for the list. */
+    private var chatOf: String? = null
     private var looked: PictureChange? = null
 
     /** Stands in for the app of the phone that shows its photos. */
@@ -106,10 +109,15 @@ class SquadSheetsTest {
     @Composable
     private fun Screen() = CompositionLocalProvider(LocalActivityResultRegistryOwner provides photos) {
         TrekTalkTheme {
-            SquadScreen(
-                state, VoiceState(), actions, sosButton = { SosStandIn(it) },
-                emergencyContact = { Text("Emergency contact", it) }, news = news,
-            )
+            val roomId = chatOf
+            if (roomId == null) {
+                SquadScreen(state, VoiceState(), listed, actions, { SosStandIn(it) }, news = news)
+            } else {
+                ChatScreen(
+                    roomId, state, talked, ChatSounds(), null, actions, ChatActions(), { SosStandIn(it) }, {},
+                    news = news,
+                )
+            }
         }
     }
 
@@ -118,6 +126,7 @@ class SquadSheetsTest {
         rule.waitForIdle()
     }
 
+    /** In a chat, a tap on its name opens the details. */
     private fun open(name: String) {
         rule.onNode(hasText(name) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
@@ -144,9 +153,11 @@ class SquadSheetsTest {
 
     @Test
     fun `a new name and the chosen photo are still there after a restart`() {
+        chatOf = "trek"
         val turn = restartable()
         openLook()
-        rule.onNode(hasSetTextAction()).performTextReplacement("Kumaon")
+        // The other field is that of the chat below.
+        rule.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Kumaon")
         tap("Choose a photo")
         val file = folder.newFile("photo.png").apply { writeBytes(stripes(300, 200)) }
         turn.emulateSavedInstanceStateRestore()
@@ -168,6 +179,7 @@ class SquadSheetsTest {
 
     @Test
     fun `after a restart the details of a squad that is gone do not open`() {
+        chatOf = "family"
         val turn = restartable()
         open("Family")
         turn.emulateSavedInstanceStateRestore()
@@ -253,6 +265,7 @@ class SquadSheetsTest {
 
     @Test
     fun `the details stay as long as their SOS button is held`() {
+        chatOf = "family"
         rule.setContent { Screen() }
         rule.waitForIdle()
         open("Family")
@@ -267,6 +280,7 @@ class SquadSheetsTest {
 
     @Test
     fun `the sheet about a person stays too when this phone may no longer change them`() {
+        chatOf = "trek"
         rule.setContent { Screen() }
         rule.waitForIdle()
         open("Sahyadri group")
@@ -285,22 +299,12 @@ class SquadSheetsTest {
     // The page
 
     @Test
-    fun `without a squad the emergency contact is below the two buttons`() {
-        state = SquadState()
-        rule.setContent { Screen() }
-        val contact = rule.onNodeWithText("Emergency contact")
-        contact.performScrollTo().assertIsDisplayed()
-        val join = rule.onNodeWithText("Join with an invite").getBoundsInRoot()
-        assertTrue(contact.getBoundsInRoot().top >= join.bottom)
-    }
-
-    @Test
     fun `what is new at the top of the list can be seen at once`() {
         state = resting
         rule.setContent { Screen() }
-        rule.onNodeWithText("Trekking now").assertDoesNotExist()
+        rule.onNodeWithText("On trek", useUnmergedTree = true).assertDoesNotExist()
         state = asha
-        rule.onNodeWithText("Trekking now", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("On trek", useUnmergedTree = true).assertIsDisplayed()
         state = asha.copy(waitingNumber = "0821")
         rule.onNodeWithText("Waiting to be accepted", useUnmergedTree = true).assertIsDisplayed()
         state = resting.copy(squads = listOf(climbers) + (resting.squads - climbers))
@@ -313,10 +317,12 @@ class SquadSheetsTest {
         var asked by mutableStateOf(family to resting)
         rule.setContent { texts = leaveTexts(asked.first, asked.second) }
         val back = "To come back, you need an invite and must be accepted again."
-        rule.runOnIdle { assertEquals(listOf(back, "You stay in your other squads."), texts) }
+        val chat = "Its chat is deleted from this phone."
+        rule.runOnIdle { assertEquals(listOf(back, chat, "You stay in your other squads."), texts) }
         asked = family to resting.copy(squads = listOf(family))
-        rule.runOnIdle { assertEquals(listOf(back), texts) }
+        rule.runOnIdle { assertEquals(listOf(back, chat), texts) }
         asked = family.copy(link = LinkState.SquadGone) to resting
-        rule.runOnIdle { assertEquals(listOf("This squad no longer exists. Leaving takes it off your list."), texts) }
+        rule.waitForIdle()
+        assertEquals(listOf("This squad no longer exists. Leaving takes it off your list.", chat), texts)
     }
 }

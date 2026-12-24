@@ -171,7 +171,27 @@ val LocalBarColors = staticCompositionLocalOf { LightBar }
 @Immutable
 data class HillColors(val sky: Color, val far: Color, val middle: Color, val near: Color, val way: Color)
 
-/** The pages of the new look, which match the floating tabs. History and Profile have it, with the offline maps. */
+/** What only the chats and their list have. */
+@Immutable
+data class ChatColors(
+    /** The row of the squad that is on a trek. */
+    val row: Color,
+    /** Between two rows. */
+    val line: Color,
+    /** The time of something that was not read yet. */
+    val fresh: Color,
+    /** The part of a sound wave that was not played yet. */
+    val wave: Color,
+    /** Behind the messages, from the farthest to the nearest. */
+    val hills: List<Color>,
+    /** The key to talk live. */
+    val live: Color,
+    val onLive: Color,
+    /** Over the page while one message is held. */
+    val dim: Color,
+)
+
+/** The pages of the new look, which match the floating tabs. History, Squad and Profile have it. */
 @Immutable
 data class PageColors(
     val ground: Color,
@@ -197,6 +217,7 @@ data class PageColors(
     val sosOutline: Color,
     /** The colours of a squad: green, sand, blue, lilac, clay and stone. */
     val squads: List<Color>,
+    val chat: ChatColors,
 )
 
 internal val LightPage = PageColors(
@@ -220,6 +241,16 @@ internal val LightPage = PageColors(
     squads = listOf(
         Color(0xFFCFEAD6), Color(0xFFEBDDB4), Color(0xFFCFE0E8),
         Color(0xFFE0D8EA), Color(0xFFF2D5C8), Color(0xFFDCDFD0),
+    ),
+    chat = ChatColors(
+        row = Color(0xFFE3F0DC),
+        line = Color(0xFFE3DCC6),
+        fresh = Color(0xFF2F6049),
+        wave = Color(0xFF6B8276),
+        hills = listOf(Color(0xFFEEECD8), Color(0xFFE8EBD5), Color(0xFFE1E9D1)),
+        live = Color(0xFF18382A),
+        onLive = Color(0xFFF7EED3),
+        dim = Color(0x8C0C1A13),
     ),
 )
 
@@ -245,6 +276,16 @@ internal val DarkPage = PageColors(
     squads = listOf(
         Color(0xFF2D4F3F), Color(0xFF544A2B), Color(0xFF2B4854),
         Color(0xFF463D54), Color(0xFF5E4036), Color(0xFF454B3C),
+    ),
+    chat = ChatColors(
+        row = Color(0xFF21402F),
+        line = Color(0xFF2A4034),
+        fresh = Color(0xFFA9DDB8),
+        wave = Color(0xFF86A192),
+        hills = listOf(Color(0xFF182B21), Color(0xFF1A2F24), Color(0xFF1D3327)),
+        live = Color(0xFFDDD4B8),
+        onLive = Color(0xFF14271D),
+        dim = Color(0x9906100B),
     ),
 )
 
