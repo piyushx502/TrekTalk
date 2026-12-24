@@ -113,6 +113,7 @@ fun TrekRoute(
         onStart = { mode, company ->
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             viewModel.start(mode, company)
+            sosViewModel.trekStarted()
         },
         onCompany = viewModel::changeCompany,
         hasContact = hasContact,

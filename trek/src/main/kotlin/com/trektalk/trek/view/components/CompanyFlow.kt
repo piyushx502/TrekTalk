@@ -78,8 +78,11 @@ internal fun CompanyQuestions(
             ContactContent(
                 isStart,
                 onSave = { number ->
-                    onContact(number)
-                    sink { answer(TrekCompany.OnlyMe) }
+                    // After the sheet is gone, because saving may lead to a question about texts.
+                    sink {
+                        onContact(number)
+                        answer(TrekCompany.OnlyMe)
+                    }
                 },
                 onSkip = { sink { answer(TrekCompany.OnlyMe) } },
             )

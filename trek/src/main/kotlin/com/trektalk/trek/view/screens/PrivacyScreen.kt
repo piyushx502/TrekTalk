@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
@@ -51,6 +52,9 @@ fun PrivacyScreen(list: LazyListState = rememberLazyListState()) =
             Fact(R.string.privacy_squad_always)
             Fact(R.string.privacy_squad_position, R.string.privacy_squad_position_text)
             Fact(R.string.privacy_squad_voice, R.string.privacy_squad_voice_text)
+        }
+        keeper(list, DesignR.drawable.ic_sms, R.string.privacy_contact) {
+            Fact(R.string.privacy_contact_text, R.string.privacy_contact_how)
         }
         keeper(list, R.drawable.ic_trek_server, R.string.privacy_server) {
             Fact(R.string.privacy_server_not, R.string.privacy_server_text)
