@@ -124,7 +124,9 @@ internal fun SquadScreen(
         ) {
             SquadHead(isOffline, state.isBusy, if (isEmpty) null else ({ add(AddSheet.Choose) }), sosButton)
             Box(Modifier.weight(1f)) {
-                if (isEmpty) {
+                if (!state.isKnown) {
+                    // Nothing for a moment, or everybody would be told at every start that they have no squad.
+                } else if (isEmpty) {
                     NoSquad(state.isBusy, onCreate = { add(AddSheet.Create) }, onJoin = { add(AddSheet.Join) })
                 } else {
                     SquadList(state, isOffline, list, now::longValue, actions, emergencyContact) {

@@ -40,6 +40,7 @@ import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.sos.view.components.SosBars
+import com.trektalk.sos.view.components.SosButton
 import com.trektalk.sos.view.components.SosOverlay
 import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
@@ -117,6 +118,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
                 squadViewModel, voiceViewModel, onMessage,
                 onOpenSquad = { navController.open(BottomNavOptions.Squad) },
                 isSquadOpen = { navController.currentDestination?.hasRoute(SquadHome::class) == true },
+                sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
             SosOverlay(
                 sosViewModel,
@@ -147,7 +149,8 @@ internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
 /** The screens that already have the new look, also behind the bar of the phone. */
-private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + TrekCheck::class
+private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens + BottomNavOptions.Squad.screens +
+    TrekCheck::class
 
 @Composable
 private fun ground(entry: NavBackStackEntry?): Color {

@@ -41,6 +41,8 @@
     <string name="squad_create">Create a squad</string>
     <string name="squad_create_text">You invite the others</string>
     <string name="squad_create_now">Create squad</string>
+    <string name="squad_join_one">Join squad</string>
+    <string name="squad_notice_title">News from your squads</string>
     <string name="squad_join">Join with an invite</string>
     <string name="squad_join_text">Scan a code or paste a message</string>
     <string name="squad_scan">Scan the QR code</string>

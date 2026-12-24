@@ -25,10 +25,14 @@ import kotlinx.coroutines.cancel
 
 /** Asks before a request is sent. [onAsk] gets this phone's own name only if it was missing until now. */
 @Composable
-internal fun OfferedInvite(state: SquadState, onAsk: (ownName: String?) -> Unit, onDecline: () -> Unit) {
+internal fun OfferedInvite(
+    state: SquadState, onAsk: (ownName: String?) -> Unit, onDecline: () -> Unit,
+    sosButton: @Composable (Modifier) -> Unit,
+) {
     // Closing the sheet is a no, unless the request is on its way.
     var isAsking by remember { mutableStateOf(false) }
-    PageSheet(stringResource(R.string.squad_ask_question), { if (!isAsking) onDecline() }) { close ->
+    PageSheet(null, { if (!isAsking) onDecline() }) { close ->
+        SheetHead(stringResource(R.string.squad_ask_question), sosButton)
         OfferedContent(
             needsOwnName = state.name.isBlank(), isWaiting = state.waitingNumber != null, state.isBusy,
             onAsk = {
@@ -61,14 +65,17 @@ internal fun OfferedContent(
 }
 
 @Composable
-internal fun NoticeSheet(notice: SquadNotice, onSeen: () -> Unit) = PageSheet(null, onSeen) { close ->
+internal fun NoticeSheet(
+    notice: SquadNotice, onSeen: () -> Unit, sosButton: @Composable (Modifier) -> Unit,
+) = PageSheet(null, onSeen) { close ->
+    SheetHead(stringResource(R.string.squad_notice_title), sosButton)
     NoticeContent(notice) { close {} }
 }
 
 @Composable
 internal fun NoticeContent(notice: SquadNotice, onDone: () -> Unit) {
     Text(
-        noticeText(notice), Modifier.padding(horizontal = Space.xs), LocalPageColors.current.content,
+        noticeText(notice), Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s), LocalPageColors.current.content,
         style = MaterialTheme.typography.bodyLarge,
     )
     PillButton(stringResource(DesignR.string.ok), onDone, Modifier.padding(top = Space.l).fillMaxWidth())

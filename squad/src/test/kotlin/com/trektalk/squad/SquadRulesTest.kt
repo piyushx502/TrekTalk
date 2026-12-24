@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadSummary
@@ -284,13 +285,18 @@ class SquadRulesTest {
 
     @Test
     fun `Talk is ready only if a squad would hear it and nobody else talks`() {
-        assertEquals(TalkLook.Busy, talkLook(canTalk = false, VoiceState()))
-        assertEquals(TalkLook.Busy, talkLook(canTalk = false, VoiceState(secondsLeft = 3)))
-        assertEquals(TalkLook.Ready, talkLook(canTalk = true, VoiceState(status = TalkStatus.NotSent)))
-        assertEquals(TalkLook.Busy, talkLook(canTalk = true, VoiceState(isBusy = true)))
-        assertEquals(TalkLook.Busy, talkLook(canTalk = true, VoiceState(playing = TalkId(1, 1))))
+        val squad = SquadSummary("1", Invite.create())
+        val several = SquadState(squads = listOf(squad, squad.copy(roomId = "2")))
+        val ready = SquadState(squads = listOf(squad), talkRoomId = "1")
+        assertEquals(TalkLook.Join, talkLook(SquadState(), VoiceState()))
+        assertEquals("not read yet", TalkLook.Busy, talkLook(SquadState(isKnown = false), VoiceState()))
+        assertEquals(TalkLook.Busy, talkLook(several, VoiceState()))
+        assertEquals(TalkLook.Busy, talkLook(several, VoiceState(secondsLeft = 3)))
+        assertEquals(TalkLook.Ready, talkLook(ready, VoiceState(status = TalkStatus.NotSent)))
+        assertEquals(TalkLook.Busy, talkLook(ready, VoiceState(isBusy = true)))
+        assertEquals(TalkLook.Busy, talkLook(ready, VoiceState(playing = TalkId(1, 1))))
         // Whoever began to talk may finish, also if somebody else starts.
-        assertEquals(TalkLook.Talking(9), talkLook(canTalk = true, VoiceState(secondsLeft = 9, isBusy = true)))
+        assertEquals(TalkLook.Talking(9), talkLook(ready, VoiceState(secondsLeft = 9, isBusy = true)))
     }
 
     @Test

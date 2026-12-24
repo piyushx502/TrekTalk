@@ -51,7 +51,8 @@ class BarPictures : Pictures() {
             TrekState(whereabouts = Whereabouts(0)), isAllowed = true, isDenied = false,
             sosButton = { Box(it.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)) },
             checkButton = {},
-            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = {}, onFinish = {}, onFinishInterrupted = {},
+            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
+            onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
         )
     }
 
