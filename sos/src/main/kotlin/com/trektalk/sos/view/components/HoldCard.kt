@@ -170,7 +170,9 @@ internal fun cardWords(squadCount: Int): CardWords {
         text = buildAnnotatedString {
             append(text)
             val start = text.indexOf(who)
-            addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, start + who.length)
+            if (start >= 0 && who.isNotEmpty()) {
+                addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, start + who.length)
+            }
         },
         secondsLeft = pluralStringResource(R.plurals.seconds_left, 5),
         squads = if (squadCount > 1) stringResource(R.string.squad_count, squadCount) else null,
@@ -206,7 +208,9 @@ internal fun CardFace(hold: SosHold, progress: () -> Float, words: CardWords, is
             Modifier.padding(top = BeforeBar).fillMaxWidth().height(BarHeight).drawBehind {
                 val round = CornerRadius(size.height / 2)
                 drawRoundRect(page.sosTrack, cornerRadius = round)
-                clipRect(right = size.width * progress()) { drawRoundRect(page.sos, cornerRadius = round) }
+                clipRect(right = size.width * progress().coerceIn(0f, 1f)) {
+                    drawRoundRect(page.sos, cornerRadius = round)
+                }
             },
         )
         if (words.squads != null) {

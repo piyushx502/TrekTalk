@@ -34,9 +34,20 @@ class SosRinger(private val context: Context) {
     private var volumeBefore: Int? = null
     private var shown = emptySet<String>()
 
+    init {
+        notifications.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.sos_channel),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { setSound(null, null) }, // The siren already plays.
+        )
+    }
+
     fun ring(on: Boolean) = if (on) start() else stop()
 
     private fun start() {
+        if (siren != null) return
         // If one of these fails, the others must still work.
         @Suppress("DEPRECATION") // The replacement needs Android 13.
         attempt {
@@ -47,10 +58,19 @@ class SosRinger(private val context: Context) {
             val before = audio.getStreamVolume(AudioManager.STREAM_ALARM)
             if (before < loudest) {
                 audio.setStreamVolume(AudioManager.STREAM_ALARM, loudest, 0)
-                volumeBefore = before
+                if (volumeBefore == null) volumeBefore = before
             }
         }
-        attempt { siren = createSiren().also { it.play() } }
+        attempt {
+            val track = createSiren()
+            try {
+                track.play()
+                siren = track
+            } catch (e: RuntimeException) {
+                track.release()
+                throw e
+            }
+        }
     }
 
     private fun stop() {
@@ -72,7 +92,7 @@ class SosRinger(private val context: Context) {
             val fade = minOf(1.0, i / 200.0, (rate - 1 - i) / 200.0)
             (sin(phase) * fade * Short.MAX_VALUE * 0.95).toInt().toShort()
         }
-        return AudioTrack.Builder()
+        val track = AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(
                 AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -81,10 +101,14 @@ class SosRinger(private val context: Context) {
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(samples.size * 2)
             .build()
-            .also {
-                it.write(samples, 0, samples.size)
-                it.setLoopPoints(0, samples.size, -1)
-            }
+        return try {
+            track.write(samples, 0, samples.size)
+            track.setLoopPoints(0, samples.size, -1)
+            track
+        } catch (e: RuntimeException) {
+            track.release()
+            throw e
+        }
     }
 
     /** One notification for each SOS that nobody has seen on this phone. */
@@ -93,24 +117,19 @@ class SosRinger(private val context: Context) {
             !it.seen && it.endedAt == null
         }.associateBy { it.key }
         for (key in shown - unseen.keys) notifications.cancel(key, NOTIFICATION_ID)
+        val nextShown = (shown intersect unseen.keys).toMutableSet()
         for ((key, alert) in unseen - shown) {
             attempt {
                 notifications.notify(key, NOTIFICATION_ID, notification(alert))
+                nextShown += key
             }
         }
-        shown = unseen.keys
+        shown = nextShown
     }
 
     private fun notification(alert: SosAlert): Notification {
-        notifications.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.sos_channel),
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply { setSound(null, null) }, // The siren already plays.
-        )
         val openApp = PendingIntent.getActivity(
-            context, 0,
+            context, REQUEST_CODE_OPEN,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
@@ -137,5 +156,6 @@ class SosRinger(private val context: Context) {
     private companion object {
         const val CHANNEL_ID = "sos"
         const val NOTIFICATION_ID = 3
+        const val REQUEST_CODE_OPEN = 3
     }
 }

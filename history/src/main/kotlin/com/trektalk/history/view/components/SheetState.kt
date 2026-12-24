@@ -92,10 +92,18 @@ class SheetState(start: SheetStop = SheetStop.Middle) {
 
     internal suspend fun rest(velocity: Float) = moveTo(stops.rest(stops.top(position), velocity))
 
-    suspend fun moveTo(goal: SheetStop) {
+    suspend fun moveTo(goal: SheetStop, animate: Boolean = true) {
         stop = goal
-        animate(position, goal.ordinal.toFloat(), animationSpec = tween(SHEET_MILLIS, easing = Soft)) { now, _ ->
-            position = now
+        if (!animate) {
+            position = goal.ordinal.toFloat()
+            return
+        }
+        try {
+            animate(position, goal.ordinal.toFloat(), animationSpec = tween(SHEET_MILLIS, easing = Soft)) { now, _ ->
+                position = now
+            }
+        } finally {
+            position = stop.ordinal.toFloat()
         }
     }
 

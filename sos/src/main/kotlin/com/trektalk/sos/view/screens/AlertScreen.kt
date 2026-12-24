@@ -111,8 +111,9 @@ private fun alertTitle(state: SosState, alert: SosAlert): String = stringResourc
 )
 
 /** Newer than the SOS itself if the person is also recording a trek. */
-private fun newestMarker(state: SosState, alert: SosAlert) =
-    state.whereabouts.markers.find { it.senderId == alert.senderId }
+private fun newestMarker(state: SosState, alert: SosAlert) = state.whereabouts.markers.find {
+    (alert.userId != null && it.userId == alert.userId) || it.senderId == alert.senderId
+}
 
 private fun lastPlace(state: SosState, alert: SosAlert): Place? {
     val marker = newestMarker(state, alert)

@@ -9,7 +9,6 @@ import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.MAX_AREA_BYTES
 import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.maps.SizeCheck
-import com.trektalk.shared.domain.maps.expectedBytes
 import com.trektalk.shared.network.AppError
 import com.trektalk.shared.presentation.asState
 import kotlin.math.roundToInt
@@ -93,6 +92,7 @@ class OfflineMapsViewModel(
     }
 
     fun download(name: String, bounds: Bounds) {
+        checking?.cancel()
         check.value = null
         maps.download(name, bounds) { mutableEffects.trySend(OfflineMapsEffect.DownloadFailed) }
     }

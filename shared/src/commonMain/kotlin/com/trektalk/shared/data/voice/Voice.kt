@@ -108,7 +108,12 @@ class Voice(
     private fun forgetOld() {
         database.voiceDao().deleteBefore(now() - KEEP_TALKS_SECONDS)
         val dropped = database.messageDao().dropFromOutbox(TYPE, now() - MAX_TALK_WAIT_SECONDS)
-        if (dropped > 0) notSent(MessageType.VoiceClip)
+        if (dropped > 0 && squads()?.roomIds.orEmpty().all {
+                database.messageDao().countInOutbox(TYPE, it) == 0
+            }
+        ) {
+            notSent(MessageType.VoiceClip)
+        }
     }
 
     // Talking
@@ -150,7 +155,6 @@ class Voice(
         val roomId = squads.trekRoomId ?: return
         val startedAt = now()
         val cutter = TalkCutter(Random.nextLong())
-        setStatus(null)
         try {
             microphone.record { isHeld && !cutter.isFull }.collect { packet ->
                 // Without signal this fails, and the others get the recording later.
@@ -166,6 +170,7 @@ class Voice(
             mutableMicrophoneFailed.value = true
         }
         if (!cutter.isLongEnough) return
+        setStatus(null)
         mutableSecondsLeft.value = null
         squads.sendLive(roomId, cutter.finish())
         setStatus(TalkStatus.Waiting)
@@ -177,9 +182,8 @@ class Voice(
     override fun received(roomId: String, message: ReceivedMessage, live: Boolean) {
         val senderId = message.id.senderId
         when (val content = message.content) {
-            is Content.VoiceChunk -> if (live) {
+            is Content.VoiceChunk -> if (live && this.live.add(senderId, content, millis())) {
                 rooms.update { it + (TalkId(senderId, content.talkId) to roomId) }
-                this.live.add(senderId, content, millis())
                 arrived.trySend(Unit)
             }
 

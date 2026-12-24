@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Holding it for 3 seconds starts an SOS, or for 5 seconds if it goes to all squads. */
@@ -85,7 +87,7 @@ internal fun HeldButton(
     val progress = remember { Animatable(0f) }
     var held by remember { mutableStateOf<SosHold?>(null) }
     var place by remember { mutableStateOf(IntRect.Zero) }
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val newest by rememberUpdatedState(next)
     val sending by rememberUpdatedState(onSend)
     val message by rememberUpdatedState(onMessage)
@@ -112,6 +114,7 @@ internal fun HeldButton(
                     val hold = newest
                     val tooShort = holdLonger
                     held = hold
+                    var sent = false
                     // The time is a safety rule. With the phone's animations off, a tap would send an SOS.
                     val holding = scope.launch(RealTime) {
                         context.vibrate(40)
@@ -123,6 +126,7 @@ internal fun HeldButton(
                         }
                         progress.snapTo(0f)
                         progress.animateTo(1f, tween(hold.millis, easing = LinearEasing))
+                        sent = true
                         sending()
                         context.vibrate(500)
                     }
@@ -134,8 +138,8 @@ internal fun HeldButton(
                         } while (event.changes.any { it.pressed })
                     } finally {
                         held = null
-                        if (progress.value < 1f) message(tooShort)
-                        holding.cancel()
+                        if (!sent && scope.isActive) message(tooShort)
+                        if (!sent) holding.cancel()
                         scope.launch { progress.snapTo(0f) }
                     }
                 }

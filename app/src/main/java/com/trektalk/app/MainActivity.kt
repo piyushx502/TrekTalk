@@ -66,6 +66,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openInvite(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(squadViewModel::offerInvite)
+        if (intent.action != Intent.ACTION_VIEW) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val data = intent.data ?: return
+        if (data.scheme != "trektalk" || data.host != "join") return
+        intent.dataString?.let(squadViewModel::offerInvite)
     }
 }

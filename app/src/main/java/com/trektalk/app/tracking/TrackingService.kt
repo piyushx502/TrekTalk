@@ -36,11 +36,17 @@ class TrackingService : Service(), LocationListener {
     // Used only on the tracking thread.
     private var trekId: Long? = null
 
+    @Volatile
+    private var destroyed = false
+
     override fun onCreate() {
         super.onCreate()
         locationManager = getSystemService(LocationManager::class.java)
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TrekTalk:tracking")
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.recording_channel), NotificationManager.IMPORTANCE_LOW),
+        )
         thread.start()
         handler = Handler(thread.looper)
     }
@@ -48,55 +54,72 @@ class TrackingService : Service(), LocationListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_FINISH) {
             handler.post {
-                locationManager.removeUpdates(this)
-                trekId = null
-                recorder.finish()
-                stopSelf(startId) // Does nothing if a new trek was started meanwhile.
+                try {
+                    locationManager.removeUpdates(this)
+                    trekId = null
+                    recorder.finish()
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Could not finish recording: ${e::class.simpleName}")
+                } finally {
+                    stopSelf(startId) // Does nothing if a new trek was started meanwhile.
+                }
             }
             return START_NOT_STICKY
         }
 
         // A null intent means Android restarted the service after killing the app.
-        val mode = intent?.getStringExtra(EXTRA_MODE)?.let(TrackingMode::valueOf)
+        val mode = intent?.getStringExtra(EXTRA_MODE)?.let { name -> TrackingMode.entries.find { it.name == name } }
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: RuntimeException) {
             // Newer Android versions may refuse location in the background. The trek stays unfinished
             // in the database, and the app offers to continue it.
-            Log.w(TAG, "Could not start recording", e)
+            Log.w(TAG, "Could not start recording: ${e::class.simpleName}")
             notifyInterrupted()
             stopSelf()
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java).cancel(INTERRUPTED_NOTIFICATION_ID)
-        if (!wakeLock.isHeld) {
-            @Suppress("WakelockTimeout")
-            wakeLock.acquire()
-        }
-        recorder.setRecording(true)
         handler.post { startRecording(mode) }
         return START_STICKY
     }
 
     private fun startRecording(mode: TrackingMode?) {
-        if (trekId != null) return
-        val trek = recorder.begin(mode)
-        if (trek == null ||
-            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
-            LocationManager.GPS_PROVIDER !in locationManager.allProviders
-        ) {
+        if (destroyed || trekId != null) return
+        try {
+            val trek = recorder.begin(mode)
+            if (trek == null ||
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
+                LocationManager.GPS_PROVIDER !in locationManager.allProviders
+            ) {
+                stopSelf()
+                return
+            }
+            if (destroyed) {
+                recorder.setRecording(false)
+                return
+            }
+            if (!wakeLock.isHeld) {
+                @Suppress("WakelockTimeout")
+                wakeLock.acquire()
+            }
+            trekId = trek.id
+            recorder.setRecording(true)
+            recorder.setGpsOn(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                trek.mode.intervalMillis,
+                0f,
+                this,
+                thread.looper,
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not begin GPS updates: ${e::class.simpleName}")
+            trekId = null
+            if (wakeLock.isHeld) wakeLock.release()
+            recorder.setRecording(false)
             stopSelf()
-            return
         }
-        trekId = trek.id
-        recorder.setGpsOn(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
-        locationManager.requestLocationUpdates(
-            LocationManager.GPS_PROVIDER,
-            trek.mode.intervalMillis,
-            0f,
-            this,
-            thread.looper,
-        )
     }
 
     override fun onLocationChanged(location: Location) {
@@ -105,17 +128,18 @@ class TrackingService : Service(), LocationListener {
 
     // Android 10 crashes if these three are missing.
     override fun onProviderEnabled(provider: String) {
-        recorder.setGpsOn(true)
+        if (provider == LocationManager.GPS_PROVIDER) recorder.setGpsOn(true)
     }
 
     override fun onProviderDisabled(provider: String) {
-        recorder.setGpsOn(false)
+        if (provider == LocationManager.GPS_PROVIDER) recorder.setGpsOn(false)
     }
 
     @Deprecated("Never called on Android 10 and newer")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
 
     override fun onDestroy() {
+        destroyed = true
         locationManager.removeUpdates(this)
         thread.quitSafely()
         if (wakeLock.isHeld) wakeLock.release()
@@ -143,12 +167,9 @@ class TrackingService : Service(), LocationListener {
     }
 
     private fun notificationBuilder(): Notification.Builder {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.recording_channel), NotificationManager.IMPORTANCE_LOW),
-        )
         val openApp = PendingIntent.getActivity(
             this,
-            0,
+            REQUEST_CODE_OPEN,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
@@ -162,6 +183,7 @@ class TrackingService : Service(), LocationListener {
         private const val CHANNEL_ID = "recording"
         private const val NOTIFICATION_ID = 1
         private const val INTERRUPTED_NOTIFICATION_ID = 2
+        private const val REQUEST_CODE_OPEN = 1
         const val ACTION_FINISH = "com.trektalk.app.FINISH"
         const val EXTRA_MODE = "mode"
     }

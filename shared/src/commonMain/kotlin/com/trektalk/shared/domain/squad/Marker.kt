@@ -17,11 +17,13 @@ data class Marker(
     val batteryPercent: Int?,
     val time: Long,
     val look: MarkerLook,
+    val userId: String? = null,
 )
 
 /** Someone who sent an SOS stays on the map even after they were removed from the squad. */
 fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAlert>, now: Long): List<Marker> {
     val places = positions.associateBy { it.senderId }
+    val bySender = members.associateBy { it.senderId }
     val names = members.associate { it.senderId to it.name }
     val inDanger = alerts.filter {
         it.endedAt == null && it.latitude != null && it.longitude != null
@@ -45,6 +47,7 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
             place.batteryPercent,
             place.time,
             look,
+            bySender[senderId]?.userId,
         )
     }
     return others + inDanger.map { (senderId, alert) ->
@@ -58,6 +61,7 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
             place?.batteryPercent ?: alert.batteryPercent,
             place?.time ?: alert.positionTime ?: alert.time,
             MarkerLook.Sos,
+            alert.userId ?: bySender[senderId]?.userId,
         )
     }
 }

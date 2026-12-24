@@ -101,7 +101,11 @@ class SquadSession(
 
     @Volatile
     private var oldKeysUntil = 0L
+
+    @Volatile
     private var lastRefresh = 0L
+
+    @Volatile
     private var connection: Connection? = null
 
     /** Reports from people who joined so recently that this phone does not know them yet. */
@@ -217,12 +221,17 @@ class SquadSession(
         }
     }
 
-    /** A new squad key, locked for each of the [members]. Null if one of their cards cannot be opened. */
+    /** A new squad key, locked for each of the [members]. Null if one of their cards cannot be opened or is invalid. */
     private fun lockNewKey(version: Int, members: List<SquadMember>): Map<String, ByteArray>? {
         val key = createSquadKey()
         return members.associate { member ->
             val card = lock.openCard(member.card) ?: return null
-            member.userId to lock.sealSquadKey(key, version, card.publicKey)
+            val sealed = try {
+                lock.sealSquadKey(key, version, card.publicKey)
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
+            member.userId to sealed
         }
     }
 
@@ -246,10 +255,20 @@ class SquadSession(
     private suspend fun declineUnreadable(requestId: String) {
         try {
             server.decline(roomId, requestId)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: AppError.Conflict.AlreadyAnswered) {
             // Another phone was faster.
         } catch (_: AppError.Forbidden.NotAllowed) {
             // This phone is no longer an admin.
+        } catch (_: AppError.Offline) {
+            // Transient failure; keep the live connection and retry on the next refresh.
+        } catch (_: AppError.Server) {
+            // Transient failure; keep the live connection and retry on the next refresh.
+        } catch (_: AppError.RateLimited) {
+            // Transient failure; keep the live connection and retry on the next refresh.
+        } catch (_: AppError.Unknown) {
+            // Do not tear down a healthy connection for one unreadable request.
         }
     }
 
@@ -270,21 +289,24 @@ class SquadSession(
         store.save(squad)
     }
 
-    private fun saveMembers(state: SquadInfo) = database.inTransaction {
-        val members = database.memberDao()
-        val known = members.all(roomId).associateBy { it.userId }
-        val others = state.members.filter { it.userId != state.ownUserId }.mapNotNull { member ->
-            known[member.userId]?.copy(role = member.role) ?: newMember(member)
+    private fun saveMembers(state: SquadInfo) {
+        val consumed = mutableSetOf<Long>()
+        database.inTransaction {
+            val members = database.memberDao()
+            val known = members.all(roomId).associateBy { it.userId }
+            val others = state.members.filter { it.userId != state.ownUserId }.mapNotNull { member ->
+                known[member.userId]?.copy(role = member.role) ?: newMember(member, consumed)
+            }
+            members.save(others)
+            members.deleteOthers(roomId, others.map { it.userId })
         }
-        members.save(others)
-        members.deleteOthers(roomId, others.map { it.userId })
-        heardFromUnknown.value = emptyMap()
+        if (consumed.isNotEmpty()) heardFromUnknown.update { it - consumed }
     }
 
     /** Null if the card cannot be opened. */
-    private fun newMember(member: SquadMember): MemberEntity? {
+    private fun newMember(member: SquadMember, consumed: MutableSet<Long>): MemberEntity? {
         val card = lock.openCard(member.card) ?: return null
-        val heard = heardFromUnknown.value[card.senderId]
+        val heard = heardFromUnknown.value[card.senderId]?.also { consumed += card.senderId }
         return MemberEntity(
             roomId,
             member.userId,
@@ -308,17 +330,21 @@ class SquadSession(
             withContext(io) {
                 for (stored in page) stored.message?.let { open(it, keys, live = false) }
             }
-            store.setSyncedUntil(roomId, page.last().storedAt)
+            withContext(io) { store.setSyncedUntil(roomId, page.last().storedAt) }
             offset += page.size
         }
     }
 
     private suspend fun sendWaiting(connection: Connection, urgent: Boolean) {
         val messages = database.messageDao()
-        withContext(io) {
-            // Old talk confuses people.
-            val dropped = messages.dropFromOutbox(MessageType.VoiceClip.code, now() - MAX_TALK_WAIT_SECONDS)
-            if (dropped > 0) listener.notSent(MessageType.VoiceClip)
+        if (!urgent) {
+            withContext(io) {
+                // Old talk confuses people.
+                val dropped = messages.dropFromOutbox(MessageType.VoiceClip.code, now() - MAX_TALK_WAIT_SECONDS)
+                if (dropped > 0 && messages.countInOutbox(MessageType.VoiceClip.code, roomId) == 0) {
+                    listener.notSent(MessageType.VoiceClip)
+                }
+            }
         }
         while (true) {
             val waiting = withContext(io) { messages.nextInOutbox(roomId, urgent) } ?: return
@@ -376,8 +402,9 @@ class SquadSession(
     }
 
     private suspend fun sendPresence(connection: Connection) {
+        val key = keys.firstOrNull() ?: return
         val presence = Content.Presence(store.name, batteryPercent(), setOf(Link.Internet))
-        connection.send(keys.first().sender.seal(presence, now()))
+        connection.send(key.sender.seal(presence, now()))
     }
 
     private class Received(val result: ReceiveResult, val cameOnline: Boolean, val isUnknown: Boolean)
@@ -388,7 +415,19 @@ class SquadSession(
         }
         // Somebody joined, or uses a key this phone does not have yet.
         val isBehind = received.result == ReceiveResult.NotGenuine && now() - lastRefresh >= WATCHING_SECONDS
-        if (received.isUnknown || isBehind) refresh()
+        if (received.isUnknown || isBehind) {
+            try {
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AppError.NotFound) {
+                throw e
+            } catch (e: AppError.Forbidden.NotAMember) {
+                throw e
+            } catch (_: AppError) {
+                // Periodic checking retries; do not drop a live connection on a transient refresh error.
+            }
+        }
         // Someone who just came online should hear from this phone right away.
         if (received.cameOnline) sendPresence(connection)
     }
@@ -418,7 +457,14 @@ class SquadSession(
         val senderId = message.id.senderId
         val senders = database.memberDao().all(roomId).filter { it.senderId == senderId }
         if (senders.isEmpty()) {
-            heardFromUnknown.update { it + (senderId to Heard(presence, now())) }
+            heardFromUnknown.update { current ->
+                val next = current + (senderId to Heard(presence, now()))
+                if (next.size <= MAX_UNKNOWN_HEARD) {
+                    next
+                } else {
+                    next.entries.drop(next.size - MAX_UNKNOWN_HEARD).associate { it.key to it.value }
+                }
+            }
             return UNKNOWN_SENDER
         }
         database.memberDao().save(
@@ -450,19 +496,19 @@ class SquadSession(
     }
 
     private suspend fun change(action: suspend () -> Unit) {
-        repeat(3) {
+        repeat(3) { attempt ->
             try {
                 action()
                 updateEveryone()
                 return
-            } catch (_: AppError.Conflict.SquadChanged) {
+            } catch (e: AppError.Conflict.SquadChanged) {
+                if (attempt == 2) throw e
                 refresh()
             } catch (e: AppError.Conflict.AlreadyAnswered) {
                 updateEveryone()
                 throw e
             }
         }
-        throw AppError.Unknown("The squad kept changing")
     }
 
     /** The change itself is already made. If this fails, every phone still finds out within 30 seconds. */
@@ -479,6 +525,7 @@ class SquadSession(
 
     private companion object {
         const val UNKNOWN_SENDER = -1L
+        const val MAX_UNKNOWN_HEARD = 64
         val URGENT = setOf(MessageType.Sos, MessageType.SosAck, MessageType.SosClear)
     }
 }

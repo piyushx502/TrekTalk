@@ -29,8 +29,13 @@ class OpusEncoder : Closeable {
             setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, RECORD_PACKET_BYTES)
         }
-        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        codec.start()
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+        } catch (e: Throwable) {
+            codec.release()
+            throw e
+        }
     }
 
     /** [sound] is exactly one packet long, because Android joins packets if it gets more at once. */
@@ -67,8 +72,13 @@ class OpusDecoder : Closeable {
                 setByteBuffer(name, nothing.flip() as ByteBuffer)
             }
         }
-        codec.configure(format, null, null, 0)
-        codec.start()
+        try {
+            codec.configure(format, null, null, 0)
+            codec.start()
+        } catch (e: Throwable) {
+            codec.release()
+            throw e
+        }
     }
 
     /** Returns sound at [PLAY_RATE]: 16-bit, one channel. */

@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /** How round corners are, for what is drawn by hand. Everything else uses the shapes of the theme. */
-object Corner {
+private object Corner {
     val tight = 4.dp
     val small = 6.dp
     val button = 8.dp
@@ -36,8 +36,8 @@ object KeyShape {
 private const val POINT_PART = 0.28f
 
 private fun pointedShape() = GenericShape { size, direction ->
-    val point = (size.height * POINT_PART).coerceAtMost(size.width / 4)
-    val round = (size.height * 0.12f).coerceAtMost(point)
+    val point = (size.height.coerceAtLeast(0f) * POINT_PART).coerceAtMost(size.width.coerceAtLeast(0f) / 4)
+    val round = (size.height.coerceAtLeast(0f) * 0.12f).coerceAtMost(point)
     fun x(value: Float) = if (direction == LayoutDirection.Rtl) size.width - value else value
     val shoulder = size.width - point
     moveTo(x(round), 0f)

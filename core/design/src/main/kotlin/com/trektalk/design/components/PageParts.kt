@@ -142,7 +142,6 @@ fun PageField(
 @Composable
 fun CardSign(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
     modifier.size(TouchSize.least).semantics { contentDescription = description }
-        .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
-        .background(Color.Transparent),
+        .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
     Alignment.Center,
 ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = LocalPageColors.current.quiet) }

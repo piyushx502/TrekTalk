@@ -46,7 +46,9 @@ internal fun nameProblem(typed: String): NameProblem? {
 
 /** The same characters as on the SOS side of the app. */
 internal fun numberFrom(typed: String): String =
-    typed.filter { it.isDigit() || it in "+ -()" }.take(MAX_NUMBER_LENGTH)
+    typed.filter { it in '0'..'9' || it in "+ -()" }.take(MAX_NUMBER_LENGTH)
+
+private fun hasAsciiDigit(text: String): Boolean = text.any { it in '0'..'9' }
 
 /** What is typed is kept outside of the sheet, so that it survives a turn of the phone. */
 @Composable
@@ -66,8 +68,8 @@ internal fun NameSheet(name: String, onSave: (String) -> Unit, onClose: () -> Un
             onSave = {
                 wasTouched = true
                 if (problem == null) {
-                    onSave(typed.trim())
-                    close { }
+                    val saved = typed.trim()
+                    close { onSave(saved) }
                 }
             },
         )
@@ -93,8 +95,8 @@ internal fun ContactSheet(number: String, onSave: (String) -> Unit, onClose: () 
         ContactForm(
             typed, onText = { typed = numberFrom(it) },
             onSave = {
-                onSave(typed.trim())
-                close { }
+                val saved = typed.trim()
+                if (saved.isEmpty() || hasAsciiDigit(saved)) close { onSave(saved) }
             },
         )
     }

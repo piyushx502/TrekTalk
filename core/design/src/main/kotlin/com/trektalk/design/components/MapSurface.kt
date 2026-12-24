@@ -39,6 +39,11 @@ internal fun MapSurface(
     }
     val ready by rememberUpdatedState(onStyle)
 
+    DisposableEffect(mapView) {
+        mapView.onCreate(null)
+        onDispose { mapView.onDestroy() }
+    }
+
     DisposableEffect(lifecycle, mapView) {
         var started = false
         var resumed = false
@@ -50,15 +55,22 @@ internal fun MapSurface(
             if (started) mapView.onStop()
             started = false
         }
-        mapView.onCreate(null)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            mapView.onStart()
+            started = true
+        }
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            mapView.onResume()
+            resumed = true
+        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> {
-                    mapView.onStart()
+                    if (!started) mapView.onStart()
                     started = true
                 }
                 Lifecycle.Event.ON_RESUME -> {
-                    mapView.onResume()
+                    if (!resumed) mapView.onResume()
                     resumed = true
                 }
                 Lifecycle.Event.ON_PAUSE -> pause()
@@ -67,19 +79,21 @@ internal fun MapSurface(
             }
         }
         lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            pause()
+            stop()
+        }
+    }
+
+    DisposableEffect(mapView, styleUrl) {
         var disposed = false
         mapView.getMapAsync { map ->
             if (disposed) return@getMapAsync
             map.cameraPosition = CameraPosition.Builder().target(LatLng(22.0, 79.0)).zoom(3.5).build()
             map.setStyle(styleUrl) { style -> if (!disposed) ready(map, style) }
         }
-        onDispose {
-            disposed = true
-            lifecycle.removeObserver(observer)
-            pause()
-            stop()
-            mapView.onDestroy()
-        }
+        onDispose { disposed = true }
     }
     AndroidView(factory = { mapView }, modifier = modifier)
 }
