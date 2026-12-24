@@ -42,7 +42,7 @@ These tests need real phones. **Never call 112 as a test**, and never uninstall 
 
 ## The new trek page (about 10 minutes)
 
-- [ ] Open a trek in **History** and watch the opening. Open it again and skip it with a touch.
+- [ ] Open a trek in **History** and watch the opening. Open it again and skip it with a short tap. Open it once more and slide along the climb at once: the opening goes on, and nothing jumps.
 - [ ] Drag the sheet up and down, slowly and fast.
 - [ ] Scroll the details. Is the folding smooth under your thumb?
 - [ ] Slide along the climb slowly and fast. Does the mark on the climb and on the map glide with your finger, without jumps? Then tap some kilometres.

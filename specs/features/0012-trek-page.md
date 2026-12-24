@@ -11,7 +11,7 @@ The page of a finished trek in History shows more of the map, more numbers, and 
 ## What the user sees
 
 1. **The sheet can be dragged.** It has a small handle and three places: in the middle, up with more numbers, and down with nearly the whole map. The date and the distance always stay in sight. A tap on the handle moves it as well.
-2. **The opening.** The card grows into the page, as now. Then the map starts close at the beginning and moves along while the route is drawn, and slowly zooms out until all of it can be seen. The climb is drawn at the same time. This takes about 4 seconds. A touch skips it.
+2. **The opening.** The card grows into the page, as now. Then the map starts close at the beginning and moves along while the route is drawn, and slowly zooms out until all of it can be seen. The climb is drawn at the same time. This takes about 4 seconds. A short tap skips it, and it then ends softly. Sliding along the climb, dragging the sheet and scrolling do not end it. While a finger slides along the climb, the mark and the map follow the finger, and the route and the climb go on drawing themselves.
 3. **Tiles.** The distance is large at the top. Below it are tiles with a simple icon: **Time**, **Average pace**, **Up**, **Down** and **Highest**.
 4. **Steepness.** The climb and the route have three greens: **Flat**, **Sloping** and **Steep**. A line below the climb explains them.
 5. **Signs on the map:** a ring for the start, a flag for the end, and a label with the height at the highest place.
@@ -53,7 +53,7 @@ The page of a finished trek in History shows more of the map, more numbers, and 
 
 **The owner, on real phones (10 minutes):**
 
-1. Open a trek and watch the opening. Open it again and skip it with a touch.
+1. Open a trek and watch the opening. Open it again and skip it with a tap. Open it once more and slide along the climb meanwhile.
 2. Drag the sheet up and down, slowly and fast.
 3. Scroll the details. Is the folding smooth under the thumb?
 4. Slide along the climb, then tap some kilometres.
