@@ -26,7 +26,8 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
     val inDanger = alerts.filter {
         it.endedAt == null && it.latitude != null && it.longitude != null
     }
-        .associateBy { it.senderId }
+        // Somebody who shares several squads with this phone has another number in each.
+        .associateBy { alert -> members.find { it.userId == alert.userId }?.senderId ?: alert.senderId }
     val others = (names.keys - inDanger.keys).mapNotNull { senderId ->
         val place = places[senderId] ?: return@mapNotNull null
         val age = now - place.time

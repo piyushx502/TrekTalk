@@ -23,7 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceTest : PhonesTest() {
     private suspend fun Phone.missed(): List<MissedTalk> =
-        database.voiceDao().observeMissed(checkNotNull(squads.roomId)).first()
+        database.voiceDao().observeMissed(squads.roomIds.single()).first()
 
     private fun TestScope.talk(phone: Phone, millis: Long) {
         phone.voice.startTalking()
@@ -246,7 +246,7 @@ class VoiceTest : PhonesTest() {
         advanceTimeBy(24 * 60 * 60 * 1000L + 61_000)
         assertTrue(ravi.missed().isEmpty())
         // The server's copy is older than 24 hours too, and is not listed again.
-        ravi.store.syncedUntil = null
+        ravi.store.setSyncedUntil(ravi.squads.roomIds.single(), null)
         ravi.active.value = true
         advanceTimeBy(3_000)
         assertTrue(ravi.missed().isEmpty())

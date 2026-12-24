@@ -46,7 +46,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 
 ## SOS
 
-1. Hold the red **SOS** button for 3 seconds, until the ring is full. It is sent at once, and your squad gets a loud alarm and your position.
+1. Hold the red **SOS** button until it is full. On a trek this takes 3 seconds. Without a trek it takes 5 seconds, and a card counts them. It is sent at once, and your squad gets a loud alarm and your position.
 2. Read the status. **NOT SENT, still trying** means that nobody knows yet. **Has seen it** means that a person tapped the button on their phone.
 3. **Call 112** opens the dialler. You press call yourself. TrekTalk never calls by itself.
 4. Tap **I am safe** when it is over.

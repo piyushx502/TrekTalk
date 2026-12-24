@@ -44,7 +44,7 @@ The map comes from OpenFreeMap (openfreemap.org). Its server sees your internet 
 
 ## Deleting your data
 
-- Leaving a squad deletes your name from it on the server. Messages you already sent are deleted after 24 hours, as described above. When the last person leaves, the squad and all its messages are deleted.
+- Leaving a squad deletes your name from it on the server, and the squad gets a new key that you do not have. Messages you already sent are deleted after 24 hours, as described above. When the last person leaves, the squad and all its messages are deleted.
 - Uninstalling the app deletes everything on your phone. Leave your squad first.
 - The random number stays with our service provider, without a name. To have it deleted, or for other questions, write to the address above.
 

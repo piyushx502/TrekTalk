@@ -4,7 +4,7 @@ Everything here is in `:core:design`. The look is called **Handset**, after a we
 
 - **The deck** is what is touched. It is lichen-coloured and at the bottom. The tabs float above its lower edge. What is above the deck is only read.
 - **A key has a hard lower edge and goes down.** What has no edge cannot be pressed, except a row with an arrow and an underlined text. A key that is switched off lies flat.
-- **Shapes have a meaning.** A point goes ahead, a square ends something, and Talk is a rounded square in the middle of the tabs. Only what belongs to an SOS is a circle, apart from the dots that mark the own place and a chosen place on the map.
+- **Shapes have a meaning.** A point goes ahead, a square ends something, and Talk is a rounded square in the middle of the tabs. Only the SOS button is a pill, with a warning sign beside its word. On the map, the mark of an SOS is a circle, like the dots that mark the own place and a chosen place on the map.
 - **One ruler.** What is measured stands on it: a talk, the time since somebody was seen, a climb, a download. It never shows invented data.
 - Flat. No shadows, gradients or glow. One dark main key on a screen.
 - Lists are rows, not cards, except in the new look below. Not every row needs an icon, a line and an arrow.
@@ -24,7 +24,7 @@ Everything here is in `:core:design`. The look is called **Handset**, after a we
 - All colours are in `Color.kt`, those of the deck in `DeckColors`. A colour is written down once. `ContrastTest` checks them: texts have a contrast of at least 4.5, borders and signs at least 3.
 - The app follows the phone's light or dark mode, unless the user chose **Always light** or **Always dark** in Profile. `MainActivity` decides this and gives it to `TrekTalkTheme`, so a screen never asks the phone itself. Colours are not taken from the wallpaper, so the app looks the same on every phone.
 - **SOS red is only for SOS.** Material's own error colour is the same red, so the app replaces it with amber-brown. Talk is never red.
-- On SOS red, text is pure white. The SOS button has a white ring, because red alone is hard to see on the dark deck. Keys on red have the edge `SosEdge`.
+- On SOS red, text is pure white. In dark mode the SOS button has a cream outline, because red alone is hard to see on the dark deck. While it is held it fills from the left with `SosHeld`. Keys on red have the edge `SosEdge`.
 - Colour is never the only sign. A text or shape says the same.
 
 ## The tabs and Talk
@@ -78,7 +78,7 @@ These screens have the look of the tabs. The reasons are in the specs of [the li
 - Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, a card of History grows into its page in 0.85 seconds, the map of a trek then follows its route for about 4 seconds, which a tap ends, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
 - A key goes down in 60 ms and comes up a little softer (`keyTravel`). Its touch area never moves.
 - The map (except on the page of a trek in History), running numbers and everything about an SOS do not move or fade, apart from the keys.
-- With the phone's animations off, everything still works. A time that is a rule, such as the 3 seconds of the SOS button, uses `RealTime`, so that the phone's animation speed cannot change it.
+- With the phone's animations off, everything still works. A time that is a rule, such as the 3 or 5 seconds of the SOS button, uses `RealTime`, so that the phone's animation speed cannot change it.
 - `Context.vibrate` is only for holding SOS and for the start and end of a talk. It also works in Battery Saver. Everything else uses the phone's touch feedback, and only when something is confirmed, refused or switched.
 
 ## Shared parts
@@ -146,5 +146,6 @@ A marker always has a name. It never disappears without a reason, because the la
 - On the SOS screens, who needs help and the buttons stay in sight, and only the facts scroll. If the window is too low for that, Call 112 stays in sight.
 - The app has no compass. A direction to a person is shown from north, and says so. It is left out if the two are too close to tell. The age of both positions stands beside it.
 - A message never covers the SOS button.
-- The SOS button must be held for 3 seconds, whatever the phone's animation speed is, and a ring shows how far it is.
+- The SOS button must be held for 3 seconds, or for 5 seconds without a trek, whatever the phone's animation speed is. The button fills up to show how far it is. Without a trek, a card counts the seconds and never takes the touch from the button.
+- The own SOS screen is cream like the rest of the new look. The alarm for somebody else's SOS is red over everything.
 - Vibration marks the start and end of a talk and of holding SOS, because the screen is hard to read in the sun.

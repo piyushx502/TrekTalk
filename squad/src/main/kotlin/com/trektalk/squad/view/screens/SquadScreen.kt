@@ -14,11 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
@@ -28,7 +30,6 @@ import com.trektalk.design.components.StateLine
 import com.trektalk.design.components.StateLook
 import com.trektalk.design.components.aboveTabs
 import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
@@ -128,6 +129,9 @@ internal fun SquadScreen(
     )
 }
 
+/** High enough for the title and the line below it, so that the SOS button does not move when that line comes. */
+private val TitleHeight = 80.dp
+
 /**
  * The SOS button has one place here, in or out of a squad, and is always whole. It stays at the top, because a message
  * leaves only that place free.
@@ -136,11 +140,11 @@ internal fun SquadScreen(
 private fun Header(state: SquadState, sosButton: @Composable (Modifier) -> Unit) = Column {
     BusyBar(state.isBusy)
     Row(
-        Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s, top = Space.xs, bottom = Space.xs),
-        Arrangement.spacedBy(Space.s),
+        Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
+        Arrangement.spacedBy(Space.s), Alignment.CenterVertically,
     ) {
         Column(
-            Modifier.weight(1f).heightIn(min = TouchSize.sos).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).heightIn(min = TitleHeight).verticalScroll(rememberScrollState()),
             Arrangement.Center,
         ) {
             Text(

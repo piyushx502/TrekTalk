@@ -59,6 +59,7 @@ fun sharedModule(config: SharedConfig): Module = module {
             get(IO),
             get<TrekRepository>()::lastPosition,
             get<PhoneStatus>()::batteryPercent,
+            get<TrekRecorder>().isRecording,
         )
     }
     single { TrekRecorder(get(), get()) }

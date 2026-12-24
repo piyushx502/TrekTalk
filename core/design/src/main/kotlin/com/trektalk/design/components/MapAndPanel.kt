@@ -38,7 +38,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 
 /** The raised corner of the deck, in which the SOS button lies. Nothing can ever be behind it. */
-val SosCorner = DpSize(TouchSize.sos + 40.dp, TouchSize.sos + 16.dp)
+val SosCorner = DpSize(TouchSize.sos + 40.dp, TouchSize.sosHeight + 16.dp)
 
 /** The figures above the map never push it out of sight. */
 private val MapLeast = SosCorner.height + 56.dp

@@ -3,19 +3,17 @@ package com.trektalk.sos.view.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -33,39 +30,54 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.Question
 import com.trektalk.design.components.agoText
 import com.trektalk.design.components.hasPreciseLocation
-import com.trektalk.design.theme.KeyShape
-import com.trektalk.design.theme.SosEdge
-import com.trektalk.design.theme.SosRed
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
-import com.trektalk.sos.view.components.Fact
-import com.trektalk.sos.view.components.FactRow
 import com.trektalk.sos.view.components.FullScreen
-import com.trektalk.sos.view.components.HugeButton
 import com.trektalk.sos.view.components.KeyPair
 import com.trektalk.sos.view.components.OLD_SECONDS
-import com.trektalk.sos.view.components.PlaceFact
-import com.trektalk.sos.view.components.RedPage
-import com.trektalk.sos.view.components.RedParts
+import com.trektalk.sos.view.components.PageCard
+import com.trektalk.sos.view.components.PageKey
+import com.trektalk.sos.view.components.PageNotice
+import com.trektalk.sos.view.components.PageParts
+import com.trektalk.sos.view.components.PageSign
+import com.trektalk.sos.view.components.ProblemLine
 import com.trektalk.sos.view.components.Room
-import com.trektalk.sos.view.components.SosKey
-import com.trektalk.sos.view.components.SosNotice
-import com.trektalk.sos.view.components.largeDigits
+import com.trektalk.sos.view.components.SosPage
+import com.trektalk.sos.view.components.SquadCards
+import com.trektalk.sos.view.components.leftToRight
+import com.trektalk.sos.view.components.ownLook
+import com.trektalk.sos.view.components.seenBy
+import com.trektalk.sos.view.util.Reach
 import com.trektalk.sos.view.util.clockTime
 import com.trektalk.sos.view.util.coordinates
+import com.trektalk.sos.view.util.hasIt
 import com.trektalk.sos.view.util.openDialler
 import com.trektalk.sos.view.util.openMessage
+import com.trektalk.sos.view.util.reach
+
+/** What the user can do during the own SOS. */
+internal class OwnActions(
+    val onCall: () -> Unit,
+    val onText: () -> Unit,
+    val onTellSquads: () -> Unit,
+    val onAllowLocation: () -> Unit,
+    val onHide: () -> Unit,
+    val onEnd: () -> Unit,
+)
 
 @Composable
 internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
@@ -78,12 +90,10 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
         mayLocate = context.hasPreciseLocation()
         if (mayLocate) viewModel.record()
     }
-    OwnSosScreen(
-        state,
-        sos,
-        mayLocate,
+    val actions = OwnActions(
         onCall = context::openDialler,
         onText = { context.openMessage(state.emergencyNumber, state.whereabouts.position, state.whereabouts.now) },
+        onTellSquads = { viewModel.tellSquads() },
         onAllowLocation = {
             request.launch(
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -92,32 +102,31 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
         onHide = viewModel::hideOwn,
         onEnd = viewModel::end,
     )
+    OwnSosScreen(state, sos, mayLocate, actions)
 }
 
 @Composable
-internal fun OwnSosScreen(
-    state: SosState,
-    sos: OwnSos,
-    mayLocate: Boolean,
-    onCall: () -> Unit,
-    onText: () -> Unit,
-    onAllowLocation: () -> Unit,
-    onHide: () -> Unit,
-    onEnd: () -> Unit,
-) {
+internal fun OwnSosScreen(state: SosState, sos: OwnSos, mayLocate: Boolean, actions: OwnActions) {
     var ending by rememberSaveable { mutableStateOf(false) }
     FullScreen(
         title = stringResource(R.string.sos_is_on),
-        onDismiss = onHide,
-        parts = ownParts(state, sos, mayLocate, onCall, onText, onAllowLocation, onHide, onEnd = { ending = true }),
+        onDismiss = actions.onHide,
+        look = ownLook(),
+        parts = ownParts(state, sos, mayLocate, actions, onAskEnd = { ending = true }),
     )
     if (ending) {
         Question(
             title = stringResource(R.string.safe_question),
-            text = stringResource(R.string.safe_text),
+            text = stringResource(
+                when {
+                    sos.squads.isEmpty() -> R.string.safe_text_nobody
+                    sos.squads.size == 1 -> R.string.safe_text
+                    else -> R.string.safe_text_squads
+                },
+            ),
             confirm = stringResource(R.string.i_am_safe),
             dismiss = stringResource(R.string.keep_sos),
-            onConfirm = onEnd,
+            onConfirm = actions.onEnd,
             onClose = { ending = false },
         )
     }
@@ -125,105 +134,111 @@ internal fun OwnSosScreen(
 
 /** The same without a window of its own, for previews. */
 @Composable
-internal fun OwnSosPage(
-    state: SosState,
-    sos: OwnSos,
-    mayLocate: Boolean,
-    onCall: () -> Unit,
-    onText: () -> Unit,
-    onAllowLocation: () -> Unit,
-    onHide: () -> Unit,
-    onEnd: () -> Unit,
-) = RedPage(
+internal fun OwnSosPage(state: SosState, sos: OwnSos, mayLocate: Boolean, actions: OwnActions) = SosPage(
     title = stringResource(R.string.sos_is_on),
-    parts = ownParts(state, sos, mayLocate, onCall, onText, onAllowLocation, onHide, onEnd),
+    look = ownLook(),
+    parts = ownParts(state, sos, mayLocate, actions, onAskEnd = actions.onEnd),
 )
 
 private fun ownParts(
-    state: SosState,
-    sos: OwnSos,
-    mayLocate: Boolean,
-    onCall: () -> Unit,
-    onText: () -> Unit,
-    onAllowLocation: () -> Unit,
-    onHide: () -> Unit,
-    onEnd: () -> Unit,
-): RedParts {
+    state: SosState, sos: OwnSos, mayLocate: Boolean, actions: OwnActions, onAskEnd: () -> Unit,
+): PageParts {
     val leave: @Composable () -> Unit = {
         KeyPair(
-            { SosKey(stringResource(R.string.back_to_app), onHide, it) },
-            // Square, like every key that ends something.
-            { SosKey(stringResource(R.string.i_am_safe), onEnd, it, shape = KeyShape.Stop) },
+            { PageKey(stringResource(R.string.back_to_app), actions.onHide, it) },
+            { PageKey(stringResource(R.string.i_am_safe), onAskEnd, it) },
         )
     }
-    return RedParts(
-        status = { OwnStatus(state) },
+    return PageParts(
+        status = { OwnStatus(state, sos) },
         facts = { room ->
-            // Before the facts, because something can be done about it.
-            if (!mayLocate) {
-                SosNotice(stringResource(R.string.sos_no_permission), DesignR.drawable.ic_location_off) {
-                    SosKey(stringResource(DesignR.string.allow), onAllowLocation)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Before the facts, because something can be done about it.
+                if (!mayLocate) {
+                    PageNotice(stringResource(R.string.sos_no_permission), DesignR.drawable.ic_location_off) {
+                        PageKey(stringResource(DesignR.string.allow), actions.onAllowLocation)
+                    }
                 }
+                if (room == Room.Low) Texting(state, sos, room, actions)
+                OwnFacts(state, sos)
+                if (room == Room.Low) leave()
             }
-            if (room == Room.Low) {
-                TextKey(isHuge = false, onText)
-                Disclaimer()
-            }
-            OwnFacts(state, sos)
-            if (room == Room.Low) leave()
         },
-        actions = { room ->
-            // Above Call 112, so that both can grow upwards. Below it, a tap at that moment would hit the wrong one.
-            TextKey(isHuge = state.shouldCallInstead && room != Room.Beside, onText)
-            Disclaimer()
-        },
+        // Above Call 112, so that both can grow upwards. Below it, a tap at that moment would hit the wrong one.
+        actions = { room -> Texting(state, sos, room, actions) },
         call = {
-            // The largest thing on the screen if the SOS does not get through.
-            val isHuge = state.shouldCallInstead
             val type = MaterialTheme.typography
-            SosKey(
-                stringResource(R.string.call_112), onCall, isMain = true, icon = DesignR.drawable.ic_call,
-                height = if (isHuge) HugeButton else TouchSize.mainButton,
-                style = if (isHuge) type.displaySmall else type.titleLarge,
+            val isHuge = isCallHuge(state, sos)
+            PageKey(
+                stringResource(R.string.call_112), actions.onCall, isMain = true, icon = DesignR.drawable.ic_call,
+                height = when {
+                    isHuge -> HugeCall
+                    sos.onlyContact && state.emergencyNumber.isEmpty() -> LargeKey
+                    else -> TouchSize.button
+                },
+                style = if (isHuge) type.headlineMedium else type.labelLarge,
             )
         },
         below = { leave() },
     )
 }
 
+/** The larger of the two main keys on a trek with "Only me". */
+private val LargeKey = 64.dp
+
+/** If the SOS does not get through, nothing on the screen is larger than Call 112. */
+private val HugeCall = 88.dp
+private val HugeText = 72.dp
+
+/** A text to the emergency contact is no failure, so there the keys keep their usual size. */
+private fun isCallHuge(state: SosState, sos: OwnSos) = state.shouldCallInstead && !sos.onlyContact
+
+/**
+ * The text to the emergency contact, and what the app cannot do. The lines between the text and Call 112 keep them
+ * apart: when Call 112 grows, a tap that was meant for the text must not hit it.
+ */
 @Composable
-private fun TextKey(isHuge: Boolean, onText: () -> Unit) {
-    val type = MaterialTheme.typography
-    SosKey(
-        stringResource(R.string.text_contact), onText, icon = DesignR.drawable.ic_sms,
-        height = if (isHuge) 88.dp else TouchSize.button,
-        style = if (isHuge) type.titleLarge else type.labelLarge,
+private fun Texting(state: SosState, sos: OwnSos, room: Room, actions: OwnActions) {
+    if (sos.onlyContact && state.squadCount > 0) {
+        // At the top, so that nothing else comes under the finger when this key is gone.
+        val text = if (state.squadCount == 1) R.string.tell_squad else R.string.tell_squads
+        PageKey(stringResource(text), actions.onTellSquads, icon = DesignR.drawable.ic_squad)
+    }
+    val isMain = sos.onlyContact && state.emergencyNumber.isNotEmpty()
+    PageKey(
+        stringResource(R.string.text_contact), actions.onText, isMain = isMain, icon = DesignR.drawable.ic_sms,
+        height = when {
+            isMain -> LargeKey
+            isCallHuge(state, sos) && room != Room.Beside -> HugeText
+            else -> TouchSize.button
+        },
+    )
+    val limits = stringResource(R.string.not_emergency_services)
+    Text(
+        if (sos.onlyContact) "${stringResource(R.string.text_not_seen)} $limits" else limits,
+        color = LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
     )
 }
 
 @Composable
-private fun Disclaimer() =
-    Text(stringResource(R.string.not_emergency_services), style = MaterialTheme.typography.bodyLarge)
-
-/** White as long as nobody can have received it. Red like the rest as soon as it was sent. */
-@Composable
-private fun OwnStatus(state: SosState) {
-    val isReceived = state.answers.isNotEmpty() || (state.roomId != null && state.isSent)
-    val color = if (isReceived) Color.White else SosEdge
-    Column(
-        Modifier.fillMaxWidth().background(if (isReceived) SosRed else Color.White)
-            .padding(horizontal = Space.l, vertical = Space.m),
-    ) {
-        Row(Modifier, Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
-            val icon = if (state.answers.isNotEmpty()) DesignR.drawable.ic_check else DesignR.drawable.ic_warning
-            Icon(painterResource(icon), null, Modifier.size(28.dp), tint = color)
-            Text(
-                stringResource(R.string.sos_is_on), Modifier.semantics { heading() }, color,
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-        CompositionLocalProvider(LocalContentColor provides color) { WhoKnows(state) }
+private fun OwnStatus(state: SosState, sos: OwnSos) = Column(
+    Modifier.fillMaxWidth().padding(horizontal = Space.l).padding(top = Space.s),
+    Arrangement.spacedBy(Space.xs),
+) {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    val reach = sos.reach
+    Text(
+        stringResource(R.string.sos_is_on), Modifier.semantics { heading() }, page.content,
+        style = type.headlineMedium,
+    )
+    WhoKnows(state, sos, reach)
+    val more = when (reach) {
+        Reach.OnlyContact -> R.string.trekking_alone
+        Reach.Partly, Reach.Sent -> R.string.it_repeats
+        Reach.NoSquad, Reach.NotSent -> null
     }
+    if (more != null) Text(stringResource(more), color = page.quiet, style = type.bodyLarge)
 }
 
 /**
@@ -231,52 +246,97 @@ private fun OwnStatus(state: SosState) {
  * first line stays the same text in every state, so that a change is always announced.
  */
 @Composable
-private fun WhoKnows(state: SosState) {
+private fun WhoKnows(state: SosState, sos: OwnSos, reach: Reach) {
     // On the texts themselves, because a change is announced only from there.
     val spoken = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
     val type = MaterialTheme.typography
     val someone = stringResource(DesignR.string.someone)
-    val lines = if (state.answers.isNotEmpty()) {
-        state.answers.map { stringResource(R.string.has_seen_it, it.name ?: someone) }
-    } else {
-        listOf(
-            stringResource(
-                when {
-                    state.roomId == null -> R.string.sos_no_squad
-                    state.isSent -> R.string.sos_sent
-                    else -> R.string.sos_not_sent
-                },
-            ),
+    val lines = when (reach) {
+        Reach.OnlyContact -> listOf(stringResource(R.string.text_is_ready))
+
+        Reach.NoSquad -> listOf(stringResource(R.string.sos_no_squad))
+
+        Reach.NotSent -> listOf(stringResource(R.string.sos_not_sent))
+
+        Reach.Partly -> listOfNotNull(
+            stringResource(R.string.sent_to_some, sos.squads.count { it.hasIt }, sos.squads.size),
+            state.answers.takeIf { it.isNotEmpty() }?.let { seenBy(it) },
         )
+
+        Reach.Sent -> state.answers.map { stringResource(R.string.has_seen_it, it.name ?: someone) }
+            .ifEmpty { listOf(stringResource(R.string.sos_sent)) }
     }
-    val style = when {
-        lines.size > 2 -> type.headlineSmall
-        state.roomId == null || lines.size == 2 -> type.displaySmall
-        else -> type.displayMedium
+    val isProblem = reach == Reach.NoSquad || reach == Reach.NotSent
+    val color = if (isProblem) MaterialTheme.colorScheme.error else LocalPageColors.current.content
+    val large = type.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp, lineBreak = LineBreak.Heading)
+    lines.forEachIndexed { index, line ->
+        Row(Modifier, Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
+            if (isProblem) Icon(painterResource(DesignR.drawable.ic_warning), null, Modifier.size(28.dp), tint = color)
+            val isSmall = lines.size > 2 || (reach == Reach.Partly && index > 0)
+            Text(line, spoken, color, style = if (isSmall) type.titleMedium else large)
+        }
     }
-    for (line in lines) Text(line, spoken, style = style.copy(lineBreak = LineBreak.Heading))
 }
 
-/** The position comes first, because it may have to be read out to 112. */
+/** What is known, from what matters most now. The position may have to be read out to 112. */
 @Composable
 private fun OwnFacts(state: SosState, sos: OwnSos) {
-    val now = state.whereabouts.now
+    if (sos.squads.size > 1) SquadCards(sos.squads)
+    if (sos.onlyContact) ContactCard(state.emergencyNumber)
+    PositionCard(state, sos)
+}
+
+@Composable
+private fun ContactCard(number: String) = PageCard {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    Row(
+        Modifier.padding(vertical = Space.xs).semantics(mergeDescendants = true) { },
+        Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
+    ) {
+        PageSign { Icon(painterResource(DesignR.drawable.ic_contact), null, Modifier.size(24.dp), page.content) }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.contact_title), color = page.quiet, style = type.bodySmall)
+            if (number.isEmpty()) {
+                Text(stringResource(R.string.no_contact_saved), color = page.content, style = type.titleSmall)
+            } else {
+                val large = type.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+                Text(leftToRight(number), color = page.content, style = large)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PositionCard(state: SosState, sos: OwnSos) = PageCard {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
     val point = state.whereabouts.position
     if (point != null) {
-        PlaceFact(
-            coordinates(point.latitude, point.longitude), stringResource(R.string.your_position_label),
-            MaterialTheme.typography.displayMedium,
-        )
+        val age = state.whereabouts.now - point.time / 1000
+        Column(Modifier.padding(vertical = Space.xs).semantics(mergeDescendants = true) { }) {
+            val label = stringResource(R.string.your_position, agoText(age))
+            // From then on, the phone may be somewhere else by now.
+            if (age >= OLD_SECONDS) ProblemLine(label) else Text(label, color = page.quiet, style = type.bodySmall)
+            // As large as the line allows. The numbers keep their order also where people read from right to left.
+            Text(
+                coordinates(point.latitude, point.longitude), color = page.content, maxLines = 1, softWrap = false,
+                style = type.headlineSmall.copy(textDirection = TextDirection.Ltr),
+                autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = type.headlineSmall.fontSize),
+            )
+            if (sos.onlyContact) {
+                Text(stringResource(R.string.position_in_text), color = page.quiet, style = type.bodySmall)
+            }
+        }
     } else {
-        Text(stringResource(R.string.no_position_yet), style = MaterialTheme.typography.titleLarge)
+        val text = if (sos.onlyContact) R.string.no_position_in_text else R.string.no_position_yet
+        Text(stringResource(text), Modifier.padding(vertical = Space.s), page.content, style = type.titleSmall)
     }
-    FactRow {
-        if (point != null) {
-            val age = now - point.time / 1000
-            Fact(largeDigits(agoText(age)), stringResource(R.string.position_updated_label), isOld = age >= OLD_SECONDS)
-        }
-        sos.sentAt?.takeIf { state.isSent }?.let {
-            Fact(largeDigits(LocalContext.current.clockTime(it)), stringResource(R.string.last_sent_label))
-        }
+    // Only if every squad has it. Otherwise it would look as if all of them did.
+    sos.sentAt?.takeIf { state.isSent }?.let {
+        Text(
+            stringResource(R.string.last_sent, LocalContext.current.clockTime(it)),
+            Modifier.padding(vertical = Space.xs), page.quiet, style = type.bodySmall,
+        )
     }
 }

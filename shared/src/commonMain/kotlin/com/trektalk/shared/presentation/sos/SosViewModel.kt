@@ -11,6 +11,7 @@ import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
+import com.trektalk.shared.domain.sos.SosAudience
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.asState
 import kotlinx.coroutines.flow.Flow
@@ -26,11 +27,11 @@ private const val CALL_INSTEAD_SECONDS = 30
 data class SosState(
     /** This phone's own SOS while it is active. */
     val own: OwnSos? = null,
-    val answers: List<SosAnswer> = emptyList(),
     /** The SOS of others that still matter. */
     val alerts: List<SosAlert> = emptyList(),
-    /** The squad this phone is in, or null. */
-    val roomId: String? = null,
+    /** Who would get an SOS that is started now. */
+    val audience: SosAudience = SosAudience.Nobody,
+    val squadCount: Int = 0,
     val emergencyNumber: String = "",
     /** The user went back to the app while this SOS goes on. */
     val hiddenSosId: Long? = null,
@@ -40,12 +41,20 @@ data class SosState(
 ) {
     private val now: Long get() = whereabouts.now
 
-    val isSent: Boolean get() = own?.sentRoomId != null && own.sentRoomId == roomId
+    /** Everyone who has seen this phone's SOS, each person once. */
+    val answers: List<SosAnswer> get() = own?.squads.orEmpty().flatMap { it.answers }
+        .distinctBy { it.userId ?: it.senderId.toString() }
+
+    /** How many squads have it. */
+    val sentCount: Int get() = own?.squads.orEmpty().count { it.sentAt != null }
+
+    /** Every squad has it. */
+    val isSent: Boolean get() = sentCount > 0 && sentCount == own?.squads?.size
     val isOwnShown: Boolean get() = own != null && own.sosId != hiddenSosId
 
     val shouldCallInstead: Boolean
-        get() = own != null && answers.isEmpty() && !isSent &&
-            (roomId == null || now - own.startedAt >= CALL_INSTEAD_SECONDS)
+        get() = own != null && answers.isEmpty() && sentCount == 0 &&
+            (own.squads.isEmpty() || now - own.startedAt >= CALL_INSTEAD_SECONDS)
 
     /** An SOS that nobody has seen on this phone comes before one that was opened again. */
     val shownAlert: SosAlert?
@@ -74,20 +83,20 @@ class SosViewModel(
 
     private val choices = MutableStateFlow(Choices(store.emergencyNumber, null, null))
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
-    private val roomId: Flow<String?> = squads?.invite?.map { it?.roomId } ?: flowOf(null)
+    private val squadCount: Flow<Int> = squads?.rooms?.map { it.size } ?: flowOf(0)
 
-    private val alarms = combine(sos.own, sos.answers, sos.alerts, roomId, choices) {
+    private val alarms = combine(sos.own, sos.alerts, sos.audience, squadCount, choices) {
             own,
-            answers,
             alerts,
-            roomId,
+            audience,
+            squadCount,
             choices,
         ->
         SosState(
             own,
-            answers,
             alerts,
-            roomId,
+            audience,
+            squadCount,
             choices.emergencyNumber,
             choices.hiddenSosId,
             choices.opened,
@@ -103,6 +112,8 @@ class SosViewModel(
             SosState(
                 own = sos.own.value,
                 alerts = sos.alerts.value,
+                audience = sos.audienceNow(),
+                squadCount = squads?.roomIds?.size ?: 0,
                 emergencyNumber = store.emergencyNumber,
                 whereabouts = around.value,
             ),
@@ -110,6 +121,10 @@ class SosViewModel(
 
     fun start() = sos.start()
     fun end() = sos.end()
+
+    /** After an SOS on a trek with "Only me". */
+    fun tellSquads() = sos.tellSquads()
+
     fun seen(alert: SosAlert) {
         sos.seen(alert)
         open(alert)

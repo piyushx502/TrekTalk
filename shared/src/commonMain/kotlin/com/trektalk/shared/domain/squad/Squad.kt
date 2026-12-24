@@ -14,6 +14,12 @@ class Squad(
     val roomId: String get() = invite.roomId
 }
 
+/** Who a trek is shared with: one squad, or nobody. */
+sealed interface TrekCompany {
+    data class OneSquad(val roomId: String) : TrekCompany
+    data object OnlyMe : TrekCompany
+}
+
 /** A request to join that has not been answered yet. [askedAt] is in Unix seconds. */
 class JoinAttempt(val invite: Invite, val phoneKeys: PhoneKeys, val askedAt: Long)
 
@@ -24,7 +30,15 @@ class JoinRequest(val id: String, val card: MemberCard) {
 }
 
 /** Something that happened, perhaps while nobody was looking. Kept until the user has seen it. */
-enum class Notice { Removed, Declined, RequestExpired, RequestedSquadGone }
+enum class Notice {
+    Removed,
+    Declined,
+    RequestExpired,
+    RequestedSquadGone,
+
+    /** The user left a squad during an SOS, and "I am safe" could not be sent to it any more. */
+    SafeNotTold,
+}
 
 enum class LinkState { Connecting, Connected, NoConnection, SquadGone, Removed }
 

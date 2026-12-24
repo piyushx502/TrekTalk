@@ -9,12 +9,19 @@ import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** Stands in for Supabase, with the rules of join-approval.sql. Signal can be lost at any moment. */
+private val START = Instant.parse("2026-12-22T00:00:00Z")
+
+/**
+ * Stands in for Supabase, with the rules of join-approval.sql and leaving-and-new-members.sql.
+ * Signal can be lost at any moment.
+ */
 class FakeServer(private val clock: () -> Long) {
     class MemberRow(var role: Role, val card: ByteArray, var key: ByteArray)
     class RequestRow(val userId: String, val card: ByteArray, val time: Long)
     class Room(val secret: String) {
         var keyVersion = 1
+        var isKeyDue = false
+        val joinedAt = mutableMapOf<String, Long>()
         val members = linkedMapOf<String, MemberRow>()
         val requests = linkedMapOf<String, RequestRow>()
     }
@@ -29,6 +36,9 @@ class FakeServer(private val clock: () -> Long) {
     val live = mutableListOf<Phone.Line>()
     val attempts = mutableListOf<Long>()
     var failStoreReplies = 0
+
+    /** Squads for which the server answers nothing but errors. */
+    val broken = mutableSetOf<String>()
 
     /** Like storage-limits.sql: how many messages other than SOS each person may store. */
     var storeLimit = Int.MAX_VALUE
@@ -73,6 +83,7 @@ class FakeServer(private val clock: () -> Long) {
 
         private fun roomAs(roomId: String, vararg roles: Role): Room {
             check()
+            if (roomId in broken) throw AppError.Server(500)
             val room = rooms[roomId] ?: throw AppError.NotFound()
             val role = room.members[userId]?.role ?: throw AppError.Forbidden.NotAMember()
             if (roles.isNotEmpty() && role !in roles) throw AppError.Forbidden.NotAllowed()
@@ -117,6 +128,7 @@ class FakeServer(private val clock: () -> Long) {
             val next = room.members.values.firstOrNull {
                 it.role == Role.Admin
             } ?: room.members.values.firstOrNull()
+            room.isKeyDue = true
             if (next == null) {
                 rooms -= roomId
             } else if (left.role == Role.Creator) {
@@ -140,6 +152,7 @@ class FakeServer(private val clock: () -> Long) {
                         !isOld(it)
                     }.mapValues { it.value.card }
                 },
+                room.isKeyDue,
             )
         }
 
@@ -160,6 +173,7 @@ class FakeServer(private val clock: () -> Long) {
             if (keyVersion != room.keyVersion) throw AppError.Conflict.SquadChanged()
             if (room.members.size >= 12) throw AppError.Conflict.SquadFull()
             room.members[request.userId] = MemberRow(Role.Member, request.card, lockedKey)
+            room.joinedAt[request.userId] = clock()
             room.requests -= requestId
         }
 
@@ -182,8 +196,23 @@ class FakeServer(private val clock: () -> Long) {
                 throw AppError.Conflict.SquadChanged()
             }
             room.members -= userId
+            changeKey(room, lockedKeys)
+        }
+
+        private fun changeKey(room: Room, lockedKeys: Map<String, ByteArray>) {
             room.keyVersion++
+            room.isKeyDue = false
             for ((id, row) in room.members) row.key = lockedKeys.getValue(id)
+        }
+
+        override suspend fun renewKey(roomId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>) {
+            val room = change(roomId, Role.Creator, Role.Admin)
+            sent += lockedKeys.values
+            if (!room.isKeyDue) throw AppError.Conflict.AlreadyAnswered()
+            if (keyVersion != room.keyVersion || lockedKeys.keys != room.members.keys) {
+                throw AppError.Conflict.SquadChanged()
+            }
+            changeKey(room, lockedKeys)
         }
 
         override suspend fun setAdmin(roomId: String, userId: String, isAdmin: Boolean) {
@@ -233,7 +262,7 @@ class FakeServer(private val clock: () -> Long) {
                 }
                 sent += message
                 if (stored.none { it.second == id }) {
-                    val time = (Instant.parse("2026-12-22T00:00:00Z") + clock().seconds).toString()
+                    val time = (START + clock().seconds).toString()
                     stored += Triple(roomId, id, StoredMessage(time, message))
                 }
                 if (failStoreReplies-- > 0) throw AppError.Offline()
@@ -241,7 +270,9 @@ class FakeServer(private val clock: () -> Long) {
 
             override suspend fun fetchStored(since: String?, offset: Int): List<StoredMessage> {
                 roomAs(roomId)
+                val joined = START + (rooms.getValue(roomId).joinedAt[userId] ?: 0).seconds
                 return stored.filter { it.first == roomId }.map { it.third }
+                    .filter { Instant.parse(it.storedAt) >= joined }
                     .filter { since == null || Instant.parse(it.storedAt) >= Instant.parse(since) }
                     .drop(offset).take(2)
             }

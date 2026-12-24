@@ -21,6 +21,7 @@ Update this list at the end of every step.
 - [ ] New History screen (built; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones). The spec is `specs/features/0011-history-screen.md`. It is the second part of the new look
 - [ ] Improved trek page in History: a sheet to drag, tiles, each kilometre, steepness, and a map that follows the route (built on the branch `trek-page`; not yet tested on real phones). The spec is `specs/features/0012-trek-page.md`
 - [ ] New Profile tab with name, totals, records and settings; the offline maps are opened from it and have the new look (built on the branch `profile-screen` and installed on the owner's phone; the phone tests are still open). The spec is `specs/features/0013-profile-screen.md`. It is the third part of the new look
+- [ ] Several squads and safe SOS (built on the branch `squad-chat`; automatic tests pass, and it was tried on a virtual phone, including the update from 0.8.0; not yet tested on real phones). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are ready inside but switched off (`mayJoinSeveral` in `SquadRepository`) until spec 0015
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
@@ -32,10 +33,12 @@ Update this list at the end of every step.
 
 **Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs, the new History and Profile. The next screens of the new look (Trek and Squad) each start with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
 
-1. The owner runs `supabase/storage-limits.sql` in Supabase. The app works with and without it. It has been tested only on a local database.
+1. Done: the owner ran `supabase/storage-limits.sql` and `supabase/leaving-and-new-members.sql` in Supabase. All six live tests pass with them on the real project (2026-12-24).
 2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
 3. The owner goes through `docs/phone-tests.md`, and Claude fixes what it finds.
 4. Release: `docs/google-play.md`. The owner creates the signing key, fills in the contact in `docs/privacy-policy.md`, and arranges an independent review.
+
+**The new Squad screen, in six parts,** each with its own spec, approval and pull request: 0014 several squads and safe SOS; 0015 the list of squads, their details and choosing the squad of a trek; 0016 chat; 0017 voice in the chat; 0018 photos and places; 0019 push notifications. For 0015: `SquadRepository.chooseCompany` must be called with each trek and cleared when it ends, or an old "Only me" would apply to the next SOS.
 
 **Results from real phones so far (0.3.0):** the update from 0.2.0 kept every trek and point on both phones. The Xiaomi made a 31-minute Endurance recording with 155 points and no gap over 24 s, but stayed within 9 m, so the route is untested. The 30-minute walk with locked screens is still needed for Steps 2 and 3.
 
@@ -44,7 +47,7 @@ Update this list at the end of every step.
 - Six simulated phones through the real project for a minute, with positions and talk: 76 messages sent, all 380 expected copies received. Six people use about 15,000 messages an hour without talk, so the free 2 million last about 130 hours a month.
 - A simulated 6-hour trek of three phones with bad signal lost no point and no talk, and memory did not grow (`LongTrekTest`).
 - The release build works on a virtual phone: map, squad, voice, SOS, offline maps and export. Unencrypted traffic is refused (`NetworkTest`).
-- Repeat the live tests with `./gradlew :shared:testAndroidHostTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 28 anonymous sign-ins, and Supabase allows 30 an hour.
+- Repeat the live tests with `./gradlew :shared:testAndroidHostTest --tests '*SupabaseLiveTest' -PliveSupabase`. Together they need about 31 anonymous sign-ins, and Supabase allows 30 an hour.
 
 **Found in the whole-app review and fixed:** one wrong GPS point that claimed to be exact could add thousands of kilometres to a trek. Points that nobody could have reached at 250 km/h are now left out of the map line and the distance, unless five in a row agree. They stay saved and are in the GPX file.
 

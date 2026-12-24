@@ -9,12 +9,16 @@ import androidx.compose.ui.graphics.Color
 /** Everything about an SOS has this colour, in light and dark mode. Nothing else does. Text on it is pure white. */
 val SosRed = Color(0xFFB3261E)
 
+/** Fills the SOS button while it is held. */
+val SosHeld = Color(0xFF7E1510)
+
 /** Nearly black, with a little of the red. The edge of every key on red, and what is written on white there. */
 val SosEdge = Color(0xFF1F0604)
 
 private val Ink = Color(0xFF1D2328)
 private val Bone = Color(0xFFEEEEE2)
 private val Indigo = Color(0xFF2B3A8C)
+private val Cream = Color(0xFFF1EBD9)
 
 /** The colours on the map. They are the same in dark mode, because the map is always light. */
 object MapColors {
@@ -174,6 +178,11 @@ data class PageColors(
     val steepGround: List<Color>,
     /** The bar of a kilometre. */
     val bar: Color,
+    /** The SOS red as a number or a bar on a card. The red itself could not be seen on a dark one. */
+    val sos: Color,
+    val sosTrack: Color,
+    /** Around the SOS button, where the ground is dark. */
+    val sosOutline: Color,
 )
 
 internal val LightPage = PageColors(
@@ -191,12 +200,15 @@ internal val LightPage = PageColors(
     steepness = MapColors.Steepness,
     steepGround = listOf(Color(0xFFCFEAD6), Color(0xFFA3D3B3), Color(0xFF74B48E)),
     bar = Color(0xFFA9D9B6),
+    sos = SosRed,
+    sosTrack = Color(0xFFF0D9D3),
+    sosOutline = Color.Unspecified,
 )
 
 internal val DarkPage = PageColors(
     ground = Color(0xFF16271F),
     card = Color(0xFF21382D),
-    content = Color(0xFFF1EBD9),
+    content = Cream,
     quiet = Color(0xFFB9C9BC),
     tile = Color(0xFF2D4F3F),
     route = Color(0xFFA9DDB8),
@@ -209,6 +221,9 @@ internal val DarkPage = PageColors(
     steepness = listOf(Color(0xFF5E9A7A), Color(0xFF9AD3AC), Color(0xFFF1FFF6)),
     steepGround = listOf(Color(0xFF25412F), Color(0xFF35604A), Color(0xFF4E8A6A)),
     bar = Color(0xFF3F7058),
+    sos = Color(0xFFFFA79E),
+    sosTrack = Color(0xFF5A3530),
+    sosOutline = Cream,
 )
 
 val LocalPageColors = staticCompositionLocalOf { LightPage }

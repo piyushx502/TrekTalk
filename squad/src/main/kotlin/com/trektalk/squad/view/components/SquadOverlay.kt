@@ -145,6 +145,7 @@ internal fun NoticeDialog(notice: Notice, onSeen: () -> Unit) {
         Notice.Declined -> R.string.notice_declined
         Notice.RequestExpired -> R.string.notice_expired
         Notice.RequestedSquadGone -> R.string.notice_gone
+        Notice.SafeNotTold -> R.string.notice_safe_not_told
     }
     TrekTalkDialog(
         onDismiss = onSeen,

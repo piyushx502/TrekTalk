@@ -51,7 +51,7 @@ private fun Parts() = MapAndPanel(
         StateLine("Recording", StateLook.Good)
         TrekFigures(8_420.0, 612.0, { 10_030_000L })
     },
-    corner = { Box(Modifier.size(TouchSize.sos).background(SosRed, CircleShape)) },
+    corner = { Box(Modifier.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)) },
     panel = {
         val deck = LocalDeckColors.current
         ClimbChart(List(120) { HeightPoint(it * 70.0, 3000 + it * 4 + 60 * sin(it / 9.0)) }, "Climb", chosen = 70)
