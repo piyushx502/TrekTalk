@@ -1,7 +1,6 @@
 package com.trektalk.squad.view.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -49,9 +48,7 @@ private fun path(data: String) = PathParser().parsePathString(data).toPath()
 
 /** Stands in the place of the list before the first squad. All of it scrolls. */
 @Composable
-internal fun NoSquad(
-    isBusy: Boolean, onCreate: () -> Unit, onJoin: () -> Unit, emergencyContact: @Composable (Modifier) -> Unit,
-) = Box(
+internal fun NoSquad(isBusy: Boolean, onCreate: () -> Unit, onJoin: () -> Unit) = Box(
     Modifier.fillMaxSize(), Alignment.TopCenter,
 ) {
     val page = LocalPageColors.current
@@ -75,11 +72,6 @@ internal fun NoSquad(
         PillButton(stringResource(R.string.squad_create), onCreate, wide, enabled = !isBusy)
         Spacer(Modifier.height(10.dp))
         PillButton(stringResource(R.string.squad_join), onJoin, wide, isQuiet = true, enabled = !isBusy)
-        // Nobody else can get an SOS from this phone now.
-        Box(
-            Modifier.padding(top = Space.xl).widthIn(max = MaxWidth.action).fillMaxWidth()
-                .background(page.card, RoundedCornerShape(28.dp)),
-        ) { emergencyContact(Modifier) }
     }
 }
 

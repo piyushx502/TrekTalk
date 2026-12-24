@@ -19,6 +19,8 @@ import com.trektalk.shared.di.sharedModule
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.expectedBytes
+import com.trektalk.shared.presentation.chat.ChatListViewModel
+import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -133,11 +135,12 @@ class AppStartTest {
         }.koin
         val parts = koin.instanceRegistry.instances.values.map { it.beanDefinition }
             .filter { it.primaryType != PhoneOfflineMaps::class }
-        for (part in parts) koin.get<Any>(part.primaryType, part.qualifier) { parametersOf(1L) }
+        for (part in parts) koin.get<Any>(part.primaryType, part.qualifier) { parametersOf(1L, "room") }
         shadowOf(RuntimeEnvironment.getApplication().mainLooper).idle()
         val viewModels = setOf(
             TrekViewModel::class, HistoryViewModel::class, TrekDetailsViewModel::class, SquadViewModel::class,
             VoiceViewModel::class, SosViewModel::class, OfflineMapsViewModel::class, ProfileViewModel::class,
+            ChatListViewModel::class, ChatViewModel::class,
         )
         val types = parts.map { it.primaryType }.toSet()
         assertEquals(viewModels, types intersect viewModels)

@@ -43,8 +43,8 @@ import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.voice.MissedTalk
-import com.trektalk.shared.domain.voice.TalkId
+import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.squad.R
 
 /** From this width on, the name stands between the picture and the button. */
@@ -117,14 +117,19 @@ private fun DetailsName(
 /** What can be done in the details of a squad. */
 internal class DetailsWays(
     val onAccept: (JoinRequest) -> Unit = {}, val onDecline: (JoinRequest) -> Unit = {},
-    val onPerson: (Member) -> Unit = {}, val onPlayOrStop: (MissedTalk) -> Unit = {},
-    val onMuted: (Boolean) -> Unit = {}, val onPinned: (Boolean) -> Unit = {}, val onLeave: () -> Unit = {},
+    val onPerson: (Member) -> Unit = {},
+    val onMuted: (Boolean) -> Unit = {},
+    val onPinned: (Boolean) -> Unit = {},
+    val onLeave: () -> Unit = {},
 )
 
-/** Everything about one squad. What waits for an answer comes first, and what is rarely needed last. */
+/**
+ * Everything about one squad. What waits for an answer comes first, and what is rarely needed last. [position] says who
+ * sees where this phone is.
+ */
 @Composable
 internal fun DetailsContent(
-    squad: SquadSummary, me: Me, playing: TalkId?, isBusy: Boolean, now: () -> Long, ways: DetailsWays,
+    squad: SquadSummary, me: Me, position: String?, isBusy: Boolean, now: () -> Long, ways: DetailsWays,
 ) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     when (squad.link) {
         LinkState.SquadGone -> ProblemLine(stringResource(R.string.squad_gone_text), Modifier.padding(Space.xs))
@@ -137,8 +142,21 @@ internal fun DetailsContent(
         }
     }
     PeopleCard(squad, me, now, ways.onPerson)
-    if (squad.missed.isNotEmpty()) MissedTalks(squad.missed, playing, ways.onPlayOrStop)
+    if (position != null) SheetText(position)
     SettingsCard(squad, isBusy, ways)
+}
+
+/** Who sees where this phone is. Null if nobody was chosen yet, because then the Trek tab asks. */
+@Composable
+internal fun positionText(state: SquadState, roomId: String): String? {
+    val trekSquad = state.trekSquad
+    return when {
+        !state.isRecording -> stringResource(R.string.squad_position_off)
+        trekSquad?.roomId == roomId -> stringResource(R.string.squad_position_shared, trekSquad.name())
+        trekSquad != null -> stringResource(R.string.squad_position_other)
+        state.company == TrekCompany.OnlyMe -> stringResource(R.string.squad_position_only_me)
+        else -> null
+    }
 }
 
 /** Asks whoever is in charge to compare the number and to answer. */
@@ -185,22 +203,26 @@ private fun RequestCard(request: JoinRequest, isBusy: Boolean, onAccept: () -> U
 @Composable
 private fun SettingsCard(squad: SquadSummary, isBusy: Boolean, ways: DetailsWays) = SheetCard {
     if (squad.link != LinkState.SquadGone) {
-        SwitchRow(
-            R.drawable.ic_squad_mute, stringResource(R.string.squad_mute),
-            stringResource(if (squad.isMuted) R.string.squad_mute_on else R.string.squad_mute_off), squad.isMuted,
-            ways.onMuted,
-        )
-        SwitchRow(
-            R.drawable.ic_squad_pin, stringResource(R.string.squad_pin),
-            stringResource(if (squad.isPinned) R.string.squad_on else R.string.squad_off), squad.isPinned,
-            ways.onPinned,
-        )
+        MuteRow(squad, ways.onMuted)
+        PinRow(squad, ways.onPinned)
     }
     SettingRow(
         R.drawable.ic_squad_leave, stringResource(R.string.squad_leave), null,
         Modifier.clickable(null, indication = null, enabled = !isBusy, role = Role.Button, onClick = ways.onLeave),
     )
 }
+
+@Composable
+internal fun MuteRow(squad: SquadSummary, onMuted: (Boolean) -> Unit) = SwitchRow(
+    R.drawable.ic_squad_mute, stringResource(R.string.squad_mute),
+    stringResource(if (squad.isMuted) R.string.squad_mute_on else R.string.squad_mute_off), squad.isMuted, onMuted,
+)
+
+@Composable
+internal fun PinRow(squad: SquadSummary, onPinned: (Boolean) -> Unit) = SwitchRow(
+    R.drawable.ic_squad_pin, stringResource(R.string.squad_pin),
+    stringResource(if (squad.isPinned) R.string.squad_on else R.string.squad_off), squad.isPinned, onPinned,
+)
 
 @Composable
 private fun SwitchRow(
@@ -218,7 +240,7 @@ private fun SwitchRow(
 
 /** The state stands at the end, or below the title if there is no room. */
 @Composable
-private fun SettingRow(@DrawableRes icon: Int, title: String, state: String?, modifier: Modifier) = Row(
+internal fun SettingRow(@DrawableRes icon: Int, title: String, state: String?, modifier: Modifier) = Row(
     modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = Space.l, vertical = Space.s),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {

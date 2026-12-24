@@ -4,9 +4,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +53,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.squad.view.components.MAX_TALK_SECONDS
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.TalkLook
+import com.trektalk.squad.view.components.heldToTalk
 
 private val tabs = BottomNavOptions.entries
 
@@ -194,38 +192,7 @@ private fun TalkButton(talk: TalkKey, look: BarLook, modifier: Modifier) {
     val key by rememberUpdatedState(talk)
     var isHeld by remember { mutableStateOf(false) }
     Box(
-        modifier
-            // With a screen reader, one tap starts and the next one stops, because holding is not possible.
-            .semantics {
-                role = Role.Button
-                contentDescription = talk.description
-                onClick(talk.action) {
-                    when (key.look) {
-                        TalkLook.Ready -> key.onStart()
-                        is TalkLook.Talking -> key.onStop()
-                        else -> key.onTap()
-                    }
-                    true
-                }
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown()
-                    val first = key.look
-                    if (first is TalkLook.Talking) return@awaitEachGesture
-                    val isTalk = first == TalkLook.Ready
-                    if (isTalk) key.onStart()
-                    isHeld = true
-                    var isTap = false
-                    try {
-                        isTap = waitForUpOrCancellation() != null
-                    } finally {
-                        isHeld = false
-                        if (isTalk) key.onStop() // Also if the button disappears while it is held.
-                    }
-                    if (isTap && !isTalk) key.onTap()
-                }
-            }
+        modifier.heldToTalk(talk.description, { key }) { isHeld = it }
             .drawBehind { look.run { drawTalk(talk.look, isHeld) } },
     )
 }

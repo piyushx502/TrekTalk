@@ -4,29 +4,32 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
-import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.Chevron
-import com.trektalk.design.components.InfoRow
+import com.trektalk.design.components.SheetContent
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.domain.voice.TalkStatus
+import com.trektalk.shared.presentation.chat.ChatListState
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.voice.VoiceState
+import com.trektalk.squad.view.components.RowOptions
+import com.trektalk.squad.view.components.SheetBody
+import com.trektalk.squad.view.components.SheetHead
 import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
 import org.junit.Test
@@ -58,20 +61,6 @@ class SquadPictures : Pictures() {
 
     @Test
     fun noneSideways() = squad("none", SquadState(), look = Look.Sideways)
-
-    @Test
-    fun noneLargeEnd() {
-        squad("none-end", SquadState(), look = Look.LargeText)
-        rule.onNodeWithText("Emergency contact").performScrollTo()
-        save("squad-none-end", Look.LargeText)
-    }
-
-    @Test
-    fun noneSidewaysEnd() {
-        squad("none-end", SquadState(), look = Look.Sideways)
-        rule.onNodeWithText("Emergency contact").performScrollTo()
-        save("squad-none-end", Look.Sideways)
-    }
 
     @Test
     fun waiting() = squad("waiting", waiting)
@@ -122,6 +111,40 @@ class SquadPictures : Pictures() {
     fun notSentLarge() = squad("not-sent", asha, VoiceState(status = TalkStatus.NotSent), Look.LargeText)
 
     @Test
+    fun recordingWaits() = picture("squad-recording-waits", Look.Light) {
+        InApp(Look.Light) { Screen(asha, VoiceState(), listed.copy(recordingIn = "climbers")) }
+    }
+
+    private fun search(name: String, look: Look, words: String) {
+        picture("find-$name", look) { InApp(look) { Screen(asha, VoiceState(), found) } }
+        rule.onNodeWithText("Search in chats").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput(words)
+        save("find-$name", look)
+    }
+
+    @Test
+    fun find() = search("bridge", Look.Light, "bridge")
+
+    @Test
+    fun findDark() = search("bridge", Look.Dark, "bridge")
+
+    @Test
+    fun findLarge() = search("bridge", Look.LargeText, "bridge")
+
+    @Test
+    fun findSideways() = search("bridge", Look.Sideways, "bridge")
+
+    @Test
+    fun findHint() = search("hint", Look.Light, "")
+
+    @Test
+    fun options() = picture("sheet-options", Look.Light) {
+        Box(Modifier.background(LocalPageColors.current.ground)) {
+            SheetContent(null) { SheetBody({ SheetHead("Family") }) { RowOptions(family, {}, {}) } }
+        }
+    }
+
+    @Test
     fun smallPhone() = picture("squad-small", Look.Light) {
         Box(Modifier.size(320.dp, 510.dp)) { Screen(asha, VoiceState()) }
     }
@@ -137,12 +160,5 @@ internal fun SosStandIn(modifier: Modifier) =
     Box(modifier.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape))
 
 @Composable
-private fun Screen(state: SquadState, voice: VoiceState) = SquadScreen(
-    state, voice, SquadActions(), sosButton = { SosStandIn(it) },
-    emergencyContact = {
-        InfoRow(
-            "Emergency contact", it, "Add a phone number",
-            leading = { Icon(painterResource(DesignR.drawable.ic_contact), null) }, trailing = { Chevron() },
-        )
-    },
-)
+private fun Screen(state: SquadState, voice: VoiceState, chats: ChatListState = listed) =
+    SquadScreen(state, voice, chats, SquadActions(), sosButton = { SosStandIn(it) })

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.components.LoadingState
+import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.aboveTabs
@@ -60,7 +61,6 @@ import com.trektalk.history.view.components.CardGap
 import com.trektalk.history.view.components.Hills
 import com.trektalk.history.view.components.MONTH
 import com.trektalk.history.view.components.MonthPlace
-import com.trektalk.history.view.components.OpenCard
 import com.trektalk.history.view.components.TrekCard
 import com.trektalk.history.view.components.TrekMonth
 import com.trektalk.history.view.components.UNFOLD_MILLIS
@@ -150,7 +150,7 @@ private fun TrekLog(
                                 val from = place.value?.takeIf { it.isAttached }
                                 val whole = screen.value?.takeIf { it.isAttached }
                                 if (from != null && whole != null) {
-                                    card.open(trek, whole.localBoundingBoxOf(from, clipBounds = false))
+                                    card.open(id, whole.localBoundingBoxOf(from, clipBounds = false))
                                 }
                                 onOpen(id)
                             }

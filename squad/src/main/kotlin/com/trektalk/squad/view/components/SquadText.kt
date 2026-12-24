@@ -12,10 +12,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.voice.RecordingState
 import com.trektalk.squad.R
 import kotlinx.coroutines.delay
 
@@ -33,9 +33,9 @@ internal fun SquadSummary.name(): String = title ?: stringResource(R.string.squa
 /** Only those who may answer a request see it. */
 internal val SquadSummary.shownRequests: List<JoinRequest> get() = if (role.isInCharge) requests else emptyList()
 
-/** The number on the card: what was not heard yet, and who wants to join. A muted squad does not count its talks. */
-internal fun SquadSummary.newCount(): Int =
-    shownRequests.size + if (isMuted) 0 else missed.count { it.state == RecordingState.New }
+/** The number in the list: what was not read yet, and who wants to join. A muted squad does not count its messages. */
+internal fun SquadSummary.newCount(preview: ChatPreview?): Int =
+    shownRequests.size + if (isMuted || preview == null) 0 else preview.unread
 
 @Composable
 internal fun peopleText(count: Int): String = pluralStringResource(R.plurals.squad_people, count, count)

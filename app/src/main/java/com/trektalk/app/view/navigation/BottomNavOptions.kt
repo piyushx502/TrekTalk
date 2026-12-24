@@ -11,6 +11,7 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
@@ -34,7 +35,7 @@ enum class BottomNavOptions(
     ),
     Squad(
         SquadHome, DesignR.string.squad, R.drawable.ic_nav_squad_outline, R.drawable.ic_nav_squad_solid,
-        setOf(SquadHome::class),
+        setOf(SquadHome::class, SquadChat::class),
     ),
     History(
         HistoryHome, R.string.history, R.drawable.ic_nav_history_outline, R.drawable.ic_nav_history_solid,

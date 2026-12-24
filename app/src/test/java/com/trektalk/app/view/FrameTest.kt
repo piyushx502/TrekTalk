@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -16,13 +17,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.trektalk.app.view.components.AppFrame
+import com.trektalk.app.view.components.HiddenTabs
 import com.trektalk.design.theme.TrekTalkTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -60,6 +66,27 @@ class FrameTest {
         rule.onNodeWithText("beside").assertExists()
         rule.onNodeWithText("below").assertDoesNotExist()
         assertEquals(1, screens)
+    }
+
+    @Test
+    fun `hidden tabs take no touches, and their room stays`() {
+        var isHidden by mutableStateOf(false)
+        var taps = 0
+        rule.setContent {
+            Box(Modifier.testTag("room")) {
+                HiddenTabs(isHidden) { Box(Modifier.size(200.dp, 80.dp).clickable { taps++ }) { Text("Tabs") } }
+            }
+        }
+        rule.onNodeWithText("Tabs").performClick()
+        isHidden = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Tabs").assertDoesNotExist()
+        rule.onNodeWithTag("room").assertHeightIsEqualTo(80.dp)
+        rule.onNodeWithTag("room").performTouchInput { click() }
+        assertEquals(1, taps)
+        isHidden = false
+        rule.onNodeWithText("Tabs").performClick()
+        assertEquals(2, taps)
     }
 
     @Test

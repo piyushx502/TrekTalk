@@ -1,25 +1,63 @@
 package com.trektalk.squad.view.navigation
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.EnterExitState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.trektalk.design.components.SosTouch
+import com.trektalk.design.components.growth
+import com.trektalk.shared.presentation.chat.messageIdOf
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
+import com.trektalk.squad.view.components.ChatCard
+import com.trektalk.squad.view.components.TalkKey
+import com.trektalk.squad.view.screens.ChatRoute
 import com.trektalk.squad.view.screens.SquadRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object SquadHome
 
+/** The chat of one squad. [at] is a message that the search found, or null for the newest. */
+@Serializable
+data class SquadChat(val roomId: String, val at: String? = null)
+
+/**
+ * The list and the chats that grow out of it. [talk] is the key to talk live. [isTabOpen] tells whether the next screen
+ * still belongs to Squad. [onSwitch] goes from one chat to another, and [onLeft] leads back to the list from a chat
+ * whose squad is gone.
+ */
 fun NavGraphBuilder.squadScreens(
-    viewModel: SquadViewModel,
-    voiceViewModel: VoiceViewModel,
-    sosButton: @Composable (Modifier) -> Unit,
-    emergencyContact: @Composable (Modifier) -> Unit,
-    onMessage: (String) -> Unit,
+    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, card: ChatCard, talk: () -> TalkKey,
+    sosButton: @Composable (Modifier) -> Unit, onMessage: (String) -> Unit, onOpen: (SquadChat) -> Unit,
+    onSwitch: (roomId: String) -> Unit, onLeft: () -> Unit, isTabOpen: () -> Boolean,
 ) {
-    composable<SquadHome> {
-        SquadRoute(viewModel, voiceViewModel, sosButton, emergencyContact, onMessage)
+    composable<SquadHome> { entry ->
+        SquadRoute(
+            viewModel, voiceViewModel, sosButton, onMessage, card,
+            onOpen = {
+                // A second tap comes while the first one already opens a chat. An SOS must not lose its button.
+                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !SosTouch.isHeld) onOpen(it)
+            },
+        )
+    }
+    composable<SquadChat> { entry ->
+        val chat = entry.toRoute<SquadChat>()
+        val part = growth(card.place, chat, isTabOpen)
+        val isLeaving = transition.targetState != EnterExitState.Visible && isTabOpen()
+        val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        ChatRoute(
+            chat.roomId, messageIdOf(chat.at), card.growth(chat, part, isLeaving),
+            viewModel, voiceViewModel, talk, sosButton, onMessage,
+            onBack = {
+                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) dispatcher?.onBackPressed()
+            },
+            onOpen = onSwitch,
+            onGone = onLeft,
+        )
     }
 }

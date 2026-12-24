@@ -7,6 +7,7 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
@@ -39,6 +40,14 @@ class PageTransitionsTest {
         assertEquals(PageChange.Card, pageChange(HistoryHome::class, TrekDetails::class))
         assertEquals(PageChange.Card, pageChange(TrekDetails::class, HistoryHome::class))
         assertEquals(PageChange.WithMap, pageChange(TrekDetails::class, SquadHome::class))
+    }
+
+    @Test
+    fun `a chat grows out of its row and back, but not from another tab`() {
+        assertEquals(PageChange.Card, pageChange(SquadHome::class, SquadChat::class))
+        assertEquals(PageChange.Card, pageChange(SquadChat::class, SquadHome::class))
+        assertEquals(PageChange.Tab, pageChange(SquadChat::class, HistoryHome::class))
+        assertEquals(PageChange.WithMap, pageChange(TrekHome::class, SquadChat::class))
     }
 
     @Test
