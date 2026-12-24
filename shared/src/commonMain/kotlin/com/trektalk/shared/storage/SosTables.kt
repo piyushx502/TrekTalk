@@ -126,15 +126,16 @@ interface SosDao {
     @Query("DELETE FROM sos_answers WHERE sosId NOT IN (SELECT sosId FROM own_sos)")
     fun deleteOldAnswers()
 
-    /** Pressing the button again while an SOS is active changes nothing. */
+    /** Pressing the button again while an SOS is active changes nothing. Then this returns false. */
     @Transaction
-    fun startOwn(sos: OwnSosEntity, roomIds: List<String>) {
-        if (own() != null) return
+    fun startOwn(sos: OwnSosEntity, roomIds: List<String>): Boolean {
+        if (own() != null) return false
         deleteFinished()
         deleteOldAnswers()
         deleteOldSquads()
         addOwn(sos)
         addSquads(roomIds.map { OwnSosSquadEntity(sos.sosId, it) })
+        return true
     }
 
     /** An SOS that only the emergency contact should get is now also for these squads. */

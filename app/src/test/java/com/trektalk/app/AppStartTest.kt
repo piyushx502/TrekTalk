@@ -1,8 +1,12 @@
 package com.trektalk.app
 
 import android.content.Context
+import android.content.Intent
+import android.telephony.SmsManager
+import androidx.core.net.toUri
 import com.trektalk.app.di.appModule
 import com.trektalk.app.map.PhoneOfflineMaps
+import com.trektalk.app.sos.TextResultReceiver
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadRepository
@@ -23,11 +27,13 @@ import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
+import com.trektalk.shared.storage.LocalSettings
 import java.util.concurrent.CompletableFuture
 import kotlin.reflect.KClass
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +91,26 @@ class AppStartTest {
         assertNull(koin.get<Voice>().status.value)
         koin.get<SquadStore>().emergencyNumber = "123"
         assertEquals("123", koin.get<SquadStore>().emergencyNumber)
+    }
+
+    /** Android starts the app with the result of a text if it was closed meanwhile. */
+    @Test
+    fun `the result of a text is saved, whoever started the app`() {
+        val settings = GlobalContext.get().get<LocalSettings>()
+        val handed = """{"sosId":7,"number":"123","steps":{"Help":{"state":"handed","at":1,"attempt":1}},"endedAt":1}"""
+        settings.setText("sosTexts", handed, safely = true)
+        val app = RuntimeEnvironment.getApplication()
+        val result = Intent(app, TextResultReceiver::class.java)
+        app.sendOrderedBroadcast(
+            result.setData("trektalk-text://result/7/Help/1/0/1".toUri()), null, null, null,
+            SmsManager.RESULT_ERROR_NO_SERVICE, null, null,
+        )
+        fun state() = settings.text("sosTexts").orEmpty()
+        repeat(100) {
+            shadowOf(app.mainLooper).idle()
+            if ("handed" in state()) Thread.sleep(20)
+        }
+        assertFalse(state(), "handed" in state())
     }
 
     @Test

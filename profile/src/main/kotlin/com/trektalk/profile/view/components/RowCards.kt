@@ -11,12 +11,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.PageRow
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
 
 /** Stands in the place of the totals, the months and the records before the first trek. */
@@ -34,10 +36,14 @@ internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs
     PillButton(stringResource(R.string.profile_go_to_trek), onStart, Modifier.fillMaxWidth())
 }
 
-/** [openPoints] is how much the trek check still asks for. */
+/**
+ * [openPoints] is how much the trek check still asks for. The row about texts leads to the question while they are not
+ * allowed, and to Android's settings when they are.
+ */
 @Composable
 internal fun SafetyCard(
     emergencyNumber: String, openPoints: Int, onContact: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit,
+    textAbility: TextAbility = TextAbility.Impossible, onTexts: () -> Unit = {},
 ) = Column {
     CardHead(stringResource(R.string.profile_safety), Modifier.padding(bottom = Space.xs))
     val hasNumber = emergencyNumber.isNotBlank()
@@ -46,6 +52,14 @@ internal fun SafetyCard(
         if (hasNumber) phoneNumberText(emergencyNumber) else stringResource(R.string.profile_not_set), onContact,
         isProblem = !hasNumber,
     )
+    if (hasNumber && textAbility != TextAbility.Impossible) {
+        val isAllowed = textAbility == TextAbility.Allowed
+        PageRow(
+            DesignR.drawable.ic_sms, stringResource(R.string.profile_sos_text),
+            stringResource(if (isAllowed) R.string.profile_sos_text_itself else R.string.profile_sos_text_by_hand),
+            onTexts, isProblem = !isAllowed,
+        )
+    }
     PageRow(
         R.drawable.ic_profile_list, stringResource(R.string.profile_trek_check),
         if (openPoints > 0) {

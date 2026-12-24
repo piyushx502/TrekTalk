@@ -55,6 +55,16 @@ Google may ask for a short video of this.
 
 **Location permission:** only while in use. The app does not ask for background location.
 
+**SMS permission.** Google restricts `SEND_SMS`, and an app that is not the phone's message app needs an exception ([Google](https://support.google.com/googleplay/android-developer/answer/10208820), checked on 24 December 2026). The one that fits is listed as apps that send **SMS alerts in emergency situations**. It is temporary, Google reviews it, and **Google can refuse it**. When you upload the app, the Play Console shows a **Permissions Declaration Form**. Choose the emergency exception and explain:
+
+> TrekTalk is a safety app for trekkers. When the user holds the SOS button for several seconds, the app texts the user's position to the one emergency contact that the user has saved. An injured person may be unable to open a message app and press send, and mobile data often fails where an SMS still gets through. The app sends at most three texts for each SOS: the call for help, the position if it was not known at first, and "I am safe". It never sends to any other number, never for advertising, and never without the user's SOS. It does not read messages. The user is told about it before Android asks, and can refuse.
+
+Google may ask for a video: save a contact, answer the question, hold SOS, and show the text on a second phone. Say in the store description that the app does this, because it must be a main function of the app.
+
+**If Google refuses,** ask Claude to make the store version without the permission. It is one line, `SEND_SMS`, in `app/src/main/AndroidManifest.xml`. Without it the app never asks, and during an SOS the user presses send in the message app, as before. The parts about sending by itself must then also leave the privacy policy and the privacy page of the app. An app that you install directly, without the store, can keep it.
+
+In the **Data safety** form, the text is started by the user's own SOS and goes to a person the user chose. Google does not count that as sharing if the user expects it. Listing **Precise location** as shared is the more cautious choice.
+
 **Content rating:** users can communicate with each other, and they can share their location. There is no public content.
 
 **Target age:** 18 and over is the simplest choice.
@@ -63,7 +73,7 @@ Google may ask for a short video of this.
 
 ## 5. Store description
 
-> TrekTalk records your trek, works with downloaded maps, and keeps your group in touch. See each other on the map, talk at the press of a button, and call your squad for help. Messages are end-to-end encrypted, and there is no account and no advertising.
+> TrekTalk records your trek, works with downloaded maps, and keeps your group in touch. See each other on the map, talk at the press of a button, and call your squad for help. During an SOS it can also text your position to your emergency contact. Messages in the squad are end-to-end encrypted, and there is no account and no advertising.
 >
 > Squad features need mobile signal or Wi-Fi. TrekTalk does not replace emergency services.
 

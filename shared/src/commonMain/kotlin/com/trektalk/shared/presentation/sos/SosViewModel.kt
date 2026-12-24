@@ -3,6 +3,7 @@ package com.trektalk.shared.presentation.sos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.phone.TrackingControl
+import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
@@ -13,12 +14,19 @@ import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
 import com.trektalk.shared.domain.sos.SosAudience
+import com.trektalk.shared.domain.sos.TextAbility
+import com.trektalk.shared.domain.sos.TextAsk
+import com.trektalk.shared.domain.sos.TextStatus
+import com.trektalk.shared.domain.sos.dialable
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.asState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -43,6 +51,13 @@ data class SosState(
     /** The SOS of somebody else that the user is looking at. */
     val opened: SosAlert? = null,
     val whereabouts: Whereabouts,
+    /** What became of the text to the emergency contact during the own SOS. */
+    val text: TextStatus = TextStatus.ByHand,
+    /** Whether the app may text by itself. */
+    val textAbility: TextAbility = TextAbility.Impossible,
+    /** Whether a contact that is saved now gets the text by itself, if Android's question is answered with yes. */
+    val textsItself: Boolean = false,
+    val textAsk: TextAsk = TextAsk.No,
 ) {
     private val now: Long get() = whereabouts.now
 
@@ -76,6 +91,7 @@ data class SosState(
 }
 
 /** The SOS of this phone and of others. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SosViewModel(
     private val sos: SosCenter,
     private val squads: SquadRepository?,
@@ -83,10 +99,14 @@ class SosViewModel(
     private val recorder: TrekRecorder,
     private val control: TrackingControl,
     whereabouts: WhereaboutsSource,
+    private val texts: EmergencyTexts,
 ) : ViewModel() {
-    private data class Choices(val emergencyNumber: String, val hiddenSosId: Long?, val opened: SosAlert?)
+    private data class Choices(
+        val emergencyNumber: String, val hiddenSosId: Long? = null, val opened: SosAlert? = null,
+        val textAsk: TextAsk = TextAsk.No,
+    )
 
-    private val choices = MutableStateFlow(Choices(store.emergencyNumber, null, null))
+    private val choices = MutableStateFlow(Choices(store.emergencyNumber))
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
     private val squadCount: Flow<Int> = squads?.livingRooms?.map { it.size } ?: flowOf(0)
 
@@ -100,8 +120,17 @@ class SosViewModel(
         )
     }
 
-    val state: StateFlow<SosState> = combine(alarms, around) { state, around ->
-        state.copy(whereabouts = around)
+    private val text: Flow<TextStatus> = sos.own.map { it?.sosId }.distinctUntilChanged()
+        .flatMapLatest { if (it == null) flowOf(TextStatus.ByHand) else texts.status(it) }
+
+    val state: StateFlow<SosState> = combine(
+        alarms, around, text, texts.ability, choices,
+    ) { state, around, text, ability, choices ->
+        state.copy(
+            whereabouts = around, text = text, textAbility = ability,
+            textsItself = ability == TextAbility.Allowed || (state.own == null && canAsk(ability)),
+            textAsk = if (state.own == null) choices.textAsk else TextAsk.No,
+        )
     }
         .asState(
             this,
@@ -116,7 +145,13 @@ class SosViewModel(
             ),
         )
 
-    fun start() = sos.start()
+    /** Only the held SOS button, or its question for screen readers, calls this. It also sends the text. */
+    fun start() {
+        // Whatever was asked before must not stand in the way now.
+        choices.update { it.copy(textAsk = TextAsk.No) }
+        sos.start()
+    }
+
     fun end() = sos.end()
 
     /** After an SOS on a trek with "Only me", or after leaving the squad that got it. */
@@ -157,9 +192,39 @@ class SosViewModel(
         }
     }
 
-    /** It never leaves this phone. */
+    /** It never leaves this phone. Where it is typed, the app also says that it texts by itself. */
     fun setEmergencyNumber(number: String) {
         store.emergencyNumber = number
         choices.update { it.copy(emergencyNumber = number) }
+        texts.contactChanged()
+        askToTextOnce(TextAsk.OnlyAndroid)
     }
+
+    /** A good moment for the question, if somebody has a contact from before the app could text. */
+    fun trekStarted() = askToTextOnce(TextAsk.Explain)
+
+    private fun canAsk(ability: TextAbility) = ability == TextAbility.NotAllowed && !texts.wasAsked
+
+    private fun askToTextOnce(how: TextAsk) {
+        val hasNumber = dialable(choices.value.emergencyNumber).isNotEmpty()
+        if (hasNumber && canAsk(texts.ability.value)) ask(how)
+    }
+
+    private fun ask(how: TextAsk) {
+        // A trek can start right after its contact was saved. One question is enough.
+        if (sos.own.value == null) choices.update { if (it.textAsk == TextAsk.No) it.copy(textAsk = how) else it }
+    }
+
+    val wasAskedToText: Boolean get() = texts.wasAsked
+
+    /** The user wants to allow it. */
+    fun askToText() = ask(TextAsk.Explain)
+
+    /** Whatever the answer was, the app does not ask again by itself. */
+    fun textQuestionAnswered() {
+        texts.wasAsked = true
+        choices.update { it.copy(textAsk = TextAsk.No) }
+    }
+
+    fun checkTextAbility() = texts.checkAbility()
 }

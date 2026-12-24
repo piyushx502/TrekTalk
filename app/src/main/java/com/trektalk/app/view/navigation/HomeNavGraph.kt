@@ -46,7 +46,7 @@ fun HomeNavGraph(
     modifier: Modifier = Modifier,
 ) {
     val sosButton: @Composable (Modifier) -> Unit = { SosButton(sosViewModel, onMessage, it) }
-    val emergencyContact: @Composable (Modifier) -> Unit = { EmergencyContact(sosViewModel, it) }
+    val emergencyContact: @Composable (Modifier) -> Unit = { EmergencyContact(sosViewModel, sosButton, it) }
     val motion = MaterialTheme.motionScheme
     val card = remember { OpenCard() }
     val transitions = remember(motion) { PageTransitions(motion) }

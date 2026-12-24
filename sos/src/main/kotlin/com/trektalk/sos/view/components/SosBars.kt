@@ -49,6 +49,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
+import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.R
@@ -62,12 +63,13 @@ internal data class SosLines(val own: OwnLine?, val others: List<OtherLine>)
 
 internal data class OwnLine(
     val reach: Reach, val answers: List<SosAnswer> = emptyList(), val sent: Int = 0, val squads: Int = 0,
+    val text: TextStatus = TextStatus.ByHand,
 )
 
 internal data class OtherLine(val alert: SosAlert, val isOld: Boolean, val mayClose: Boolean)
 
 internal fun SosState.toLines() = SosLines(
-    own = own?.let { OwnLine(it.reach, answers, it.squads.count { squad -> squad.hasIt }, it.squads.size) },
+    own = own?.let { OwnLine(it.reach, answers, it.squads.count { squad -> squad.hasIt }, it.squads.size, text) },
     others = reminders.map { OtherLine(it, isOld(it), mayClose(it)) },
 )
 
@@ -126,9 +128,11 @@ private fun WhiteRule() = Box(Modifier.fillMaxWidth().height(Line.strong).backgr
 private fun ownText(line: OwnLine): String {
     val someone = stringResource(DesignR.string.someone)
     val status = when (line.reach) {
-        Reach.OnlyContact -> stringResource(R.string.only_contact_short)
+        Reach.OnlyContact ->
+            if (line.text == TextStatus.ByHand) stringResource(R.string.only_contact_short) else textWords(line.text)
 
-        Reach.NoSquad -> stringResource(R.string.sos_no_squad_short)
+        Reach.NoSquad ->
+            if (line.text == TextStatus.ByHand) stringResource(R.string.sos_no_squad_short) else textWords(line.text)
 
         Reach.NotSent -> stringResource(R.string.sos_not_sent)
 

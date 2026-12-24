@@ -80,6 +80,7 @@ fun TrekRoute(
     val sos = sosViewModel.state.collectAsStateWithLifecycle()
     // The state changes every second, because it has a clock.
     val hasContact by remember(sos) { derivedStateOf { sos.value.emergencyNumber.isNotEmpty() } }
+    val textsItself by remember(sos) { derivedStateOf { sos.value.textsItself } }
     var allowed by remember { mutableStateOf(context.hasPreciseLocation()) }
     var denied by rememberSaveable { mutableStateOf(false) }
     var locationOff by remember { mutableStateOf(false) }
@@ -111,10 +112,12 @@ fun TrekRoute(
         onStart = { mode, company ->
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             viewModel.start(mode, company)
+            sosViewModel.trekStarted()
         },
         onCompany = viewModel::changeCompany,
         hasContact = hasContact,
         onContact = sosViewModel::setEmergencyNumber,
+        textsItself = textsItself,
         onFinish = viewModel::finish,
         onFinishInterrupted = viewModel::finishInterrupted,
         usualMode = usualMode,
@@ -141,6 +144,7 @@ fun TrekScreen(
     mayStart: () -> Boolean = { true },
     usualMode: TrackingMode = TrackingMode.Endurance,
     background: CoroutineContext = Dispatchers.Default,
+    textsItself: Boolean = false,
 ) {
     // Null until another mode than the usual one is chosen, which counts for one trek only.
     var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
@@ -223,7 +227,7 @@ fun TrekScreen(
 
     CompanyQuestions(
         step, { step = it }, state, isContinuing = phase !is TrekPhase.Before, hasContact, sosButton,
-        onStart = { onStart(mode, it) }, onCompany, onContact,
+        onStart = { onStart(mode, it) }, onCompany, onContact, textsItself,
     )
     FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
 }

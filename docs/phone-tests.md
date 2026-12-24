@@ -129,7 +129,21 @@ There should be 11 lines, and each should say **yes**. If one says **NO**, or if
 - [ ] Mute that squad on the other phone and hold SOS for 3 seconds. The other phone rings. Tap **I am safe**.
 - [ ] Tap the name of the squad on the map and change to the other one. The position now arrives there.
 - [ ] Start a trek with **Only me**. The other phone gets no position.
-- [ ] Hold SOS for 3 seconds. Only the text to your emergency contact opens, and the other phone stays silent. Do not send it.
+- [ ] Hold SOS for 3 seconds. The other phone gets no alarm. If it is your emergency contact, it gets a text. Tap **I am safe**.
+
+## The automatic text (about 20 minutes). Never call 112 as a test
+
+**First set your other phone as the emergency contact.** These are real texts and may cost money.
+
+- [ ] Save the number in **Profile**. The sheet explains the text, then Android asks about SMS. Allow it. **Text during an SOS** says **Sends itself**.
+- [ ] Start a trek with **Only me** and hold SOS. The text arrives without another tap, and its link opens the right place on a map. The page says **Text sent to your emergency contact at** and the time.
+- [ ] Tap **I am safe**. The second text arrives.
+- [ ] Switch flight mode on and hold SOS. The page says **Text not sent, still trying**. Lock the phone and wait 5 minutes. Switch flight mode off. **One** text arrives within about 2 minutes, not two.
+- [ ] Repeat that, but swipe the app away before you switch flight mode off, then open it again. Still only one text arrives. Tap **I am safe**.
+- [ ] End the trek. Hold SOS for 5 seconds with a squad. The squad's alarm comes as fast as before, and the text arrives too. Tap **I am safe**.
+- [ ] In Android's settings, take the SMS permission away from TrekTalk. Profile says **You must press send yourself**. Hold SOS and tap **Text my emergency contact**. The message app opens with the finished text. Do not send it.
+- [ ] Tap **Text during an SOS** in Profile and allow it again.
+- [ ] Does any of the phones ask once more before it sends a text? Note which one, and what it says.
 
 ## The new tabs (about 15 minutes)
 

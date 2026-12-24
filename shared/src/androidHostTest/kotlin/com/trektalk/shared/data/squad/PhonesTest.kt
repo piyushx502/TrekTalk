@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ContextWrapper
 import androidx.room.Room
 import com.trektalk.shared.data.chat.ChatCenter
+import com.trektalk.shared.data.phone.FakeTextSender
+import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.voice.Loudness
 import com.trektalk.shared.data.voice.Loudspeaker
@@ -124,7 +126,9 @@ abstract class PhonesTest {
             override fun getSharedPreferences(file: String, mode: Int) =
                 super.getSharedPreferences("$userName-$file", mode)
         }
-        val store = SquadStore(SharedPreferencesSettings(context), PlainBox)
+        val settings = SharedPreferencesSettings(context)
+        val store = SquadStore(settings, PlainBox)
+        val textSender = FakeTextSender()
         val database = Room.inMemoryDatabaseBuilder(context, TrekDatabase::class.java)
             .allowMainThreadQueries().setQueryExecutor(Runnable::run).setTransactionExecutor(Runnable::run).build()
             .also { databases += it }
@@ -135,6 +139,7 @@ abstract class PhonesTest {
         lateinit var voice: Voice
         lateinit var map: SquadMap
         lateinit var sos: SosCenter
+        lateinit var texts: EmergencyTexts
         lateinit var chat: ChatCenter
 
         /** Where this phone thinks it is. */
@@ -153,9 +158,13 @@ abstract class PhonesTest {
                 }, app, EmptyCoroutineContext, now, { scope.currentTime },
             )
             map = SquadMap(database, { squads }, app, { 50 }) { sos.own.value?.squads.orEmpty().map { it.roomId } }
+            texts = EmergencyTexts(
+                settings, textSender, database.sosDao(), { store.emergencyNumber }, { point }, app,
+                EmptyCoroutineContext, now,
+            )
             sos = SosCenter(
                 database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 },
-                isRecording, now,
+                isRecording, now, texts,
             )
             chat = ChatCenter(
                 database, { squads }, store, app, EmptyCoroutineContext, isRecording, FakeLoudness, now,

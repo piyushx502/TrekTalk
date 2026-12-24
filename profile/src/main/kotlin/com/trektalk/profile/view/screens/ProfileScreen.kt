@@ -15,12 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.components.CardPage
+import com.trektalk.design.components.ContactSheet
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
+import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.design.theme.head
@@ -28,7 +31,6 @@ import com.trektalk.profile.R
 import com.trektalk.profile.view.components.AllDistance
 import com.trektalk.profile.view.components.AppCard
 import com.trektalk.profile.view.components.AppearanceSheet
-import com.trektalk.profile.view.components.ContactSheet
 import com.trektalk.profile.view.components.MapsCard
 import com.trektalk.profile.view.components.ModeSheet
 import com.trektalk.profile.view.components.NameRow
@@ -43,6 +45,7 @@ import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.maps.Place
+import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekCalendar
 import com.trektalk.shared.domain.trek.TrekRecord
@@ -69,7 +72,7 @@ class ProfileWays(
 @Immutable
 class ProfileChanges(
     val onName: (String) -> Unit = {}, val onNumber: (String) -> Unit = {}, val onMode: (TrackingMode) -> Unit = {},
-    val onAppearance: (Appearance) -> Unit = {},
+    val onAppearance: (Appearance) -> Unit = {}, val onTexts: () -> Unit = {},
 )
 
 @Composable
@@ -89,13 +92,22 @@ internal fun ProfileRoute(
     val canRename by remember(squad) { derivedStateOf { squad.value.isSetUp } }
     val sos = sosViewModel.state.collectAsStateWithLifecycle()
     val number by remember(sos) { derivedStateOf { sos.value.emergencyNumber } }
+    val textAbility by remember(sos) { derivedStateOf { sos.value.textAbility } }
+    val textsItself by remember(sos) { derivedStateOf { sos.value.textsItself } }
+    val context = LocalContext.current
     val changes = remember(squadViewModel, sosViewModel, viewModel) {
         ProfileChanges(
             squadViewModel::setName, sosViewModel::setEmergencyNumber, viewModel::setUsualMode,
             viewModel::setAppearance,
+            onTexts = {
+                if (textAbility == TextAbility.Allowed) context.openAppSettings() else sosViewModel.askToText()
+            },
         )
     }
-    ProfileScreen(state, name, canRename, number, openPoints, maps, version, ways, changes)
+    ProfileScreen(
+        state, name, canRename, number, openPoints, maps, version, ways, changes, textAbility = textAbility,
+        textsItself = textsItself,
+    )
 }
 
 private enum class OpenSheet { Name, Contact, Mode, Appearance }
@@ -109,6 +121,7 @@ fun ProfileScreen(
     state: ProfileState, name: String, canRename: Boolean, emergencyNumber: String, openPoints: Int,
     maps: OfflineMapsState, version: String, ways: ProfileWays = ProfileWays(),
     changes: ProfileChanges = ProfileChanges(), list: LazyListState = rememberLazyListState(),
+    textAbility: TextAbility = TextAbility.Impossible, textsItself: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf<OpenSheet?>(null) }
     val totals = state.totals
@@ -140,6 +153,7 @@ fun ProfileScreen(
         card(list, "safety", padding = RowPadding) {
             SafetyCard(
                 emergencyNumber, openPoints, onContact = { open = OpenSheet.Contact }, ways.onCheck, ways.onPrivacy,
+                textAbility, changes.onTexts,
             )
         }
         card(list, "app", padding = RowPadding) {
@@ -152,7 +166,7 @@ fun ProfileScreen(
     val close = { open = null }
     when (open) {
         OpenSheet.Name -> NameSheet(name, changes.onName, close)
-        OpenSheet.Contact -> ContactSheet(emergencyNumber, changes.onNumber, close)
+        OpenSheet.Contact -> ContactSheet(emergencyNumber, textsItself, changes.onNumber, close)
         OpenSheet.Mode -> ModeSheet(state.usualMode, changes.onMode, close)
         OpenSheet.Appearance -> AppearanceSheet(state.appearance, changes.onAppearance, close)
         null -> Unit
