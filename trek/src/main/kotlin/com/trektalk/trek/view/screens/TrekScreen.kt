@@ -221,8 +221,9 @@ fun TrekScreen(
                 phase,
                 onStart = {
                     if (mayStart()) {
-                        // An unfinished trek goes on with the company it had.
-                        if (phase is TrekPhase.Before) step = CompanyStep.Start else onStart(mode, TrekCompany.OnlyMe)
+                        // An unfinished trek goes on with the company it had, if it had one.
+                        val old = state.company.chosen.takeIf { phase !is TrekPhase.Before }
+                        if (old == null) step = CompanyStep.Start else onStart(mode, old)
                     }
                 },
                 onFinish = { confirmFinish = true }, onFinishInterrupted,
@@ -232,7 +233,8 @@ fun TrekScreen(
     )
 
     CompanyQuestions(
-        step, { step = it }, state, hasContact, sosButton, onStart = { onStart(mode, it) }, onCompany, onContact,
+        step, { step = it }, state, isContinuing = phase !is TrekPhase.Before, hasContact, sosButton,
+        onStart = { onStart(mode, it) }, onCompany, onContact,
     )
     if (confirmFinish) {
         Question(

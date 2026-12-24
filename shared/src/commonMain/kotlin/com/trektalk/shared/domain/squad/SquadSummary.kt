@@ -3,6 +3,12 @@ package com.trektalk.shared.domain.squad
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.voice.MissedTalk
 
+/**
+ * Somebody who was silent for longer than this is not online. How often a phone reports depends on what its owner does:
+ * every 30 seconds on a trek with the squad, or every 5 minutes if it is one of several.
+ */
+const val ONLINE_SECONDS = 330L
+
 /** One of the squads this phone is in. */
 data class SquadSummary(
     val roomId: String,
@@ -19,8 +25,6 @@ data class SquadSummary(
     val isMuted: Boolean = false,
     /** When something last happened here, in Unix seconds. */
     val lastEvent: Long = 0,
-    /** Somebody who was silent for longer than this is not online. Quiet squads report less often. */
-    val onlineSeconds: Long = 90,
 ) {
     /** Null if the squad has no name and nobody else is in it. */
     val title: String? get() = squadTitle(look.name, members)
@@ -31,7 +35,7 @@ data class SquadSummary(
     /** Includes this phone if it is connected. */
     fun online(now: Long): Int = members.count { isOnline(it, now) } + if (link == LinkState.Connected) 1 else 0
 
-    fun isOnline(member: Member, now: Long): Boolean = member.lastSeen.let { it != null && now - it <= onlineSeconds }
+    fun isOnline(member: Member, now: Long): Boolean = member.lastSeen.let { it != null && now - it <= ONLINE_SECONDS }
 
     fun mayChange(member: Member): Boolean = role == Role.Creator || (role == Role.Admin && member.role == Role.Member)
 }

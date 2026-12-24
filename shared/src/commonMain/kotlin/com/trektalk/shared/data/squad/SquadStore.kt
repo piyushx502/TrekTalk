@@ -20,13 +20,22 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         get() = settings.text("name").orEmpty()
         set(value) = settings.setText("name", value)
 
-    var notice: SquadNotice?
-        get() = settings.text("notice")?.let { name -> Notice.entries.find { it.name == name } }
-            ?.let { SquadNotice(it, settings.text("noticeSquad")) }
-        set(value) {
-            settings.setText("noticeSquad", value?.squad)
-            settings.setText("notice", value?.notice?.name)
+    /** What the user was not told yet. One line for each: what happened, and the name of the squad if it is known. */
+    var notices: List<SquadNotice>
+        get() = settings.text("notice")?.split("\n").orEmpty().mapNotNull { line ->
+            val parts = line.split("\t", limit = 2)
+            Notice.entries.find { it.name == parts[0] }?.let { SquadNotice(it, parts.getOrNull(1)) }
         }
+        set(value) = settings.setText(
+            "notice",
+            value.joinToString("\n") { notice ->
+                listOfNotNull(notice.notice.name, notice.squad?.replace("\n", " ")).joinToString("\t")
+            }.ifEmpty { null },
+        )
+
+    /** Requests to join this squad that this phone already knows. */
+    fun seenRequests(roomId: String): Set<String> = settings.texts("requests $roomId")
+    fun setSeenRequests(roomId: String, ids: Set<String>) = settings.setTexts("requests $roomId", ids)
 
     /** Every squad this phone is in, in the order it joined them. */
     fun loadAll(): List<Squad> {
@@ -82,7 +91,7 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     /** Forgets the squad and its keys. */
     fun forgetSquad(roomId: String) {
         rooms -= roomId
-        settings.remove(nameFor(roomId), "syncedUntil $roomId")
+        settings.remove(nameFor(roomId), "syncedUntil $roomId", "requests $roomId")
     }
 
     /** Null as long as nothing was chosen for the trek. */

@@ -39,6 +39,9 @@ class TrekRecorder(
     fun begin(mode: TrackingMode?): Trek? =
         (if (mode == null) dao.findUnfinished() else dao.resumeOrStart(nowMillis(), mode))?.toTrek()
 
+    /** A trek that is recorded, or was interrupted. */
+    suspend fun hasUnfinished(): Boolean = dao.hasUnfinished()
+
     /** Saves the point and shows it to the squad. Blocks. */
     fun add(point: TrackPoint) {
         dao.insertPoint(point.toEntity())

@@ -39,6 +39,7 @@
     <string name="only_contact_short">No squad gets it. Text your emergency contact</string>
     <string name="no_contact_saved">No number is saved. Choose a person in your message app.</string>
     <string name="sos_no_squad">Nobody will receive this. You are not in a squad.</string>
+    <string name="sos_left_squad">Nobody receives this now. You left the squad that got it.</string>
     <string name="sos_no_squad_short">Nobody receives it</string>
     <string name="call_112">Call 112</string>
     <string name="text_contact">Text my emergency contact</string>

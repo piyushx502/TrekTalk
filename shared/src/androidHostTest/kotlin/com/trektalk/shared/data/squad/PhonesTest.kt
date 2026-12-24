@@ -90,23 +90,24 @@ abstract class PhonesTest {
     fun close() = databases.forEach { it.close() }
 
     protected inner class Phone(
-        private val scope: TestScope, server: FakeServer, private val name: String,
+        private val scope: TestScope, server: FakeServer, val userName: String,
     ) {
         val now = { start + scope.currentTime / 1000 }
         val active = MutableStateFlow(true)
         val isRecording = MutableStateFlow(false)
-        val server = server.Phone("user-$name")
+        val server = server.Phone("user-$userName")
 
         // Every phone needs its own preferences.
         val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
-            override fun getSharedPreferences(file: String, mode: Int) = super.getSharedPreferences("$name-$file", mode)
+            override fun getSharedPreferences(file: String, mode: Int) =
+                super.getSharedPreferences("$userName-$file", mode)
         }
         val store = SquadStore(SharedPreferencesSettings(context), PlainBox)
         val database = Room.inMemoryDatabaseBuilder(context, TrekDatabase::class.java)
             .allowMainThreadQueries().setQueryExecutor(Runnable::run).setTransactionExecutor(Runnable::run).build()
             .also { databases += it }
         private var app = newScope()
-        val microphone = FakeMicrophone(name)
+        val microphone = FakeMicrophone(userName)
         val loudspeaker = FakeLoudspeaker()
         lateinit var voice: Voice
         lateinit var map: SquadMap
@@ -114,7 +115,7 @@ abstract class PhonesTest {
 
         /** Where this phone thinks it is. */
         var point: TrackPoint? = null
-        var squads = open().also { it.setName(name) }
+        var squads = open().also { it.setName(userName) }
 
         private fun newScope() = scope.backgroundScope.coroutineContext.let {
             CoroutineScope(it + Job(it.job))

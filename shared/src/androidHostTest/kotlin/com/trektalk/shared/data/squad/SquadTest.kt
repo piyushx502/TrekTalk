@@ -8,6 +8,7 @@ import com.trektalk.shared.domain.message.MessageSender
 import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.Notice
+import com.trektalk.shared.domain.squad.ONLINE_SECONDS
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.storage.OutboxMessage
@@ -118,6 +119,7 @@ class SquadTest : PhonesTest() {
         ravi.squads.ask(asha.invite())
         advanceTimeBy(24 * 60 * 60 * 1000L + 31_000)
         assertEquals(Notice.RequestExpired, ravi.squads.notice.value?.notice)
+        ravi.squads.noticeSeen()
         ravi.squads.ask(asha.invite())
         asha.leave()
         asha.active.value = true
@@ -351,7 +353,7 @@ class SquadTest : PhonesTest() {
         advanceTimeBy(300_000)
         assertTrue(asha.silence("Ravi") <= REPORT_SECONDS)
         ravi.active.value = false
-        advanceTimeBy(120_000)
+        advanceTimeBy(360_000)
         assertTrue(asha.silence("Ravi") > ONLINE_SECONDS)
     }
 

@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Remembers who the trek is shared with, also after the app was closed. */
-class TrekSquad(private val store: SquadStore, private val isRecording: StateFlow<Boolean>) {
+class TrekSquad(private val store: SquadStore) {
     private val mutableCompany = MutableStateFlow(store.trekCompany)
     private val mutableIsLost = MutableStateFlow(store.trekSquadLost)
     private val mutableLast = MutableStateFlow(store.lastCompany)
@@ -14,7 +14,7 @@ class TrekSquad(private val store: SquadStore, private val isRecording: StateFlo
     /** Null as long as nothing was chosen, for example in a recording that was started by an SOS. */
     val company: StateFlow<TrekCompany?> = mutableCompany.asStateFlow()
 
-    /** This phone is no longer in the squad of the running trek. The user is asked again. */
+    /** This phone is no longer in the squad of the unfinished trek. The user is asked again while it is recorded. */
     val isLost: StateFlow<Boolean> = mutableIsLost.asStateFlow()
 
     /** What was chosen for the last trek. */
@@ -38,10 +38,10 @@ class TrekSquad(private val store: SquadStore, private val isRecording: StateFlo
             mutableLast.value = null
         }
         if (mutableCompany.value != gone) return
-        val isLost = isRecording.value
-        store.trekSquadLost = isLost
+        // There is a choice only during a trek. It may be interrupted at the moment.
+        store.trekSquadLost = true
         store.trekCompany = null
-        mutableIsLost.value = isLost
+        mutableIsLost.value = true
         mutableCompany.value = null
     }
 }

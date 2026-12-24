@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +40,7 @@ internal enum class CompanyStep {
 
 @Composable
 internal fun CompanyQuestions(
-    step: CompanyStep, onStep: (CompanyStep) -> Unit, state: TrekState, hasContact: Boolean,
+    step: CompanyStep, onStep: (CompanyStep) -> Unit, state: TrekState, isContinuing: Boolean, hasContact: Boolean,
     sosButton: @Composable (Modifier) -> Unit, onStart: (TrekCompany) -> Unit, onChange: (TrekCompany) -> Unit,
     onContact: (String) -> Unit,
 ) {
@@ -54,6 +55,16 @@ internal fun CompanyQuestions(
     val isStart = step == CompanyStep.Start || step == CompanyStep.StartContact
     val answer = if (isStart) onStart else onChange
     val close = { onStep(CompanyStep.None) }
+    val old = company.chosen ?: TrekCompany.OnlyMe.takeIf { company.squads.isEmpty() }
+    if (step == CompanyStep.Start && isContinuing && old != null) {
+        LaunchedEffect(Unit) {
+            close()
+            onStart(old)
+        }
+        return
+    }
+    // A trek must not start by itself because the last squad is gone while the question is open.
+    val hadSquads = rememberSaveable { company.squads.isNotEmpty() }
     val choose: (TrekCompany) -> Unit = {
         if (it == TrekCompany.OnlyMe && !hasContact) {
             onStep(if (isStart) CompanyStep.StartContact else CompanyStep.ChangeContact)
@@ -75,7 +86,7 @@ internal fun CompanyQuestions(
         }
 
         else -> if (isStart && company.squads.isEmpty()) {
-            LaunchedEffect(Unit) { choose(TrekCompany.OnlyMe) }
+            LaunchedEffect(Unit) { if (hadSquads) close() else choose(TrekCompany.OnlyMe) }
         } else {
             val question = when {
                 isStart -> CompanyQuestion.Start

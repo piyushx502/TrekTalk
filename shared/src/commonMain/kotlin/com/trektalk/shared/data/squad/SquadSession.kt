@@ -14,6 +14,7 @@ import com.trektalk.shared.domain.message.ReceiveResult
 import com.trektalk.shared.domain.message.ReceivedMessage
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.LinkState
+import com.trektalk.shared.domain.squad.ONLINE_SECONDS
 import com.trektalk.shared.domain.squad.PictureChange
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.Squad
@@ -45,26 +46,21 @@ import kotlinx.coroutines.withContext
 
 const val REPORT_SECONDS = 30L
 
-/** Three missed reports. */
-const val ONLINE_SECONDS = 90L
-
 /** While the Squad tab is open. Otherwise the phone looks for changes as often as it reports. */
 const val WATCHING_SECONDS = 5L
 
 /** For squads that are neither on the trek nor on screen, to save the free limit. An SOS still arrives at once. */
 const val QUIET_SECONDS = 5 * 60L
 
-/** One quiet report, with some room for a slow connection. */
-const val QUIET_ONLINE_SECONDS = QUIET_SECONDS + REPORT_SECONDS
-
 /** How often a phone reports to a squad, and how often it asks the server about it. Both in seconds. */
 data class Pace(val report: Long = REPORT_SECONDS, val check: Long = REPORT_SECONDS)
 
 /**
  * After a new squad key arrives, live messages with an older one are still accepted for this long, because other
- * members may not have the new key yet. After that, a removed person cannot send anything that is believed.
+ * members may not have the new key yet: in a quiet squad they look only every few minutes. After that, a removed
+ * person cannot send anything that is believed.
  */
-private const val OLD_KEY_SECONDS = 2 * 60L
+private const val OLD_KEY_SECONDS = QUIET_SECONDS + 60L
 
 /** Enough to read everything the server still keeps for phones that were offline. */
 private const val KEPT_KEYS = 10
@@ -115,6 +111,10 @@ class SquadSession(
     @Volatile
     private var connection: Connection? = null
 
+    /** This phone made a new squad key before it was connected, so the others were not told yet. */
+    @Volatile
+    private var hasNewsForOthers = false
+
     /** Reports from people who joined so recently that this phone does not know them yet. */
     private val heardFromUnknown = MutableStateFlow(emptyMap<Long, Heard>())
 
@@ -161,6 +161,10 @@ class SquadSession(
     /** Returns when the connection is lost. */
     private suspend fun stayConnected(connection: Connection) = coroutineScope {
         val reporting = launch {
+            if (hasNewsForOthers) {
+                connection.announceChange()
+                hasNewsForOthers = false
+            }
             fetchMissed(connection)
             withContext(io) { accepted.forgetOld(now()) }
             mutableState.value = LinkState.Connected
@@ -208,7 +212,7 @@ class SquadSession(
         update(state)
         if (state.isKeyDue && mutableRole.value.isInCharge && renewKey(state)) {
             update(server.state(roomId))
-            connection?.announceChange()
+            connection?.announceChange() ?: run { hasNewsForOthers = true }
         }
     }
 
@@ -250,13 +254,20 @@ class SquadSession(
         updateLook(state)
         mutableRole.value = state.members.find { it.userId == state.ownUserId }?.role ?: Role.Member
         val opened = state.requests.map { (id, card) -> id to lock.openCard(card) }
-        val known = mutableRequests.value.map { it.id }
-        if (opened.any { (id, card) -> card != null && id !in known }) withContext(io) { happened(now()) }
+        withContext(io) { notice(opened.filter { it.second != null }.map { it.first }.toSet()) }
         mutableRequests.value = opened.mapNotNull { (id, card) ->
             card?.let { JoinRequest(id, it) }
         }
         // Nobody can tell who sent an unreadable request, and it would use up one of the waiting places.
         for ((id, card) in opened) if (card == null) declineUnreadable(id)
+    }
+
+    /** Only a new request moves the squad up in the list, not one that was there before the app was closed. */
+    private fun notice(requests: Set<String>) {
+        val seen = store.seenRequests(roomId)
+        if (requests == seen) return
+        if ((requests - seen).isNotEmpty()) happened(now())
+        store.setSeenRequests(roomId, requests)
     }
 
     private fun happened(time: Long) {
@@ -472,7 +483,7 @@ class SquadSession(
                 val lastSeen = handle(received, live)
                 isUnknown = lastSeen == UNKNOWN_SENDER
                 // Quiet squads report rarely. Answering each of those reports would cost more than it saves.
-                cameOnline = lastSeen != null && now() - lastSeen > QUIET_ONLINE_SECONDS
+                cameOnline = lastSeen != null && now() - lastSeen > ONLINE_SECONDS
             }
             if (result != ReceiveResult.NotGenuine) break
         }

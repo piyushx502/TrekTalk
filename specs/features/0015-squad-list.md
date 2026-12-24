@@ -79,6 +79,8 @@ You can be in many squads at once, for example family, friends and a trek group.
 | The photo cannot be read | Says so. The old picture stays |
 | You were removed from a squad | The squad disappears from the list, and a message names it |
 | You leave, or are removed from, the squad of the running trek | The trek goes on, and nobody gets your position. The app asks **Who are you trekking with?** again. Until you answer, an SOS goes to all your remaining squads |
+| The same happens during an SOS that only this squad gets | If you were removed, all your other squads get the SOS at once. If you left by yourself, a button offers **Also tell my squads** |
+| An interrupted trek goes on, but has no squad, for example after an update | The app asks **Who are you trekking with?** first |
 | You choose the wrong squad, or **Only me**, by mistake | A tap on the name on the Trek tab changes it, after a question. Not during an SOS |
 | The app is closed while the sheet is open | No trek has started |
 | A phone still has 0.8.0 | It stays in the squad and gets SOS and talk as before, but sees no name or picture |

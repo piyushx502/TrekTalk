@@ -41,7 +41,7 @@ Little changes yet. You can still join only one squad, until the squad list is r
 **SOS**
 
 6. An SOS is saved on the phone before anything is sent, as today.
-7. Who gets it is fixed when it starts: the trek's squad, all squads, or only the emergency contact. It stays so until **I am safe**.
+7. Who gets it is fixed when it starts: the trek's squad, all squads, or only the emergency contact. It stays so until **I am safe**. The only exception, since spec 0015: if it turns out that you were removed from the only squad that gets it, or that this squad was deleted, all your other squads get it.
 8. An SOS without a trek still starts a recording, so that the phone keeps its position. The SOS still goes to all squads.
 9. Each squad gets its own copy, with its own state. A problem in one squad never delays or deletes the SOS for another.
 10. **Sent** without a number appears only when every squad has it.
