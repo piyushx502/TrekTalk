@@ -44,6 +44,20 @@ from (values
     where t.tgrelid = 'public.squad_messages'::regclass and t.tgname = 'limit_messages' and t.tgenabled = 'O'
       and p.prosrc like '%is_written%'
   )),
+  ('Chat and voice cannot fill the database', (
+    select count(*) = 1 from pg_proc
+    where oid = to_regprocedure('public.limit_messages()') and prosrc like '%300000000%' and prosrc like '%350000000%'
+      and to_regclass('public.stored_sizes') is not null
+  )),
+  ('Old sizes are deleted', (
+    select count(*) = 1 and bool_and(active) from cron.job where command like '%public.stored_sizes%'
+  )),
+  ('Nobody can reach the sizes directly', (
+    select count(*) = 1 and bool_and(relrowsecurity
+      and not has_table_privilege('anon', oid, 'select, insert, update, delete')
+      and not has_table_privilege('authenticated', oid, 'select, insert, update, delete'))
+    from pg_class where oid = to_regclass('public.stored_sizes')
+  )),
   ('Older keys are kept', (
     select count(*) = 1 from pg_trigger
     where tgrelid = 'public.squads'::regclass and tgname = 'keep_old_keys' and tgenabled = 'O'
@@ -65,7 +79,7 @@ from (values
 ) as checks (checked, ok);
 ```
 
-There should be 8 lines, and each should say **yes**. If one says **NO**, or if there is an error, send Claude a picture of it.
+There should be 11 lines, and each should say **yes**. If one says **NO**, or if there is an error, send Claude a picture of it.
 
 ## At home (about 30 minutes)
 

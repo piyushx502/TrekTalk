@@ -75,6 +75,7 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
 | `squad_looks` | `squad_id`, `look`, `picture`, `picture_version` | None |
 | `squad_old_keys` | `squad_id`, `user_id`, `key_version`, `key_grant`, `replaced_at` | None. `squad_state` gives each member their own |
+| `stored_sizes` | `squad_id`, `sender_id`, `is_written`, `day`, `bytes` | None. Only the server uses it, for the limits below |
 | `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent`, `is_written` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
 
 The server stores only a hash of the join secret.
@@ -119,7 +120,7 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 | `squad changed` | `Conflict.SquadChanged` | The app tries again by itself |
 | `too many waiting` | `RateLimited.TooManyWaiting` | 10 people already wait |
 | `too many squads` | `RateLimited.TooManyRequests` | The app shows the text for too many new phones, because it does not tell the two apart |
-| `too many messages` | `RateLimited.TooManyMessages` | The message stays in the outbox and is tried again after a minute, or after 10 seconds for an SOS |
+| `too many messages` | `RateLimited.TooManyMessages` | An allowance for the hour or for storage is used up. The message stays in the outbox and is tried again after a minute, or after 10 seconds for an SOS |
 | Code `23514` | `Validation` | The message can never be stored |
 | Status 401 | `Unauthorized` | No connection |
 | Status 429 | `RateLimited.TooManyRequests` | Too many new phones from this network |
@@ -145,10 +146,25 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 
 The three allowances are apart, so chat and voice can never use up or hold up what an SOS needs. The server reads the type from the start of the message, and a changed app could lie about it. An SOS therefore has at most 400 characters and a written message at most 6,000, which is enough for 1,000 characters in any script with a reply. Anything larger counts as voice.
 
+**Storage.** What is stored at one time has a limit too, in million bytes. SOS is not counted and is never refused by these limits.
+
+| | One person | One squad | Everybody |
+|---|---|---|---|
+| Voice | 16 | 45 | 300 |
+| Written | 4 | 15 | 350, together with voice |
+
+- Voice and written messages are apart for a person and a squad, so voice cannot use up the space for text. For one person it is enough for about 90 voice messages of 1 minute, or 360 talks of 15 seconds, and about 6,500 short written messages in 15 days.
+- The answer is `too many messages`, as for the hourly allowance. Here it can take days until there is space again.
+- The server adds up the sizes by day in `stored_sizes`, together with each message. A day counts until its messages are deleted, which is up to 16 days. Messages of a deleted squad count as long, so nobody can start again from zero by deleting a squad.
+- Each message counts with its length, 5% and 400 bytes. In a local test the table was never more than 4% larger than that. Deleted messages leave gaps that new ones fill, and the file makes the database clear them early.
+- **Why 350:** the free plan allows [500 MB for a project](https://supabase.com/docs/guides/platform/billing-on-supabase), and an empty project already has [40 to 60 MB](https://supabase.com/docs/guides/platform/database-size). The rest is for SOS, sign-ins and gaps. Above the limit, Supabase warns and gives a period of grace, and [then restricts the project](https://supabase.com/docs/guides/platform/billing-faq), for example by refusing requests or allowing only reading. Then an SOS could not be stored either.
+- **Not covered:** somebody with a changed app could send false SOS, up to about 60 MB in 15 days for each anonymous user, because SOS is never refused for space.
+
 ## Deleting
 
 - Stored messages: once an hour, those older than 15 days.
 - Older squad keys: once an hour, those replaced more than 15 days ago.
+- Stored sizes: once an hour, those of days whose messages are all deleted.
 - Requests: once an hour, those older than 24 hours.
 - Leaving deletes the member's row. The last one to leave deletes everything of the squad.
 - Anonymous users stay, without a name.
