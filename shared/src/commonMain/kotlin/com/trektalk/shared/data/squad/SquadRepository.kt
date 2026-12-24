@@ -182,12 +182,8 @@ class SquadRepository(
 
     private val shownTrekRoomId: String? get() = trekRoomId.takeIf { isRecording.value }
 
-    /**
-     * The squad that hears this phone. Talking belongs to a trek, but until there are voice messages, somebody with
-     * exactly one squad can also talk without a trek.
-     */
-    val talkRoomId: String?
-        get() = if (isRecording.value && trek.company.value != null) trekRoomId else roomIds.singleOrNull()
+    /** The squad that hears this phone. Live talk belongs to a trek, so without one it is null. */
+    val talkRoomId: String? get() = shownTrekRoomId
 
     /** Changes together with [talkRoomId]. */
     val talksTo: Flow<String?> =

@@ -50,7 +50,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 - Hold the microphone in the middle of the tabs, speak, and let go. It works on every tab. A talk can last 15 seconds, and the bar shows how much time is left.
 - If the microphone looks switched off, somebody else is talking. Tap it to see who.
 - Without a squad, a person with a plus stands there instead. Tap it to create or join a squad.
-- With several squads you can talk only during a trek with one of them, because the app must know who should hear you. With exactly one squad you can also talk without a trek.
+- You can talk live only during a trek with a squad, and that squad hears you. Without a trek, send a voice message in the chat of a squad.
 - During a trek, only its squad plays aloud. Without one, all squads play that are not muted.
 - Without signal, your talk waits for up to 30 minutes. If it cannot be sent by then, the app says **Not sent**.
 - Talks you missed, also those that were not played aloud, are in the details of the squad for 24 hours.

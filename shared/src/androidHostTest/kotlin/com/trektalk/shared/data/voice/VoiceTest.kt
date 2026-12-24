@@ -1,5 +1,6 @@
 package com.trektalk.shared.data.voice
 
+import com.trektalk.shared.data.squad.FakeServer
 import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.MissedTalk
@@ -25,6 +26,10 @@ class VoiceTest : PhonesTest() {
     private suspend fun Phone.missed(): List<MissedTalk> =
         database.voiceDao().observeMissed(squads.roomIds.single()).first()
 
+    /** Everyone records a trek with the squad, because live talk needs one. */
+    private suspend fun TestScope.trekWith(server: FakeServer, vararg names: String): List<Phone> =
+        squadOf(server, *names).onEach { it.trekTogether() }
+
     private fun TestScope.talk(phone: Phone, millis: Long) {
         phone.voice.startTalking()
         advanceTimeBy(millis)
@@ -35,7 +40,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `a talk is heard live, sent, and not listed as missed`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         val begin = currentTime
         asha.voice.startTalking()
         advanceTimeBy(1_500)
@@ -65,7 +70,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `a talk stops by itself after 15 seconds and an accidental touch sends nothing`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         talk(asha, 400)
         advanceTimeBy(5_000)
         assertTrue(server.stored.isEmpty() && ravi.loudspeaker.heard.isEmpty())
@@ -82,7 +87,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `talks made without signal wait, and are listed exactly once for someone who was away`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         ravi.active.value = false
         runCurrent()
         repeat(2) { talk(asha, 2_000) }
@@ -110,7 +115,7 @@ class VoiceTest : PhonesTest() {
     fun `a talk without signal for 30 minutes is not sent`() = runTest {
         for (appStaysOpen in listOf(true, false)) {
             val server = server()
-            val (asha, ravi) = squadOf(server, "Ravi$appStaysOpen")
+            val (asha, ravi) = trekWith(server, "Ravi$appStaysOpen")
             server.loseSignal()
             talk(asha, 2_000)
             asha.active.value = appStaysOpen
@@ -131,7 +136,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `signal that drops in the middle leaves a missed talk with everything`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         asha.voice.startTalking()
         advanceTimeBy(3_000)
         server.loseSignal()
@@ -157,7 +162,7 @@ class VoiceTest : PhonesTest() {
 
     @Test
     fun `during a phone call nothing plays and the talk is listed`() = runTest {
-        val (asha, ravi) = squadOf(server(), "Ravi")
+        val (asha, ravi) = trekWith(server(), "Ravi")
         ravi.loudspeaker.isInCall = true
         talk(asha, 4_000)
         advanceTimeBy(5_000)
@@ -171,7 +176,7 @@ class VoiceTest : PhonesTest() {
 
     @Test
     fun `two people at once are heard one after the other`() = runTest {
-        val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
+        val (asha, ravi, meera) = trekWith(server(), "Ravi", "Meera")
         asha.voice.startTalking()
         ravi.voice.startTalking()
         advanceTimeBy(3_000)
@@ -189,7 +194,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `playing a missed talk can be stopped, and a live one waits for it`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         ravi.active.value = false
         runCurrent()
         talk(asha, 6_000)
@@ -217,7 +222,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `microphone problems are shown and what was said is kept`() = runTest {
         val server = server()
-        val (asha, _) = squadOf(server, "Ravi")
+        val (asha, _) = trekWith(server, "Ravi")
         asha.microphone.isBroken = true
         talk(asha, 2_000)
         assertTrue(asha.voice.microphoneFailed.value)
@@ -234,7 +239,7 @@ class VoiceTest : PhonesTest() {
     @Test
     fun `talks are deleted after 24 hours and when leaving`() = runTest {
         val server = server()
-        val (asha, ravi) = squadOf(server, "Ravi")
+        val (asha, ravi) = trekWith(server, "Ravi")
         val room = asha.invite().roomId
         ravi.active.value = false
         runCurrent()
