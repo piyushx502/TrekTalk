@@ -46,6 +46,21 @@ internal fun dayText(time: Long, now: LocalDate = LocalDate.now()): String {
     return PhoneDateFormat.getInstanceForSkeleton(parts, Locale.getDefault()).format(Date(time))
 }
 
+/** A date in the order of the phone's language. [month] is 0 in January, and [parts] are what it says. */
+private fun dateText(year: Int, month: Int, day: Int, parts: String): String {
+    val start = LocalDate.of(year, month + 1, day).atStartOfDay(ZoneId.systemDefault()).toInstant()
+    return PhoneDateFormat.getInstanceForSkeleton(parts, Locale.getDefault()).format(Date.from(start))
+}
+
+/** Such as December 2026. */
+internal fun monthAndYear(year: Int, month: Int): String = dateText(year, month, day = 1, "yMMMM")
+
+/** Such as 23 Dec. */
+internal fun shortDay(year: Int, month: Int, day: Int): String = dateText(year, month, day, "MMMd")
+
+/** Such as 23 December, for screen readers. */
+internal fun longDay(year: Int, month: Int, day: Int): String = dateText(year, month, day, "MMMMd")
+
 /** [month] is 0 in January. */
 internal fun monthName(month: Int): String =
     Month.of(month + 1).getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
@@ -64,3 +79,6 @@ internal fun firstLetter(name: String): String? {
 /** The plus of a number stays in front also where people read from right to left. */
 internal fun phoneNumberText(number: String): String =
     BidiFormatter.getInstance().unicodeWrap(number, TextDirectionHeuristics.LTR)
+
+/** In the digits of the phone's language. */
+internal fun numberText(number: Int): String = String.format(Locale.getDefault(), "%d", number)

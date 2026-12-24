@@ -57,18 +57,30 @@ class TrekTotalsTest {
     }
 
     @Test
-    fun `a trek belongs to the month in which it began here, and only this year is shown`() {
+    fun `a trek belongs to the day on which it began here, and the first year is 2026`() {
         val sums = sums(
             trek("2025-12-31T18:00:00Z", 1.0), // Still 2025 in India.
             trek("2025-12-31T19:00:00Z", 10.0), // Already 2026.
             trek("2026-12-01T03:00:00Z", 100.0),
             trek("2026-12-20T03:00:00Z", 1_000.0),
+            trek("2026-12-20T09:00:00Z", 500.0),
         )
-        assertEquals(2026, sums.year.year)
-        assertEquals(11, sums.year.thisMonth)
-        assertEquals(listOf(10.0) + List(10) { 0.0 } + 1_100.0, sums.year.monthMeters)
-        assertEquals(1_110.0, sums.year.meters)
-        assertEquals(1_111.0, sums.distanceMeters)
+        val calendar = sums.calendar
+        assertEquals(11 to 24, calendar.month to calendar.day)
+        val year = calendar.years.single()
+        assertEquals(2026, year.year)
+        assertEquals(listOf(10.0) + List(10) { 0.0 } + 1_600.0, year.monthMeters)
+        assertEquals(1_500.0, year.dayMeters[11][19])
+        assertEquals(1_610.0, year.meters)
+        assertEquals(1_611.0, sums.distanceMeters)
+    }
+
+    @Test
+    fun `every year since the first has all its days`() {
+        val calendar = emptyCalendar(2028, month = 1, day = 29)
+        assertEquals(listOf(2026, 2027, 2028), calendar.years.map { it.year })
+        assertEquals(listOf(365, 365, 366), calendar.years.map { year -> year.dayMeters.sumOf { it.size } })
+        assertEquals(listOf(2026), emptyCalendar(2019, 0, 1).years.map { it.year }, "a phone with a wrong date")
     }
 
     @Test

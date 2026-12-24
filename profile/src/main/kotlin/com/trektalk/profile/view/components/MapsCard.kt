@@ -52,8 +52,11 @@ private val order = listOf(AreaState.Downloading, AreaState.WaitingForSignal, Ar
 internal fun unfinished(areas: List<Area>): Area? =
     areas.filter { it.state in order }.minByOrNull { order.indexOf(it.state) }
 
-/** A larger picture would only cost memory, because the card shows a low strip of it. */
+/** A larger picture would only cost memory. */
 private const val MOST_SIDE = 480
+
+/** The card shows a low strip of the map. */
+private const val STRIP = 124
 
 /** So many degrees to each side of the own place are shown. */
 private const val AROUND_PLACE = 0.03
@@ -65,14 +68,17 @@ private fun rounded(degrees: Double): Double = round(degrees * 100) / 100
 internal fun mapsSquare(areas: List<Area>?, position: Place?, width: Int): MapSquare? {
     val side = minOf(width, MOST_SIDE)
     if (side <= 0) return null
+    val high = minOf(side, STRIP)
     val bounds = areas.orEmpty().filter { it.bounds != null }.maxByOrNull { it.id }?.bounds
-    if (bounds != null) return squareAround(bounds.south, bounds.west, bounds.north, bounds.east, side)
+    if (bounds != null) {
+        return squareAround(bounds.south, bounds.west, bounds.north, bounds.east, side).copy(high = high)
+    }
     if (position == null) return null
     val latitude = rounded(position.latitude)
     val longitude = rounded(position.longitude)
     return squareAround(
         latitude - AROUND_PLACE, longitude - AROUND_PLACE, latitude + AROUND_PLACE, longitude + AROUND_PLACE, side,
-    )
+    ).copy(high = high)
 }
 
 /** The offline maps in short. Screen readers get all of it together. */
@@ -133,7 +139,7 @@ internal fun MapsCard(maps: OfflineMapsState) {
 /** A strip of the map. Without signal and without an area it stays plain. */
 @Composable
 private fun MapStrip(maps: OfflineMapsState) = BoxWithConstraints(
-    Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(20.dp)).background(LocalPageColors.current.tile),
+    Modifier.fillMaxWidth().height(STRIP.dp).clip(RoundedCornerShape(20.dp)).background(LocalPageColors.current.tile),
 ) {
     val picture = mapPicture(mapsSquare(maps.areas, maps.position, maxWidth.value.roundToInt()))
     // A picture that was already there does not fade in again.

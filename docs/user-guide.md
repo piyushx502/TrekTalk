@@ -20,7 +20,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, voice an
 
 ## Profile
 
-- At the top are your name and the distance of all your treks. Below are your totals, the kilometres of each month of this year, and your records. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek, or **Treks** to see them all in History.
+- At the top are your name and the distance of all your treks. Below are your totals, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek, or **Treks** to see them all in History.
 - Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
 - **Usual recording mode** is what the Trek tab starts with. An SOS always records in Endurance.

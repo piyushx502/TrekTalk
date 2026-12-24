@@ -4,8 +4,9 @@ import android.app.Application
 import com.trektalk.profile.view.components.NameProblem
 import com.trektalk.profile.view.components.barHeight
 import com.trektalk.profile.view.components.dayText
+import com.trektalk.profile.view.components.dayToShow
 import com.trektalk.profile.view.components.firstLetter
-import com.trektalk.profile.view.components.flatYear
+import com.trektalk.profile.view.components.flatCalendar
 import com.trektalk.profile.view.components.hoursText
 import com.trektalk.profile.view.components.kilometersText
 import com.trektalk.profile.view.components.licenceName
@@ -72,10 +73,18 @@ class ProfilePartsTest {
     }
 
     @Test
-    fun `a year that is not known has twelve empty months`() {
-        val flat = flatYear(LocalDate.of(2026, 3, 1))
-        assertEquals(2026 to 2, flat.year to flat.thisMonth)
-        assertEquals(List(12) { 0.0 }, flat.monthMeters)
+    fun `a year that is not known has twelve empty months, and the first year is always there`() {
+        val flat = flatCalendar(LocalDate.of(2027, 3, 1))
+        assertEquals(listOf(2026, 2027), flat.years.map { it.year })
+        assertEquals(2 to 1, flat.month to flat.day)
+        assertEquals(List(12) { 0.0 }, flat.years.last().monthMeters)
+    }
+
+    @Test
+    fun `a month opens on today, on its last trek, or on its first day`() {
+        assertEquals(24, calendar.dayToShow(monthNumber = 11))
+        assertEquals(11, calendar.dayToShow(monthNumber = 9))
+        assertEquals(1, calendar.dayToShow(monthNumber = 1))
     }
 
     @Test
@@ -120,6 +129,7 @@ class ProfilePartsTest {
         val square = checkNotNull(mapsSquare(listOf(new, old, areas[2]), here, 360))
         assertEquals(30.1, square.latitude, 0.001)
         assertEquals(360, square.side)
+        assertEquals("only the strip that is seen", 124, square.high)
         assertEquals(32.24, checkNotNull(mapsSquare(areas, here, 360)).latitude, 0.001)
         assertNull(mapsSquare(areas, null, 360))
         assertNull(mapsSquare(null, here, 0))

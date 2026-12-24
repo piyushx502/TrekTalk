@@ -16,7 +16,7 @@
     <string name="profile_not_known">not known</string>
     <!-- A year and its kilometres, such as 2026, 148.6 km -->
     <string name="profile_year_total">%1$s, %2$s</string>
-    <!-- A month and its kilometres, such as December: 14.2 km -->
+    <!-- A month or a day and its kilometres, such as December: 14.2 km -->
     <string name="profile_month_total">%1$s: %2$s</string>
     <string name="profile_records">Your records</string>
     <string name="profile_longest_trek">Longest trek</string>
@@ -85,4 +85,6 @@
     <string name="profile_licences_text">Font and icons made by others</string>
     <string name="profile_open_trek">Open this trek</string>
     <string name="profile_open_history">Open History</string>
+    <string name="profile_show_year">Show the whole year</string>
+    <string name="profile_show_days">Show its days</string>
 </resources>

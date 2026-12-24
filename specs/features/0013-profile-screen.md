@@ -12,7 +12,7 @@ One place for what belongs to you: your name, your totals and records, your safe
 2. **Profile** has the page and the cards of History. The title stands still at the top. Cards fold below it and above the navbar.
 3. **Your name** is on a dark green card with its first letter in a mint, rounded square. A tap opens a sheet to change it. Below it stands the distance of all your treks, such as **214.3 km**.
 4. **Three tiles:** **Treks**, **Time** and **Climb**, for all treks together.
-5. **This year:** the year and its kilometres, and a bar for each of the 12 months. This month is dark green, in dark mode mint. A tap on a month marks it and shows its kilometres.
+5. **This year:** the year and its kilometres, and a bar for each of the 12 months. This month is dark green, in dark mode mint. Sliding sideways leads to another year; 2026 is the first, because there was no app before. A tap on a month opens it: its bar spreads out into its days. The days can be moved sideways, a tap on one shows its kilometres, and the small arrow by the name of the month, or going back, leads to the year (the owner, 2026-12-24).
 6. **Your records:** **Longest trek**, **Most climb** and **Highest place**, each with its day. A tap opens the page of that trek, and the arrow back leads to Profile. A tap on the tile **Treks** opens the list in History. (Both asked for by the owner on 2026-12-24.)
 7. **Offline maps:** a card with a small map, the number of areas, the space they use, and the progress of a download. A tap opens the offline maps.
 8. **Safety:** **Emergency contact**, **Trek check** with the number of points to look at, and **Privacy**.
@@ -30,7 +30,7 @@ One place for what belongs to you: your name, your totals and records, your safe
 2. They appear once all treks are worked out. Until then a dash stands there, because a sum that grows would look like a mistake.
 3. The time includes rests, as in History. The longest trek is the one with the most kilometres.
 4. A trek without heights does not count for the climb and the highest place. If no trek has heights, both show a dash.
-5. A trek belongs to the month in which it started. The bars show the present year.
+5. A trek belongs to the day on which it started. A month opens on today, or on the day of its last trek.
 
 **Name and emergency contact**
 
@@ -47,6 +47,12 @@ One place for what belongs to you: your name, your totals and records, your safe
 10. Totals, records, the usual recording mode and the choice of light or dark stay on this phone. Neither the squad nor the server gets them.
 11. Of everything in Profile, the squad sees only your name. The server cannot read it.
 12. The page **Privacy** and the privacy policy say this too. No new permission is needed.
+
+**Memory and battery**
+
+- While Profile is open and nobody touches it, it does nothing by itself: it does not look for the position again and again, and draws nothing.
+- Of the small map only the strip that is seen is drawn and kept. All small maps together take at most 8 MB, and are dropped when the phone needs the memory.
+- During a download, the card changes only when a number on it changes.
 
 **Moving about**
 
