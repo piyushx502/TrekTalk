@@ -128,12 +128,12 @@ internal class CatchUp(
      * Reads the stored messages of one kind, or all if [lane] is null. If it [isRoutine], nothing that this phone has
      * for sure is loaded again, because the last message can be a long recording.
      */
-    suspend fun fetchMissed(connection: Connection, lane: Lane?, isRoutine: Boolean = false) {
+    suspend fun fetchMissed(connection: StoredMessages, lane: Lane?, isRoutine: Boolean = false) {
         val reading = readings.getValue(lane)
         reading.lock.withLock { fetchMissed(connection, lane, reading, isRoutine) }
     }
 
-    private suspend fun fetchMissed(connection: Connection, lane: Lane?, reading: Reading, isRoutine: Boolean) {
+    private suspend fun fetchMissed(connection: StoredMessages, lane: Lane?, reading: Reading, isRoutine: Boolean) {
         // The overlap covers messages that were being stored during the last sync. Copies are ignored.
         // If the time cannot be read, everything is fetched again.
         val since = lane?.let { store.syncedUntil(roomId, it) } ?: store.syncedUntil(roomId)
@@ -165,7 +165,7 @@ internal class CatchUp(
     }
 
     private suspend fun fetchPage(
-        connection: Connection, after: StoredPlace?, lane: Lane?, reading: Reading,
+        connection: StoredMessages, after: StoredPlace?, lane: Lane?, reading: Reading,
     ): List<StoredMessage> {
         val most = if (lane == Lane.Voice) VOICE_PAGE_SIZE else PAGE_SIZE
         val size = reading.pageSize ?: most

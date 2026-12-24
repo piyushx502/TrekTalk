@@ -10,6 +10,18 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 4. Set an emergency contact in **Profile**, so that they get a text with your position during an SOS. Android asks whether TrekTalk may send SMS. If you refuse, you press send yourself.
 5. Tell someone who is not coming where you are going and when you will be back.
 
+## Notifications while TrekTalk is closed
+
+- After you create or join your first squad, the app explains notifications, and then Android asks for the permission. If you allow them, an SOS and messages can reach you while TrekTalk is closed.
+- **An SOS can fail to arrive.** Record a trek together, agree on times to check in, and call 112 when in danger.
+- An SOS rings loudly, also on silent, until you tap **I have seen this**, for up to about 3 minutes. While it goes on, it rings again from time to time. Do Not Disturb can hold it back.
+- A notification never shows what somebody wrote or where they are. Without signal it only says that there is something new.
+- **Trek check** has the line **SOS while TrekTalk is closed**. It says what is missing. There you can also tap **Send a test alarm to this phone**. Do this once before a trek, with TrekTalk closed and the phone locked.
+- **After Force stop in Android's settings, nothing arrives** until you open TrekTalk again. After a restart, nothing arrives until you unlock the phone.
+- Some phones stop closed apps. Choose **No restrictions** for the battery, and on a Xiaomi, Redmi or Poco phone also allow **Autostart**.
+- You can silence messages, requests and SOS separately in Android's settings. SOS has two entries there. Leave both on.
+- A phone without Google services gets nothing while TrekTalk is closed. Keep it open or record a trek.
+
 ## Recording
 
 - **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Usual recording mode** from **Profile**. You can still choose the other one there for a single trek.
@@ -31,7 +43,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 
 - You can be in any number of squads, for example family and friends. The **Squad** tab lists them.
 - Tap the plus at the bottom right to create a squad or to join one. After creating it, the invite is shown. The others scan the code, or paste the shared message.
-- Tap a squad to open its chat. Tap its name at the top of the chat to see its people, missed talks and invite. There you can also mute it, keep it at the top or leave it. **An SOS always rings, also from a muted squad.**
+- Tap a squad to open its chat. Tap its name at the top of the chat to see its people, missed talks and invite. There you can also mute it, keep it at the top or leave it. A muted squad sends you no notifications about messages. **Mute never stops an SOS.**
 - The creator and admins can change the name, the colour and the picture. Everyone in the squad sees them.
 - The creator or an admin must accept each person. If they are not next to you, compare the four-digit number on both phones first.
 - Make a second person an admin, in case the creator's phone is lost.
@@ -65,7 +77,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - During a trek, only its squad plays aloud. Without one, all squads play that are not muted.
 - Without signal, your talk waits for up to 30 minutes. If it cannot be sent by then, the app says **Not sent**.
 - Talks you missed, also those that were not played aloud, are in the details of the squad for 15 days.
-- With the screen off, you receive voice and SOS only while you record a trek.
+- With the screen off, you hear live talks only while you record a trek.
 
 ## SOS
 
@@ -89,4 +101,5 @@ An SOS needs mobile signal or Wi-Fi, and the text needs mobile signal. Without e
 | A person's position is old | They may have no signal, or they are not recording |
 | No connection, although there is signal | Open the **Squad** tab and wait a minute. The app keeps trying by itself |
 | The map is grey | That area was not downloaded and there is no signal. See **Offline maps** in **Profile** |
+| Nothing arrives while the app is closed | Open **Trek check** and look at **SOS while TrekTalk is closed**, then send a test alarm |
 | You lost your phone | Ask an admin to remove it from the squad. The squad then gets a new key |

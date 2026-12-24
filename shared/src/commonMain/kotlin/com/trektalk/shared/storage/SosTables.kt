@@ -200,6 +200,9 @@ interface SosDao {
     @Query("SELECT * FROM sos_alerts WHERE closed = 0 ORDER BY time DESC")
     fun observeAlerts(): Flow<List<SosAlertEntity>>
 
+    @Query("SELECT * FROM sos_alerts")
+    fun allAlerts(): List<SosAlertEntity>
+
     @Query("SELECT * FROM sos_alerts WHERE seen = 1 AND answered = 0")
     fun observeUnanswered(): Flow<List<SosAlertEntity>>
 

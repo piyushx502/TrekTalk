@@ -8,15 +8,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.app.view.components.AppFrame
@@ -36,6 +39,7 @@ import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.presentation.trek.TrekState
+import com.trektalk.squad.R as SquadR
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.TalkLook
 import com.trektalk.trek.view.screens.TrekScreen
@@ -43,8 +47,11 @@ import org.junit.Test
 
 class BarPictures : Pictures() {
     @Composable
-    private fun App(open: BottomNavOptions, talk: TalkLook, isSomeoneWaiting: Boolean = true) = AppFrame(
-        remember { SnackbarHostState() }, sosBars = {},
+    private fun App(
+        open: BottomNavOptions, talk: TalkLook, isSomeoneWaiting: Boolean = true,
+        messages: SnackbarHostState = remember { SnackbarHostState() },
+    ) = AppFrame(
+        messages, sosBars = {},
         tabs = { TalkTabs(open, isSomeoneWaiting, TalkKey(talk, "", null, {}, {}, {}), {}, it) },
     ) {
         TrekScreen(
@@ -81,6 +88,22 @@ class BarPictures : Pictures() {
     @Test fun busyDark() = app("busy", Look.Dark, talk = TalkLook.Busy)
 
     @Test fun join() = app("join", Look.Light, talk = TalkLook.Join)
+
+    /** A tap on Talk without a trek. */
+    private fun message(look: Look) = picture("app-message", look) {
+        val messages = remember { SnackbarHostState() }
+        val text = stringResource(SquadR.string.squad_talk_needs_trek)
+        LaunchedEffect(Unit) { messages.showSnackbar(text, duration = SnackbarDuration.Indefinite) }
+        App(BottomNavOptions.Trek, TalkLook.Busy, messages = messages)
+    }
+
+    @Test fun message() = message(Look.Light)
+
+    @Test fun messageDark() = message(Look.Dark)
+
+    @Test fun messageLarge() = message(Look.LargeText)
+
+    @Test fun messageSideways() = message(Look.Sideways)
 
     @Test fun rightToLeft() = picture("app-rtl", Look.Light) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

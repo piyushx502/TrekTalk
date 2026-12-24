@@ -12,12 +12,15 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trektalk.app.push.Tap
+import com.trektalk.app.push.tapOf
 import com.trektalk.app.view.navigation.MainNavGraph
 import com.trektalk.design.components.forgetMapPictures
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.presentation.squad.SquadViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -29,6 +32,9 @@ class MainActivity : ComponentActivity() {
     private val squadViewModel: SquadViewModel by viewModel()
     private val settings: AppSettings by inject()
 
+    /** The notification that was tapped, until its page is open. */
+    private val taps = MutableStateFlow<Tap?>(null)
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Not already when the app is left, because drawing the pictures again would cost more than keeping them.
@@ -39,7 +45,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // After the phone is turned, the same intent arrives again. Only the first one counts.
-        if (savedInstanceState == null) openInvite(intent)
+        if (savedInstanceState == null) open(intent)
         setContent {
             val appearance by settings.appearance.collectAsStateWithLifecycle()
             val isDark = when (appearance) {
@@ -55,13 +61,19 @@ class MainActivity : ComponentActivity() {
                 )
             }
             TrekTalkTheme(isDark) {
-                MainNavGraph(squadViewModel)
+                val tap by taps.collectAsStateWithLifecycle()
+                MainNavGraph(squadViewModel, tap, onTapDone = { taps.value = null })
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        tapOf(intent)?.let { taps.value = it }
         openInvite(intent)
     }
 

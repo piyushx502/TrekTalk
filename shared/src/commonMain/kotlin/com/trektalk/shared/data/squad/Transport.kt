@@ -69,9 +69,20 @@ interface SquadServer {
 interface Transport {
     /** Returns once messages can be sent and received. Throws if that fails. */
     suspend fun connect(roomId: String): Connection
+
+    /** What the server has stored, without a live connection. For a phone that was only woken for a moment. */
+    fun stored(roomId: String): StoredMessages
 }
 
-interface Connection {
+interface StoredMessages {
+    /**
+     * At most [limit] stored messages that follow [after], the oldest first. A place in the list would not do, because
+     * the server deletes old messages meanwhile. With [lane] only messages of that kind, which needs chat.sql.
+     */
+    suspend fun fetchStored(after: StoredPlace?, lane: Lane? = null, limit: Int = 50): List<StoredMessage>
+}
+
+interface Connection : StoredMessages {
     /** Ends when the connection is lost. Collect it only once. */
     val incoming: Flow<ByteArray>
 
@@ -86,12 +97,6 @@ interface Connection {
 
     /** Keeps a message for phones that are offline. Storing the same [id], a UUID, again does nothing. */
     suspend fun store(id: String, message: ByteArray)
-
-    /**
-     * At most [limit] stored messages that follow [after], the oldest first. A place in the list would not do, because
-     * the server deletes old messages meanwhile. With [lane] only messages of that kind, which needs chat.sql.
-     */
-    suspend fun fetchStored(after: StoredPlace?, lane: Lane? = null, limit: Int = 50): List<StoredMessage>
 
     /** Call regularly, so that access does not expire. */
     suspend fun keepAlive()

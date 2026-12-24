@@ -3,8 +3,10 @@ package com.trektalk.app.view.navigation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.trektalk.app.BuildConfig
@@ -19,6 +21,7 @@ import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.profileScreens
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
+import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
@@ -44,6 +47,7 @@ fun HomeNavGraph(
     voiceViewModel: VoiceViewModel,
     sosViewModel: SosViewModel,
     offlineMapsViewModel: OfflineMapsViewModel,
+    pushViewModel: PushViewModel,
     talk: () -> TalkKey,
     usualMode: () -> TrackingMode,
     onMessage: (String) -> Unit,
@@ -66,12 +70,15 @@ fun HomeNavGraph(
         predictivePopExitTransition = { transitions.swipeExit(this) },
     ) {
         trekScreens(
-            trekViewModel, sosViewModel, usualMode, sosButton,
+            trekViewModel, sosViewModel, pushViewModel, usualMode, sosButton,
             onCheck = { navController.navigate(TrekCheck) { launchSingleTop = true } },
         )
         profileScreens(
             squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
-            openPoints = { rememberChecks().count { !it.isReady } },
+            openPoints = {
+                val push by pushViewModel.state.collectAsStateWithLifecycle()
+                rememberChecks(push.push).count { !it.isReady }
+            },
             onStart = { navController.open(BottomNavOptions.Trek) },
             onHistory = { navController.openHistory() },
             onTrek = { navController.navigate(ProfileTrek(it)) { launchSingleTop = true } },

@@ -23,11 +23,13 @@ import com.trektalk.design.components.Key
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.shared.data.push.PushState
 import com.trektalk.trek.R
 
 /** Shown before a trek, with the number of things to fix. */
 @Composable
-fun TrekCheckButton(onClick: () -> Unit) = TrekCheckKey(rememberChecks().count { !it.isReady }, onClick)
+fun TrekCheckButton(push: PushState, onClick: () -> Unit) =
+    TrekCheckKey(rememberChecks(push).count { !it.isReady }, onClick)
 
 /** A key as long as something is [open]. Once all is ready it lies flat, because nobody needs to press it. */
 @Composable

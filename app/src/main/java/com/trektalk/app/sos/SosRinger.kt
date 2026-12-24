@@ -1,11 +1,6 @@
 package com.trektalk.app.sos
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -13,36 +8,20 @@ import android.media.AudioTrack
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
-import com.trektalk.app.MainActivity
-import com.trektalk.app.R
-import com.trektalk.design.R as DesignR
-import com.trektalk.shared.domain.sos.SosAlert
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Makes the noise and the notifications for the SOS of others. Call from the main thread. */
-class SosRinger(private val context: Context) {
+/** Makes the noise for the SOS of others. Call from the main thread. */
+class SosRinger(context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val vibrator = context.getSystemService(Vibrator::class.java)
-    private val notifications = context.getSystemService(NotificationManager::class.java)
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
     private var siren: AudioTrack? = null
     private var volumeBefore: Int? = null
-    private var shown = emptySet<String>()
-
-    init {
-        notifications.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.sos_channel),
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply { setSound(null, null) }, // The siren already plays.
-        )
-    }
 
     fun ring(on: Boolean) = if (on) start() else stop()
 
@@ -111,51 +90,11 @@ class SosRinger(private val context: Context) {
         }
     }
 
-    /** One notification for each SOS that nobody has seen on this phone. */
-    fun show(alerts: List<SosAlert>) {
-        val unseen = alerts.filter {
-            !it.seen && it.endedAt == null
-        }.associateBy { it.key }
-        for (key in shown - unseen.keys) notifications.cancel(key, NOTIFICATION_ID)
-        val nextShown = (shown intersect unseen.keys).toMutableSet()
-        for ((key, alert) in unseen - shown) {
-            attempt {
-                notifications.notify(key, NOTIFICATION_ID, notification(alert))
-                nextShown += key
-            }
-        }
-        shown = nextShown
-    }
-
-    private fun notification(alert: SosAlert): Notification {
-        val openApp = PendingIntent.getActivity(
-            context, REQUEST_CODE_OPEN,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val name = alert.name ?: context.getString(DesignR.string.someone)
-        return Notification.Builder(context, CHANNEL_ID)
-            .setSmallIcon(DesignR.drawable.ic_squad)
-            .setContentTitle(context.getString(DesignR.string.needs_help, name))
-            .setContentText(context.getString(R.string.tap_to_answer))
-            .setCategory(Notification.CATEGORY_ALARM)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(openApp)
-            .setOngoing(true)
-            .build()
-    }
-
     private fun attempt(action: () -> Unit) {
         try {
             action()
         } catch (e: RuntimeException) {
             Log.w("SosRinger", "Part of the alarm failed", e)
         }
-    }
-
-    private companion object {
-        const val CHANNEL_ID = "sos"
-        const val NOTIFICATION_ID = 3
-        const val REQUEST_CODE_OPEN = 3
     }
 }

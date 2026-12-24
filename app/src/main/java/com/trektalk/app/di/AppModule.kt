@@ -3,6 +3,9 @@ package com.trektalk.app.di
 import com.trektalk.app.map.PhoneOfflineMaps
 import com.trektalk.app.phone.AndroidPhoneStatus
 import com.trektalk.app.phone.VisibleActivities
+import com.trektalk.app.push.GooglePushPhone
+import com.trektalk.app.push.PhoneNoticeBoard
+import com.trektalk.app.push.PhoneSiren
 import com.trektalk.app.sos.PhoneTextSender
 import com.trektalk.app.tracking.TrackingServiceControl
 import com.trektalk.app.voice.PhoneLoudness
@@ -14,6 +17,9 @@ import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.data.phone.TextSender
 import com.trektalk.shared.data.phone.TrackingControl
+import com.trektalk.shared.data.push.NoticeBoard
+import com.trektalk.shared.data.push.PushPhone
+import com.trektalk.shared.data.push.Siren
 import com.trektalk.shared.data.voice.Loudness
 import com.trektalk.shared.data.voice.Loudspeaker
 import com.trektalk.shared.data.voice.Microphone
@@ -31,6 +37,9 @@ val appModule: Module = module {
     single<PhoneStatus> { AndroidPhoneStatus(androidContext()) }
     single<TextSender> { PhoneTextSender(androidContext()) }
     single<TrackingControl> { TrackingServiceControl(androidContext()) }
+    single { PhoneNoticeBoard(androidContext()) } bind NoticeBoard::class
+    single { PhoneSiren(androidContext(), get()) } bind Siren::class
+    single<PushPhone> { GooglePushPhone(androidContext(), get()) }
     single { PhoneOfflineMaps(androidContext()) } bind OfflineMaps::class
     // The microphone is used only while the app is on screen.
     single {

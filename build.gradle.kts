@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.room) apply false
     alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.google.services) apply false
 }
 
 // Code checks: ./gradlew detekt. With -PdetektFix it also repairs the formatting.

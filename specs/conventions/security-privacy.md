@@ -12,6 +12,8 @@ What protects the squad, and the rules for changing it. **No independent expert 
 | A person's internet address | No | Yes | No |
 | Your treks with their totals and records, emergency contact, downloaded areas, settings of the app | No | No | No |
 
+Google (Firebase) gets the phone's address for notifications, the kind of signal (SOS, news about an SOS, message, request, test) and the time, but only while the phone is in a squad and notifications are allowed. It also sees the internet address and could guess from the times which phones belong together. The server knows the address and which squads are muted.
+
 The emergency contact gets a position by SMS, only during the own SOS. An SMS is not encrypted: the phone companies can read it. The number and the text never reach the server.
 
 The map server, OpenFreeMap, sees the internet address and which parts of the map are loaded.
@@ -45,7 +47,9 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 6. Database rules are tested against the real server, including what must be **refused**.
 7. A new permission needs a spec that says why. The app asks for it only when the user wants what needs it.
 8. Only the held SOS button, or its replacement for screen readers, may lead to an SMS, and only to the saved contact. `EmergencyTexts` is the only place that sends one. It notes each try before Android gets it, so that no text goes out twice.
-9. If a change alters who sees what, also update the privacy page in the app, [the privacy policy](../../docs/privacy-policy.md) and this page.
+9. Nothing goes through Google except the kind and the time. No name, squad, number of messages or locked message. Firebase starts only in `GooglePushPhone`, never with the app, and Google Analytics is never added.
+10. A notification never shows the words of a message, a position or a phone number. No text says that an SOS surely arrives.
+11. If a change alters who sees what, also update the privacy page in the app, [the privacy policy](../../docs/privacy-policy.md) and this page.
 
 ## On the phone
 
@@ -62,10 +66,11 @@ The map server, OpenFreeMap, sees the internet address and which parts of the ma
 | Precise location | Recording, SOS, own place on the map. Only while in use; background location is not asked for |
 | Microphone | Only while the talk button is held or a voice message is recorded |
 | Camera | Only to scan an invite |
-| Notifications | The recording notice and SOS |
+| Notifications | The recording notice, SOS, messages, and requests to join |
 
 ## Known limits
 
+- An SOS can fail to wake a closed phone: without signal, after Force stop, with Do Not Disturb, or if the phone maker stops apps.
 - A member can pretend to be another member, because all share one key.
 - What a removed person already received stays with them.
 - Someone who watches the connection sees when messages are sent, their type and their size.

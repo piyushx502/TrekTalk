@@ -37,6 +37,18 @@ Messages pass through Supabase. It can see:
 
 Everything in a chat, talks and SOS alerts are stored encrypted for 15 days, so that phones without signal can fetch them later. They are deleted within an hour after that. If you delete a message for everyone, the app removes it from the chat on every phone, but its encrypted copy stays on the server until the 15 days are over. Ordinary positions are passed on and not stored. The name, colour and picture of a squad are stored encrypted until they are changed or the squad is deleted. The app removes hidden details from a photo first, such as the place where it was taken. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
 
+## Notifications while the app is closed
+
+Our second service provider is Google, with Firebase Cloud Messaging. It is used only while you are in a squad and allow notifications. Google Analytics is not used.
+
+**Google gets** the address it gave your phone, the time, and one of these kinds: SOS, news about an SOS, message, request to join, or test. It never gets names, squads, positions, how many messages there are, or anything from a message, not even in encrypted form. Your phone then fetches the message from Supabase.
+
+**Google can also see** your internet address and some facts about the phone and the app. From signals sent at the same moment it could guess which phones belong together. Google may process this anywhere in the world.
+
+**Supabase stores** the address with your random number, the date, and which of your squads you muted, so that muted messages do not wake your phone. Your squad is not told that you muted it.
+
+**Deletion.** The address is deleted from Supabase when you leave your last squad, when you take the permission back and open the app, when Google says that it is no longer valid, or after 270 days without renewal. The app then also asks Google to delete it. Google may need up to 180 more days for that.
+
 ## Map
 
 The map, previews on Profile and download size checks come from OpenFreeMap (openfreemap.org). Its server sees your internet address and which parts of the map your phone loads. Areas you have downloaded need no server.
@@ -48,14 +60,14 @@ The map, previews on Profile and download size checks come from OpenFreeMap (ope
 | Location | Recording a trek, SOS, and showing where you are on the map |
 | Microphone | Only while you hold the talk button or record a voice message |
 | Camera | Only to scan an invite |
-| Notifications | The recording notice and SOS alarms |
+| Notifications | The recording notice, SOS, messages, and requests to join. You can refuse them, and switch each kind off in Android's settings |
 | Sending SMS | Only the texts to your emergency contact during your own SOS, and the one after it. The app cannot read your messages. You can refuse this and press send yourself |
 
 ## Deleting your data
 
 - Leaving a squad deletes your name from it on the server, and the squad gets a new key that you do not have. Messages you already sent are deleted after 15 days, as described above. The chat is deleted from your phone at once. When the last person leaves, the squad and all its messages are deleted.
 - To keep one person from filling the server, it notes how much each random number has stored in each squad on each day. This has no content. It is deleted after up to 16 days, also if the squad was deleted before.
-- Uninstalling the app deletes everything on your phone. Leave your squad first.
+- Uninstalling the app deletes everything on your phone. Leave your squads first. Then the address for notifications is deleted as well.
 - The random number stays with our service provider, without a name. To have it deleted, or for other questions, write to the address above.
 
 ## Children

@@ -1,12 +1,14 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in seven files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`. The two before the last can also be run the other way round. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all seven files.
+The server is a Supabase project. Its side is in eight files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. The last file also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all eight files.
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
 > `squad-looks.sql` is active on the real project: a name and a photo of a squad were saved there from a virtual phone (2026-12-24). The owner reported running `indexes-and-checks.sql` too; that was not checked separately. Both passed on a local PostgreSQL before. Without `squad-looks.sql` everything works, except that names and pictures of squads cannot be saved. It stops without a change if the first four are missing or if it was run before.
 >
 > `chat.sql` was run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24): kinds of messages, sizes, allowances and older keys. The deletion after 15 days was not seen there yet; the query below shows whether it is set up. The file also passed on a local PostgreSQL 17 (PGlite) with small stand-ins for the sign-in, Realtime and pg_cron. The steps for the owner, and a query that shows whether it is active, are in [phone-tests.md](../../docs/phone-tests.md#the-database-file-for-the-chat). It stops without a change if an earlier file is missing or if it was run before. Without it, messages stay 24 hours, a message can have 100,000 characters, chat shares the 60 an hour with voice, and `squad_state` has no `keys`.
+>
+> `notifications.sql` and the program were **not run on the real project yet**. They passed on the PC (2026-12-24): on PGlite with a stand-in for Google, and with many phones at once on PostgreSQL 17. The steps for the owner, and a query that shows whether everything is active, are in [phone-tests.md](../../docs/phone-tests.md#the-database-file-for-the-notifications). Without them the app works as before, but a closed phone is not woken.
 
 ## Signing in
 
@@ -40,6 +42,9 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `renew_key` | `p_squad_id`, `p_key_version`, `p_keys` | Creator, admins | Saves a new key for everyone after somebody left. Answers `already answered` if none is due |
 | `set_admin` | `p_squad_id`, `p_user_id`, `p_admin` | Creator | Makes someone an admin, or undoes it |
 | `set_look` | `p_squad_id`, `p_look`, `p_picture` | Creator, admins | Saves the locked name and colour. A `p_picture` of null keeps the picture, and an empty text removes it |
+| `set_push_address` | `p_address`, `p_muted` | Anyone | Stores or replaces the caller's one address for notifications and the list of muted squads. Squads the caller is not in are left out. If another user had the address, it is taken away there |
+| `delete_push_address` | | Anyone | Deletes the caller's address |
+| `send_test_alarm` | | Anyone with an address | Sends a signal of the kind `test` to the caller's own phone |
 | `squad_look` | `p_squad_id` | Members | Answers `look`, `picture` and `picture_version`, or null if nothing was saved |
 
 `squad_state` answers:
@@ -76,6 +81,11 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `squad_looks` | `squad_id`, `look`, `picture`, `picture_version` | None |
 | `squad_old_keys` | `squad_id`, `user_id`, `key_version`, `key_grant`, `replaced_at` | None. `squad_state` gives each member their own |
 | `stored_sizes` | `squad_id`, `sender_id`, `is_written`, `day`, `bytes` | None. Only the server uses it, for the limits below |
+| `push_addresses` | `user_id`, `address`, `muted`, `renewed_at` | None |
+| `push_queue` | `id`, `kind`, `squad_id`, `sender_id`, `is_answer`, `stored_at`, `next_try_at`, `tries`, `done` | None. Signals that still have to be sent |
+| `push_sos` | `squad_id`, `sender_id`, `started_at`, `last_stored_at`, `last_signal_at`, `ended_at`, `ended_clock`, `is_repeated`, `seen_by` | None. When the others were last woken for an SOS |
+| `push_tests` | `user_id`, `tested_at` | None |
+| `push_settings` | `url`, `secret`, `checked_at`, `sent_at`, `problem`, `problem_at` | None. One row |
 | `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent`, `is_written` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
 
 The server stores only a hash of the join secret.
@@ -108,6 +118,49 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 - Live messages reach only phones that are connected at that moment.
 - Phones also call `squad_state` by themselves. For the squad of the trek, or the only one, it is every 30 seconds. For the others it is every 5 minutes, or every 30 seconds while the list is open. The creator and admins ask every 5 seconds while they look at the details, or at a list with one squad.
 
+## Notifications
+
+The rules are in [spec 0019](../features/0019-notifications.md), and why it is built this way is in [decision 6](../../docs/adr/0006-firebase-for-notifications.md).
+
+**What a phone receives.** A data message with high priority and exactly two fields, both text:
+
+| Field | Content |
+|---|---|
+| `kind` | `sos`, `sos_news`, `message`, `request` or `test` |
+| `at` | Unix seconds when it was stored on the server |
+
+The phone then fetches what is new from the server as always. Google also gets the address, the priority, how long it should keep trying, and for `message` the fixed word `message`, so that it keeps only the newest while a phone is off. Signals of the other kinds never replace each other.
+
+**Who gets what.** This is decided when the signal is sent. The sender never gets one.
+
+| Stored | `kind` | Who |
+|---|---|---|
+| SOS (type 5) | `sos` | All members, also with the squad muted. See below for the repeats |
+| Answer to an SOS (6) | `sos_news` | Only whoever has an SOS going on in this squad |
+| End of an SOS (7) | `sos_news` | All members, also with the squad muted |
+| Text (9), voice message (10) | `message` | Members who did not mute the squad. Messages that are sent together give one signal for each phone |
+| Request to join | `request` | The creator and admins, also with the squad muted, if it is not answered yet |
+| `send_test_alarm` | `test` | The caller |
+
+Everything else gives no signal. Somebody who joined after something was stored gets none for it, because they cannot read it.
+
+**The repeats of an SOS.** The app stores an SOS again every 30 seconds or more. The server turns this into one signal at once, one every 5 minutes in the first half hour, and then one every half hour. They come with the next stored SOS after that time, so up to 2 minutes later, or longer if the sender has no signal.
+
+- The server cannot see which SOS it is. A person can have only one at a time, so it goes on until type 7 comes. After an hour without a sign, the next one counts as new.
+- After an answer (type 6), the repeats stop for that member, but only if one SOS alone is going on in the squad and the answer is not older than it. With two, the repeats go on for everybody.
+- Somebody who shares two squads with the sender gets a signal from each. The app makes one alarm of them.
+
+**The way it goes**
+
+1. A trigger puts a line into `push_queue` and asks `pg_net` to start the program. That happens after everything is stored. Any error is caught, and a trigger waits at most 0.2 seconds for a blocked row.
+2. The program checks the secret, answers at once, takes up to 50 lines with `claim_push`, sends them, and reports with `finish_push`. Only the server's own key may call these.
+3. What Google did not take is tried again: an SOS after 5 seconds and then up to every minute, the rest after 30 seconds and then up to every 15 minutes. A job each minute starts the program, only if lines are left. An SOS is out of date after 1 hour, a test after 10 minutes, the rest after 1 day. As long as an SOS goes on, its waiting signal counts as new.
+4. An address that Google calls `UNREGISTERED` is deleted. Other refusals are noted in `push_settings.problem` and delete nothing.
+
+**The secret.** The database makes it, and the program reads it with `push_secret`. Nobody copies it. `connect_notifications` saves the address of the program, makes a new secret and starts a check of Google's key. Only the owner can call it, in the SQL Editor.
+
+**Tests.** `cd supabase/tests`, `bun install`, `bun test` takes about 35 seconds. `several-at-once.ts` needs an empty PostgreSQL 17 on the PC.
+
 ## Errors
 
 | The server says | The app sees | What the user sees or what happens |
@@ -120,8 +173,11 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 | `squad changed` | `Conflict.SquadChanged` | The app tries again by itself |
 | `too many waiting` | `RateLimited.TooManyWaiting` | 10 people already wait |
 | `too many squads` | `RateLimited.TooManyRequests` | The app shows the text for too many new phones, because it does not tell the two apart |
+| `too many tests` | To be added with the app's part | 5 test alarms in 10 minutes |
+| `no address` | To be added with the app's part | A test alarm was asked for before the phone stored its address |
+| `notifications not connected` | To be added with the app's part | The owner has not finished the steps on the server |
 | `too many messages` | `RateLimited.TooManyMessages` | An allowance for the hour or for storage is used up. The message stays in the outbox and is tried again after a minute, or after 10 seconds for an SOS |
-| Code `23514` | `Validation` | The message can never be stored |
+| Code `23514` | `Validation` | The message can never be stored. Also the answer to an impossible address (`invalid address`) |
 | Status 401 | `Unauthorized` | No connection |
 | Status 429 | `RateLimited.TooManyRequests` | Too many new phones from this network |
 | Status 500 and above | `Server` | No connection |
@@ -143,6 +199,8 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 | Written messages from one person: types 9, 11, 12, 13 and 14 | 200 an hour | `chat.sql` |
 | Voice from one person: types 4 and 10, and every other type | 60 an hour | `chat.sql` |
 | Squads one person is creator of | 20 | `storage-limits.sql` |
+| Test alarms from one person | 5 in 10 minutes | `notifications.sql` |
+| Address for notifications | 1,000 bytes, one for each user | `notifications.sql` |
 
 The three allowances are apart, so chat and voice can never use up or hold up what an SOS needs. The server reads the type from the start of the message, and a changed app could lie about it. An SOS therefore has at most 400 characters and a written message at most 6,000, which is enough for 1,000 characters in any script with a reply. Anything larger counts as voice.
 
@@ -167,4 +225,6 @@ The three allowances are apart, so chat and voice can never use up or hold up wh
 - Stored sizes: once an hour, those of days whose messages are all deleted.
 - Requests: once an hour, those older than 24 hours.
 - Leaving deletes the member's row. The last one to leave deletes everything of the squad.
+- Addresses for notifications: at once when the person leaves their last squad or is removed from it, when the phone asks, or when Google says that it is dead. Once a day, those not renewed for 270 days, and those of people in no squad.
+- Signals: as soon as they are sent or out of date. What is remembered about an SOS: 48 hours after its last sign.
 - Anonymous users stay, without a name.

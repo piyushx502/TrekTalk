@@ -19,21 +19,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.trektalk.design.components.hasPreciseLocation
+import com.trektalk.shared.data.push.PushState
 import com.trektalk.trek.R
 
 private const val ENOUGH_BATTERY = 50
 
-/** One thing that must be right before a trek. [settings] opens the place where it can be changed. */
+/**
+ * One thing that must be right before a trek. [settings] opens the place where it can be changed. If it [isQuestion],
+ * the app itself has to ask first.
+ */
 class Check(
     @param:StringRes val title: Int, val isReady: Boolean, @param:StringRes val advice: Int, val settings: Intent?,
+    val isQuestion: Boolean = false,
 )
 
-private fun Context.checks(): List<Check> {
+private fun Context.checks(push: PushState): List<Check> {
     val power = getSystemService(PowerManager::class.java)
     val restricted = getSystemService(ActivityManager::class.java).isBackgroundRestricted
     val battery = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     val app = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-    return listOf(
+    val notifications = notificationSettings()
+    return listOfNotNull(
+        pushCheck(push, notifications),
         Check(
             R.string.check_battery_setting, power.isIgnoringBatteryOptimizations(packageName) && !restricted,
             R.string.check_battery_setting_advice, app,
@@ -43,11 +50,11 @@ private fun Context.checks(): List<Check> {
             R.string.check_location_on, getSystemService(LocationManager::class.java).isLocationEnabled,
             R.string.check_location_on_advice, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS),
         ),
+        // The line about SOS already says the same.
         Check(
             R.string.check_notifications, getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
-            R.string.check_notifications_advice,
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
-        ),
+            R.string.check_notifications_advice, notifications,
+        ).takeIf { push != PushState.Refused },
         Check(
             R.string.check_battery_level, battery !in 0 until ENOUGH_BATTERY, R.string.check_battery_level_advice, null,
         ),
@@ -56,9 +63,9 @@ private fun Context.checks(): List<Check> {
 
 /** Looks again each time the app comes back from Android's settings. */
 @Composable
-fun rememberChecks(): List<Check> {
+fun rememberChecks(push: PushState): List<Check> {
     val context = LocalContext.current
-    var checks by remember { mutableStateOf(context.checks()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checks = context.checks() }
+    var checks by remember(push) { mutableStateOf(context.checks(push)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checks = context.checks(push) }
     return checks
 }
