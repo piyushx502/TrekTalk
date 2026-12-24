@@ -200,5 +200,5 @@ private fun RaisedCorner(isRaised: Boolean, content: @Composable () -> Unit) {
             drawPath(edge, deck.line, style = Stroke(line))
         }.padding(end = Space.m),
         Alignment.CenterEnd,
-    ) { content() }
+    ) { SosBelowSheets(content) }
 }

@@ -189,7 +189,8 @@ internal fun ChatMessages(
             shown.size, key = { shown[shown.lastIndex - it].key },
             contentType = { shown[shown.lastIndex - it]::class },
         ) {
-            val wide = Modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
+            // As wide as what is written below, which has its edges inside.
+            val wide = Modifier.widthIn(max = MaxWidth.list - Space.l * 2).fillMaxWidth()
             when (val line = shown[shown.lastIndex - it]) {
                 ChatLine.Start -> MiddleLine(keptText(chat.isServerOld))
 

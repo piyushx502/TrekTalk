@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.needsRail
 import com.trektalk.design.components.part
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.shared.domain.chat.ChatPerson
@@ -115,9 +117,14 @@ private val Hills = listOf(
     "M0 240C78 200 144 206 208 222C274 238 340 216 390 202V374H0Z",
 )
 
-/** Faint hills behind the messages. They stand on the lower edge and take less than half of the page. */
+/**
+ * Faint hills behind the messages. They stand on the lower edge and take less than half of the page. Beside the tabs
+ * there are none, because the page ends there and would cut them off.
+ */
 @Composable
 internal fun ChatHills(modifier: Modifier = Modifier) {
+    val window = LocalWindowInfo.current.containerDpSize
+    if (needsRail(window.width, window.height)) return
     val colors = LocalPageColors.current.chat.hills
     val paths = remember { Hills.map { PathParser().parsePathString(it).toPath() } }
     Box(
