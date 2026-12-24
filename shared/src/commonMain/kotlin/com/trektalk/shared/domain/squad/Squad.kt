@@ -57,4 +57,10 @@ enum class SquadProblem {
 
     /** The name or picture could not be saved, for example because the server does not know them yet. */
     LookNotSaved,
+
+    /** The squad was made, but it has no name yet. */
+    NewNameNotSaved,
+
+    /** One person can create 20 squads. */
+    TooManySquads,
 }

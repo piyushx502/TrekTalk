@@ -240,7 +240,7 @@ class SquadRepository(
             }
         }
         val roomId = made?.squad?.roomId ?: return Created(null, problem)
-        return Created(roomId, setLook(roomId, name, color, PictureChange.Keep)?.let { SquadProblem.LookNotSaved })
+        return Created(roomId, setLook(roomId, name, color, PictureChange.Keep)?.let { SquadProblem.NewNameNotSaved })
     }
 
     /** Changes what everyone in the squad sees. */
@@ -337,6 +337,7 @@ class SquadRepository(
         is AppError.Conflict.SquadFull -> SquadProblem.SquadFull
         is AppError.RateLimited.TooManyWaiting -> SquadProblem.TooManyWaiting
         is AppError.RateLimited.TooManyRequests -> SquadProblem.TooManyRequests
+        is AppError.RateLimited.TooManySquads -> SquadProblem.TooManySquads
         is AppError.Conflict.AlreadyAnswered -> SquadProblem.AlreadyAnswered
         is AppError.Forbidden.NotAllowed -> SquadProblem.NotAllowed
         is AppError.Offline -> SquadProblem.NoConnection

@@ -56,7 +56,7 @@ class SupabaseErrorsTest {
             "already answered" to AppError.Conflict.AlreadyAnswered::class,
             "squad changed" to AppError.Conflict.SquadChanged::class,
             "too many waiting" to AppError.RateLimited.TooManyWaiting::class,
-            "too many squads" to AppError.RateLimited.TooManyRequests::class,
+            "too many squads" to AppError.RateLimited.TooManySquads::class,
             "too many messages" to AppError.RateLimited.TooManyMessages::class,
         )
         assertEquals(
