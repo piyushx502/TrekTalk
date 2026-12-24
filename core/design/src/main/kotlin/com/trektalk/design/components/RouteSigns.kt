@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
@@ -22,7 +24,6 @@ import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.iconOpacity
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val START = "route-start"
@@ -40,8 +41,15 @@ private const val NEARLY = 0.985f
  * mark that a finger moves. Android draws the label itself, so it works in every language and without signal.
  */
 internal class RouteSigns(
-    private val style: Style, private val route: RouteOnMap, private val density: Float, private val textScale: Float,
+    private val style: Style,
+    private val route: RouteOnMap,
+    private val density: Float,
+    textScale: Float,
 ) {
+    private val safeScale = textScale.coerceIn(1f, 1.5f)
+    private val safeDensity = density.coerceAtLeast(0.1f)
+    private val hasTop = route.top != null
+
     init {
         ring(START, route.light.at(0f), outer = 12f, middle = 10f, inner = 5f)
         place(END, route.light.at(1f))
@@ -56,6 +64,23 @@ internal class RouteSigns(
             style.addLayer(layer.withProperties(iconImage(TOP), iconAnchor(Property.ICON_ANCHOR_BOTTOM), *always))
         }
         ring(MARK, null, outer = 15f, middle = 12f, inner = 5f)
+    }
+
+    fun remove() {
+        for (part in RING) style.removeLayer("$MARK-$part")
+        style.removeSource(MARK)
+        if (hasTop) {
+            style.removeLayer(TOP)
+            style.removeLayer("$TOP-dot")
+            style.removeLayer("$TOP-line")
+            style.removeImage(TOP)
+            style.removeSource(TOP)
+        }
+        style.removeLayer(END)
+        style.removeImage(END)
+        style.removeSource(END)
+        for (part in RING) style.removeLayer("$START-$part")
+        style.removeSource(START)
     }
 
     private var shownMark: Float? = null
@@ -117,13 +142,14 @@ internal class RouteSigns(
 
     /** A pale pill with a small mountain, and room below it for the dot at the place itself. */
     private fun label(text: String): Bitmap {
-        val writing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 15 * textScale
+        val writing = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 15 * safeScale
             isFakeBoldText = true
             color = MapColors.PastTrail.toArgb()
         }
-        val high = 26 * textScale
-        val wide = 32 + writing.measureText(text) + 10
+        val shown = TextUtils.ellipsize(text, writing, 120f * safeScale, TextUtils.TruncateAt.END).toString()
+        val high = 26 * safeScale
+        val wide = 32 + writing.measureText(shown) + 10
         return drawn(wide, high + 10) { canvas, paint ->
             paint.color = MapColors.Edge.toArgb()
             canvas.drawRoundRect(0f, 0f, wide, high, high / 2, high / 2, paint)
@@ -144,21 +170,23 @@ internal class RouteSigns(
                 drawPath(hills, paint)
             }
             val letters = writing.fontMetrics
-            canvas.drawText(text, 32f, high / 2 - (letters.ascent + letters.descent) / 2, writing)
+            canvas.drawText(shown, 32f, high / 2 - (letters.ascent + letters.descent) / 2, writing)
         }
     }
 
     /** All sizes are in dp. */
     private fun drawn(width: Float, height: Float, draw: (Canvas, Paint) -> Unit): Bitmap {
-        val bitmap = createBitmap((width * density).toInt() + 1, (height * density).toInt() + 1)
+        val bitmap = createBitmap(
+            ((width * safeDensity).toInt() + 1).coerceAtLeast(1),
+            ((height * safeDensity).toInt() + 1).coerceAtLeast(1),
+        )
         val canvas = Canvas(bitmap)
-        canvas.scale(density, density)
+        canvas.scale(safeDensity, safeDensity)
         draw(canvas, Paint(Paint.ANTI_ALIAS_FLAG))
         return bitmap
     }
 }
 
-private val nothing = FeatureCollection.fromFeatures(emptyList())
 private val always = arrayOf(iconAllowOverlap(true), iconIgnorePlacement(true))
 
 private fun MapPoint.point(): Point = Point.fromLngLat(longitude, latitude)

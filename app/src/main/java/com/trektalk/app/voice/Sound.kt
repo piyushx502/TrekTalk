@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.media.audiofx.AudioEffect
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import com.trektalk.shared.data.voice.Loudspeaker
@@ -38,11 +39,12 @@ class PhoneMicrophone(context: Context) : Microphone {
         val smallest = AudioRecord.getMinBufferSize(RECORD_RATE, format.channelMask, format.encoding)
         val recorder = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC).setAudioFormat(format)
             .setBufferSizeInBytes(maxOf(smallest, RECORD_PACKET_BYTES * 10)).build()
-        val effects = listOfNotNull(
-            if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(recorder.audioSessionId) else null,
-            if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(recorder.audioSessionId) else null,
-        )
+        val effects = mutableListOf<AudioEffect>()
         try {
+            if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(recorder.audioSessionId)?.let(effects::add)
+            if (AutomaticGainControl.isAvailable()) {
+                AutomaticGainControl.create(recorder.audioSessionId)?.let(effects::add)
+            }
             OpusEncoder().use { encoder ->
                 effects.forEach { it.enabled = true }
                 recorder.startRecording()
@@ -64,7 +66,7 @@ class PhoneMicrophone(context: Context) : Microphone {
             effects.forEach { it.release() }
             recorder.release()
         }
-    }.flowOn(Dispatchers.IO).buffer(Channel.UNLIMITED)
+    }.flowOn(Dispatchers.IO).buffer(Channel.BUFFERED)
 }
 
 /** Lowers music while a talk plays. */
@@ -90,21 +92,24 @@ class PhoneLoudspeaker(context: Context) : Loudspeaker {
 
     private fun start(): Playing? {
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return null
-        val format = AudioFormat.Builder().setSampleRate(PLAY_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
-        val smallest = AudioTrack.getMinBufferSize(PLAY_RATE, format.channelMask, format.encoding)
-        // A short buffer, because a track starts only once its buffer is full.
-        val track = AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format)
-            .setBufferSizeInBytes(maxOf(smallest, PLAY_RATE * 2 / 5)).build()
-        val decoder = try {
-            OpusDecoder()
-        } catch (e: Exception) {
-            track.release()
+        var track: AudioTrack? = null
+        var decoder: OpusDecoder? = null
+        try {
+            val format = AudioFormat.Builder().setSampleRate(PLAY_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
+            val smallest = AudioTrack.getMinBufferSize(PLAY_RATE, format.channelMask, format.encoding)
+            // A short buffer, because a track starts only once its buffer is full.
+            track = AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format)
+                .setBufferSizeInBytes(maxOf(smallest, PLAY_RATE * 2 / 5)).build()
+            decoder = OpusDecoder()
+            track.play()
+            return Playing(decoder, track).also { playing = it }
+        } catch (e: Throwable) {
+            decoder?.close()
+            track?.release()
             audio.abandonAudioFocusRequest(focus)
             throw e
         }
-        track.play()
-        return Playing(decoder, track).also { playing = it }
     }
 
     private fun Playing.write(sound: ByteArray) {

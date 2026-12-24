@@ -17,4 +17,7 @@ fun panelWidth(width: Dp): Dp = (width * 0.4f).coerceIn(280.dp, 400.dp)
 internal fun isLow(width: Dp, height: Dp): Boolean = height < if (width > height) 400.dp else 600.dp
 
 /** The panel leaves the map enough height for the SOS button that floats on it. */
-internal fun panelMaxHeight(height: Dp): Dp = minOf(height * 0.6f, height - 104.dp).coerceIn(0.dp, height)
+internal fun panelMaxHeight(height: Dp): Dp {
+    val safeHeight = height.coerceAtLeast(0.dp)
+    return minOf(safeHeight * 0.6f, safeHeight - 104.dp).coerceIn(0.dp, safeHeight)
+}

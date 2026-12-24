@@ -67,7 +67,12 @@ fun PageSheet(
     val close: (() -> Unit) -> Unit = { then ->
         if (!isClosing) {
             isClosing = true
-            scope.launch { sheet.hide() }.invokeOnCompletion {
+            scope.launch {
+                try {
+                    sheet.hide()
+                } finally {
+                    isClosing = false
+                }
                 onClose()
                 then()
             }

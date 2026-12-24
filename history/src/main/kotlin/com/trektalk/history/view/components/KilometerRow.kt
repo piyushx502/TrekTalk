@@ -57,29 +57,42 @@ private const val LEAST_BAR = 0.42f
 
 /** How long the bar of a kilometre is, from 0 to 1. Twice as fast is not twice as long, but clearly longer. */
 internal fun barLength(kilometer: Kilometer, fastest: Double): Float {
-    val part = if (kilometer.millisPerKilometer > 0) fastest / kilometer.millisPerKilometer else 1.0
-    return LEAST_BAR + (1 - LEAST_BAR) * part.coerceIn(0.0, 1.0).toFloat()
+    val pace = kilometer.millisPerKilometer
+    if (!fastest.isFinite() || fastest <= 0.0) return LEAST_BAR
+    if (!pace.isFinite() || pace < 0.0) return LEAST_BAR
+    if (pace == 0.0) return 1f
+    val part = fastest / pace
+    return LEAST_BAR + (1 - LEAST_BAR) * (if (part.isFinite()) part.coerceIn(0.0, 1.0) else 0.0).toFloat()
 }
 
 /** The pace is what matters. What follows it is a little smaller. */
 private fun smallWords(text: String) = buildAnnotatedString {
-    append(text.substringBefore(' '))
-    withStyle(SpanStyle(fontSize = 0.84.em)) { append(' ' + text.substringAfter(' ', "")) }
+    if (' ' !in text) {
+        append(text)
+    } else {
+        append(text.substringBefore(' '))
+        withStyle(SpanStyle(fontSize = 0.84.em)) { append(' ' + text.substringAfter(' ')) }
+    }
 }
 
 /** The same kilometre in words, as a screen reader says it. */
 @Composable
 private fun Kilometer.spoken(): String {
     val rise = climbMeters?.roundToInt()
+    val paceSpoken = if (meters >= 50 && millisPerKilometer.isFinite() && millisPerKilometer >= 0) {
+        stringResource(R.string.pace_spoken, spokenDuration(millisPerKilometer.toLong()))
+    } else {
+        null
+    }
     return listOfNotNull(
         if (isWhole) {
             stringResource(R.string.kilometer_spoken, number)
         } else {
             stringResource(R.string.last_piece_spoken, formatDistance(meters))
         },
-        stringResource(R.string.pace_spoken, spokenDuration(millisPerKilometer.toLong())),
+        paceSpoken,
         if (isFastest) stringResource(R.string.fastest_spoken) else null,
-        rise?.let {
+        rise?.takeIf { it != 0 }?.let {
             stringResource(if (it < 0) R.string.lower else R.string.higher, formatElevation(abs(it).toDouble()))
         },
     ).joinToString()
@@ -157,7 +170,9 @@ internal fun KilometerRow(
 @Composable
 internal fun ColorKey(names: List<String>, colors: List<Color>, modifier: Modifier = Modifier) =
     FlowRow(modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-        names.forEachIndexed { i, name ->
+        val count = minOf(names.size, colors.size)
+        for (i in 0 until count) {
+            val name = names[i]
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.background(colors[i], CircleShape)

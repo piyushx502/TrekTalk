@@ -26,7 +26,9 @@ android {
 
         // The address and the public key of the Supabase project. Empty until local.properties has them.
         for (name in listOf("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")) {
-            buildConfigField("String", name, "\"${localProperties.getProperty(name).orEmpty().trim()}\"")
+            val value = localProperties.getProperty(name).orEmpty().trim()
+            val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "").replace("\r", "")
+            buildConfigField("String", name, "\"$escaped\"")
         }
     }
 

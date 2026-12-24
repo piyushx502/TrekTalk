@@ -137,8 +137,13 @@ private fun FoldingCard(
             Modifier
         } else {
             Modifier.clickable(
-                interactionSource = null, indication = null, onClickLabel = clickLabel, role = Role.Button,
-            ) { if (fold()?.canBeTouched != false) onClick() }
+                interactionSource = null,
+                indication = null,
+                enabled = fold()?.canBeTouched != false,
+                onClickLabel = clickLabel,
+                role = Role.Button,
+                onClick = onClick,
+            )
         },
     ),
 ) {

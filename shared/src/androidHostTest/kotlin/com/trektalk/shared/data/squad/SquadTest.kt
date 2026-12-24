@@ -34,8 +34,8 @@ class SquadTest : PhonesTest() {
         val server = server()
         val asha = creator(server)
         val ravi = Phone(this, server, "Ravi")
-        asha.squads.watching.value = true
-        ravi.squads.watching.value = true
+        asha.squads.setWatching(true)
+        ravi.squads.setWatching(true)
         assertNull(ravi.squads.ask(asha.invite()))
         assertNull("not in before the answer", ravi.squads.invite.first())
         advanceTimeBy(6_000)

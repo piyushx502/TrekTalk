@@ -34,7 +34,7 @@ release can be built."
 fi
 # Needed to read a crash report, because shrinking replaces the names in the code.
 gzip -c "$from/mapping.txt" > "$to/TrekTalk-$version-mapping.txt.gz"
-(cd "$to" && sha256sum -- TrekTalk-* > SHA256SUMS.txt)
+(cd "$to" && sha256sum -- TrekTalk-"$version"* > SHA256SUMS.txt)
 
 cat > "$to/NOTES.md" << EOF
 TrekTalk $version

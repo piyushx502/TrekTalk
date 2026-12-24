@@ -41,27 +41,32 @@ internal class PlaceGlide(start: Float?) {
     val mark: Float? get() = at.takeIf { isOn }
 
     fun step(goal: Float?, isHeld: Boolean, millis: Double) {
+        val safeGoal = goal?.takeIf { it.isFinite() }
         val change = (millis / FADE_MILLIS).toFloat()
-        isOn = goal != null
+        isOn = safeGoal != null
         pace += ((if (isHeld) FINGER_MILLIS else TAP_MILLIS) - pace) * shareOfWay(millis, GRAB_MILLIS)
-        if (goal == null) {
+        if (safeGoal == null) {
             strength = (strength - change).coerceAtLeast(0f)
             return
         }
         // A new mark appears where it was asked for.
-        val isThere = strength <= 0f || abs(goal - at) < CLOSE
-        at = if (isThere) goal else at + (goal - at) * shareOfWay(millis, pace).toFloat()
+        val isThere = strength <= 0f || abs(safeGoal - at) < CLOSE
+        at = if (isThere) safeGoal else at + (safeGoal - at) * shareOfWay(millis, pace).toFloat()
         strength = (strength + change).coerceAtMost(1f)
     }
 
     /** Without animations. */
     fun jump(goal: Float?) {
-        isOn = goal != null
-        if (goal != null) at = goal
-        strength = if (goal == null) 0f else 1f
+        val safeGoal = goal?.takeIf { it.isFinite() }
+        isOn = safeGoal != null
+        if (safeGoal != null) at = safeGoal
+        strength = if (safeGoal == null) 0f else 1f
     }
 
-    fun isAt(goal: Float?) = if (goal == null) !isOn && strength == 0f else isOn && at == goal && strength == 1f
+    fun isAt(goal: Float?): Boolean {
+        val safeGoal = goal?.takeIf { it.isFinite() }
+        return if (safeGoal == null) !isOn && strength == 0f else isOn && at == safeGoal && strength == 1f
+    }
 
     /** Goes on as long as the page is there. It rests while nothing moves. */
     suspend fun follow(hasAnimations: Boolean, isHeld: () -> Boolean, goal: () -> Float?) {

@@ -21,7 +21,7 @@ data class Bounds(val south: Double, val west: Double, val north: Double, val ea
 
 data class Tile(val z: Int, val x: Int, val y: Int)
 
-private class Block(val z: Int, val xs: IntRange, val ys: IntRange) {
+private class Block(val xs: IntRange, val ys: IntRange) {
     val count: Long get() = xs.count().toLong() * ys.count()
 }
 
@@ -32,7 +32,7 @@ private fun Bounds.block(z: Int): Block {
         val radians = latitude.coerceIn(-MAX_LATITUDE, MAX_LATITUDE) * PI / 180
         return floor((1 - asinh(tan(radians)) / PI) / 2 * size).toInt().coerceIn(0, size - 1)
     }
-    return Block(z, x(west)..x(east), y(north)..y(south))
+    return Block(x(west)..x(east), y(north)..y(south))
 }
 
 /** How many tiles a download of this area has, with every zoom level. */

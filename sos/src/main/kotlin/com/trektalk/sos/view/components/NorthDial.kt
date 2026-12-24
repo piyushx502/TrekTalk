@@ -41,8 +41,8 @@ internal fun NorthDial(bearing: Double, size: Dp, content: (@Composable () -> Un
     Modifier, Arrangement.Top, Alignment.CenterHorizontally,
 ) {
     NorthLabel()
-    // The point of an arrow to the north must not touch the word.
-    Box(Modifier.padding(top = Space.xs).size(size), Alignment.Center) {
+    // The point of an arrow to the north protrudes 6.dp above the ring, so keep Space.s (8.dp) clearance.
+    Box(Modifier.padding(top = Space.s).size(size), Alignment.Center) {
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
             val isLarge = size >= LargeDial
             drawScale(step = if (isLarge) 5 else 15, bearing)

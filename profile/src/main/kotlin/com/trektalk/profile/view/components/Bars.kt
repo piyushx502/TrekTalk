@@ -70,7 +70,7 @@ internal fun MonthBars(
     meters: List<Double>, marked: Int, name: @Composable (Int) -> String, opened: () -> Float,
     onOpen: ((Int) -> Unit)?,
 ) {
-    val most = meters.max()
+    val most = meters.maxOrNull() ?: 0.0
     Row(Modifier.fillMaxWidth()) {
         meters.forEachIndexed { month, value ->
             val spoken = name(month)
@@ -105,7 +105,7 @@ internal fun DayBars(
     val wide = maxOf(maxWidth / IN_ROW, (24 * LocalDensity.current.fontScale).dp)
     val inSight = (maxWidth / wide).toInt()
     val list = rememberLazyListState((chosen - 1 - inSight / 2).coerceIn(0, maxOf(0, meters.size - inSight)))
-    val most = meters.max()
+    val most = meters.maxOrNull() ?: 0.0
     LazyRow(Modifier.fillMaxWidth().selectableGroup(), list) {
         items(meters.size) { index ->
             val day = index + 1

@@ -25,13 +25,13 @@ Messages pass through Supabase. It can see:
 
 - a random number that stands for your phone, and which squad that number is in,
 - your internet address,
-- when messages are sent, and how large they are.
+- when messages are sent, how large they are, and whether a stored message is an SOS or a voice message.
 
 Encrypted voice messages and SOS alerts are stored for 24 hours, so that phones without signal can fetch them later. They are deleted within an hour after that. Ordinary positions are passed on and not stored. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
 
 ## Map
 
-The map comes from OpenFreeMap (openfreemap.org). Its server sees your internet address and which parts of the map your phone loads. Areas you have downloaded need no server.
+The map, previews on Profile and download size checks come from OpenFreeMap (openfreemap.org). Its server sees your internet address and which parts of the map your phone loads. Areas you have downloaded need no server.
 
 ## Permissions
 

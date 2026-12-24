@@ -15,7 +15,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.Cutout
 import com.trektalk.design.components.Fold
@@ -56,13 +58,17 @@ internal fun Modifier.foldsFlat(fold: () -> Fold?): Modifier = graphicsLayer {
 }
 
 /** Words get smaller and fade, but are never squeezed. */
-internal fun Modifier.foldsWords(fold: () -> Fold?): Modifier = graphicsLayer {
-    val now = fold().orWhole(size.height)
-    alpha = soft(part(now.left, 0.3f, 0.8f))
-    translationY = now.shift
-    scaleX = now.distanceScale
-    scaleY = now.distanceScale
-    transformOrigin = TransformOrigin(0f, 0.5f)
+@Composable
+internal fun Modifier.foldsWords(fold: () -> Fold?): Modifier {
+    val startX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f
+    return graphicsLayer {
+        val now = fold().orWhole(size.height)
+        alpha = soft(part(now.left, 0.3f, 0.8f))
+        translationY = now.shift
+        scaleX = now.distanceScale
+        scaleY = now.distanceScale
+        transformOrigin = TransformOrigin(startX, 0.5f)
+    }
 }
 
 /** A rounded area that gets flatter, with content in its middle that gets smaller. */
@@ -70,30 +76,33 @@ internal fun Modifier.foldsWords(fold: () -> Fold?): Modifier = graphicsLayer {
 internal fun FoldingBox(
     fold: () -> Fold?, color: () -> Color, radius: Dp, modifier: Modifier = Modifier, inner: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.CenterStart, content: @Composable BoxScope.() -> Unit,
-) = Box(
-    modifier.graphicsLayer {
-        val now = fold().orWhole(size.height)
-        val inset = size.width * (1 - now.width) / 2
-        alpha = now.alpha
-        shape = Cutout(
-            Rect(inset, now.top, size.width - inset, now.top + now.height), minOf(radius.toPx(), now.height / 2),
-        )
-        clip = true
-    }.drawBehind { drawRect(color()) },
-    contentAlignment,
 ) {
+    val startX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f
     Box(
-        inner.graphicsLayer {
+        modifier.graphicsLayer {
             val now = fold().orWhole(size.height)
-            alpha = now.contentAlpha
-            translationY = now.shift
-            scaleX = now.distanceScale
-            scaleY = now.distanceScale
-            val isMiddle = contentAlignment == Alignment.Center
-            transformOrigin = TransformOrigin(if (isMiddle) 0.5f else 0f, 0.5f)
-        },
-        contentAlignment, content = content,
-    )
+            val inset = size.width * (1 - now.width) / 2
+            alpha = now.alpha
+            shape = Cutout(
+                Rect(inset, now.top, size.width - inset, now.top + now.height), minOf(radius.toPx(), now.height / 2),
+            )
+            clip = true
+        }.drawBehind { drawRect(color()) },
+        contentAlignment,
+    ) {
+        Box(
+            inner.graphicsLayer {
+                val now = fold().orWhole(size.height)
+                alpha = now.contentAlpha
+                translationY = now.shift
+                scaleX = now.distanceScale
+                scaleY = now.distanceScale
+                val isMiddle = contentAlignment == Alignment.Center
+                transformOrigin = TransformOrigin(if (isMiddle) 0.5f else startX, 0.5f)
+            },
+            contentAlignment, content = content,
+        )
+    }
 }
 
 internal val BoxRadius = 20.dp

@@ -18,7 +18,8 @@ private const val LEAST_METERS = 25.0
  */
 internal fun bearing(from: Place, to: Place, accuracy: Float? = null): Double? {
     val meters = metersBetween(from.latitude, from.longitude, to.latitude, to.longitude)
-    if (meters <= maxOf(LEAST_METERS, accuracy?.toDouble() ?: 0.0)) return null
+    val safeAccuracy = accuracy?.takeIf { it.isFinite() }?.toDouble() ?: 0.0
+    if (!meters.isFinite() || meters <= maxOf(LEAST_METERS, safeAccuracy)) return null
     val start = Math.toRadians(from.latitude)
     val end = Math.toRadians(to.latitude)
     // Going through sine and cosine, both sides of the 180th meridian are neighbours.
@@ -35,4 +36,8 @@ private val Directions = listOf(
 
 /** The nearest of eight directions, in words. */
 @StringRes
-internal fun directionText(bearing: Double): Int = Directions[(bearing / 45).roundToInt() % Directions.size]
+internal fun directionText(bearing: Double): Int {
+    if (!bearing.isFinite()) return Directions[0]
+    val normalized = ((bearing % 360.0) + 360.0) % 360.0
+    return Directions[(normalized / 45).roundToInt() % Directions.size]
+}

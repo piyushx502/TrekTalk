@@ -62,8 +62,10 @@ class SquadRepository(
 ) {
     private class Current(val squad: Squad, val session: SquadSession)
 
+    private val mutableWatching = MutableStateFlow(false)
+
     /** True while the Squad tab is on screen. Requests and answers are then looked for more often. */
-    val watching = MutableStateFlow(false)
+    val watching: StateFlow<Boolean> = mutableWatching.asStateFlow()
 
     private val mutableCompany = MutableStateFlow(store.trekCompany)
     private val joined: MutableStateFlow<List<Current>> = MutableStateFlow(store.loadAll().map(::start))
@@ -122,6 +124,9 @@ class SquadRepository(
     /** Who the trek is shared with. Null as long as nothing was chosen. */
     val trekCompany: StateFlow<TrekCompany?> = mutableCompany.asStateFlow()
 
+    /** True when the current trek has a target squad (false for "Only me" or undecided multi-squad). */
+    val canTalk: Flow<Boolean> = combine(rooms, mutableCompany) { _, _ -> trekRoomId != null }.distinctUntilChanged()
+
     init {
         scope.launch {
             active.distinctUntilChanged().collectLatest { active -> if (active) stayConnected() }
@@ -170,6 +175,10 @@ class SquadRepository(
         }
     }
 
+    fun setWatching(watching: Boolean) {
+        mutableWatching.value = watching
+    }
+
     fun setName(name: String) {
         store.name = name
         mutableName.value = name
@@ -194,7 +203,10 @@ class SquadRepository(
                 lock.sealCard(cardFor(invite, phoneKeys)),
                 lock.sealSquadKey(squadKey, 1, phoneKeys.publicKey),
             )
-            if (!mayJoinSeveral) leaveEach()
+            if (!mayJoinSeveral) {
+                tellBeforeLeaving(roomIds)
+                leaveEach()
+            }
             enter(Squad(invite, phoneKeys, store.senderId(invite.roomId), mapOf(1 to squadKey)))
         }
     }
@@ -383,7 +395,7 @@ class SquadRepository(
                     try {
                         // Skip it if the phone has asked to join this squad again in the meantime.
                         if (roomId in store.leaving) server.leave(roomId)
-                        store.leaving -= roomId
+                        withContext(io) { store.leaving -= roomId }
                         true
                     } catch (e: CancellationException) {
                         throw e

@@ -81,12 +81,15 @@ fun MapAndPanel(
             val width = limits.maxWidth
             val height = limits.maxHeight
             val placedCorner = corners.firstOrNull()?.measure(
-                Constraints.fixed(SosCorner.width.roundToPx().coerceAtMost(width), SosCorner.height.roundToPx()),
+                Constraints.fixed(
+                    SosCorner.width.roundToPx().coerceAtMost(width),
+                    SosCorner.height.roundToPx().coerceAtMost(height),
+                ),
             )
             if (isBeside) {
-                val side = panelWidth(width.toDp()).roundToPx()
+                val side = panelWidth(width.toDp()).roundToPx().coerceAtMost(width)
                 val (text, deck) = measureSide(readouts, decks, side, height)
-                val placedMap = maps.first().measure(Constraints.fixed(width - side, height))
+                val placedMap = maps.first().measure(Constraints.fixed((width - side).coerceAtLeast(0), height))
                 layout(width, height) {
                     placedMap.placeRelative(0, 0)
                     text?.placeRelative(width - side, 0)
@@ -102,7 +105,7 @@ fun MapAndPanel(
                 val text = readouts.firstOrNull()?.measure(Constraints(width, width, 0, free))
                 val top = text?.height ?: 0
                 val deckTop = height - deck.height
-                val placedMap = maps.first().measure(Constraints.fixed(width, deckTop - top))
+                val placedMap = maps.first().measure(Constraints.fixed(width, (deckTop - top).coerceAtLeast(0)))
                 layout(width, height) {
                     placedMap.placeRelative(0, top)
                     text?.placeRelative(0, 0)
@@ -180,7 +183,7 @@ private fun RaisedCorner(isRaised: Boolean, content: @Composable () -> Unit) {
         Modifier.drawBehind {
             if (!isRaised) return@drawBehind
             val line = Line.strong.toPx()
-            val slope = (size.width - TouchSize.sos.toPx()) * 0.6f
+            val slope = ((size.width - TouchSize.sos.toPx()) * 0.6f).coerceAtLeast(0f)
             fun x(value: Float) = if (layoutDirection == LayoutDirection.Rtl) size.width - value else value
             val edge = Path().apply {
                 moveTo(x(0f), size.height - line / 2)

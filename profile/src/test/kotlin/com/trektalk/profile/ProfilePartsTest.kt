@@ -48,7 +48,8 @@ class ProfilePartsTest {
         assertEquals("0:05 h", hoursText(5 * 60_000L))
         assertEquals("61 hours, 40 minutes", spokenHours(totals.durationMillis))
         assertEquals("64 MB", megabytesText(64_000_000))
-        assertEquals("1 MB", megabytesText(0))
+        assertEquals("0 MB", megabytesText(0))
+        assertEquals("< 1 MB", megabytesText(500))
     }
 
     @Test
@@ -153,5 +154,6 @@ class ProfilePartsTest {
         val licences = readLicences(RuntimeEnvironment.getApplication().assets)
         assertEquals(listOf("Anek Latin", "Material Symbols"), licences.map { it.name })
         assertTrue(licences.all { it.text.length > 1_000 })
+        assertEquals("Anek", licenceName("anek-OFL.a-b"))
     }
 }

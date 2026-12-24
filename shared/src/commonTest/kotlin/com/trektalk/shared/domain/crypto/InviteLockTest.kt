@@ -66,7 +66,11 @@ class InviteLockTest {
 
     @Test
     fun `damaged phone keys are refused`() {
-        for (text in listOf("", ".", "a", "!.!", "AA==.AA==")) assertNull(PhoneKeys.parse(text), text)
+        for (text in listOf("", ".", "a", "!.!", "AA==.AA==", "${ravi.toText()}.extra")) {
+            assertNull(PhoneKeys.parse(text), text)
+        }
+        val badCard = lock.sealCard(MemberCard(ByteArray(91), -5, "Bad"))
+        assertNull(lock.openCard(badCard))
     }
 
     @Test

@@ -43,6 +43,12 @@ class SheetTest {
         // The last piece may be faster than the fastest whole kilometre.
         assertEquals(1f, bar(10))
         assertEquals(1f, bar(0))
+        val invalid = listOf(Double.NaN, Double.POSITIVE_INFINITY, -1000.0)
+        for (pace in invalid) {
+            assertEquals(0.42f, barLength(Kilometer(1, 0.0, 1000.0, 0, null), pace))
+        }
+        assertEquals(0.42f, barLength(Kilometer(1, 0.0, 1000.0, -60_000, null), 20 * 60_000.0))
+        assertEquals(0.42f, bar(20).let { barLength(Kilometer(1, 0.0, 1000.0, 60_000, null), 0.0) })
     }
 
     @Test

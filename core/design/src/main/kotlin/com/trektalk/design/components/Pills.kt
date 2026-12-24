@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -61,7 +62,13 @@ fun PillButton(
         Arrangement.spacedBy(Space.m, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(24.dp), tint = sign)
-        Text(text, color = sign, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Text(
+            text,
+            modifier = if (description != null) Modifier.clearAndSetSemantics { } else Modifier,
+            color = sign,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

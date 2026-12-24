@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,11 +51,11 @@ import com.trektalk.shared.domain.trek.ShapePoint
 import kotlin.math.roundToInt
 
 /** So much of the map lies under the sheet. */
-internal val SheetOverlap = 56.dp
+private val SheetOverlap = 56.dp
 
 /** Room above a route on the map, so that the way back does not cover it. */
 internal val MapTop = 40.dp
-internal val SheetRadius = 32.dp
+private val SheetRadius = 32.dp
 
 /** The highest stop of the sheet is just below the way back. */
 private val HighestSheet = 76.dp
@@ -80,7 +81,10 @@ private class Growth(private val frame: Frame, private val from: Rect, at: Float
         lerp(small, frame.map, inner).translate(box.topLeft)
     }
     val pictureRadius = with(density) { TileRadius.toPx() } * (1 - inner)
-    val mapScale = maxOf(picture.width / frame.map.width, picture.height / frame.map.height)
+    val mapScale = maxOf(
+        picture.width / frame.map.width.coerceAtLeast(1f),
+        picture.height / frame.map.height.coerceAtLeast(1f),
+    )
     val mapAlpha = soft(part(at, 0.3f, 0.75f))
     val smallRouteAlpha = 1 - soft(part(at, 0.45f, 0.95f))
     val wordsAlpha = 1 - soft(part(at, 0f, 0.28f))
@@ -243,6 +247,7 @@ internal fun TrekPage(
                 },
                 {
                     if (trek != null && from != null) {
+                        val showWords by remember(part) { derivedStateOf { part() < WORDS_GONE } }
                         Box(
                             Modifier.graphicsLayer {
                                 val now = growth() ?: return@graphicsLayer
@@ -250,7 +255,7 @@ internal fun TrekPage(
                                 translationX = now.box.left
                                 translationY = now.box.top
                             },
-                        ) { if (part() < WORDS_GONE) CardFace(trek, hasTile = false) }
+                        ) { if (showWords) CardFace(trek, hasTile = false) }
                     }
                 },
             ),
@@ -298,7 +303,10 @@ internal fun TrekPage(
             val placedRoute = routes.first().measure(whole)
             val placedBack = backs.first().measure(Constraints())
             val placedWords = words.firstOrNull()?.measure(
-                Constraints.fixed(from?.width?.toInt() ?: 0, from?.height?.toInt() ?: 0),
+                Constraints.fixed(
+                    (from?.width?.toInt() ?: 0).coerceAtLeast(0),
+                    (from?.height?.toInt() ?: 0).coerceAtLeast(0),
+                ),
             )
             layout(width, height) {
                 placedTile.place(0, 0)
