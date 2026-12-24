@@ -92,15 +92,20 @@ internal fun spokenLength(seconds: Int): String = pluralStringResource(R.plurals
 
 @Composable
 internal fun ChatEntry.Event.text(): String {
-    val who = name?.ifBlank { null } ?: stringResource(DesignR.string.someone)
+    // Without a name it is about this phone.
+    val who = name?.ifBlank { stringResource(DesignR.string.someone) }
     return when (kind) {
-        EventKind.Joined -> stringResource(R.string.chat_joined, who)
-        EventKind.Left -> stringResource(R.string.chat_left, who)
-        EventKind.TrekStarted -> stringResource(R.string.chat_trek_started, who)
-        EventKind.TrekEnded -> stringResource(R.string.chat_trek_ended, who)
+        EventKind.Joined -> about(who, R.string.chat_joined, R.string.chat_you_joined)
+        EventKind.Left -> about(who, R.string.chat_left, R.string.chat_you_left)
+        EventKind.TrekStarted -> about(who, R.string.chat_trek_started, R.string.chat_you_started)
+        EventKind.TrekEnded -> about(who, R.string.chat_trek_ended, R.string.chat_you_ended)
         EventKind.Gap -> stringResource(R.string.chat_gap)
     }
 }
+
+@Composable
+private fun about(who: String?, @StringRes other: Int, @StringRes own: Int): String =
+    if (who == null) stringResource(own) else stringResource(other, who)
 
 /** A message in one line, as in the list, in a quote and in the answer that is being written. */
 @Composable

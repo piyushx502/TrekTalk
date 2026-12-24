@@ -162,6 +162,7 @@
     <string name="chat_back">Back to all squads</string>
     <string name="chat_details">Open details</string>
     <string name="chat_15_days">Messages are deleted after 15 days</string>
+    <string name="chat_15_days_old_server">Messages are deleted after 15 days. A phone that is offline for 24 hours can miss some.</string>
     <string name="chat_today">Today</string>
     <string name="chat_yesterday">Yesterday</string>
     <plurals name="chat_new">
@@ -172,7 +173,11 @@
     <string name="chat_left">%1$s left the squad</string>
     <string name="chat_trek_started">%1$s started a trek</string>
     <string name="chat_trek_ended">%1$s ended the trek</string>
-    <string name="chat_gap">Older messages are gone, because this phone was offline for more than 15 days.</string>
+    <string name="chat_gap">Older messages are gone, because this phone was offline for too long.</string>
+    <string name="chat_you_joined">You joined the squad</string>
+    <string name="chat_you_left">You left the squad</string>
+    <string name="chat_you_started">You started a trek</string>
+    <string name="chat_you_ended">You ended the trek</string>
     <string name="chat_only_you">You are alone in this squad. Invite the others, so that somebody can read you.</string>
     <string name="chat_nobody_wrote">Everybody in the squad can read what you write here.</string>
     <string name="chat_to_end">To the newest message</string>
