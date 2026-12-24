@@ -1,5 +1,8 @@
 package com.trektalk.shared.domain.message
 
+import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
+import com.trektalk.shared.domain.chat.Reaction
+import com.trektalk.shared.domain.crypto.MAX_CHAT_VOICE_BYTES
 import kotlin.math.roundToInt
 import kotlinx.io.Buffer
 import kotlinx.io.EOFException
@@ -10,6 +13,15 @@ import kotlinx.io.readUShort
 const val MAX_NAME_BYTES = 48
 const val MAX_SOS_REASON_BYTES = 80
 const val MAX_TEXT_BYTES = 140
+
+/** One minute. */
+const val MAX_VOICE_MESSAGE_PACKETS = 3_000
+
+private const val MESSAGE_ID_BYTES = 16
+
+/** What the packets of a voice message may use, each with the two bytes for its size. */
+const val MAX_VOICE_MESSAGE_BYTES =
+    MAX_CHAT_VOICE_BYTES - MessageLayout.OVERHEAD_BYTES - 1 - MESSAGE_ID_BYTES - 1 - MAX_NAME_BYTES
 
 internal class MalformedContentException(message: String) : Exception(message)
 
@@ -59,6 +71,40 @@ internal fun encodeContent(content: Content): ByteArray {
         is Content.SosClear -> out.writeLong(content.sosId)
 
         is Content.Text -> out.writeText(content.text, MAX_TEXT_BYTES)
+
+        is Content.ChatText -> {
+            require(isChatText(content.text)) { "Not a text for the chat" }
+            out.writeReply(content.replyTo)
+            out.writeName(content.name)
+            out.writeText(content.text, MAX_CHAT_TEXT * 3)
+        }
+
+        is Content.ChatVoice -> {
+            require(content.opusPackets.size in 1..MAX_VOICE_MESSAGE_PACKETS) { "Voice message length out of range" }
+            out.writeReply(content.replyTo)
+            out.writeName(content.name)
+            out.writePackets(content.opusPackets)
+        }
+
+        is Content.ChatReaction -> {
+            out.writeId(content.target)
+            out.writeByte(content.reaction?.code ?: 0)
+        }
+
+        is Content.ChatRead -> {
+            out.writeId(content.upTo)
+            out.writeInt(content.time.toInt())
+        }
+
+        is Content.ChatDelete -> {
+            out.writeInt(content.session)
+            out.writeInt(content.seq)
+        }
+
+        is Content.ChatTrek -> {
+            out.writeBoolean(content.isStarted)
+            out.writeName(content.name)
+        }
     }
     return out.readByteArray()
 }
@@ -103,12 +149,84 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
             MessageType.SosClear -> Content.SosClear(input.readLong())
 
             MessageType.Text -> Content.Text(input.readText(MAX_TEXT_BYTES))
+
+            MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatReaction, MessageType.ChatRead,
+            MessageType.ChatDelete, MessageType.ChatTrek,
+            -> input.readChat(type)
         }
     } catch (_: EOFException) {
         throw MalformedContentException("Content is too short")
     }
     if (!input.exhausted()) throw MalformedContentException("Content is too long")
     return content
+}
+
+private fun Buffer.readChat(type: MessageType): Content = when (type) {
+    MessageType.ChatText -> {
+        val replyTo = readReply()
+        val name = readName()
+        val text = readText(MAX_CHAT_TEXT * 3)
+        if (!isChatText(text)) throw MalformedContentException("Not a text for the chat")
+        Content.ChatText(text, name, replyTo)
+    }
+
+    MessageType.ChatVoice -> {
+        val replyTo = readReply()
+        val name = readName()
+        val packets = readPackets()
+        if (packets.size !in 1..MAX_VOICE_MESSAGE_PACKETS) {
+            throw MalformedContentException("Voice message length out of range")
+        }
+        Content.ChatVoice(packets, name, replyTo)
+    }
+
+    MessageType.ChatReaction -> {
+        val target = readId()
+        val code = readByte()
+        val reaction = Reaction.entries.find { it.code == code }
+        if (reaction == null && code != 0.toByte()) throw MalformedContentException("Unknown reaction")
+        Content.ChatReaction(target, reaction)
+    }
+
+    MessageType.ChatRead -> Content.ChatRead(readId(), readInt().toLong() and 0xFFFF_FFFFL)
+
+    MessageType.ChatDelete -> Content.ChatDelete(readInt(), readInt())
+
+    MessageType.ChatTrek -> Content.ChatTrek(readBoolean(), readName())
+
+    else -> throw MalformedContentException("Not for the chat")
+}
+
+/** Any other text would look empty, or was not made by this app. */
+private fun isChatText(text: String) = text.length <= MAX_CHAT_TEXT && text.isNotBlank()
+
+private fun Buffer.writeId(id: MessageId) {
+    writeLong(id.senderId)
+    writeInt(id.session)
+    writeInt(id.seq)
+}
+
+private fun Buffer.readId() = MessageId(readLong(), readInt(), readInt())
+
+private fun Buffer.writeReply(replyTo: MessageId?) {
+    writeBoolean(replyTo != null)
+    replyTo?.let { writeId(it) }
+}
+
+private fun Buffer.readReply(): MessageId? = if (readBoolean()) readId() else null
+
+/** Unlike [writeText], this can have something after it. */
+private fun Buffer.writeName(name: String) {
+    val bytes = name.encodeToByteArray()
+    require(bytes.size <= MAX_NAME_BYTES) { "The name is too long" }
+    writeByte(bytes.size.toByte())
+    write(bytes)
+}
+
+private fun Buffer.readName(): String {
+    val size = readByte().toInt()
+    if (size !in 0..MAX_NAME_BYTES) throw MalformedContentException("The name is too long")
+    return Buffer().also { it.write(readByteArray(size)) }.readText(MAX_NAME_BYTES)
 }
 
 private fun Buffer.writeLocation(location: Content.Location) {

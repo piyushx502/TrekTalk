@@ -1,5 +1,7 @@
 package com.trektalk.shared.data.squad
 
+import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
+import com.trektalk.shared.domain.crypto.Header
 import com.trektalk.shared.domain.crypto.InviteLock
 import com.trektalk.shared.domain.crypto.MessageCrypto
 import com.trektalk.shared.domain.crypto.createSquadKey
@@ -7,6 +9,7 @@ import com.trektalk.shared.domain.crypto.randomInt
 import com.trektalk.shared.domain.crypto.storedMessageId
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.Link
+import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.MessageReceiver
 import com.trektalk.shared.domain.message.MessageSender
 import com.trektalk.shared.domain.message.MessageType
@@ -20,6 +23,7 @@ import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.domain.squad.Squad
 import com.trektalk.shared.domain.voice.MAX_TALK_WAIT_SECONDS
 import com.trektalk.shared.network.AppError
+import com.trektalk.shared.storage.Lane
 import com.trektalk.shared.storage.MemberEntity
 import com.trektalk.shared.storage.OutboxMessage
 import com.trektalk.shared.storage.SquadCard
@@ -62,8 +66,21 @@ data class Pace(val report: Long = REPORT_SECONDS, val check: Long = REPORT_SECO
  */
 private const val OLD_KEY_SECONDS = QUIET_SECONDS + 60L
 
-/** Enough to read everything the server still keeps for phones that were offline. */
-private const val KEPT_KEYS = 10
+/** Far more changes than a squad has in the 15 days that messages are kept. */
+private const val KEPT_KEYS = 200
+
+/** How long the server keeps messages as long as chat.sql was not run. */
+private const val OLD_SERVER_KEEPS_SECONDS = 24 * 60 * 60L
+
+/** Messages in one answer of the server. Those with sound are large. */
+private const val PAGE_SIZE = 50
+private const val VOICE_PAGE_SIZE = 5
+
+/** Between two times of looking for messages that did not arrive live. */
+private const val CATCH_UP_MILLIS = 60_000L
+
+/** A message on its way: where it waits, and its ID in the squad. */
+class Queued(val outboxId: Long, val id: MessageId)
 
 /** Keeps one squad connected while [run] is running. Use one object for as long as the phone is in the squad. */
 class SquadSession(
@@ -77,6 +94,7 @@ class SquadSession(
     private val listener: SquadListener,
     private val now: () -> Long,
     private val pace: () -> Pace,
+    private val urgency: Urgency,
 ) {
     /** What was made from one version of the squad key. */
     private inner class Keyed(val version: Int, val squadKey: ByteArray) {
@@ -92,9 +110,23 @@ class SquadSession(
     private val accepted = StoredAcceptedMessages(database)
     private val refreshLock = Mutex()
 
-    /** Something was added to the outbox. An SOS has its own way out, so it never waits for a long voice message. */
-    private val waiting = Channel<Unit>(Channel.CONFLATED)
-    private val urgentWaiting = Channel<Unit>(Channel.CONFLATED)
+    /** Keeps a new squad key from arriving between locking a message and saving it. Never held during network use. */
+    private val keyLock = Mutex()
+
+    /** Something was added to the outbox. Each lane has its own way out, so that text never waits for a long voice. */
+    private val waiting = Lane.entries.associateWith { Channel<Unit>(Channel.CONFLATED) }
+
+    /** A live message could not be opened, but the server may have a copy that can be opened later. */
+    private val missedSome = Channel<Unit>(Channel.CONFLATED)
+    private val pageSizes = mutableMapOf<Lane?, Int>()
+
+    /** False until everything that the server stored during the absence was read. */
+    @Volatile
+    private var isCaughtUp = false
+
+    /** Null until the server has answered. */
+    @Volatile
+    private var knowsChat: Boolean? = null
 
     /** Newest first. Empty until the phone has received the squad key. */
     @Volatile
@@ -165,9 +197,13 @@ class SquadSession(
                 connection.announceChange()
                 hasNewsForOthers = false
             }
-            fetchMissed(connection)
+            isCaughtUp = false
+            withContext(io) { noticeGap() }
+            // An SOS must not wait for days of chat, nor should this phone count as offline for as long.
+            fetchMissed(connection, if (knowsChat == true) Lane.Urgent else null)
             withContext(io) { accepted.forgetOld(now()) }
             mutableState.value = LinkState.Connected
+            launch { keepCaughtUp(connection) }
             var lastReport: Long? = null
             while (true) {
                 val time = now()
@@ -177,18 +213,15 @@ class SquadSession(
                 }
                 delay(REPORT_SECONDS * 1000)
                 connection.keepAlive()
+                if (isCaughtUp) withContext(io) { store.setConnectedUntil(roomId, now()) }
             }
         }
-        val sending = launch {
-            while (true) {
-                sendWaiting(connection, urgent = false)
-                waiting.receive()
-            }
-        }
-        val sendingUrgent = launch {
-            while (true) {
-                sendWaiting(connection, urgent = true)
-                urgentWaiting.receive()
+        val sending = waiting.map { (lane, added) ->
+            launch {
+                while (true) {
+                    sendWaiting(connection, lane)
+                    added.receive()
+                }
             }
         }
         val checking = launch {
@@ -203,7 +236,7 @@ class SquadSession(
         }
         val listening = launch { connection.changes.collect { refresh() } }
         connection.incoming.collect { message -> receiveLive(connection, message) }
-        listOf(reporting, sending, sendingUrgent, checking, listening).forEach { it.cancel() }
+        (sending + reporting + checking + listening).forEach { it.cancel() }
     }
 
     /** Asks the server who is in the squad, who wants to join, and for the newest squad key. */
@@ -248,8 +281,17 @@ class SquadSession(
         if (state.keyVersion > (keys.firstOrNull()?.version ?: 0)) {
             val key = lock.openSquadKey(state.lockedKey, state.keyVersion, squad.phoneKeys)
                 ?: throw AppError.Unknown("Could not open the squad key")
-            withContext(io) { useKey(state.keyVersion, key) }
+            keyLock.withLock { withContext(io) { useKey(state.keyVersion, key) } }
+            listener.keyReceived(roomId)
         }
+        val older = state.olderKeys.orEmpty().filterKeys { version -> keys.none { it.version == version } }
+            .mapNotNull { (version, locked) ->
+                // One that cannot be opened now never can be.
+                lock.openSquadKey(locked, version, squad.phoneKeys)?.let { Keyed(version, it) }
+            }
+        if (older.isNotEmpty()) keyLock.withLock { withContext(io) { saveKeys(keys + older) } }
+        knowsChat = state.olderKeys != null
+        listener.serverSeen(state.olderKeys != null)
         withContext(io) { saveMembers(state) }
         updateLook(state)
         mutableRole.value = state.members.find { it.userId == state.ownUserId }?.role ?: Role.Member
@@ -321,7 +363,11 @@ class SquadSession(
                 ?.let { database.messageDao().replaceInOutbox(waiting.id, it) }
         }
         oldKeysUntil = now() + OLD_KEY_SECONDS
-        keys = (listOf(new) + keys).take(KEPT_KEYS)
+        saveKeys(keys + new)
+    }
+
+    private fun saveKeys(all: List<Keyed>) {
+        keys = all.sortedByDescending { it.version }.take(KEPT_KEYS)
         squad = Squad(
             squad.invite, squad.phoneKeys, squad.senderId,
             keys.associate {
@@ -341,6 +387,7 @@ class SquadSession(
             }
             members.save(others)
             members.deleteOthers(roomId, others.map { it.userId })
+            listener.membersSaved(roomId, known.values.toList(), others)
         }
         if (consumed.isNotEmpty()) heardFromUnknown.update { it - consumed }
     }
@@ -360,26 +407,117 @@ class SquadSession(
         )
     }
 
-    private suspend fun fetchMissed(connection: Connection) {
-        // The overlap covers messages that were being stored during the last sync. Copies are ignored.
-        // If the time cannot be read, everything is fetched again.
-        val since = store.syncedUntil(roomId)?.let(Instant::parseOrNull)?.minus(1.minutes)?.toString()
-        var offset = 0
+    /** After a long time without a connection, the server has deleted messages that this phone never got. */
+    private fun noticeGap() {
+        val last = store.connectedUntil(roomId) ?: return
+        val keeps = if (knowsChat == true) KEEP_CHAT_SECONDS else OLD_SERVER_KEEPS_SECONDS
+        if (now() - last > keeps) listener.missed(roomId, last, keeps)
+    }
+
+    /** Reads the chat in the background. Trouble with it must not end the connection, which SOS and live talk need. */
+    private suspend fun keepCaughtUp(connection: Connection) {
+        // Without chat.sql, everything was read together with the SOS messages.
+        var lanes: List<Lane?> = if (knowsChat == true) listOf(Lane.Written, Lane.Voice) else emptyList()
         while (true) {
-            val page = connection.fetchStored(since, offset)
-            if (page.isEmpty()) return
-            // Only members can store messages, so older keys are fine here.
-            withContext(io) {
-                for (stored in page) stored.message?.let { open(it, keys, live = false) }
+            var pause = 2L
+            for (lane in lanes) {
+                while (!isRead(connection, lane)) {
+                    delay(pause * 1000)
+                    pause = (pause * 2).coerceAtMost(60)
+                }
             }
-            withContext(io) { store.setSyncedUntil(roomId, page.last().storedAt) }
-            offset += page.size
+            isCaughtUp = true
+            withContext(io) { store.setConnectedUntil(roomId, now()) }
+            delay(CATCH_UP_MILLIS)
+            missedSome.receive()
+            lanes = if (knowsChat == true) Lane.entries else listOf(null)
         }
     }
 
-    private suspend fun sendWaiting(connection: Connection, urgent: Boolean) {
+    private suspend fun isRead(connection: Connection, lane: Lane?): Boolean = try {
+        fetchMissed(connection, lane)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (endsConnection(e)) throw e
+        false
+    }
+
+    /** Reads the stored messages of one kind, or all if [lane] is null. */
+    private suspend fun fetchMissed(connection: Connection, lane: Lane?) {
+        // The overlap covers messages that were being stored during the last sync. Copies are ignored.
+        // If the time cannot be read, everything is fetched again.
+        val since = lane?.let { store.syncedUntil(roomId, it) } ?: store.syncedUntil(roomId)
+        var place = since?.let(Instant::parseOrNull)?.minus(1.minutes)?.let { StoredPlace(it.toString()) }
+        while (true) {
+            val page = fetchPage(connection, place, lane)
+            if (page.isEmpty()) return
+            val done = openStored(page)
+            if (done != null) {
+                withContext(io) {
+                    if (lane == null) {
+                        store.setSyncedUntil(roomId, done.storedAt)
+                    } else {
+                        store.setSyncedUntil(roomId, lane, done.storedAt)
+                    }
+                }
+            }
+            place = page.last().place
+        }
+    }
+
+    private suspend fun fetchPage(connection: Connection, after: StoredPlace?, lane: Lane?): List<StoredMessage> {
+        val most = if (lane == Lane.Voice) VOICE_PAGE_SIZE else PAGE_SIZE
+        val size = pageSizes[lane] ?: most
+        return try {
+            val page = if (lane == Lane.Urgent) {
+                connection.fetchStored(after, lane, size)
+            } else {
+                urgency.afterwards { connection.fetchStored(after, lane, size) }
+            }
+            pageSizes[lane] = (size * 2).coerceAtMost(most)
+            page
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Perhaps it was too much for this signal.
+            pageSizes[lane] = (size / 3).coerceAtLeast(1)
+            throw e
+        }
+    }
+
+    /**
+     * Returns the last message that need not be read again. Null if there is none, because the clock of this phone is so
+     * wrong that it takes all of them for too old.
+     */
+    private suspend fun openStored(page: List<StoredMessage>): StoredMessage? {
+        val results = withContext(io) { page.associateWith(::open) }
+        val locked = page.filter { results[it] == ReceiveResult.NotGenuine }
+        if (locked.isNotEmpty()) {
+            // The key may have changed since the last look. If this fails, the same page is read again later.
+            refresh()
+            withContext(io) { locked.forEach(::open) }
+        }
+        return page.lastOrNull { results[it] != ReceiveResult.TooOld || !isClockWrong(it) }
+    }
+
+    /** Only members can store messages, so older keys are fine here. */
+    private fun open(stored: StoredMessage): ReceiveResult = stored.message?.let {
+        open(it, keys, live = false, Instant.parseOrNull(stored.storedAt)?.epochSeconds).result
+    } ?: ReceiveResult.Malformed
+
+    /** The server would have deleted this message long ago if this phone's time were right. */
+    private fun isClockWrong(stored: StoredMessage): Boolean {
+        val storedAt = Instant.parseOrNull(stored.storedAt)?.epochSeconds ?: return false
+        return now() - storedAt > KEEP_CHAT_SECONDS + OLD_SERVER_KEEPS_SECONDS
+    }
+
+    private fun endsConnection(e: Exception) = e is AppError.NotFound || e is AppError.Forbidden.NotAMember
+
+    private suspend fun sendWaiting(connection: Connection, lane: Lane) {
         val messages = database.messageDao()
-        if (!urgent) {
+        if (lane == Lane.Voice) {
             withContext(io) {
                 // Old talk confuses people.
                 val dropped = messages.dropFromOutbox(MessageType.VoiceClip.code, now() - MAX_TALK_WAIT_SECONDS)
@@ -388,28 +526,45 @@ class SquadSession(
                 }
             }
         }
+        var pause = 1L
         while (true) {
-            val waiting = withContext(io) { messages.nextInOutbox(roomId, urgent) } ?: return
-            val type = MessageType.of(waiting.type)
+            val waiting = withContext(io) { messages.takeFromOutbox(roomId, lane) } ?: return
             try {
-                // The ID follows from the content, so sending again after a lost reply cannot store it twice.
-                connection.store(storedMessageId(waiting.message), waiting.message)
-                connection.send(waiting.message)
-            } catch (_: AppError.Validation) {
-                withContext(io) {
-                    messages.removeFromOutbox(waiting.id)
-                    type?.let(listener::notSent)
+                val send = suspend {
+                    // The ID follows from the content, so sending again after a lost reply cannot store it twice.
+                    connection.store(storedMessageId(waiting.message), waiting.message)
+                    connection.send(waiting.message)
                 }
+                if (lane == Lane.Urgent) urgency.now(send) else urgency.afterwards(send)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: AppError.Validation) {
+                finish(waiting, listener::refused)
                 continue
             } catch (_: AppError.RateLimited.TooManyMessages) {
                 // Keep the connection, because positions, live voice and SOS still work.
-                delay(if (urgent) 10_000 else 60_000)
+                withContext(io) { messages.setTried(waiting.id, false) }
+                listener.allowance(roomId, lane, isUsedUp = true)
+                delay(if (lane == Lane.Urgent) 10_000 else 60_000)
+                continue
+            } catch (e: Exception) {
+                if (lane == Lane.Urgent || endsConnection(e)) throw e
+                // A large message can be too much for a signal that still carries an SOS and positions.
+                delay(pause * 1000)
+                pause = (pause * 2).coerceAtMost(60)
                 continue
             }
-            withContext(io) {
-                messages.removeFromOutbox(waiting.id)
-                listener.sent(waiting)
-            }
+            pause = 1
+            finish(waiting, listener::sent)
+            listener.allowance(roomId, lane, isUsedUp = false)
+        }
+    }
+
+    /** Together, so that closing the app cannot leave a sent message without its tick. */
+    private suspend fun finish(message: OutboxMessage, tell: (OutboxMessage) -> Unit) = withContext(io) {
+        database.inTransaction {
+            database.messageDao().removeFromOutbox(message.id)
+            tell(message)
         }
     }
 
@@ -428,19 +583,32 @@ class SquadSession(
     }
 
     /**
-     * Keeps the message until it is stored on the server. Returns its ID, or null if this phone has no squad key yet.
+     * Keeps the message until it is stored on the server. One that already has an [id] keeps it. Returns null if this
+     * phone has no squad key yet.
      */
-    suspend fun queue(content: Content, capturedAt: Long): Long? = refreshLock.withLock {
-        // The lock keeps a new squad key from arriving between locking the message and saving it.
+    suspend fun queue(content: Content, capturedAt: Long, id: MessageId? = null): Queued? = keyLock.withLock {
         val key = keys.firstOrNull() ?: return null
-        val id = withContext(io) {
-            val message = key.sender.seal(content, capturedAt)
-            database.messageDao().addToOutbox(
-                OutboxMessage(squadId = roomId, type = content.type.code, createdAt = capturedAt, message = message),
-            )
+        val queued = withContext(io) {
+            val message = if (id == null) {
+                key.sender.seal(content, capturedAt)
+            } else {
+                key.sender.sealAgain(id, content, capturedAt)
+            }
+            val messageId = checkNotNull(Header.read(message)).id
+            database.inTransaction {
+                val outboxId = database.messageDao().addToOutbox(
+                    OutboxMessage(
+                        squadId = roomId, type = content.type.code, message = message,
+                        createdAt = if (id == null) capturedAt else now(),
+                    ),
+                )
+                listener.queued(roomId, ReceivedMessage(messageId, capturedAt, content), outboxId)
+                if (content.type in SHOWN) happened(capturedAt)
+                Queued(outboxId, messageId)
+            }
         }
-        (if (content.type in URGENT) urgentWaiting else waiting).trySend(Unit)
-        id
+        waiting.getValue(Lane.of(content.type.code)).trySend(Unit)
+        queued
     }
 
     private suspend fun sendPresence(connection: Connection) {
@@ -452,9 +620,10 @@ class SquadSession(
     private class Received(val result: ReceiveResult, val cameOnline: Boolean, val isUnknown: Boolean)
 
     private suspend fun receiveLive(connection: Connection, message: ByteArray) {
-        val received = withContext(io) {
+        suspend fun open() = withContext(io) {
             open(message, if (now() < oldKeysUntil) keys else keys.take(1), live = true)
         }
+        var received = open()
         // Somebody joined, or uses a key this phone does not have yet.
         val isBehind = received.result == ReceiveResult.NotGenuine && now() - lastRefresh >= WATCHING_SECONDS
         if (received.isUnknown || isBehind) {
@@ -469,17 +638,20 @@ class SquadSession(
             } catch (_: AppError) {
                 // Periodic checking retries; do not drop a live connection on a transient refresh error.
             }
+            // Otherwise the first message with a new key would be lost.
+            if (received.result == ReceiveResult.NotGenuine) received = open()
         }
+        if (received.result == ReceiveResult.NotGenuine) missedSome.trySend(Unit)
         // Someone who just came online should hear from this phone right away.
         if (received.cameOnline) sendPresence(connection)
     }
 
-    private fun open(message: ByteArray, keys: List<Keyed>, live: Boolean): Received {
+    private fun open(message: ByteArray, keys: List<Keyed>, live: Boolean, storedAt: Long? = null): Received {
         var cameOnline = false
         var isUnknown = false
         var result = ReceiveResult.NotGenuine
         for (key in keys) {
-            result = key.receiver.receive(message, now()) { received ->
+            result = key.receiver.receive(message, now(), storedAt) { received ->
                 val lastSeen = handle(received, live)
                 isUnknown = lastSeen == UNKNOWN_SENDER
                 // Quiet squads report rarely. Answering each of those reports would cost more than it saves.
@@ -495,7 +667,7 @@ class SquadSession(
         val presence = message.content as? Content.Presence
         if (presence == null) {
             listener.received(roomId, message, live)
-            if (message.content is Content.VoiceClip) happened(message.time)
+            if (message.content.type in SHOWN) happened(message.time)
             return null
         }
         val senderId = message.id.senderId
@@ -579,6 +751,10 @@ class SquadSession(
     private companion object {
         const val UNKNOWN_SENDER = -1L
         const val MAX_UNKNOWN_HEARD = 64
-        val URGENT = setOf(MessageType.Sos, MessageType.SosAck, MessageType.SosClear)
+
+        /** These move the squad up in the list. */
+        val SHOWN = setOf(
+            MessageType.VoiceClip, MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatTrek,
+        )
     }
 }

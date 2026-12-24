@@ -36,6 +36,12 @@ interface VoiceDao {
     )
     fun observeAllMissed(): Flow<List<MissedTalk>>
 
+    @Query(
+        "SELECT roomId, senderId, talkId, name, time, lengthMillis, state FROM voice_messages " +
+            "WHERE state IN ('New', 'Played')",
+    )
+    fun missed(): List<MissedTalk>
+
     /** Does nothing if the talk is already known. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun add(message: VoiceMessage)
@@ -51,6 +57,12 @@ interface VoiceDao {
             "AND talkId = :talkId AND state = :from",
     )
     fun change(roomId: String, senderId: Long, talkId: Long, from: RecordingState, to: RecordingState)
+
+    @Query("SELECT state FROM voice_messages WHERE roomId = :roomId AND senderId = :senderId AND talkId = :talkId")
+    fun state(roomId: String, senderId: Long, talkId: Long): RecordingState?
+
+    @Query("DELETE FROM voice_messages WHERE roomId = :roomId AND senderId = :senderId AND talkId = :talkId")
+    fun delete(roomId: String, senderId: Long, talkId: Long)
 
     /** After the app was closed in the middle of a talk. */
     @Query("UPDATE voice_messages SET state = 'New' WHERE state = 'Arriving'")

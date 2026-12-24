@@ -3,7 +3,9 @@ package com.trektalk.shared.data.squad
 import android.app.Application
 import android.content.ContextWrapper
 import androidx.room.Room
+import com.trektalk.shared.data.chat.ChatCenter
 import com.trektalk.shared.data.sos.SosCenter
+import com.trektalk.shared.data.voice.Loudness
 import com.trektalk.shared.data.voice.Loudspeaker
 import com.trektalk.shared.data.voice.Microphone
 import com.trektalk.shared.data.voice.Voice
@@ -73,6 +75,11 @@ class FakeLoudspeaker : Loudspeaker {
     }
 }
 
+/** Every recording looks like a slope that ends at its number of packets. */
+object FakeLoudness : Loudness {
+    override suspend fun bars(packets: List<OpusPacket>, count: Int) = List(count) { it / (count - 1f) }
+}
+
 /** Gives a test several phones that share a pretend server and a pretend clock. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -83,7 +90,7 @@ abstract class PhonesTest {
         override fun unlock(locked: String) = locked.removePrefix("locked:").reversed()
     }
 
-    private val start = 1_800_000_000L
+    private val start = START.epochSeconds
     private val databases = mutableListOf<TrekDatabase>()
 
     @After
@@ -92,7 +99,9 @@ abstract class PhonesTest {
     protected inner class Phone(
         private val scope: TestScope, server: FakeServer, val userName: String,
     ) {
-        val now = { start + scope.currentTime / 1000 }
+        /** How many seconds the clock of this phone is fast. */
+        var clockError = 0L
+        val now = { start + scope.currentTime / 1000 + clockError }
         val active = MutableStateFlow(true)
         val isRecording = MutableStateFlow(false)
         val server = server.Phone("user-$userName")
@@ -112,6 +121,7 @@ abstract class PhonesTest {
         lateinit var voice: Voice
         lateinit var map: SquadMap
         lateinit var sos: SosCenter
+        lateinit var chat: ChatCenter
 
         /** Where this phone thinks it is. */
         var point: TrackPoint? = null
@@ -132,9 +142,12 @@ abstract class PhonesTest {
                 database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 },
                 isRecording, now,
             )
+            chat = ChatCenter(
+                database, { squads }, store, app, EmptyCoroutineContext, isRecording, FakeLoudness, now,
+            )
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos), isRecording, now,
+                SquadListeners(voice, map, sos, chat), isRecording, now,
             )
         }
 

@@ -15,3 +15,8 @@ interface Loudspeaker {
     /** Plays what is left, then lets music continue. Always call it after a talk. */
     suspend fun finish()
 }
+
+/** Works out how loud a recording is at each moment, from 0 to 1, to draw it. */
+interface Loudness {
+    suspend fun bars(packets: List<OpusPacket>, count: Int = 40): List<Float>
+}

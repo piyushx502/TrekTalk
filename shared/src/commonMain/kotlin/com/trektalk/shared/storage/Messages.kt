@@ -1,5 +1,6 @@
 package com.trektalk.shared.storage
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -7,9 +8,10 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import com.trektalk.shared.domain.message.AcceptedMessages
-import com.trektalk.shared.domain.message.MAX_AGE_SECONDS
 import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.message.MessageType
 
 /** A locked message waiting to be sent. [createdAt] is in Unix seconds. */
 @Entity(tableName = "outbox", indices = [Index("squadId")])
@@ -20,7 +22,29 @@ class OutboxMessage(
     val type: Byte,
     val createdAt: Long,
     val message: ByteArray,
+    /** The server may have it: sending it has begun, and it was not refused. */
+    @ColumnInfo(defaultValue = "0") val tried: Boolean = false,
 )
+
+/** Each waits only for itself. [Written] and [Voice] are the groups that the server counts separately. */
+enum class Lane {
+    Urgent,
+    Written,
+    Voice,
+    ;
+
+    companion object {
+        fun of(type: Byte): Lane = when (MessageType.of(type)) {
+            MessageType.Sos, MessageType.SosAck, MessageType.SosClear -> Urgent
+
+            MessageType.ChatText, MessageType.ChatReaction, MessageType.ChatRead, MessageType.ChatDelete,
+            MessageType.ChatTrek,
+            -> Written
+
+            else -> Voice
+        }
+    }
+}
 
 /** [time] is the sender's own time in Unix seconds, even if it is in the future. */
 @Entity(
@@ -28,7 +52,14 @@ class OutboxMessage(
     primaryKeys = ["senderId", "session", "seq"],
     indices = [Index("time")],
 )
-data class AcceptedMessage(val senderId: Long, val session: Int, val seq: Int, val time: Long)
+data class AcceptedMessage(
+    val senderId: Long,
+    val session: Int,
+    val seq: Int,
+    val time: Long,
+    /** Positions come so often that their IDs must be forgotten sooner than those of chat messages. */
+    @ColumnInfo(defaultValue = "1296000") val keepSeconds: Long,
+)
 
 /** These functions block. Do not call them from the main thread. */
 @Dao
@@ -39,11 +70,32 @@ interface MessageDao {
     @Query("SELECT * FROM outbox WHERE squadId = :squadId ORDER BY id")
     fun outbox(squadId: String): List<OutboxMessage>
 
-    /** Urgent are SOS messages: types 5 to 7. */
+    /** The oldest message in this [Lane]. The numbers are the same as in [Lane.of]. */
     @Query(
-        "SELECT * FROM outbox WHERE squadId = :squadId AND (type BETWEEN 5 AND 7) = :urgent ORDER BY id LIMIT 1",
+        "SELECT * FROM outbox WHERE squadId = :squadId AND " +
+            "CASE WHEN type BETWEEN 5 AND 7 THEN 'Urgent' WHEN type IN (9, 11, 12, 13, 14) THEN 'Written' " +
+            "ELSE 'Voice' END = :lane ORDER BY id LIMIT 1",
     )
-    fun nextInOutbox(squadId: String, urgent: Boolean): OutboxMessage?
+    fun nextInOutbox(squadId: String, lane: Lane): OutboxMessage?
+
+    /** Like [nextInOutbox], for sending it now. Nobody can take it back unnoticed after this. */
+    @Transaction
+    fun takeFromOutbox(squadId: String, lane: Lane): OutboxMessage? =
+        nextInOutbox(squadId, lane)?.also { setTried(it.id, true) }
+
+    @Query("UPDATE outbox SET tried = :tried WHERE id = :id")
+    fun setTried(id: Long, tried: Boolean)
+
+    @Query("SELECT tried FROM outbox WHERE id = :id")
+    fun wasTried(id: Long): Boolean?
+
+    /** Only the newest of these messages matters. */
+    @Query("DELETE FROM outbox WHERE type = :type AND squadId = :squadId AND id != :id")
+    fun dropOthers(type: Byte, squadId: String, id: Long)
+
+    /** Chat messages that are deleted everywhere by now. */
+    @Query("DELETE FROM outbox WHERE type BETWEEN 9 AND 14 AND createdAt < :time")
+    fun dropOldChat(time: Long)
 
     @Query("DELETE FROM outbox WHERE type = :type")
     fun dropFromOutbox(type: Byte)
@@ -74,18 +126,19 @@ interface MessageDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun addAccepted(message: AcceptedMessage): Long
 
-    @Query("DELETE FROM accepted_messages WHERE time < :time")
-    fun forgetAcceptedBefore(time: Long)
+    @Query("DELETE FROM accepted_messages WHERE time < :now AND time + keepSeconds < :now")
+    fun forgetAccepted(now: Long)
 }
 
 class StoredAcceptedMessages(private val database: TrekDatabase) : AcceptedMessages {
-    override fun ifNew(id: MessageId, time: Long, action: () -> Unit): Boolean = database.inTransaction {
-        val isNew = database.messageDao()
-            .addAccepted(AcceptedMessage(id.senderId, id.session, id.seq, time)) != -1L
-        if (isNew) action()
-        isNew
-    }
+    override fun ifNew(id: MessageId, time: Long, keepSeconds: Long, action: () -> Unit): Boolean =
+        database.inTransaction {
+            val isNew = database.messageDao()
+                .addAccepted(AcceptedMessage(id.senderId, id.session, id.seq, time, keepSeconds)) != -1L
+            if (isNew) action()
+            isNew
+        }
 
     /** Messages this old are refused anyway, so a copy cannot get in after its ID is forgotten. */
-    fun forgetOld(now: Long) = database.messageDao().forgetAcceptedBefore(now - MAX_AGE_SECONDS)
+    fun forgetOld(now: Long) = database.messageDao().forgetAccepted(now)
 }

@@ -7,11 +7,12 @@ import com.trektalk.shared.data.squad.SquadInfo
 import com.trektalk.shared.data.squad.SquadMember
 import com.trektalk.shared.data.squad.SquadServer
 import com.trektalk.shared.data.squad.StoredMessage
+import com.trektalk.shared.data.squad.StoredPlace
 import com.trektalk.shared.data.squad.Transport
 import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.crypto.MAX_MESSAGE_BYTES
-import com.trektalk.shared.domain.message.MessageLayout
+import com.trektalk.shared.domain.crypto.hasMessageSize
 import com.trektalk.shared.domain.squad.Role
+import com.trektalk.shared.storage.Lane
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.MemoryCodeVerifierCache
 import io.github.jan.supabase.auth.SessionManager
@@ -34,6 +35,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +54,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -96,6 +99,17 @@ class SupabaseTransport(
         install(Postgrest)
     }
 
+    /** Waits longer for an answer, because a voice message takes its time over a weak signal. */
+    private val patientClient by lazy {
+        createSupabaseClient(url, key) {
+            httpEngine = engine
+            defaultLogLevel = LogLevel.NONE
+            requestTimeout = 60.seconds
+            accessToken = { client.auth.currentAccessTokenOrNull() }
+            install(Postgrest)
+        }
+    }
+
     override suspend fun create(invite: Invite, card: ByteArray, lockedKey: ByteArray) {
         call("create_squad") {
             putInvite(invite)
@@ -138,6 +152,9 @@ class SupabaseTransport(
             // Missing until squad-looks.sql was run.
             look = state["look"]?.jsonPrimitive?.contentOrNull?.let(::decode),
             pictureVersion = state["picture_version"]?.jsonPrimitive?.intOrNull ?: 0,
+            // Missing until chat.sql was run.
+            olderKeys = (state["keys"] as? JsonArray)?.map { it.jsonObject }
+                ?.associate { it.getValue("version").jsonPrimitive.int to decode(it.text("key")) },
         )
     }
 
@@ -286,7 +303,7 @@ class SupabaseTransport(
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 channel.broadcastFlow(MESSAGE_EVENT).collect { broadcast ->
                     (broadcast.payload as? BroadcastPayload.Binary)?.data
-                        ?.takeIf { it.size in MessageLayout.OVERHEAD_BYTES..MAX_MESSAGE_BYTES }
+                        ?.takeIf(::hasMessageSize)
                         ?.let(received::trySend)
                 }
             }
@@ -316,8 +333,10 @@ class SupabaseTransport(
 
         override suspend fun store(id: String, message: ByteArray): Unit = answering {
             signIn()
+            // An SOS is small, and must be tried again soon.
+            val sender = if (message.size > LARGE_BYTES) patientClient else client
             try {
-                client.postgrest.from("squad_messages").insert(
+                sender.postgrest.from("squad_messages").insert(
                     buildJsonObject {
                         put("id", id)
                         put("squad_id", roomId)
@@ -330,18 +349,32 @@ class SupabaseTransport(
             }
         }
 
-        override suspend fun fetchStored(since: String?, offset: Int): List<StoredMessage> = answering {
+        override suspend fun fetchStored(
+            after: StoredPlace?, lane: Lane?, limit: Int,
+        ): List<StoredMessage> = answering {
             signIn()
-            client.postgrest.from("squad_messages").select(Columns.list("payload", "created_at")) {
+            patientClient.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
                 filter {
                     eq("squad_id", roomId)
-                    since?.let { gte("created_at", it) }
+                    lane?.let {
+                        eq("is_urgent", it == Lane.Urgent)
+                        eq("is_written", it == Lane.Written)
+                    }
+                    after?.let { gte("created_at", it.storedAt) }
+                    after?.id?.let { id ->
+                        or {
+                            gt("created_at", after.storedAt)
+                            gt("id", id)
+                        }
+                    }
                 }
                 order("created_at", Order.ASCENDING)
                 order("id", Order.ASCENDING)
-                range(offset.toLong(), offset + PAGE_SIZE - 1L)
+                limit(limit.toLong())
             }.decodeList<JsonObject>().map { row ->
-                StoredMessage(Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")))
+                StoredMessage(
+                    Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")), row.text("id"),
+                )
             }
         }
 
@@ -369,7 +402,7 @@ class SupabaseTransport(
     }
 
     private companion object {
-        const val PAGE_SIZE = 50
+        const val LARGE_BYTES = 10_000
         const val MAX_BUFFERED_MESSAGES = 256
     }
 }
