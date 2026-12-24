@@ -135,7 +135,7 @@ class ViewModelsTest : PhonesTest() {
         val squad = model.state.value.squads.single()
         assertEquals(Role.Creator, squad.role)
         assertEquals("Family", squad.title)
-        assertEquals(squad.roomId, model.state.value.talkRoomId)
+        assertNull("live talk needs a trek", model.state.value.talkRoomId)
         model.offerInvite(squad.invite.toLink())
         runCurrent()
         assertEquals(
@@ -172,6 +172,7 @@ class ViewModelsTest : PhonesTest() {
     @Test
     fun `a failing microphone is reported once`() = runModels {
         val (asha) = squadOf(server(), "Ravi")
+        asha.trekTogether()
         val model = VoiceViewModel(asha.voice).used()
         val effects = show(model.effects)
         asha.microphone.isBroken = true
