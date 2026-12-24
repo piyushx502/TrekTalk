@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.trek.view.screens.PrivacyScreen
 import com.trektalk.trek.view.screens.TrekCheckRoute
@@ -28,11 +29,12 @@ data object ProfileCheck
 /** [usualMode] is what a new trek starts with. */
 fun NavGraphBuilder.trekScreens(
     viewModel: TrekViewModel,
+    sosViewModel: SosViewModel,
     usualMode: () -> TrackingMode,
     sosButton: @Composable (Modifier) -> Unit,
     onCheck: () -> Unit,
 ) {
-    composable<TrekHome> { TrekRoute(viewModel, usualMode(), sosButton, onCheck) }
+    composable<TrekHome> { TrekRoute(viewModel, sosViewModel, usualMode(), sosButton, onCheck) }
     composable<TrekCheck> { TrekCheckRoute() }
     composable<Privacy> { PrivacyScreen() }
     composable<ProfileCheck> { TrekCheckRoute() }

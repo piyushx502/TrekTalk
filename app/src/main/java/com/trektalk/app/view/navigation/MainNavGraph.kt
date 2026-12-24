@@ -136,7 +136,7 @@ private fun Tabs(navController: NavHostController, squadViewModel: SquadViewMode
     val selected = BottomNavOptions.entries.find { option ->
         option.screens.any { entry?.destination?.hasRoute(it) == true }
     }
-    TalkTabs(selected, squad.requests.isNotEmpty(), talk, navController::open, areBeside)
+    TalkTabs(selected, squad.hasRequests, talk, navController::open, areBeside)
 }
 
 internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
