@@ -46,6 +46,7 @@ import com.trektalk.design.components.LoadingState
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.aboveTabs
+import com.trektalk.design.components.find
 import com.trektalk.design.components.formatDistance
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -61,7 +62,6 @@ import com.trektalk.history.view.components.TrekCard
 import com.trektalk.history.view.components.TrekMonth
 import com.trektalk.history.view.components.UNFOLD_MILLIS
 import com.trektalk.history.view.components.byMonth
-import com.trektalk.history.view.components.find
 import com.trektalk.history.view.components.fold
 import com.trektalk.history.view.components.monthPlace
 import com.trektalk.history.view.components.months

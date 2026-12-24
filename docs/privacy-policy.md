@@ -2,18 +2,18 @@
 
 > **Before publishing:** the owner fills in the two places in [brackets] and puts this text on a public web page.
 
-**Last changed:** 23 December 2026
+**Last changed:** 24 December 2026
 **Responsible:** [your name], [a contact email address for users]
 
 TrekTalk records treks and lets a small group share positions, voice messages and SOS alerts. It has no accounts, advertising or analytics. Data is not sold.
 
 ## What stays on your phone
 
-Your treks, downloaded maps, emergency contact and squad keys. They are left out of Android's backup. Exported GPX files leave the phone only if you share them.
+Your treks with their totals and records, downloaded maps, emergency contact, the app's settings and squad keys. Totals and records are worked out on your phone and sent to nobody. All of this is left out of Android's backup. Exported GPX files leave the phone only if you share them.
 
 ## What your squad receives
 
-- Your name, battery level and when you were last online.
+- Your name, battery level and when you were last online. If you change your name while you are in a squad, the others get the new one.
 - Your position, while you record a trek or during your own SOS.
 - What you say while you hold the talk button.
 
@@ -27,7 +27,7 @@ Messages pass through Supabase. It can see:
 - your internet address,
 - when messages are sent, and how large they are.
 
-Encrypted voice messages and SOS alerts are stored for 24 hours, so that phones without signal can fetch them later. They are deleted within an hour after that. Ordinary positions are passed on and not stored. Encrypted names are kept while you are in a squad. Unanswered requests to join are deleted after about a day.
+Encrypted voice messages and SOS alerts are stored for 24 hours, so that phones without signal can fetch them later. They are deleted within an hour after that. Ordinary positions are passed on and not stored. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
 
 ## Map
 

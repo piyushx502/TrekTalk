@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +66,7 @@ import kotlinx.coroutines.Dispatchers
 
 @Composable
 fun TrekRoute(
-    viewModel: TrekViewModel, sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
+    viewModel: TrekViewModel, usualMode: TrackingMode, sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -103,6 +104,7 @@ fun TrekRoute(
         },
         onFinish = viewModel::finish,
         onFinishInterrupted = viewModel::finishInterrupted,
+        usualMode = usualMode,
     )
     if (allowed && locationOff) {
         Question(
@@ -129,10 +131,13 @@ fun TrekScreen(
     onStart: (TrackingMode) -> Unit,
     onFinish: () -> Unit,
     onFinishInterrupted: () -> Unit,
+    usualMode: TrackingMode = TrackingMode.Endurance,
     background: CoroutineContext = Dispatchers.Default,
 ) {
     val haptics = LocalHapticFeedback.current
-    var mode by rememberSaveable { mutableStateOf(TrackingMode.Endurance) }
+    // Null until another mode than the usual one is chosen, which counts for one trek only.
+    var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
+    val mode = chosen ?: usualMode
     var confirmFinish by remember { mutableStateOf(false) }
     var recenter by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -143,6 +148,8 @@ fun TrekScreen(
     }
 
     val phase = state.phase(mode)
+    val isRecording = phase is TrekPhase.Recording
+    LaunchedEffect(isRecording) { if (isRecording) chosen = null }
     val points = state.current?.points
     val trail = remember(points) { points.orEmpty().map { MapPoint(it.latitude, it.longitude) } }
     val members = state.whereabouts.markers
@@ -180,7 +187,7 @@ fun TrekScreen(
             }
         },
         readout = if (phase is TrekPhase.Before) null else ({ PhaseReadout(phase) }),
-        panel = { PhasePanel(phase, onMode = { mode = it }, checkButton, climb) },
+        panel = { PhasePanel(phase, onMode = { chosen = it }, checkButton, climb) },
         actions = {
             PhaseActions(phase, onStart = { onStart(mode) }, onFinish = { confirmFinish = true }, onFinishInterrupted)
         },

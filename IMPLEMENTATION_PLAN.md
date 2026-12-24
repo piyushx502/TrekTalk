@@ -20,6 +20,7 @@ Update this list at the end of every step.
 - [ ] Floating tabs with Talk in the middle (built on this PC; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones or put on GitHub). The spec is `specs/features/0010-floating-navbar.md`. It is the first part of a completely new look; the other screens follow, each with its own spec
 - [ ] New History screen (built; automatic tests pass and it was tried on a virtual phone; not yet tested on real phones). The spec is `specs/features/0011-history-screen.md`. It is the second part of the new look
 - [ ] Improved trek page in History: a sheet to drag, tiles, each kilometre, steepness, and a map that follows the route (built on the branch `trek-page`; not yet tested on real phones). The spec is `specs/features/0012-trek-page.md`
+- [ ] New Profile tab with name, totals, records and settings; the offline maps are opened from it and have the new look (built on the branch `profile-screen` and installed on the owner's phone; the phone tests are still open). The spec is `specs/features/0013-profile-screen.md`. It is the third part of the new look
 - [ ] Several squads and safe SOS (built on the branch `squad-chat`; automatic tests pass, and it was tried on a virtual phone, including the update from 0.8.0; not yet tested on real phones). The spec is `specs/features/0014-several-squads-and-safe-sos.md`. It is the first of six parts of the new Squad screen with chat. Several squads are ready inside but switched off (`mayJoinSeveral` in `SquadRepository`) until spec 0015
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
@@ -30,14 +31,14 @@ Update this list at the end of every step.
 
 **Map tiles:** OpenFreeMap puts a date into each tile address and changes it with every update. `StableTiles` hides the date from the map library, because downloaded areas are found by address and would otherwise go blank after an update.
 
-**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs and the new History. The next screens of the new look (Trek, Squad, Maps) each start with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
+**Next action:** The owner's tests on real phones, listed in `docs/phone-tests.md`, now with the new look, the new tabs, the new History and Profile. The next screens of the new look (Trek and Squad) each start with style questions, drawings and a spec. All phone-app features are written, up to version 0.8.0, and every finished phase is merged into `main` in the private GitHub repository `piyushx502/TrekTalk`.
 
 1. Done: the owner ran `supabase/storage-limits.sql` and `supabase/leaving-and-new-members.sql` in Supabase. All six live tests pass with them on the real project (2026-12-24).
 2. The owner connects both phones by USB. Claude checks that no trek is being recorded, then installs 0.8.0 with `adb install -r`. Both phones still have 0.3.0.
 3. The owner goes through `docs/phone-tests.md`, and Claude fixes what it finds.
 4. Release: `docs/google-play.md`. The owner creates the signing key, fills in the contact in `docs/privacy-policy.md`, and arranges an independent review.
 
-**The new Squad screen, in six parts,** each with its own spec, approval and pull request: 0014 several squads and safe SOS; 0015 the list of squads, their details and choosing the squad of a trek; 0016 chat; 0017 voice in the chat; 0018 photos and places; 0019 push notifications. The Profile screen (another branch) merges first. For 0015: `SquadRepository.chooseCompany` must be called with each trek and cleared when it ends, or an old "Only me" would apply to the next SOS.
+**The new Squad screen, in six parts,** each with its own spec, approval and pull request: 0014 several squads and safe SOS; 0015 the list of squads, their details and choosing the squad of a trek; 0016 chat; 0017 voice in the chat; 0018 photos and places; 0019 push notifications. For 0015: `SquadRepository.chooseCompany` must be called with each trek and cleared when it ends, or an old "Only me" would apply to the next SOS.
 
 **Results from real phones so far (0.3.0):** the update from 0.2.0 kept every trek and point on both phones. The Xiaomi made a 31-minute Endurance recording with 155 points and no gap over 24 s, but stayed within 9 m, so the route is untested. The 30-minute walk with locked screens is still needed for Steps 2 and 3.
 
@@ -82,6 +83,7 @@ Update this list at the end of every step.
 | Meshtastic LoRa boards, not nRF24 with custom ESP32 firmware | Ready-made firmware, and radios pass messages on for each other |
 | No voice over radio | LoRa is too slow. Radio carries positions, SOS and short text |
 | Watch and radio last | The owner has no hardware for them, and wants radio at the end |
+| Light or dark: the app follows the phone, unless the user chooses **Always light** or **Always dark** in Profile | The owner's choice on 2026-12-24. Before, the app always followed the phone |
 | Heart rate is never sent to the squad | Privacy |
 
 **Still open:** whether TrekTalk can be open source. Meshtastic's message definitions are GPL-3.0. Settle this before Step 11.
@@ -96,7 +98,7 @@ This folder has its own Git repository. `AGENTS.md` lists what is where.
 ### Project setup
 
 - Kotlin, Jetpack Compose with Material 3, coroutines, Room, Koin, and a Gradle version catalog. `build-logic/` holds the settings that all modules share.
-- Modules: `:app` (starts everything, recording service, sound, alarm), `:core:design` (colours, map, common parts), `:shared` (Kotlin Multiplatform: rules, encryption, storage, network, screen states) and one for each feature: `:trek`, `:squad`, `:sos`, `:history`, `:maps`. See `specs/architecture/current.md`. Add `:wear` in Step 10 and a radio module in Step 11, not before.
+- Modules: `:app` (starts everything, recording service, sound, alarm), `:core:design` (colours, map, common parts), `:shared` (Kotlin Multiplatform: rules, encryption, storage, network, screen states) and one for each feature: `:trek`, `:squad`, `:sos`, `:history`, `:maps`, `:profile`. See `specs/architecture/current.md`. Add `:wear` in Step 10 and a radio module in Step 11, not before.
 - Package `com.trektalk.app`, minSdk 29 (needed by the built-in Opus encoder), targetSdk as Google Play currently requires.
 - Choose versions that work together, checking `supabase-kt` 3.x first because it limits the Kotlin and Ktor versions. Pin them all.
 - **Pinned in Step 1:** AGP 9.3.3, Gradle 9.5.1, Kotlin 2.4.21 (matches `supabase-kt` 3.9.0) and Compose BOM 2026.09.00. Android Studio 2026.1.3 supports AGP only up to 9.3, and newer Compose needs API 37.1, which needs Android Studio 2026.1.4. Update Android Studio before raising these.

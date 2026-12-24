@@ -1,0 +1,35 @@
+package com.trektalk.shared.presentation.profile
+
+import androidx.lifecycle.ViewModel
+import com.trektalk.shared.data.settings.AppSettings
+import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.trek.TrekRepository
+import com.trektalk.shared.domain.millisNow
+import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.TrekTotals
+import com.trektalk.shared.domain.trek.trekTotals
+import com.trektalk.shared.presentation.asState
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
+
+/** [totals] is null until the treks are loaded. */
+data class ProfileState(
+    val totals: TrekTotals? = null,
+    val usualMode: TrackingMode = TrackingMode.Endurance,
+    val appearance: Appearance = Appearance.LikePhone,
+)
+
+class ProfileViewModel(
+    treks: TrekRepository, private val settings: AppSettings, private val nowMillis: () -> Long = ::millisNow,
+) : ViewModel() {
+    val state: StateFlow<ProfileState> = combine(
+        treks.finished.map { trekTotals(it, nowMillis(), TimeZone.currentSystemDefault()) },
+        settings.usualMode, settings.appearance, ::ProfileState,
+    ).asState(this, ProfileState(usualMode = settings.usualMode.value, appearance = settings.appearance.value))
+
+    fun setUsualMode(mode: TrackingMode) = settings.setUsualMode(mode)
+
+    fun setAppearance(appearance: Appearance) = settings.setAppearance(appearance)
+}
