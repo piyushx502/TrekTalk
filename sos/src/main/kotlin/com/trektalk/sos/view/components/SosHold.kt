@@ -44,7 +44,7 @@ internal data class SosHold(val audience: SosAudience, val squadCount: Int, val 
             }
             SosAudience.EmergencyContact -> R.string.sos_question_contact
             SosAudience.TrekSquad -> R.string.sos_question_text
-            SosAudience.Nobody -> R.string.sos_no_squad
+            SosAudience.Nobody -> R.string.sos_question_nobody
         }
 }
 

@@ -4,7 +4,7 @@
     <string name="sos_hold">Hold SOS for 3 seconds to call your squad for help.</string>
     <string name="sos_hold_all">No SOS was sent. Hold for 5 seconds to call all your squads.</string>
     <string name="sos_hold_one">No SOS was sent. Hold for 5 seconds to call your squad.</string>
-    <string name="sos_hold_contact">Hold SOS for 3 seconds, then text your emergency contact.</string>
+    <string name="sos_hold_contact">Hold SOS for 3 seconds to reach your emergency contact.</string>
     <string name="not_on_trek">You are not on a trek</string>
     <string name="no_squad_chosen">No squad is chosen for this trek</string>
     <string name="sos_question_none_chosen">No squad is chosen for this trek. Everyone in all your squads gets a loud alarm and your position.</string>
@@ -20,7 +20,8 @@
     <string name="sos_question_text">Everyone in your squad gets a loud alarm and your position.</string>
     <string name="sos_question_all">You are not on a trek. Everyone in all your squads gets a loud alarm and your position.</string>
     <string name="sos_question_one">You are not on a trek. Everyone in your squad gets a loud alarm and your position.</string>
-    <string name="sos_question_contact">You are trekking alone, so no squad gets this SOS. You can then text your emergency contact.</string>
+    <string name="sos_question_contact">You are trekking alone, so no squad gets this SOS. It is only for your emergency contact.</string>
+    <string name="sos_question_nobody">You are not in a squad, so no squad gets this SOS. It is only for your emergency contact, if you have saved one.</string>
     <string name="send_sos">Send SOS</string>
     <string name="sos_is_on">Your SOS</string>
     <string name="sos_not_sent">NOT SENT, still trying</string>
@@ -33,6 +34,19 @@
     <string name="squad_number">Squad %1$d</string>
     <string name="text_is_ready">Your text is ready to send</string>
     <string name="trekking_alone">You are trekking alone, so no squad gets this SOS. Press send in your message app.</string>
+    <string name="trekking_alone_texted">You are trekking alone, so no squad gets this SOS.</string>
+    <string name="text_sending">Texting your emergency contact…</string>
+    <!-- The time, such as 14:32 -->
+    <string name="text_sent">Text sent to your emergency contact at %1$s</string>
+    <string name="text_sent_no_position">Text sent to your emergency contact at %1$s, without your position</string>
+    <string name="text_trying">Text not sent, still trying</string>
+    <string name="text_failed">Text not sent</string>
+    <string name="text_unknown">TrekTalk does not know if your text was sent</string>
+    <string name="text_question">Text your emergency contact by itself?</string>
+    <string name="text_question_what">During an SOS, TrekTalk texts this person your position by itself. Your phone company may charge for it.</string>
+    <string name="text_question_next">Android asks you next. If you do not allow it, you press send yourself during an SOS.</string>
+    <string name="text_question_continue">Continue</string>
+    <string name="text_question_later">Not now</string>
     <string name="text_not_seen">TrekTalk cannot see whether the text was sent.</string>
     <string name="tell_squads">Also tell my squads</string>
     <string name="tell_squad">Also tell my squad</string>
@@ -40,6 +54,8 @@
     <string name="no_contact_saved">No number is saved. Choose a person in your message app.</string>
     <string name="sos_no_squad">Nobody will receive this. You are not in a squad.</string>
     <string name="sos_left_squad">Nobody receives this now. You left the squad that got it.</string>
+    <string name="sos_no_squad_texted">No squad gets this. You are not in a squad.</string>
+    <string name="sos_left_squad_texted">No squad gets this now. You left the squad that got it.</string>
     <string name="sos_no_squad_short">Nobody receives it</string>
     <string name="call_112">Call 112</string>
     <string name="text_contact">Text my emergency contact</string>
@@ -53,6 +69,8 @@
     <string name="safe_text">This ends the SOS and tells your squad that it is over.</string>
     <string name="safe_text_squads">This ends the SOS and tells your squads that it is over.</string>
     <string name="safe_text_nobody">This ends the SOS. If you texted or called somebody, tell them that you are safe.</string>
+    <string name="safe_text_contact">This ends the SOS and texts your emergency contact that you are safe.</string>
+    <string name="safe_text_also">TrekTalk also texts your emergency contact.</string>
     <string name="keep_sos">Keep the SOS</string>
     <string name="is_safe">%1$s is safe. The SOS is over.</string>
     <string name="old_sos">Old SOS from %1$s</string>
@@ -62,10 +80,8 @@
     <string name="own_sos_bar">Your SOS: %1$s</string>
     <string name="open">Open</string>
     <string name="contact_title">Emergency contact</string>
-    <string name="contact_text">During an SOS you can text this person with one tap. The number stays on this phone.</string>
-    <string name="phone_number">Phone number</string>
-    <string name="save">Save</string>
     <string name="help_text">I need help. My position %1$d min ago: %2$s %3$s</string>
+    <string name="safe_message">I am safe now. The SOS is over.</string>
     <string name="help_text_no_position">I need help. My phone does not know its position.</string>
     <string name="no_app_for_this">This phone has no app for that.</string>
     <string name="send_an_sos">Send an SOS</string>

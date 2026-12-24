@@ -53,7 +53,7 @@ What the phone itself must do is described in `:shared` by interfaces and writte
 | Package | Holds |
 |---|---|
 | `tracking` | The recording service (`TrackingService`) |
-| `voice` | `PhoneMicrophone`, `PhoneLoudspeaker` and the Opus encoder of Android |
+| `voice` | `PhoneMicrophone`, `PhoneLoudspeaker`, `PhoneLoudness` and the Opus encoder of Android |
 | `sos` | `SosRinger`: the alarm and its notification |
 | `map` | Offline areas (`PhoneOfflineMaps`), and `StableTiles`, which keeps the addresses of map tiles the same after an update of the map |
 | `phone` | Battery, last known places, and whether the app is on screen |
@@ -96,19 +96,23 @@ The phone is connected while the app is on screen, while a trek is being recorde
 
 **Receiving.** `MessageReceiver` checks a message, then hands it on exactly once. Remembering its number and saving its content happen in one database step, so closing the app in between loses nothing. `Voice`, `SquadMap` and `SosCenter` each take what concerns them.
 
-**Sending.** Positions, reports and pieces of voice go only to phones that are connected now. Whole talks and everything about an SOS go through the outbox, are stored on the server and are then sent live as well.
+**Sending.** Positions, reports and pieces of voice go only to phones that are connected now. Whole talks, everything in a chat and everything about an SOS go through the outbox, are stored on the server and are then sent live as well.
 
 ## What is saved on the phone
 
-The database file is `treks.db`, version 5. Its tables, with the layout of every version, are in `shared/schemas/`.
+The database file is `treks.db`, version 8. Its tables, with the layout of every version, are in `shared/schemas/`.
 
 | Table | Holds |
 |---|---|
 | `treks`, `track_points` | The recorded treks |
 | `outbox` | Locked messages that wait to be stored on the server |
-| `accepted_messages` | Numbers of messages already handled, for 48 hours |
+| `accepted_messages` | Numbers of messages already handled, for as long as such a message is accepted: 48 hours, or 15 days for talks and chat |
 | `members`, `positions` | The squad and where its members were last |
-| `voice_messages` | Received talks, for 24 hours |
+| `voice_messages` | Received talks, for 15 days |
+| `chat_messages`, `chat_sounds`, `chat_words` | What was written and recorded, its sound, and the words for the search, for 15 days |
+| `chat_reactions`, `chat_receipts`, `chat_deletions` | Reactions, who has read how far, and what was deleted |
+| `chat_people`, `chat_rooms` | Names of the writers, also after they left, and how far each chat was read and fetched |
+| `squad_cards` | The name, colour and picture of each squad |
 | `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |
 
 The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode and the choice of light or dark. Downloaded maps are kept by the map library.

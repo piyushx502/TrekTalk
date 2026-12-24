@@ -13,7 +13,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only for the text to the emergency contact during an SOS. If Google Play refuses it, remove this line from the
+         version for the store: the app then offers a ready-made text, and the user presses send. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
 
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
@@ -66,6 +72,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/shared_files" />
         </provider>
+
+        <receiver
+            android:name=".sos.TextResultReceiver"
+            android:exported="false" />
 
         <service
             android:name=".tracking.TrackingService"

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,36 +47,41 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.LocalSheetRoom
 import com.trektalk.design.components.PageSheet
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.head
 import com.trektalk.squad.R
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.take
 
-/** What a sheet needs besides its head and its body: the handle, the edge below, and a strip of the page above it. */
-private val AroundSheet = 100.dp
+/** What a sheet needs besides its head and its body: the handle and the edge below. */
+private val AroundSheet = 68.dp
 
-private val WideWindow = 600.dp
+/** A strip of the page above a sheet that stands alone. */
+private val AboveSheet = 32.dp
 
 /** In a lower window the whole sheet scrolls, and not only its body. */
 private val LeastBody = 150.dp
 
 /**
- * A sheet of the Squad tab. The [head] with the SOS button always stays in sight, because the sheet covers the button
- * of the page. What became of something that was done here is told in the sheet.
+ * A sheet of the Squad tab. The [head] stays in sight, and the SOS button stands where it is on the page. What became
+ * of something that was done here is told in the sheet.
  */
 @Composable
 internal fun SquadSheet(
-    news: SquadNews, onClose: () -> Unit, head: @Composable (close: (then: () -> Unit) -> Unit) -> Unit,
+    news: SquadNews, onClose: () -> Unit, sosButton: @Composable (Modifier) -> Unit, head: @Composable () -> Unit,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) {
     DisposableEffect(news) {
         news.sheetOpened()
         onDispose { news.sheetClosed() }
     }
-    PageSheet(null, onClose) { close -> SheetBody({ head(close) }, news.problem) { content(close) } }
+    PageSheet(null, onClose, sosButton) { close -> SheetBody(head, news.problem) { content(close) } }
 }
 
 @Composable
@@ -94,8 +97,11 @@ internal fun SheetBody(
         }
     }
     val bars = WindowInsets.safeDrawing.asPaddingValues()
-    val room = LocalWindowInfo.current.containerDpSize.height - headHeight - AroundSheet -
-        bars.calculateTopPadding() - bars.calculateBottomPadding()
+    val most = LocalSheetRoom.current ?: (
+        LocalWindowInfo.current.containerDpSize.height - AboveSheet - bars.calculateTopPadding() -
+            bars.calculateBottomPadding()
+        )
+    val room = most - headHeight - AroundSheet
     Column(
         Modifier.padding(top = Space.m).fillMaxWidth().heightIn(max = room.coerceAtLeast(LeastBody))
             .verticalScroll(rememberScrollState()),
@@ -103,23 +109,12 @@ internal fun SheetBody(
     )
 }
 
-/** The SOS button goes below the title if large text leaves no room beside it. */
 @Composable
-internal fun SheetHead(title: String, sosButton: @Composable (Modifier) -> Unit, text: String? = null) = Column {
-    val page = LocalPageColors.current
-    val isWide = LocalWindowInfo.current.containerDpSize.width >= WideWindow
-    val titleRoom = if (isWide) 400.dp else 210.dp * LocalDensity.current.fontScale
-    FlowRow(
-        Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(Space.s),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            Modifier.padding(horizontal = Space.xs).widthIn(max = titleRoom).semantics { heading() },
-            page.content, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
-        )
-        sosButton(Modifier)
-    }
+internal fun SheetHead(title: String, text: String? = null) = Column {
+    Text(
+        title, Modifier.padding(horizontal = Space.xs).semantics { heading() }, LocalPageColors.current.content,
+        maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
+    )
     if (text != null) SheetText(text, Modifier.padding(top = Space.s))
 }
 
@@ -148,13 +143,17 @@ internal fun CardTitle(text: String) = Text(
 internal fun LetterTile(name: String, color: Color = LocalPageColors.current.tile) = Box(
     Modifier.size(44.dp).background(color, RoundedCornerShape(13.dp)).clearAndSetSemantics { }, Alignment.Center,
 ) {
-    val letter = name.trim().let { if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
     // The square does not grow with the phone's text, so the letter does not either.
     val height = with(LocalDensity.current) { 21.dp.toSp() }
     Text(
-        letter.uppercase(), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
+        firstLetter(name), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
         fontWeight = FontWeight.Bold,
     )
+}
+
+/** The first sign as people see it, so that an emoji is not cut in half. */
+internal fun firstLetter(name: String): String = name.trim().let {
+    if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase()
 }
 
 /** An answer with its words for screen readers, if the [text] alone is not enough. */

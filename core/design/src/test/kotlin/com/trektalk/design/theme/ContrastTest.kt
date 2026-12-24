@@ -107,6 +107,13 @@ class ContrastTest {
         checkPage(LightPage)
         checkPage(DarkPage)
         check("route on its white edge", MapColors.PastTrail, MapColors.Edge, SIGN)
+        // Squares at a border lie partly on the ground of their neighbour.
+        for (square in listOf(CodeColors.Sky, CodeColors.Sun, CodeColors.FarHills, CodeColors.NearHills)) {
+            val grounds = listOf(
+                CodeColors.SkyGround, CodeColors.SunGround, CodeColors.FarGround, CodeColors.NearGround,
+            )
+            for (ground in grounds) check("code of an invite", square, ground, TEXT)
+        }
         for (color in MapColors.Steepness) check("steepness on the white edge", color, MapColors.Edge, SIGN)
     }
 
@@ -118,6 +125,31 @@ class ContrastTest {
             for (ground in listOf(page.ground, page.card)) check("problem", scheme.error, ground, TEXT)
             check("quiet button", page.content, page.tile, TEXT)
             check("chosen month", page.key, page.card, SIGN)
+        }
+    }
+
+    @Test
+    fun `the chats and their list can be read`() {
+        for ((page, scheme) in listOf(LightPage to LightColors, DarkPage to DarkColors)) {
+            val chat = page.chat
+            // The own bubbles are on the tile, those of the others on the card.
+            for (ground in listOf(page.tile, page.card, chat.row)) {
+                check("message", page.content, ground, TEXT)
+                check("time", page.quiet, ground, TEXT)
+                check("not sent", scheme.error, ground, TEXT)
+                check("play", page.key, ground, SIGN)
+            }
+            for (ground in listOf(page.tile, page.card)) check("sound wave", chat.wave, ground, SIGN)
+            assertTrue("played part of a wave", contrast(page.content, chat.wave) > 2)
+            for (ground in listOf(page.ground, chat.row)) check("time of what is new", chat.fresh, ground, TEXT)
+            // Lines in the middle and the field stand over the hills.
+            for (hill in chat.hills) {
+                check("day", page.quiet, hill, TEXT)
+                check("who is talking", page.content, hill, TEXT)
+                check("not connected", scheme.error, hill, TEXT)
+            }
+            check("live talk", chat.onLive, chat.live, TEXT)
+            check("key of the live talk", chat.live, chat.hills.last(), SIGN)
         }
     }
 

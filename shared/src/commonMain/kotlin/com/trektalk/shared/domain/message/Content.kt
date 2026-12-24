@@ -1,5 +1,7 @@
 package com.trektalk.shared.domain.message
 
+import com.trektalk.shared.domain.chat.Reaction
+
 /** The numbers are part of the message format and must never change. */
 enum class MessageType(val code: Byte) {
     Location(1),
@@ -10,6 +12,12 @@ enum class MessageType(val code: Byte) {
     SosAck(6),
     SosClear(7),
     Text(8),
+    ChatText(9),
+    ChatVoice(10),
+    ChatReaction(11),
+    ChatRead(12),
+    ChatDelete(13),
+    ChatTrek(14),
     ;
 
     companion object {
@@ -70,6 +78,35 @@ sealed interface Content {
 
     data class Text(val text: String) : Content {
         override val type get() = MessageType.Text
+    }
+
+    /** [name] is the sender's, for phones that never met this person because they left again. */
+    data class ChatText(val text: String, val name: String, val replyTo: MessageId? = null) : Content {
+        override val type get() = MessageType.ChatText
+    }
+
+    data class ChatVoice(val opusPackets: List<OpusPacket>, val name: String, val replyTo: MessageId? = null) :
+        Content {
+        override val type get() = MessageType.ChatVoice
+    }
+
+    /** Null takes the reaction of this person away. */
+    data class ChatReaction(val target: MessageId, val reaction: Reaction?) : Content {
+        override val type get() = MessageType.ChatReaction
+    }
+
+    /** The sender has read everything up to [upTo]. [time] is that message's, for phones that do not have it. */
+    data class ChatRead(val upTo: MessageId, val time: Long) : Content {
+        override val type get() = MessageType.ChatRead
+    }
+
+    /** Names only a message of the sender, so nobody can delete the message of somebody else with it. */
+    data class ChatDelete(val session: Int, val seq: Int) : Content {
+        override val type get() = MessageType.ChatDelete
+    }
+
+    data class ChatTrek(val isStarted: Boolean, val name: String) : Content {
+        override val type get() = MessageType.ChatTrek
     }
 }
 

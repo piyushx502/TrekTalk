@@ -18,10 +18,10 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
+import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.profile.view.components.AppearanceForm
-import com.trektalk.profile.view.components.ContactForm
 import com.trektalk.profile.view.components.Licence
 import com.trektalk.profile.view.components.LicenceTexts
 import com.trektalk.profile.view.components.ModeForm
@@ -31,6 +31,7 @@ import com.trektalk.profile.view.screens.AboutScreen
 import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.domain.maps.AreaState
+import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekTotals
 import com.trektalk.shared.presentation.maps.OfflineMapsState
@@ -44,7 +45,7 @@ class ProfilePictures : Pictures() {
     @Composable
     private fun Profile(first: Int = 0, offset: Int = 0, state: ProfileState = ProfileState(totals)) = ProfileScreen(
         state, "Asha", canRename = true, "98000 00000", openPoints = 2, OfflineMapsState(areas), "0.8.0",
-        list = rememberLazyListState(first, offset),
+        list = rememberLazyListState(first, offset), textAbility = TextAbility.NotAllowed,
     )
 
     @Composable
@@ -181,7 +182,7 @@ class ProfilePictures : Pictures() {
     fun nameTooLong() = nameSheet(Look.Light, NameProblem.TooLong, "sheet-name-problem")
 
     private fun contactSheet(look: Look) =
-        sheet("sheet-contact", look, "Emergency contact") { ContactForm("98000 00000", onText = {}, onSave = {}) }
+        sheet("sheet-contact", look, "Emergency contact") { ContactForm("98000 00000", {}, true, {}, {}) }
 
     @Test
     fun contactLight() = contactSheet(Look.Light)

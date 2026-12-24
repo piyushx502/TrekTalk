@@ -37,7 +37,7 @@ The words used in the app, the specs and the code. The last column is the name i
 | Report | Every 30 seconds: name and battery | `Content.Presence` |
 | Outbox | Locked messages on this phone that wait to be stored on the server | `OutboxMessage` |
 | Live | Sent to phones that are connected now | `Connection.send` |
-| Stored | Kept on the server for 24 hours for phones that were offline | `Connection.store` |
+| Stored | Kept on the server for 15 days for phones that were offline | `Connection.store` |
 
 ## Voice
 
@@ -70,7 +70,7 @@ The words used in the app, the specs and the code. The last column is the name i
 
 | Word | Meaning |
 |---|---|
-| Supabase | The service that passes messages on and stores them for a day |
+| Supabase | The service that passes messages on and stores them for 15 days |
 | Module | A part of the project that is built on its own, such as `:shared` |
 | View model | Holds what a screen shows and carries out what the user taps |
 | Foreground service | An Android service that keeps running with a visible notification |

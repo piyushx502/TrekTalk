@@ -4,11 +4,13 @@ import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.PhoneKeys
 import com.trektalk.shared.domain.crypto.randomBytes
 import com.trektalk.shared.domain.crypto.sha256
+import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.squad.JoinAttempt
 import com.trektalk.shared.domain.squad.Notice
 import com.trektalk.shared.domain.squad.Squad
 import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.storage.Lane
 import com.trektalk.shared.storage.LocalSettings
 import com.trektalk.shared.storage.SecretBox
 import kotlin.io.encoding.Base64
@@ -88,10 +90,15 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         if (squad.roomId !in rooms) rooms += squad.roomId
     }
 
+    /** Also a squad whose keys cannot be read at the moment. */
+    val knownRooms: List<String> get() = rooms
+
     /** Forgets the squad and its keys. */
     fun forgetSquad(roomId: String) {
         rooms -= roomId
-        settings.remove(nameFor(roomId), "syncedUntil $roomId", "requests $roomId")
+        settings.remove(
+            nameFor(roomId), *syncNames(roomId), "requests $roomId", "connectedUntil $roomId", "sawChat $roomId",
+        )
     }
 
     /** Null as long as nothing was chosen for the trek. */
@@ -158,7 +165,44 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     /** The server's time of the newest stored message of this squad that was handled. */
     fun syncedUntil(roomId: String): String? = settings.text("syncedUntil $roomId")
 
-    fun setSyncedUntil(roomId: String, time: String?) = settings.setText("syncedUntil $roomId", time)
+    /** The same for each kind of message, once the server can tell them apart. */
+    fun syncedUntil(roomId: String, lane: Lane): String? =
+        settings.text("syncedUntil $roomId $lane") ?: syncedUntil(roomId)
+
+    /** Null reads everything again. */
+    fun setSyncedUntil(roomId: String, time: String?) {
+        if (time == null) settings.remove(*syncNames(roomId)) else settings.setText("syncedUntil $roomId", time)
+    }
+
+    fun setSyncedUntil(roomId: String, lane: Lane, time: String) =
+        settings.setText("syncedUntil $roomId $lane", time)
+
+    private fun syncNames(roomId: String) =
+        (Lane.entries.map { "syncedUntil $roomId $it" } + "syncedUntil $roomId").toTypedArray()
+
+    /** When this phone was last connected to the squad and had everything, in Unix seconds. */
+    fun connectedUntil(roomId: String): Long? = settings.text("connectedUntil $roomId")?.toLongOrNull()
+    fun setConnectedUntil(roomId: String, time: Long) = settings.setText("connectedUntil $roomId", time.toString())
+
+    /** The server kept messages for 15 days at that time, and not only for one. */
+    fun sawChatServer(roomId: String): Boolean = settings.flag("sawChat $roomId")
+    fun setSawChatServer(roomId: String, isSeen: Boolean) = settings.setFlag("sawChat $roomId", isSeen)
+
+    /**
+     * After an update that knows new kinds of messages, those that are still on the server are fetched again, because
+     * the version before could not read them. Copies of all others are ignored.
+     */
+    fun readAgainAfterUpdate() {
+        val newest = MessageType.entries.maxOf { it.code }.toString()
+        if (settings.text("newestType") == newest) return
+        for (roomId in rooms) setSyncedUntil(roomId, null)
+        settings.setText("newestType", newest)
+    }
+
+    /** The missed talks of version 0.8.0 and older are in the chats. */
+    var talksAreInChat: Boolean
+        get() = settings.flag("talksInChat")
+        set(value) = settings.setFlag("talksInChat", value)
 
     /** The same phone gets the same ID when it joins a squad again, and unrelated IDs in different squads. */
     fun senderId(roomId: String): Long {

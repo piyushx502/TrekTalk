@@ -36,12 +36,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
+/** Sheets with an SOS button above them follow the same rules as all others. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp")
-class PageSheetTest {
+class PageSheetTest(private val hasSos: Boolean) {
     @get:Rule
     val rule = createComposeRule()
 
@@ -66,6 +68,7 @@ class PageSheetTest {
                             done += "closed"
                             if (!isKept) isOpen = false
                         },
+                        sosButton = if (hasSos) ({ Box(it.size(104.dp, 56.dp)) }) else null,
                     ) { close -> Answers(close) }
                 }
             }
@@ -238,5 +241,11 @@ class PageSheetTest {
         rule.onNodeWithText("old").assertExists()
         SosTouch.ended()
         rule.onNodeWithText("new").assertExists()
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameters(name = "SOS button: {0}")
+        fun kinds() = listOf(false, true)
     }
 }

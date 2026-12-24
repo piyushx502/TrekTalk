@@ -37,7 +37,7 @@ class SamplesTest {
     )
 
     private object EveryMessageIsNew : AcceptedMessages {
-        override fun ifNew(id: MessageId, time: Long, action: () -> Unit): Boolean {
+        override fun ifNew(id: MessageId, time: Long, keepSeconds: Long, action: () -> Unit): Boolean {
             action()
             return true
         }
@@ -48,7 +48,7 @@ class SamplesTest {
         val receiver = MessageReceiver(MessageCrypto(value("key").hex()), 1, EveryMessageIsNew)
         val received = mutableListOf<ReceivedMessage>()
         for (line in lines.filter { it[0] == "message" }) {
-            assertEquals(ReceiveResult.Accepted, receiver.receive(line[1].hex(), 4_000_000_100, received::add))
+            assertEquals(ReceiveResult.Accepted, receiver.receive(line[1].hex(), 4_000_000_100, handle = received::add))
         }
         val expected = contents.mapIndexed { i, content ->
             ReceivedMessage(MessageId(-1234567890123456789, -77, i), 4_000_000_000 + i, content)

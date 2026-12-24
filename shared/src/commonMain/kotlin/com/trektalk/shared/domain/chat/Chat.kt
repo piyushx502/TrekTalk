@@ -1,0 +1,78 @@
+package com.trektalk.shared.domain.chat
+
+import com.trektalk.shared.domain.message.MessageId
+
+const val MAX_CHAT_TEXT = 1_000
+const val MAX_VOICE_MESSAGE_SECONDS = 60
+
+/** Every message is deleted this long after it was sent: on the server and on every phone. */
+const val KEEP_CHAT_SECONDS = 15 * 24 * 60 * 60L
+const val DELETE_FOR_ALL_SECONDS = 24 * 60 * 60L
+
+/** The numbers are sent, so they must never change. */
+enum class Reaction(val code: Byte) { Thumb(1), Heart(2), Smile(3), Sun(4), Flag(5), Warning(6) }
+
+/** Who wrote something. [key] stays the same for a person in a squad and chooses the colour. */
+data class ChatPerson(val key: Long, val name: String, val isMe: Boolean = false)
+
+enum class SendState { Waiting, WaitingForAllowance, Sent, Read, Failed }
+
+sealed interface ChatBody {
+    data class Text(val text: String) : ChatBody
+
+    /** [bars] are the loudness of the real sound from 0 to 1. [isNew] until this phone has played it. */
+    data class Voice(
+        val seconds: Int,
+        val bars: List<Float>,
+        val isLiveTalk: Boolean,
+        val isNew: Boolean,
+        val isMissing: Boolean = false,
+    ) : ChatBody
+
+    /** Deleted for everyone. */
+    data object Deleted : ChatBody
+}
+
+/** What a reply shows of its original. [body] is null if this phone does not have it. */
+data class Quote(val id: MessageId, val person: ChatPerson?, val body: ChatBody?)
+
+data class ReactionCount(val reaction: Reaction, val people: List<ChatPerson>)
+
+sealed interface ChatEntry {
+    /** Unix seconds. */
+    val time: Long
+
+    data class Message(
+        val id: MessageId,
+        override val time: Long,
+        val person: ChatPerson,
+        val body: ChatBody,
+        val quote: Quote? = null,
+        val reactions: List<ReactionCount> = emptyList(),
+        /** Null for the messages of others. */
+        val state: SendState? = null,
+        val canDeleteForAll: Boolean = false,
+    ) : ChatEntry
+
+    /** A quiet line in the middle. */
+    data class Event(override val time: Long, val kind: EventKind, val name: String? = null) : ChatEntry
+}
+
+/** [Gap] says that older messages are gone, because this phone was offline for too long. */
+enum class EventKind { Joined, Left, TrekStarted, TrekEnded, Gap }
+
+data class ReadBy(val read: List<ChatPerson>, val notYet: List<ChatPerson>)
+
+/** One open chat. [entries] are in order, the oldest first. */
+data class ChatContent(
+    val entries: List<ChatEntry> = emptyList(),
+    val firstUnread: MessageId? = null,
+    val unread: Int = 0,
+    val draft: String = "",
+    val isKnown: Boolean = true,
+)
+
+/** What a row of the squad list shows. [last] is null while the chat is empty. */
+data class ChatPreview(val roomId: String, val last: ChatEntry? = null, val unread: Int = 0)
+
+data class ChatHit(val roomId: String, val message: ChatEntry.Message)

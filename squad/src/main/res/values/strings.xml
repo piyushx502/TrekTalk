@@ -3,16 +3,12 @@
     <!-- The list -->
     <string name="squad_not_set_up">Squads are not set up in this version of the app.</string>
     <string name="squad_no_name">Squad without a name</string>
-    <string name="squad_trekking_now">Trekking now</string>
-    <string name="squad_others">Other squads</string>
+    <string name="squad_list_title">Squads</string>
     <plurals name="squad_people">
         <item quantity="one">%1$d person</item>
         <item quantity="other">%1$d people</item>
     </plurals>
-    <plurals name="squad_list_count">
-        <item quantity="one">%1$d squad</item>
-        <item quantity="other">%1$d squads</item>
-    </plurals>
+
     <string name="squad_some_online">%1$d of %2$d online</string>
     <string name="squad_nobody_online">Nobody else online</string>
     <string name="squad_only_you">Only you so far</string>
@@ -24,7 +20,9 @@
     <string name="squad_is_pinned">Kept at the top</string>
     <string name="squad_is_muted">Muted</string>
     <string name="squad_new_count">%1$d new</string>
-    <string name="squad_open_details">Open details</string>
+    <string name="squad_open_chat">Open the chat</string>
+    <string name="squad_row_options">Keep at the top or mute</string>
+    <string name="squad_position_other">You are trekking with another squad. This one does not see your position.</string>
     <string name="squad_position_shared">%1$s sees your position while you record this trek.</string>
     <string name="squad_position_only_me">You are trekking with Only me. No squad sees your position.</string>
     <string name="squad_position_off">You are not recording a trek. Your squads cannot see where you are, and with the screen off you do not get an SOS or voice.</string>
@@ -35,7 +33,7 @@
 
     <!-- No squad yet, and the way into another one -->
     <string name="squad_none">No squad yet</string>
-    <string name="squad_none_text">Talk and see each other on the map, with up to 12 people in a squad.</string>
+    <string name="squad_none_text">Write, talk and see each other on the map, with up to 12 people in a squad.</string>
     <string name="squad_add">Create or join a squad</string>
     <string name="squad_another">Another squad</string>
     <string name="squad_create">Create a squad</string>
@@ -85,6 +83,7 @@
     <string name="squad_invite_scan">Let the others scan this code in TrekTalk.</string>
     <string name="squad_invite_code">QR code with the squad invite</string>
     <string name="squad_invite_share">Share the invite</string>
+    <string name="squad_invite_share_short">Share</string>
     <string name="squad_invite_done">Done</string>
     <string name="squad_invite_warning">People with this invite can ask to join. The creator or an admin must accept them.</string>
     <string name="squad_share_text">Join my TrekTalk squad. Copy this whole message, then in TrekTalk open Squad, choose Join with an invite, and paste it:\n%1$s</string>
@@ -127,11 +126,7 @@
     <string name="squad_remove_question">Remove %1$s?</string>
     <string name="squad_remove_text">They can no longer read or send messages in this squad. They can ask to join again, but must be accepted.</string>
     <string name="squad_remove">Remove</string>
-    <string name="squad_missed">Missed talks</string>
-    <string name="squad_missed_new">New, %1$s</string>
-    <string name="squad_missed_details">%1$s, %2$d s</string>
-    <string name="squad_play_person">Play, %1$s</string>
-    <string name="squad_stop_person">Stop, %1$s</string>
+
     <string name="squad_mute">Mute messages</string>
     <string name="squad_mute_off">Off. An SOS always rings</string>
     <string name="squad_mute_on">On. An SOS still rings</string>
@@ -141,13 +136,139 @@
     <string name="squad_leave">Leave squad</string>
     <string name="squad_leave_question">Leave %1$s?</string>
     <string name="squad_leave_text">To come back, you need an invite and must be accepted again.</string>
+    <string name="squad_leave_chat">Its chat is deleted from this phone.</string>
     <string name="squad_leave_others">You stay in your other squads.</string>
     <string name="squad_leave_gone">This squad no longer exists. Leaving takes it off your list.</string>
     <string name="squad_leave_trek">Your trek goes on, but this squad no longer gets your position, your talk or your SOS.</string>
 
+    <!-- The chats in the list, and the search -->
+    <string name="chat_search">Search in chats</string>
+    <string name="chat_search_short">Search</string>
+    <string name="chat_search_hint">Finds words in all your chats on this phone, also without a signal.</string>
+    <string name="chat_search_clear">Clear the search</string>
+    <plurals name="chat_found">
+        <item quantity="one">%1$d message found</item>
+        <item quantity="other">%1$d messages found</item>
+    </plurals>
+    <string name="chat_found_nothing">No message with these words</string>
+    <string name="chat_person_and_time">%1$s, %2$s</string>
+    <string name="chat_says">%1$s: %2$s</string>
+    <string name="chat_voice_with_length">Voice message, %1$s</string>
+    <string name="chat_live_with_length">Live talk, %1$s</string>
+    <string name="chat_say_hello">Say hello to your squad</string>
+    <string name="chat_length">%1$d:%2$02d</string>
+
+    <!-- One chat -->
+    <string name="chat_back">Back to all squads</string>
+    <string name="chat_details">Open details</string>
+    <string name="chat_15_days">Messages are deleted after 15 days</string>
+    <string name="chat_15_days_old_server">Messages are deleted after 15 days. A phone that is offline for 24 hours can miss some.</string>
+    <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
+    <plurals name="chat_new">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string name="chat_joined">%1$s joined the squad</string>
+    <string name="chat_left">%1$s left the squad</string>
+    <string name="chat_trek_started">%1$s started a trek</string>
+    <string name="chat_trek_ended">%1$s ended the trek</string>
+    <string name="chat_gap">Older messages are gone, because this phone was offline for too long.</string>
+    <string name="chat_you_joined">You joined the squad</string>
+    <string name="chat_you_left">You left the squad</string>
+    <string name="chat_you_started">You started a trek</string>
+    <string name="chat_you_ended">You ended the trek</string>
+    <string name="chat_only_you">You are alone in this squad. Invite the others, so that somebody can read you.</string>
+    <string name="chat_nobody_wrote">Everybody in the squad can read what you write here.</string>
+    <string name="chat_to_end">To the newest message</string>
+    <string name="chat_to_end_new">To the newest message, %1$d new</string>
+    <string name="chat_request">%1$s wants to join. Answer</string>
+    <plurals name="chat_requests">
+        <item quantity="one">%1$d person wants to join. Answer</item>
+        <item quantity="other">%1$d people want to join. Answer</item>
+    </plurals>
+
+    <!-- A message -->
+    <string name="chat_waiting">Waiting for signal</string>
+    <string name="chat_waiting_allowance">Waiting. You have sent a lot. It goes out later, maybe in some days.</string>
+    <string name="chat_sent">Sent</string>
+    <string name="chat_read">Read</string>
+    <string name="chat_not_sent">Not sent</string>
+    <string name="chat_try_again">Try again</string>
+    <string name="chat_delete">Delete</string>
+    <string name="chat_deleted">Message deleted</string>
+    <string name="chat_not_available">Message not available</string>
+    <string name="chat_answers">Answers %1$s: %2$s</string>
+    <string name="chat_answers_unknown">Answers a message that is not available</string>
+    <string name="chat_go_to_quote">Go to this message</string>
+    <string name="chat_options">Reply, react or delete</string>
+    <string name="chat_live_at">Live talk, %1$s</string>
+    <string name="chat_is_new">New</string>
+    <string name="chat_play">Play, %1$s</string>
+    <string name="chat_stop">Stop, %1$s</string>
+    <plurals name="chat_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="chat_voice_spoken">Voice message, %1$s</string>
+    <string name="chat_live_spoken">Live talk, %1$s</string>
+    <string name="chat_sound_missing">The sound of this message is missing</string>
+    <string name="chat_sound_failed">This message could not be played</string>
+
+    <!-- What can be done with a message -->
+    <string name="chat_message">Message</string>
+    <string name="chat_reply">Reply</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_copied">Copied</string>
+    <string name="chat_read_by">Read by %1$d of %2$d</string>
+    <string name="chat_delete_for_me">Delete for me</string>
+    <string name="chat_delete_for_all">Delete for everyone</string>
+    <string name="chat_thumb">Thumbs up</string>
+    <string name="chat_heart">Heart</string>
+    <string name="chat_smile">Smile</string>
+    <string name="chat_sun">Sun</string>
+    <string name="chat_flag">Flag</string>
+    <string name="chat_careful">Careful</string>
+    <string name="chat_reaction_from">%1$s from %2$s</string>
+    <string name="chat_who_reacted">See who reacted</string>
+    <string name="chat_reactions">Reactions</string>
+    <string name="chat_remove_reaction">Tap to remove yours</string>
+    <string name="chat_your_message">Your message, %1$s</string>
+    <string name="chat_read_title">Read</string>
+    <string name="chat_not_yet_read">Not yet read</string>
+    <string name="chat_count_of">%1$d of %2$d</string>
+    <string name="chat_delete_me_question">Delete this message for you?</string>
+    <string name="chat_delete_me_text">It goes away on this phone only and does not come back. The others still see it.</string>
+    <string name="chat_delete_all_question">Delete this message for everyone?</string>
+    <string name="chat_delete_all_text">In its place, everybody sees that a message was deleted. A phone without a signal still shows the message until it is connected again.</string>
+    <string name="chat_delete_waiting_question">Delete this message?</string>
+    <string name="chat_delete_waiting_text">It was not sent yet, so nobody else will see it.</string>
+
+    <!-- Writing and recording -->
+    <string name="chat_send">Send</string>
+    <string name="chat_letters_left">%1$d left</string>
+    <string name="chat_reply_to">Reply to %1$s</string>
+    <string name="chat_reply_to_you">Reply to yourself</string>
+    <string name="chat_stop_reply">Stop replying</string>
+    <string name="chat_record">Record a voice message</string>
+    <string name="chat_record_free">Record without holding</string>
+    <string name="chat_slide_to_cancel">Slide to cancel</string>
+    <string name="chat_hold_to_record">Hold to record</string>
+    <string name="chat_recording">Recording</string>
+    <string name="chat_recorded">Recorded</string>
+    <string name="chat_recording_time">%1$s %2$s</string>
+    <string name="chat_seconds_left">%1$d s left</string>
+    <string name="chat_throw_away">Delete the recording</string>
+    <string name="chat_stop_recording">Stop recording</string>
+    <string name="chat_recording_elsewhere">There is a voice message in another chat that was not sent yet. Send or delete it first.</string>
+    <string name="chat_recording_waits">Your voice message to %1$s is not sent yet</string>
+    <string name="chat_live_hold">Hold to talk live</string>
+    <string name="chat_live_first">Finish talking live first</string>
+    <string name="chat_live_busy_recording">Finish your voice message first</string>
+
     <!-- Messages -->
-    <string name="squad_notice_removed">You were removed from %1$s. Your saved treks are still here.</string>
-    <string name="squad_notice_removed_unknown">You were removed from a squad. Your saved treks are still here.</string>
+    <string name="squad_notice_removed">You were removed from %1$s. Its chat is deleted from this phone. Your saved treks are still here.</string>
+    <string name="squad_notice_removed_unknown">You were removed from a squad. Its chat is deleted from this phone. Your saved treks are still here.</string>
     <string name="squad_notice_declined">Your request to join the squad was declined.</string>
     <string name="squad_notice_expired">Nobody answered your request within 24 hours. You can ask again.</string>
     <string name="squad_notice_gone">The squad you asked to join no longer exists.</string>
@@ -161,7 +282,7 @@
     <string name="squad_problem_answered">Someone else already did this, or the person has left.</string>
     <string name="squad_problem_not_allowed">You are no longer allowed to do this. Your role in the squad has changed.</string>
     <string name="squad_problem_look">The name could not be saved, and neither could the picture. Nothing else has changed. Try again later.</string>
-    <string name="squad_problem_new_name">The squad was created, but its name could not be saved. You can name it later: tap the squad in your list, then its name.</string>
+    <string name="squad_problem_new_name">The squad was created, but its name could not be saved. You can name it later: open its chat, then tap its name twice.</string>
     <string name="squad_problem_too_many_squads">You can create 20 squads at most.</string>
 
     <!-- Talk -->
@@ -170,7 +291,7 @@
     <string name="squad_stop_talking">Stop talking</string>
     <string name="squad_seconds_left">Talking, %1$d s left</string>
     <string name="squad_channel_busy">Channel busy</string>
-    <string name="squad_missed_is_playing">A missed talk is playing. Stop it to talk.</string>
+    <string name="squad_missed_is_playing">A message is playing. Stop it to talk.</string>
     <string name="squad_is_talking">%1$s is talking</string>
     <string name="squad_talk_needs_squad">You have no squad to talk to yet. Create one, or join one with an invite.</string>
     <string name="squad_talk_needs_trek">Start a trek with a squad to talk.</string>
@@ -179,8 +300,8 @@
     <string name="squad_talk_waiting">Waiting for signal to send your talk</string>
     <string name="squad_talk_sent">Sent</string>
     <string name="squad_talk_not_sent">Not sent. There was no signal for too long.</string>
-    <string name="squad_microphone_title">Talk to your squad</string>
-    <string name="squad_microphone_text">TrekTalk needs the microphone. It is used only while you hold the button. What you say goes to one squad only.</string>
+    <string name="squad_microphone_title">Allow the microphone?</string>
+    <string name="squad_microphone_text">It is used only while you talk live or record a voice message. What you say goes to one squad only.</string>
     <string name="squad_microphone_failed">The microphone is not available. Another app may be using it.</string>
-    <string name="squad_microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening works without it.</string>
+    <string name="squad_microphone_refused">TrekTalk may not use the microphone. You can allow it in Android\'s settings. Listening and writing work without it.</string>
 </resources>

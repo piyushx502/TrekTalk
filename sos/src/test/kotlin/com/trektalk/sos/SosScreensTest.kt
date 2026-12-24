@@ -19,8 +19,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.domain.sos.SosAlert
+import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.components.SosBars
+import com.trektalk.sos.view.components.offersText
 import com.trektalk.sos.view.components.toLines
 import com.trektalk.sos.view.screens.AlertPage
 import com.trektalk.sos.view.screens.AlertScreen
@@ -83,7 +85,9 @@ class SosScreensTest {
         notSent, stillNotSent, sent, answered, noSquad, answeredBy("Meera", LONG_NAME, null),
         notSent.copy(whereabouts = notSent.whereabouts.copy(position = null)),
         partlySent, sentToAll, sentToNone, onlyContact, onlyContactNoNumber, onlyContact.copy(squadCount = 0),
-    )
+    ) + texts.flatMap { text ->
+        listOf(notSent, stillNotSent, sent, noSquad, noSquad.copy(squadCount = 2), onlyContact).map { it.texted(text) }
+    }
 
     private val alertStates = listOf(
         alert, seen, old, ended, withoutPlace, withoutPlace.copy(seen = true), alert.copy(name = LONG_NAME),
@@ -262,6 +266,76 @@ class SosScreensTest {
     }
 
     @Test
+    fun `the page says what became of the text, and offers the button when it may be needed`() {
+        showOwn()
+        val key = "Text my emergency contact"
+        fun check(status: TextStatus, words: String, hasKey: Boolean) {
+            for (state in listOf(sent, noSquad, onlyContact)) {
+                own = state.texted(status)
+                assertTrue("$words: $state", isThere(words))
+                assertEquals("$status: $state", hasKey, isThere(key))
+                assertTrue("the number may be wrong", isThere("98765 43210"))
+                for (wrong in listOf("Your text is ready", "press send", "Nobody will receive", "cannot see whether")) {
+                    assertFalse("$wrong, although $status", isThere(wrong))
+                }
+            }
+        }
+        check(TextStatus.Sending(), "Texting your emergency contact…", hasKey = false)
+        check(TextStatus.Sending(isSlow = true), "Texting your emergency contact…", hasKey = true)
+        check(TextStatus.Trying, "Text not sent, still trying", hasKey = true)
+        check(TextStatus.Failed, "Text not sent", hasKey = true)
+        assertFalse("nobody tries any more", isThere("still trying"))
+        check(TextStatus.Unknown, "TrekTalk does not know if your text was sent", hasKey = true)
+        check(TextStatus.Sent(NOW, hasPosition = false), "without your position", hasKey = true)
+        check(TextStatus.Sent(NOW, hasPosition = true), "Text sent to your emergency contact at", hasKey = false)
+    }
+
+    @Test
+    fun `the line about the text is read out, but does not talk over the squads`() {
+        showOwn()
+        own = notSent.texted(TextStatus.Trying)
+        rule.waitForIdle()
+        fun mode(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().config[SemanticsProperties.LiveRegion]
+        assertEquals(LiveRegionMode.Polite, mode("Text not sent, still trying"))
+        assertEquals(LiveRegionMode.Assertive, mode("NOT SENT, still trying"))
+        own = onlyContact.texted(TextStatus.Trying)
+        rule.waitForIdle()
+        assertEquals(LiveRegionMode.Assertive, mode("Text not sent, still trying"))
+    }
+
+    @Test
+    fun `no other key comes under the finger when the text changes`() {
+        showOwn()
+        for (state in listOf(notSent, stillNotSent, noSquad.copy(squadCount = 2), onlyContact)) {
+            for (before in texts.map(state::texted).filter { it.offersText }) {
+                own = before
+                val pressed = placeOf("Text my emergency contact")
+                for (after in texts) {
+                    own = state.texted(after)
+                    rule.waitForIdle()
+                    for (key in listOf("Call 112", "Also tell my squads", "I am safe", "Back to the app")) {
+                        if (isThere(key)) assertFalse("$key, $after", placeOf(key).overlaps(pressed))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `call 112 is the largest button as long as nobody got the SOS`() {
+        showOwn()
+        for (text in texts.filter { it !is TextStatus.Sent }) {
+            for (state in listOf(stillNotSent, noSquad, onlyContact)) {
+                own = state.texted(text)
+                val call = placeOf("Call 112").height
+                if (isThere("Text my emergency contact")) {
+                    assertTrue("$text", call > placeOf("Text my emergency contact").height)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `without a saved number, call 112 is the largest button`() {
         showOwn()
         own = onlyContactNoNumber
@@ -295,6 +369,10 @@ class SosScreensTest {
         assertTrue(isThere("Your SOS: No squad gets it. Text your emergency contact"))
         state = noSquad
         assertTrue(isThere("Your SOS: Nobody receives it"))
+        state = noSquad.texted(TextStatus.Trying)
+        assertTrue(isThere("Your SOS: Text not sent, still trying"))
+        state = onlyContact.texted(TextStatus.Sending())
+        assertTrue(isThere("Your SOS: Texting your emergency contact…"))
         state = sentToAll
         assertTrue(isThere("Your SOS: Sent. Nobody has answered yet"))
         state = answered
@@ -343,7 +421,8 @@ class SosScreensTest {
             own = state
             check(state)
             // Nothing gets lost where there is little room.
-            for (key in listOf("Text my emergency contact", "Back to the app", "I am safe")) assertTrue(isThere(key))
+            val text = "Text my emergency contact".takeIf { state.offersText }
+            for (key in listOfNotNull(text, "Back to the app", "I am safe")) assertTrue("$key: $state", isThere(key))
         }
         isOwn = false
         for (state in alertStates) {

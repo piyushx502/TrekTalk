@@ -1,8 +1,12 @@
 package com.trektalk.app
 
 import android.content.Context
+import android.content.Intent
+import android.telephony.SmsManager
+import androidx.core.net.toUri
 import com.trektalk.app.di.appModule
 import com.trektalk.app.map.PhoneOfflineMaps
+import com.trektalk.app.sos.TextResultReceiver
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadRepository
@@ -15,6 +19,8 @@ import com.trektalk.shared.di.sharedModule
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.expectedBytes
+import com.trektalk.shared.presentation.chat.ChatListViewModel
+import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.history.HistoryViewModel
 import com.trektalk.shared.presentation.history.TrekDetailsViewModel
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -23,11 +29,13 @@ import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
+import com.trektalk.shared.storage.LocalSettings
 import java.util.concurrent.CompletableFuture
 import kotlin.reflect.KClass
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +95,26 @@ class AppStartTest {
         assertEquals("123", koin.get<SquadStore>().emergencyNumber)
     }
 
+    /** Android starts the app with the result of a text if it was closed meanwhile. */
+    @Test
+    fun `the result of a text is saved, whoever started the app`() {
+        val settings = GlobalContext.get().get<LocalSettings>()
+        val handed = """{"sosId":7,"number":"123","steps":{"Help":{"state":"handed","at":1,"attempt":1}},"endedAt":1}"""
+        settings.setText("sosTexts", handed, safely = true)
+        val app = RuntimeEnvironment.getApplication()
+        val result = Intent(app, TextResultReceiver::class.java)
+        app.sendOrderedBroadcast(
+            result.setData("trektalk-text://result/7/Help/1/0/1".toUri()), null, null, null,
+            SmsManager.RESULT_ERROR_NO_SERVICE, null, null,
+        )
+        fun state() = settings.text("sosTexts").orEmpty()
+        repeat(100) {
+            shadowOf(app.mainLooper).idle()
+            if ("handed" in state()) Thread.sleep(20)
+        }
+        assertFalse(state(), "handed" in state())
+    }
+
     @Test
     fun `every part can be created in a build with a server`() {
         assertTrue(SquadRepository::class in createEverything(SharedConfig("https://example.supabase.co", "key")))
@@ -107,11 +135,12 @@ class AppStartTest {
         }.koin
         val parts = koin.instanceRegistry.instances.values.map { it.beanDefinition }
             .filter { it.primaryType != PhoneOfflineMaps::class }
-        for (part in parts) koin.get<Any>(part.primaryType, part.qualifier) { parametersOf(1L) }
+        for (part in parts) koin.get<Any>(part.primaryType, part.qualifier) { parametersOf(1L, "room") }
         shadowOf(RuntimeEnvironment.getApplication().mainLooper).idle()
         val viewModels = setOf(
             TrekViewModel::class, HistoryViewModel::class, TrekDetailsViewModel::class, SquadViewModel::class,
             VoiceViewModel::class, SosViewModel::class, OfflineMapsViewModel::class, ProfileViewModel::class,
+            ChatListViewModel::class, ChatViewModel::class,
         )
         val types = parts.map { it.primaryType }.toSet()
         assertEquals(viewModels, types intersect viewModels)

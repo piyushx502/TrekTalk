@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.trektalk.app.BuildConfig
-import com.trektalk.history.view.components.OpenCard
+import com.trektalk.design.components.OpenCard
 import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.history.view.navigation.historyScreens
@@ -23,8 +23,11 @@ import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
-import com.trektalk.sos.view.components.EmergencyContact
 import com.trektalk.sos.view.components.SosButton
+import com.trektalk.squad.view.components.ChatCard
+import com.trektalk.squad.view.components.TalkKey
+import com.trektalk.squad.view.navigation.SquadChat
+import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.squad.view.navigation.squadScreens
 import com.trektalk.trek.view.components.rememberChecks
 import com.trektalk.trek.view.navigation.Privacy
@@ -41,14 +44,15 @@ fun HomeNavGraph(
     voiceViewModel: VoiceViewModel,
     sosViewModel: SosViewModel,
     offlineMapsViewModel: OfflineMapsViewModel,
+    talk: () -> TalkKey,
     usualMode: () -> TrackingMode,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sosButton: @Composable (Modifier) -> Unit = { SosButton(sosViewModel, onMessage, it) }
-    val emergencyContact: @Composable (Modifier) -> Unit = { EmergencyContact(sosViewModel, it) }
     val motion = MaterialTheme.motionScheme
     val card = remember { OpenCard() }
+    val chatCard = remember { ChatCard() }
     val transitions = remember(motion) { PageTransitions(motion) }
     NavHost(
         navController,
@@ -81,7 +85,16 @@ fun HomeNavGraph(
             onAdd = { navController.navigate(NewArea) { launchSingleTop = true } },
             onDone = { navController.popBackStack(OfflineMapsHome, inclusive = false) },
         )
-        squadScreens(squadViewModel, voiceViewModel, sosButton, emergencyContact, onMessage)
+        squadScreens(
+            squadViewModel, voiceViewModel, chatCard, talk, sosButton, onMessage,
+            onOpen = { navController.navigate(it) { launchSingleTop = true } },
+            onSwitch = {
+                navController.popBackStack(SquadHome, inclusive = false)
+                navController.navigate(SquadChat(it)) { launchSingleTop = true }
+            },
+            onLeft = { navController.popBackStack(SquadHome, inclusive = false) },
+            isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.Squad) },
+        )
         historyScreens(
             card,
             onOpen = { navController.navigate(TrekDetails(it)) { launchSingleTop = true } },
