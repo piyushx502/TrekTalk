@@ -10,7 +10,8 @@ const val MAX_AGE_SECONDS = 48 * 60 * 60L
 
 /**
  * When a message is too old to be accepted. The server keeps every message for [KEEP_CHAT_SECONDS], and the IDs of
- * accepted messages are remembered for as long as this. Change the three only together, or messages are lost or doubled.
+ * accepted messages are remembered for as long as this. Change the three only together, or messages are lost or
+ * doubled.
  */
 val MessageType.maxAgeSeconds: Long
     get() = when (this) {

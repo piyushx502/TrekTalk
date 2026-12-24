@@ -4,6 +4,7 @@ import com.trektalk.shared.data.squad.FakeServer
 import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.message.ReceivedMessage
 import com.trektalk.shared.domain.message.toBytes
 import com.trektalk.shared.domain.squad.LinkState
@@ -34,6 +35,9 @@ class VoiceTest : PhonesTest() {
     /** Everyone records a trek with the squad, because live talk needs one. */
     private suspend fun TestScope.trekWith(server: FakeServer, vararg names: String): List<Phone> =
         squadOf(server, *names).onEach { it.trekTogether() }
+
+    /** Without the chat's own messages, such as that a trek has started. */
+    private fun FakeServer.talks() = stored.count { checkNotNull(it.third.message)[1] == MessageType.VoiceClip.code }
 
     private fun TestScope.talk(phone: Phone, millis: Long) {
         phone.voice.startTalking()
@@ -69,7 +73,7 @@ class VoiceTest : PhonesTest() {
         ravi.restart()
         advanceTimeBy(5_000)
         assertTrue(ravi.missed().isEmpty())
-        assertEquals(1, server.stored.size)
+        assertEquals(1, server.talks())
     }
 
     @Test
@@ -78,7 +82,7 @@ class VoiceTest : PhonesTest() {
         val (asha, ravi) = trekWith(server, "Ravi")
         talk(asha, 400)
         advanceTimeBy(5_000)
-        assertTrue(server.stored.isEmpty() && ravi.loudspeaker.heard.isEmpty())
+        assertTrue(server.talks() == 0 && ravi.loudspeaker.heard.isEmpty())
         assertNull(asha.voice.status.value)
         asha.microphone.spoken.clear()
         asha.voice.startTalking()
@@ -131,7 +135,7 @@ class VoiceTest : PhonesTest() {
             advanceTimeBy(17_000)
             assertEquals(LinkState.Connected, asha.link())
             assertEquals(TalkStatus.NotSent, asha.voice.status.value)
-            assertTrue(server.stored.isEmpty())
+            assertEquals(0, server.talks())
             ravi.leave()
             asha.leave()
             runCurrent()
@@ -235,7 +239,7 @@ class VoiceTest : PhonesTest() {
         asha.microphone.isBroken = true
         talk(asha, 2_000)
         assertTrue(asha.voice.microphoneFailed.value)
-        assertTrue(server.stored.isEmpty())
+        assertEquals(0, server.talks())
         asha.voice.microphoneFailureSeen()
         asha.microphone.isBroken = false
         asha.microphone.failAfter = 100

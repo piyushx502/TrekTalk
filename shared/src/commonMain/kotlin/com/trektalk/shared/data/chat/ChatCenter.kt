@@ -114,7 +114,9 @@ class ChatCenter(
             }
         }
         scope.launch {
-            database.invalidationTracker.createFlow("voice_messages").collect { withContext(io) { dao.takeOverHeard() } }
+            database.invalidationTracker.createFlow("voice_messages").collect {
+                withContext(io) { dao.takeOverHeard() }
+            }
         }
         if (loudness != null) {
             scope.launch { database.invalidationTracker.createFlow("chat_sounds").collect { addBars(loudness) } }
@@ -224,8 +226,8 @@ class ChatCenter(
     override suspend fun deleteForMe(roomId: String, id: MessageId) = lasting {
         // What still waits is not wanted by anybody any more.
         if (!takeBack(roomId, id)) {
-            val row = withContext(io) { dao.find(roomId, id) }
-            if (row != null && row.isMine && row.state == ChatState.Queued && !row.isDeleted) tellDeleted(roomId, id)
+            val row = withContext(io) { dao.find(roomId, id) }?.takeIf { it.isMine && !it.isDeleted }
+            if (row?.state == ChatState.Queued) tellDeleted(roomId, id)
         }
         withContext(io) { database.inTransaction { remove(roomId, id) } }
     }
@@ -300,7 +302,10 @@ class ChatCenter(
             is Content.ChatText, is Content.ChatVoice -> addMessage(roomId, message, ChatState.Here, null)
 
             is Content.VoiceClip ->
-                if (content.opusPackets.size in 1..MAX_TALK_PACKETS && !dao.hasTalk(roomId, id.senderId, content.talkId)) {
+                if (
+                    content.opusPackets.size in 1..MAX_TALK_PACKETS &&
+                    !dao.hasTalk(roomId, id.senderId, content.talkId)
+                ) {
                     addMessage(roomId, message, ChatState.Here, null)
                 }
 
@@ -334,7 +339,8 @@ class ChatCenter(
                 } else {
                     addMessage(roomId, message, ChatState.Queued, outboxId)
                     // Together with the message, so that the text is never in both places.
-                    if (content is Content.ChatText && cleanChatText(dao.room(roomId)?.draft.orEmpty()) == content.text) {
+                    val draft = cleanChatText(dao.room(roomId)?.draft.orEmpty())
+                    if (content is Content.ChatText && draft == content.text) {
                         dao.setDraft(roomId, "")
                     }
                 }
@@ -602,8 +608,8 @@ class ChatCenter(
                     squads.queue(roomId, Content.ChatTrek(false, ownName()), now())
                 }
             }
-            val roomId = (company as? TrekCompany.OneSquad)?.roomId
-            if (isRecording && roomId != null && roomId in rooms && roomId !in told) {
+            val roomId = (company as? TrekCompany.OneSquad)?.roomId?.takeIf { it in rooms && it !in told }
+            if (isRecording && roomId != null) {
                 squads.queue(roomId, Content.ChatTrek(true, ownName()), now())
             }
         }

@@ -3,11 +3,11 @@ package com.trektalk.shared.data.sos
 import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.storage.Lane
 import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.squad.MarkerLook
 import com.trektalk.shared.domain.squad.markers
+import com.trektalk.shared.storage.Lane
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope

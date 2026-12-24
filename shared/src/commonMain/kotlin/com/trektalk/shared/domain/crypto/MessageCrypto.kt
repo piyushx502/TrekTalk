@@ -12,8 +12,8 @@ const val FORMAT_VERSION: Byte = 1
 const val MAX_MESSAGE_BYTES = 64 * 1024
 
 /**
- * Only for a voice message in the chat, which has about 126 KB for one minute. As text these are 200,000 characters, the
- * most that the server takes.
+ * Only for a voice message in the chat, which has about 126 KB for one minute. As text these are 200,000 characters,
+ * the most that the server takes.
  */
 const val MAX_CHAT_VOICE_BYTES = 150_000
 
