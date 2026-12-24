@@ -1,5 +1,7 @@
 package com.trektalk.shared.di
 
+import com.trektalk.shared.data.chat.ChatCenter
+import com.trektalk.shared.data.chat.Chats
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.data.settings.AppSettings
@@ -29,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /** For work that waits for storage or the network. */
@@ -47,7 +50,7 @@ fun sharedModule(config: SharedConfig): Module = module {
     single { AppSettings(get()) }
     single { get<TrekDatabase>().trekDao() }
 
-    // These three need the squads, which need them. They ask for the squads only when something happens.
+    // These four need the squads, which need them. They ask for the squads only when something happens.
     single { Voice(get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
     single {
         SquadMap(
@@ -67,6 +70,12 @@ fun sharedModule(config: SharedConfig): Module = module {
             get<TrekRecorder>().isRecording,
         )
     }
+    single {
+        // The app adds the loudness. Without it, a voice message has no sound wave.
+        ChatCenter(
+            get(), { getOrNull() }, get(), get(), get(IO), get<TrekRecorder>().isRecording, getOrNull(),
+        )
+    } bind Chats::class
     single { TrekRecorder(get(), get(), { getOrNull<SquadRepository>()?.chooseCompany(null) }) }
     single {
         TrekRepository(get(), get(), get(IO), get(BACKGROUND), { getOrNull<SquadRepository>()?.chooseCompany(null) })
@@ -86,7 +95,7 @@ fun sharedModule(config: SharedConfig): Module = module {
                 ),
                 io = get(IO),
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
-                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>()),
+                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>()),
                 isRecording = get<TrekRecorder>().isRecording,
             )
         }
