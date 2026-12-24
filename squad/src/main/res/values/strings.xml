@@ -174,7 +174,7 @@
     <string name="squad_is_talking">%1$s is talking</string>
     <string name="squad_talk_needs_squad">You have no squad to talk to yet. Create one, or join one with an invite.</string>
     <string name="squad_talk_needs_trek">Start a trek with a squad to talk.</string>
-    <string name="squad_talk_only_me">You are trekking with Only me, so there is no squad to talk to.</string>
+    <string name="squad_talk_only_me">You chose Only me for this trek, so no squad can hear you.</string>
     <string name="squad_talk_no_company">This trek is not shared with a squad, so there is nobody to talk to.</string>
     <string name="squad_talk_waiting">Waiting for signal to send your talk</string>
     <string name="squad_talk_sent">Sent</string>
