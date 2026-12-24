@@ -1,8 +1,8 @@
 # Spec: Notifications while the app is closed
 
-**Status:** draft, waiting for the owner's approval. Nothing is built.
+**Status:** approved by the owner on 2026-12-24 with all five recommendations. Nothing is built. Building starts when the parts of the chat are combined.
 
-**Changes when built:** the important limit in [spec 0006](0006-squad-map-and-sos.md) and [spec 0014](0014-several-squads-and-safe-sos.md) (a closed app gets no SOS), and, if you agree to choice 2, rule 6 of [spec 0015](0015-squad-list.md) (nobody is told about mute).
+**Changes when built:** the important limit in [spec 0006](0006-squad-map-and-sos.md) and [spec 0014](0014-several-squads-and-safe-sos.md) (a closed app gets no SOS), and rule 6 of [spec 0015](0015-squad-list.md) (nobody is told about mute).
 
 ## What this feature is for
 
@@ -163,7 +163,9 @@ Two ways were compared:
 - The existing notification channel `sos` is silent and cannot be changed. The closed app needs a new one with its own alarm sound, so that it rings even if the app is stopped. The siren runs in a `shortService`, only if the message still has high priority. The location service must not be started this way.
 - Without `google-services.json` the build must work, because GitHub's checks and other copies of the project do not have it.
 
-## Choices that need approval
+## Choices approved with this spec
+
+The recommendation counts in each of them.
 
 1. **What goes through Google?** Recommended: only "look now" with the kind. The kind is needed so that an SOS rings even if the phone cannot fetch it.
 2. **May our server know which squads you muted?** Until now only your phone knows. Recommended: yes. Otherwise muted messages still wake the phone and show nothing, and Google may then slow down all signals, also an SOS. Your squad is still not told.
