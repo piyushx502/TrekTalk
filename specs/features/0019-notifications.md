@@ -42,7 +42,7 @@ Today a phone gets an SOS or a message only while TrekTalk is on the screen or r
 **SOS**
 
 1. The alarm starts at once with the general text. It never waits for the name.
-2. It rings until you tap **I have seen this**, for up to about 3 minutes. While the SOS goes on, it rings again every 5 minutes in the first half hour, and then every half hour. It stops for everyone who has seen it.
+2. On a closed phone it rings until you tap **I have seen this**, for up to about 3 minutes. While the SOS goes on, it rings again every 5 minutes in the first half hour, and then every half hour. It stops for everyone who has seen it.
 3. Each SOS gives one alarm, also if you share several squads with the person, if the signal comes twice, or if the app is connected too.
 4. An SOS that is more than 10 minutes old when it arrives is shown as **old SOS**, without the alarm. This is as today.
 5. Mute never stops an SOS.
@@ -93,7 +93,7 @@ Two ways were compared:
 | Only the SOS kind is switched off in Android | Trek check says so |
 | The phone has no Google services | **This phone cannot get an SOS while TrekTalk is closed. Keep it open or record a trek.** Everything else works |
 | No signal, or switched off | The signal waits at Google for up to 1 day and comes later. Rule 4 decides whether it rings. Messages are in the chat as always |
-| The phone lies still for long | An SOS and messages are sent with high priority and should wake it. Google may slow this down for apps that often show nothing, so every signal shows something |
+| The phone lies still for long | An SOS and messages are sent with high priority and should wake it. Google may slow this down for apps that often show nothing, so every signal to a closed app shows something |
 | Battery saver, or a phone maker that stops apps (Xiaomi, Samsung and others) | Signals can come late or never. Trek check asks for **No restrictions**, and on Xiaomi also for **Autostart** |
 | You stopped the app with **Force stop** | Nothing arrives until you open TrekTalk again. The user guide says so |
 | The phone was restarted and not yet unlocked | Nothing arrives until it is unlocked |

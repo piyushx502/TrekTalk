@@ -23,7 +23,7 @@ The menu names were compared with Google's and Supabase's help pages on 24 Decem
    com.trektalk.app
    ```
 
-   It cannot be corrected later. With a mistake in it, you add the app again.
+   Check it letter by letter. If you notice a mistake later, add the app again with the right name.
 4. **App nickname:** `TrekTalk`, or leave it empty. If the page asks for a **SHA-1** certificate, leave it empty. Notifications do not need it.
 5. Choose **Register app**.
 6. Choose **Download google-services.json**. If you have left this page: the settings sign, **Project settings**, the card **Your apps**, `com.trektalk.app`, then **google-services.json**.
