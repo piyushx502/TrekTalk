@@ -173,7 +173,7 @@ class TrekScreenTest {
                         Check(R.string.check_location, true, R.string.check_location_advice, Intent()),
                         Check(R.string.check_notifications, false, R.string.check_notifications_advice, Intent("open")),
                     ),
-                    onSettings = { if (it.action == "open") checks++ }, onPrivacy = {},
+                    onSettings = { if (it.action == "open") checks++ },
                 )
             }
         }

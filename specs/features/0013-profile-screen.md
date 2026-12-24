@@ -13,7 +13,7 @@ One place for what belongs to you: your name, your totals and records, your safe
 3. **Your name** is on a dark green card with its first letter in a mint, rounded square. A tap opens a sheet to change it. Below it stands the distance of all your treks, such as **214.3 km**.
 4. **Three tiles:** **Treks**, **Time** and **Climb**, for all treks together.
 5. **This year:** the year and its kilometres, and a bar for each of the 12 months. This month is dark green, in dark mode mint. A tap on a month marks it and shows its kilometres.
-6. **Your records:** **Longest trek**, **Most climb** and **Highest place**, each with its day. A tap opens the page of that trek, and the arrow back leads to Profile (asked for by the owner on 2026-12-24).
+6. **Your records:** **Longest trek**, **Most climb** and **Highest place**, each with its day. A tap opens the page of that trek, and the arrow back leads to Profile. A tap on the tile **Treks** opens the list in History. (Both asked for by the owner on 2026-12-24.)
 7. **Offline maps:** a card with a small map, the number of areas, the space they use, and the progress of a download. A tap opens the offline maps.
 8. **Safety:** **Emergency contact**, **Trek check** with the number of points to look at, and **Privacy**.
 9. **The app:** **Usual recording mode**, **Light or dark**, and **About TrekTalk** with the version.
@@ -52,7 +52,7 @@ One place for what belongs to you: your name, your totals and records, your safe
 
 13. A tap on the Profile tab always shows Profile itself, also if the offline maps are open.
 14. A download goes on when you leave the page, as now.
-15. Trek check and Privacy opened from Profile keep the Profile tab marked, and going back leads to Profile. The button on the Trek tab stays.
+15. Trek check and Privacy opened from Profile keep the Profile tab marked, and going back leads to Profile. The button for Trek check on the Trek tab stays. Privacy is only in Profile and no longer in Trek check (the owner, 2026-12-24).
 16. No see-through mark after a tap. All movement is slow, even, and does not go past its end. With the phone's animations off, everything is there at once.
 17. Everything works with a screen reader, with text at 200%, on its side and on a tablet. A bar says its month and its kilometres.
 
@@ -98,4 +98,4 @@ Nothing.
 ## Choices that were approved
 
 1. **Light or dark** changes the earlier decision that the app always follows the phone. The owner chose this on 2026-12-24.
-2. **Trek check and Privacy have the new look too.** At first they kept the old one. On 2026-12-24 the owner asked for it and chose: a dark green card at the top with **3 of 5 ready** and a bar; a card for each open point with its button; one card for all that is ready; and for Privacy a card each for this phone, the squad, the server, the map and deleting, with an icon in a mint square. The words of Privacy are the same as before. Both look the same when opened from the Trek tab.
+2. **Trek check and Privacy have the new look too.** At first they kept the old one. On 2026-12-24 the owner asked for it and chose: a dark green card at the top with **3 of 5 ready** and a bar; a card for each open point with its button; one card for all that is ready; and for Privacy a card each for this phone, the squad, the server, the map and deleting, with an icon in a mint square. The words of Privacy are the same as before. Trek check looks the same when opened from the Trek tab.

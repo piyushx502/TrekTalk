@@ -16,7 +16,6 @@ import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
-import com.trektalk.trek.view.navigation.ProfilePrivacy
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
 import kotlin.reflect.KClass
@@ -33,7 +32,7 @@ enum class BottomNavOptions(
 ) {
     Trek(
         TrekHome, R.string.trek, R.drawable.ic_nav_trek_outline, R.drawable.ic_nav_trek_solid,
-        setOf(TrekHome::class, TrekCheck::class, Privacy::class),
+        setOf(TrekHome::class, TrekCheck::class),
     ),
     Squad(
         SquadHome, DesignR.string.squad, R.drawable.ic_nav_squad_outline, R.drawable.ic_nav_squad_solid,
@@ -47,7 +46,7 @@ enum class BottomNavOptions(
         ProfileHome, R.string.profile, R.drawable.ic_nav_profile_outline, R.drawable.ic_nav_profile_solid,
         setOf(
             ProfileHome::class, About::class, OfflineMapsHome::class, NewArea::class, ProfileCheck::class,
-            ProfilePrivacy::class, ProfileTrek::class,
+            Privacy::class, ProfileTrek::class,
         ),
     ),
     ;

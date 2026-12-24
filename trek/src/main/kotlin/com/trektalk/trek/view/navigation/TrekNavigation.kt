@@ -17,15 +17,13 @@ data object TrekHome
 @Serializable
 data object TrekCheck
 
+/** Opened from Profile only. */
 @Serializable
 data object Privacy
 
-/** The same two screens, opened from Profile. They belong to its tab, so that it stays marked. */
+/** The trek check, opened from Profile. It belongs to that tab, so that it stays marked. */
 @Serializable
 data object ProfileCheck
-
-@Serializable
-data object ProfilePrivacy
 
 /** [usualMode] is what a new trek starts with. */
 fun NavGraphBuilder.trekScreens(
@@ -33,12 +31,9 @@ fun NavGraphBuilder.trekScreens(
     usualMode: () -> TrackingMode,
     sosButton: @Composable (Modifier) -> Unit,
     onCheck: () -> Unit,
-    onPrivacy: () -> Unit,
-    onPrivacyFromProfile: () -> Unit,
 ) {
     composable<TrekHome> { TrekRoute(viewModel, usualMode(), sosButton, onCheck) }
-    composable<TrekCheck> { TrekCheckRoute(onPrivacy) }
+    composable<TrekCheck> { TrekCheckRoute() }
     composable<Privacy> { PrivacyScreen() }
-    composable<ProfileCheck> { TrekCheckRoute(onPrivacyFromProfile) }
-    composable<ProfilePrivacy> { PrivacyScreen() }
+    composable<ProfileCheck> { TrekCheckRoute() }
 }

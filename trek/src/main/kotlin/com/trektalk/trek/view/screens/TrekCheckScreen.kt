@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
-import com.trektalk.design.components.PageRow
 import com.trektalk.design.components.PillBar
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
@@ -49,9 +48,9 @@ import com.trektalk.trek.view.components.largeFigure
 import com.trektalk.trek.view.components.rememberChecks
 
 @Composable
-fun TrekCheckRoute(onPrivacy: () -> Unit) {
+fun TrekCheckRoute() {
     val context = LocalContext.current
-    TrekCheckScreen(rememberChecks(), onSettings = context::openSettings, onPrivacy)
+    TrekCheckScreen(rememberChecks(), onSettings = context::openSettings)
 }
 
 private val CardPadding = PaddingValues(18.dp)
@@ -59,8 +58,7 @@ private val CardPadding = PaddingValues(18.dp)
 /** Each open point has a card of its own, because something has to be done. What is ready needs only a glance. */
 @Composable
 fun TrekCheckScreen(
-    checks: List<Check>, onSettings: (Intent) -> Unit, onPrivacy: () -> Unit,
-    list: LazyListState = rememberLazyListState(),
+    checks: List<Check>, onSettings: (Intent) -> Unit, list: LazyListState = rememberLazyListState(),
 ) {
     val (ready, open) = checks.partition { it.isReady }
     CardPage(stringResource(R.string.trek_check), hasBack = true, list = list) {
@@ -70,12 +68,6 @@ fun TrekCheckScreen(
         }
         if (ready.isNotEmpty()) card(list, "ready", padding = CardPadding) { ReadyPoints(ready) }
         card(list, "before", padding = CardPadding) { BeforeYouGo() }
-        card(list, "privacy", padding = PaddingValues(horizontal = 14.dp, vertical = Space.s)) {
-            PageRow(
-                R.drawable.ic_trek_lock, stringResource(R.string.privacy), stringResource(R.string.check_privacy_text),
-                onPrivacy,
-            )
-        }
     }
 }
 
@@ -192,6 +184,6 @@ private fun TrekCheckPreview() = TrekTalkTheme {
             Check(R.string.check_location, true, R.string.check_location_advice, null),
             Check(R.string.check_battery_level, false, R.string.check_battery_level_advice, null),
         ),
-        onSettings = {}, onPrivacy = {},
+        onSettings = {},
     )
 }
