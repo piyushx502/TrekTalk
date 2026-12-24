@@ -1,10 +1,8 @@
 package com.trektalk.trek.view.screens
 
 import android.Manifest
-import android.content.Intent
 import android.location.LocationManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -35,12 +33,10 @@ import com.trektalk.design.components.MapButton
 import com.trektalk.design.components.MapMarker
 import com.trektalk.design.components.MapMarkerLook
 import com.trektalk.design.components.MapPoint
-import com.trektalk.design.components.Question
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.TrackMap
 import com.trektalk.design.components.hasPreciseLocation
 import com.trektalk.design.components.openAppSettings
-import com.trektalk.design.components.openSettings
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
@@ -57,6 +53,8 @@ import com.trektalk.trek.R
 import com.trektalk.trek.view.components.CompanyKey
 import com.trektalk.trek.view.components.CompanyQuestions
 import com.trektalk.trek.view.components.CompanyStep
+import com.trektalk.trek.view.components.FinishSheet
+import com.trektalk.trek.view.components.LocationOffSheet
 import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.OnTheMap
 import com.trektalk.trek.view.components.PermissionExplanation
@@ -121,16 +119,7 @@ fun TrekRoute(
         onFinishInterrupted = viewModel::finishInterrupted,
         usualMode = usualMode,
     )
-    if (allowed && locationOff) {
-        Question(
-            title = stringResource(R.string.location_off_title),
-            text = stringResource(R.string.location_off_text),
-            confirm = stringResource(DesignR.string.open_settings),
-            dismiss = stringResource(DesignR.string.cancel),
-            onConfirm = { context.openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-            onClose = { locationOff = false },
-        )
-    }
+    LocationOffSheet(allowed && locationOff, state.isSosActive, sosButton, onClose = { locationOff = false })
 }
 
 @Composable
@@ -153,11 +142,11 @@ fun TrekScreen(
     usualMode: TrackingMode = TrackingMode.Endurance,
     background: CoroutineContext = Dispatchers.Default,
 ) {
-    val haptics = LocalHapticFeedback.current
     // Null until another mode than the usual one is chosen, which counts for one trek only.
     var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
     val mode = chosen ?: usualMode
-    var confirmFinish by remember { mutableStateOf(false) }
+    // The trek that the question about finishing is for.
+    var finishing by rememberSaveable { mutableStateOf<Long?>(null) }
     var recenter by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var step by rememberSaveable { mutableStateOf(CompanyStep.None) }
@@ -226,7 +215,7 @@ fun TrekScreen(
                         if (old == null) step = CompanyStep.Start else onStart(mode, old)
                     }
                 },
-                onFinish = { confirmFinish = true }, onFinishInterrupted,
+                onFinish = { finishing = state.current?.trek?.id }, onFinishInterrupted,
             )
         },
         corner = { sosButton(Modifier) },
@@ -236,19 +225,7 @@ fun TrekScreen(
         step, { step = it }, state, isContinuing = phase !is TrekPhase.Before, hasContact, sosButton,
         onStart = { onStart(mode, it) }, onCompany, onContact,
     )
-    if (confirmFinish) {
-        Question(
-            title = stringResource(R.string.finish_question),
-            text = stringResource(R.string.finish_text),
-            confirm = stringResource(R.string.finish_trek),
-            dismiss = stringResource(R.string.keep_recording),
-            onConfirm = {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onFinish()
-            },
-            onClose = { confirmFinish = false },
-        )
-    }
+    FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
 }
 
 @Composable

@@ -8,12 +8,16 @@ import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.OpusPacket
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** The chats of all squads on this phone. Nothing here needs a signal: what cannot be sent waits. */
 interface Chats {
     /** By roomId. */
     val previews: StateFlow<Map<String, ChatPreview>>
+
+    /** The server file for the chat was not run. Messages stay only 24 hours, and share the allowance with talk. */
+    val isServerOld: StateFlow<Boolean> get() = MutableStateFlow(false)
 
     fun content(roomId: String): Flow<ChatContent>
     fun readBy(roomId: String, id: MessageId): Flow<ReadBy>

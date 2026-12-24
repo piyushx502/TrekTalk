@@ -3,9 +3,12 @@ package com.trektalk.shared.data.squad
 import android.app.Application
 import android.content.ContextWrapper
 import androidx.room.Room
+import com.trektalk.shared.data.chat.ChatCenter
 import com.trektalk.shared.data.sos.SosCenter
+import com.trektalk.shared.data.voice.Loudness
 import com.trektalk.shared.data.voice.Loudspeaker
 import com.trektalk.shared.data.voice.Microphone
+import com.trektalk.shared.data.voice.SoundTurns
 import com.trektalk.shared.data.voice.Voice
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.message.OpusPacket
@@ -42,16 +45,23 @@ import org.robolectric.annotation.Config
 /** Every packet is different, so a test can tell which ones were heard. */
 class FakeMicrophone(private val name: String) : Microphone {
     var isBroken = false
+    var isInCall = false
     var failAfter = Int.MAX_VALUE
+
+    /** Makes every packet this large, if it is not 0. */
+    var packetBytes = 0
     val spoken = mutableListOf<OpusPacket>()
+
+    override fun level() = 0.5f
 
     override fun record(keepGoing: () -> Boolean) = flow {
         if (isBroken) throw IOException("in use")
         var count = 0
-        while (keepGoing()) {
+        while (keepGoing() && !isInCall) {
             delay(20)
             if (count++ >= failAfter) throw IOException("stopped")
-            emit(OpusPacket("$name ${spoken.size}".toByteArray()).also { spoken += it })
+            val words = "$name ${spoken.size}".toByteArray()
+            emit(OpusPacket(words.copyOf(maxOf(words.size, packetBytes))).also { spoken += it })
         }
     }
 }
@@ -60,6 +70,7 @@ class FakeLoudspeaker : Loudspeaker {
     var isInCall = false
     val heard = mutableListOf<OpusPacket>()
     var finished = 0
+    var cutOff = 0
 
     override suspend fun play(packets: List<OpusPacket>): Boolean {
         if (isInCall) return false
@@ -71,6 +82,15 @@ class FakeLoudspeaker : Loudspeaker {
     override suspend fun finish() {
         finished++
     }
+
+    override suspend fun cutOff() {
+        cutOff++
+    }
+}
+
+/** Every recording looks like a slope that ends at its number of packets. */
+object FakeLoudness : Loudness {
+    override suspend fun bars(packets: List<OpusPacket>, count: Int) = List(count) { it / (count - 1f) }
 }
 
 /** Gives a test several phones that share a pretend server and a pretend clock. */
@@ -83,7 +103,7 @@ abstract class PhonesTest {
         override fun unlock(locked: String) = locked.removePrefix("locked:").reversed()
     }
 
-    private val start = 1_800_000_000L
+    private val start = START.epochSeconds
     private val databases = mutableListOf<TrekDatabase>()
 
     @After
@@ -92,7 +112,9 @@ abstract class PhonesTest {
     protected inner class Phone(
         private val scope: TestScope, server: FakeServer, val userName: String,
     ) {
-        val now = { start + scope.currentTime / 1000 }
+        /** How many seconds the clock of this phone is fast. */
+        var clockError = 0L
+        val now = { start + scope.currentTime / 1000 + clockError }
         val active = MutableStateFlow(true)
         val isRecording = MutableStateFlow(false)
         val server = server.Phone("user-$userName")
@@ -109,9 +131,11 @@ abstract class PhonesTest {
         private var app = newScope()
         val microphone = FakeMicrophone(userName)
         val loudspeaker = FakeLoudspeaker()
+        lateinit var turns: SoundTurns
         lateinit var voice: Voice
         lateinit var map: SquadMap
         lateinit var sos: SosCenter
+        lateinit var chat: ChatCenter
 
         /** Where this phone thinks it is. */
         var point: TrackPoint? = null
@@ -122,8 +146,9 @@ abstract class PhonesTest {
         }
 
         private fun open(): SquadRepository {
+            turns = SoundTurns()
             voice = Voice(
-                microphone, loudspeaker, database, store, {
+                microphone, loudspeaker, turns, database, store, {
                     squads
                 }, app, EmptyCoroutineContext, now, { scope.currentTime },
             )
@@ -132,9 +157,12 @@ abstract class PhonesTest {
                 database, { squads }, store::senderId, app, EmptyCoroutineContext, { point }, { 50 },
                 isRecording, now,
             )
+            chat = ChatCenter(
+                database, { squads }, store, app, EmptyCoroutineContext, isRecording, FakeLoudness, now,
+            )
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos), isRecording, now,
+                SquadListeners(voice, map, sos, chat), isRecording, now,
             )
         }
 

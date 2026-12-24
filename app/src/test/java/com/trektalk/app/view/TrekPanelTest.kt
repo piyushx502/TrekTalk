@@ -100,7 +100,14 @@ class TrekPanelTest {
         show()
         tap("Finish trek")
         assertEquals(0, finished)
-        rule.onAllNodes(hasText("Finish trek") and hasClickAction()).onLast().performClick()
+        val answer = rule.onAllNodes(hasText("Finish trek") and hasClickAction()).onLast()
+        // A second tap that follows at once is too early to count.
+        answer.performClick()
+        rule.waitForIdle()
+        assertEquals(0, finished)
+        rule.mainClock.advanceTimeBy(1_000)
+        answer.performClick()
+        rule.waitForIdle()
         assertEquals(1, finished)
         rule.onNodeWithText("Finish this trek?").assertDoesNotExist()
     }
