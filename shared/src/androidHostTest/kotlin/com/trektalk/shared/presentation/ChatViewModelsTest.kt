@@ -105,7 +105,9 @@ class ChatViewModelsTest {
         }
 
         override fun start(roomId: String) {
-            done += "start $roomId"
+            // Another one stays, unless its squad is gone.
+            if (recording.value.let { it == null || it.roomId == "gone" }) done += "start $roomId"
+            if (recording.value?.roomId == "gone") recording.value = Recording(roomId, 0, 0f, false, false)
         }
 
         override fun lock() {
@@ -337,6 +339,11 @@ class ChatViewModelsTest {
         runCurrent()
         assertTrue(done.isEmpty())
         assertEquals(listOf<ChatEffect>(ChatEffect.RecordingElsewhere), effects)
+        voice.recording.value = recorded("gone", isStopped = true)
+        model.record()
+        runCurrent()
+        assertEquals(listOf("start a"), done)
+        assertEquals(1, effects.size)
     }
 
     @Test

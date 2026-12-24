@@ -84,7 +84,7 @@ internal val eventful = chatOf(
     listOf(
         ChatEntry.Event(noon, EventKind.Gap),
         ChatEntry.Event(noon + 60, EventKind.Joined, "Ravi"),
-        ChatEntry.Event(noon + 120, EventKind.TrekStarted, "Meera"),
+        ChatEntry.Event(noon + 120, EventKind.TrekStarted, null),
         message(6, tenzin, ChatBody.Deleted, 3),
         message(7, me, ChatBody.Text("At the bridge now"), 4, quote = Quote(idOf(99), null, null)),
         message(8, meera, voice(40, isMissing = true), 5),

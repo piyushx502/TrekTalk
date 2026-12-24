@@ -487,6 +487,15 @@ class ChatTest {
     }
 
     @Test
+    fun `the first line promises only what the server keeps`() {
+        show()
+        rule.onNodeWithText("Messages are deleted after 15 days").assertExists()
+        chat = talked.copy(isServerOld = true)
+        rule.onNodeWithText("Messages are deleted after 15 days").assertDoesNotExist()
+        rule.onNodeWithText("A phone that is offline for 24 hours can miss some", substring = true).assertExists()
+    }
+
+    @Test
     fun `the words that were found are marked and in sight`() {
         val marked = markWords("The old bridge", "BRIDGE old", Color.Black)
         assertEquals(listOf("bridge", "old"), marked.spanStyles.map { marked.text.substring(it.start, it.end) })

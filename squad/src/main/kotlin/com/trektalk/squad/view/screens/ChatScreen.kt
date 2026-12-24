@@ -376,7 +376,8 @@ internal fun ChatScreen(
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (chat.isKnown && chat.isEmpty) {
                         val isAlone = squad != null && squad.members.isEmpty() && squad.link != LinkState.SquadGone
-                        EmptyChat(if (isAlone) ({ open(ChatPart.Invite, null) }) else null, Modifier.fillMaxSize())
+                        val invite = { open(ChatPart.Invite, null) }
+                        EmptyChat(invite.takeIf { isAlone }, chat.isServerOld, Modifier.fillMaxSize())
                     } else if (chat.isKnown) {
                         ChatMessages(
                             chat, place, at, held?.id, sounds.playing, now::longValue, ways, actions.onVisible,

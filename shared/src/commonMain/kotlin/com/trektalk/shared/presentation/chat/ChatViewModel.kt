@@ -47,6 +47,8 @@ data class ChatState(
     val draft: String = "",
     /** The message that the next one answers. */
     val reply: ChatEntry.Message? = null,
+    /** The server forgets everything after 24 hours, because its file for the chat was not run. */
+    val isServerOld: Boolean = false,
 )
 
 sealed interface ChatEffect {
@@ -89,13 +91,16 @@ class ChatViewModel(
 
     private val content: Flow<ChatContent> = (chats?.content(roomId) ?: flowOf(ChatContent())).onEach(::arrived)
 
-    val state: StateFlow<ChatState> = combine(content, mark, replyId) { content, _, replyId ->
+    val state: StateFlow<ChatState> = combine(
+        content, mark, replyId, chats?.isServerOld ?: flowOf(false),
+    ) { content, _, replyId, isServerOld ->
         ChatState(
             // The mark of this content may not have come through its flow yet.
             content.isKnown, chatLines(content.entries, mark.value, zone()), content.entries.isEmpty(), content.unread,
             content.draft,
             // One that was deleted meanwhile can no longer be answered.
             replyId?.let { id -> content.message(id) }?.takeIf { it.body != ChatBody.Deleted },
+            isServerOld,
         )
     }.flowOn(background).asState(this, ChatState())
 
@@ -229,15 +234,14 @@ class ChatViewModel(
     /** Needs the microphone permission. [isFree] goes on without a finger. */
     fun record(isFree: Boolean = false) {
         val voice = voice ?: return
-        val waiting = voice.recording.value
+        if (ownRecording() != null) return
+        hasFailed = false
+        // One that waits for a squad that is gone makes room. Any other stays.
+        voice.start(roomId)
+        val now = voice.recording.value
         when {
-            waiting == null -> {
-                hasFailed = false
-                voice.start(roomId)
-                if (isFree) voice.lock()
-            }
-
-            waiting.roomId != roomId -> show(ChatEffect.RecordingElsewhere)
+            now != null && now.roomId != roomId -> show(ChatEffect.RecordingElsewhere)
+            isFree -> voice.lock()
         }
     }
 

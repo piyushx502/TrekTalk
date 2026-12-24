@@ -191,7 +191,7 @@ internal fun ChatMessages(
         ) {
             val wide = Modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
             when (val line = shown[shown.lastIndex - it]) {
-                ChatLine.Start -> MiddleLine(stringResource(R.string.chat_15_days))
+                ChatLine.Start -> MiddleLine(keptText(chat.isServerOld))
 
                 is ChatLine.Day -> MiddleLine(dayText(line.time, now()), isDay = true)
 
@@ -284,9 +284,16 @@ private fun NewLine(count: Int, modifier: Modifier) = Box(modifier, Alignment.Ce
     )
 }
 
+/** How long messages are kept, and whether a phone can miss some of them earlier. */
+@Composable
+private fun keptText(isServerOld: Boolean) =
+    stringResource(if (isServerOld) R.string.chat_15_days_old_server else R.string.chat_15_days)
+
 /** Before the first message. [onInvite] is null if somebody could read one already. */
 @Composable
-internal fun EmptyChat(onInvite: (() -> Unit)?, modifier: Modifier = Modifier) = Box(modifier, Alignment.Center) {
+internal fun EmptyChat(
+    onInvite: (() -> Unit)?, isServerOld: Boolean, modifier: Modifier = Modifier,
+) = Box(modifier, Alignment.Center) {
     val page = LocalPageColors.current
     Column(
         Modifier.verticalScroll(rememberScrollState()).widthIn(max = 360.dp)
@@ -309,7 +316,7 @@ internal fun EmptyChat(onInvite: (() -> Unit)?, modifier: Modifier = Modifier) =
             )
         }
         Text(
-            stringResource(R.string.chat_15_days), Modifier.padding(top = 20.dp), page.quiet,
+            keptText(isServerOld), Modifier.padding(top = 20.dp), page.quiet,
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
         )
     }
