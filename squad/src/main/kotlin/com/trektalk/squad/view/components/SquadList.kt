@@ -1,100 +1,134 @@
 package com.trektalk.squad.view.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.card
 import com.trektalk.design.components.plain
+import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.presentation.chat.ChatListState
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.squad.R
-import com.trektalk.squad.view.screens.SquadActions
-
-private val CardPadding = PaddingValues(Space.m)
 
 /** Something without a height would not count as being in sight. */
 private val TopEdge = 1.dp
 
-/** The request that waits, the squad of the trek, and the others. [now] is read as late as possible. */
+/** The plus button, and the room around it. The end of the list stays free for it, so it never covers the last row. */
+private val AddSize = 64.dp
+internal val AddRoom = AddSize + Space.l * 2
+
+/**
+ * The search, the request that waits, and all squads: that of the trek first, then as [state] orders them. [now] is
+ * read as late as possible. [place] tells where a row is, because the chat grows out of it.
+ */
 @Composable
 internal fun SquadList(
-    state: SquadState, isOffline: Boolean, list: LazyListState, now: () -> Long, actions: SquadActions,
-    emergencyContact: @Composable (Modifier) -> Unit, onOpen: (String) -> Unit,
+    state: SquadState, chats: ChatListState, isOffline: Boolean, list: LazyListState, now: () -> Long,
+    ways: ListWays,
+) = LazyColumn(
+    Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = AddRoom),
+    horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    val openLabel = stringResource(R.string.squad_open_details)
-    LazyColumn(Modifier.fillMaxSize(), list, horizontalAlignment = Alignment.CenterHorizontally) {
-        // The list keeps the first thing in sight in its place. New things come below this one, so they are seen.
-        item("top", contentType = "top") { Spacer(Modifier.height(TopEdge)) }
-        val waitingNumber = state.waitingNumber
-        if (waitingNumber != null) {
-            card(list, "waiting", padding = PaddingValues(14.dp)) {
-                WaitingFace(waitingNumber, state.isBusy, actions.onCancelRequest)
-            }
-            if (state.squads.isEmpty()) plain("waiting hint") { Quiet(stringResource(R.string.squad_waiting_hint)) }
+    // The list keeps the first thing in sight in its place. New things come below this one, so they are seen.
+    item("top", contentType = "top") { Spacer(Modifier.height(TopEdge)) }
+    item("search", contentType = "search") {
+        SearchPill(
+            ways.onSearch,
+            Modifier.widthIn(max = MaxWidth.list).padding(start = Space.l, end = Space.l, bottom = Space.m),
+        )
+    }
+    val recordingIn = state.squad(chats.recordingIn)
+    if (recordingIn != null) {
+        item("recording", contentType = "strip") {
+            LeadStrip(
+                stringResource(R.string.chat_recording_waits, recordingIn.name()),
+                { ways.onOpen(recordingIn.roomId, null) },
+                Modifier.padding(bottom = Space.s),
+            )
         }
-        val trekSquad = state.trekSquad
-        val others = state.squads.filter { it.roomId != trekSquad?.roomId }
-        if (trekSquad != null) {
-            plain("trek") { ListHeading(stringResource(R.string.squad_trekking_now), peopleText(trekSquad.people)) }
-            squad(trekSquad, isOnTrek = true, isOffline, list, openLabel, now, onOpen)
-            if (others.isNotEmpty()) {
-                plain("others") {
-                    val count = pluralStringResource(R.plurals.squad_list_count, others.size, others.size)
-                    ListHeading(stringResource(R.string.squad_others), count)
-                }
+    }
+    val waitingNumber = state.waitingNumber
+    if (waitingNumber != null) {
+        card(list, "waiting", padding = PaddingValues(14.dp)) {
+            WaitingFace(waitingNumber, state.isBusy, ways.onTakeBack)
+        }
+        if (state.squads.isEmpty()) {
+            plain("waiting hint") {
+                Text(
+                    stringResource(R.string.squad_waiting_hint), Modifier.padding(vertical = Space.xs),
+                    LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
-        for (other in others) squad(other, isOnTrek = false, isOffline, list, openLabel, now, onOpen)
-        if (state.squads.isNotEmpty()) {
-            plain("position") {
-                val text = positionText(state)
-                if (text != null) Quiet(text)
-            }
-        }
-        card(list, "contact", padding = PaddingValues(0.dp)) { emergencyContact(Modifier) }
+    }
+    val trekRoomId = state.trekSquad?.roomId
+    itemsIndexed(state.squads, { _, squad -> "squad ${squad.roomId}" }, { _, _ -> "squad" }) { index, squad ->
+        val place = remember { Ref<LayoutCoordinates>() }
+        val isOnTrek = squad.roomId == trekRoomId
+        SquadRow(
+            squad, chats.previews[squad.roomId], isOnTrek, isOffline, now,
+            Modifier.widthIn(max = MaxWidth.list).onPlaced { place.value = it }
+                .graphicsLayer { alpha = if (ways.isHidden(squad.roomId)) 0f else 1f }
+                .combinedClickable(
+                    null, indication = null, onClickLabel = stringResource(R.string.squad_open_chat),
+                    role = Role.Button, onLongClickLabel = stringResource(R.string.squad_row_options),
+                    onLongClick = { ways.onOptions(squad.roomId) },
+                    onClick = { ways.onOpen(squad.roomId, place.value) },
+                ),
+            hasLine = !isOnTrek && index < state.squads.lastIndex,
+        )
     }
 }
 
-private fun LazyListScope.squad(
-    squad: SquadSummary, isOnTrek: Boolean, isOffline: Boolean, list: LazyListState, openLabel: String,
-    now: () -> Long, onOpen: (String) -> Unit,
-) = card(
-    list, "squad ${squad.roomId}", padding = CardPadding, onClick = { onOpen(squad.roomId) }, clickLabel = openLabel,
-) {
-    SquadFace(squad, isOnTrek, isOffline, now)
-}
-
-@Composable
-private fun Quiet(text: String) = Text(
-    text, Modifier.padding(vertical = Space.xs), LocalPageColors.current.quiet,
-    style = MaterialTheme.typography.bodySmall,
+/** What can be done with the list. */
+internal class ListWays(
+    val onOpen: (String, LayoutCoordinates?) -> Unit = { _, _ -> },
+    /** A row was held. */
+    val onOptions: (String) -> Unit = {},
+    val onSearch: () -> Unit = {},
+    val onTakeBack: () -> Unit = {},
+    /** The row is on its way as a page. */
+    val isHidden: (String) -> Boolean = { false },
 )
 
-/** Who sees where this phone is. Null if nobody was chosen yet, because then the Trek tab asks. */
+/** At the bottom right, as in every chat app. */
 @Composable
-private fun positionText(state: SquadState): String? {
-    val trekSquad = state.trekSquad
-    return when {
-        !state.isRecording -> stringResource(R.string.squad_position_off)
-        trekSquad != null -> stringResource(R.string.squad_position_shared, trekSquad.name())
-        state.company == TrekCompany.OnlyMe -> stringResource(R.string.squad_position_only_me)
-        else -> null
-    }
+internal fun AddButton(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val bar = LocalBarColors.current
+    ChatKey(
+        DesignR.drawable.ic_add, stringResource(R.string.squad_add), onAdd, modifier, size = AddSize,
+        ground = bar.mark, sign = bar.onMark,
+    )
+}
+
+/** What a held row offers. Both are in the details too. */
+@Composable
+internal fun RowOptions(squad: SquadSummary, onPinned: (Boolean) -> Unit, onMuted: (Boolean) -> Unit) = SheetCard {
+    PinRow(squad, onPinned)
+    MuteRow(squad, onMuted)
 }

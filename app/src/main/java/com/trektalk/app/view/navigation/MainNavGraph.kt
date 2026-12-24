@@ -11,6 +11,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -25,8 +26,10 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.trektalk.app.map.PhoneOfflineMaps
 import com.trektalk.app.view.components.AppFrame
+import com.trektalk.app.view.components.HiddenTabs
 import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.design.components.LocalMapStyle
 import com.trektalk.design.theme.LocalPageColors
@@ -37,6 +40,7 @@ import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
+import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
@@ -46,6 +50,7 @@ import com.trektalk.sos.view.components.SosOverlay
 import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
+import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
@@ -66,7 +71,7 @@ private fun messageEdges(entry: NavBackStackEntry?): PaddingValues {
     val screen = entry?.destination
     return when {
         screen?.hasRoute(TrekHome::class) == true -> PaddingValues(end = besideSos)
-        screen?.hasRoute(SquadHome::class) == true -> PaddingValues(top = TitleHeight, end = besideSos)
+        screen.isIn(BottomNavOptions.Squad) -> PaddingValues(top = TitleHeight, end = besideSos)
         else -> PaddingValues(top = TitleHeight)
     }
 }
@@ -103,6 +108,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
         squadViewModel, voiceViewModel, onMessage, onOpenSquad = { navController.open(BottomNavOptions.Squad) },
     )
 
+    val currentTalk by rememberUpdatedState(talk)
     CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl) {
         AppFrame(
             snackbar,
@@ -113,14 +119,14 @@ fun MainNavGraph(squadViewModel: SquadViewModel) {
         ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
-                usualMode = { usualMode }, onMessage,
+                { currentTalk }, usualMode = { usualMode }, onMessage,
             )
 
             // After the screens, because opening a tab needs the tabs to exist.
             SquadOverlay(
                 squadViewModel, voiceViewModel, onMessage,
                 onOpenSquad = { navController.open(BottomNavOptions.Squad) },
-                isSquadOpen = { navController.currentDestination?.hasRoute(SquadHome::class) == true },
+                isSquadOpen = { showsVoice(navController.currentBackStackEntry, squadViewModel.state.value) },
                 isSosOpen = isSosOpen,
                 sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
@@ -146,7 +152,16 @@ private fun Tabs(
 ) {
     val squad by squadViewModel.state.collectAsStateWithLifecycle()
     val selected = BottomNavOptions.entries.find { entry?.destination.isIn(it) }
-    TalkTabs(selected, squad.hasRequests, talk, navController::open, areBeside)
+    // Beside the page they are in nobody's way, and the SOS button would move if they went.
+    val isHidden = !areBeside && entry?.destination?.hasRoute(SquadChat::class) == true
+    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, navController::open, areBeside) }
+}
+
+/** The list, and the chat of the squad that hears this phone, say themselves what became of a talk. */
+private fun showsVoice(entry: NavBackStackEntry?, squads: SquadState): Boolean {
+    val screen = entry?.destination ?: return false
+    if (screen.hasRoute(SquadHome::class)) return true
+    return screen.hasRoute(SquadChat::class) && entry.toRoute<SquadChat>().roomId == squads.trekSquad?.roomId
 }
 
 internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
