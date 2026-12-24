@@ -1,5 +1,6 @@
 package com.trektalk.shared.domain.voice
 
+import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.OpusPacket
 
@@ -10,7 +11,9 @@ const val MAX_TALK_PACKETS = 15_000 / OPUS_PACKET_MILLIS
 /** Shorter talks are taken for an accidental touch. */
 const val MIN_TALK_PACKETS = 500 / OPUS_PACKET_MILLIS
 const val MAX_TALK_WAIT_SECONDS = 30 * 60L
-const val KEEP_TALKS_SECONDS = 24 * 60 * 60L
+
+/** As long as everything else in the chat. */
+const val KEEP_TALKS_SECONDS = KEEP_CHAT_SECONDS
 
 /** Collected before playing starts, so that uneven 4G does not cause gaps. */
 private const val START_PIECES = 2
