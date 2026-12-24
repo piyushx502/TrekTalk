@@ -26,6 +26,7 @@ import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.BusyBar
 import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ProblemLine
+import com.trektalk.design.components.SosOnPage
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -36,7 +37,7 @@ private val HeadHeight = 80.dp
 
 /**
  * The SOS button has one place here, with or without a squad, and is always whole. If it moved while it is held, the
- * SOS would stop. It stays at the top, because a message leaves only that place free.
+ * SOS would stop. It stays at the top, because a message leaves only that place free. Sheets leave it free too.
  */
 @Composable
 internal fun SquadHead(
@@ -64,7 +65,7 @@ internal fun SquadHead(
                 PillSign(DesignR.drawable.ic_add, stringResource(R.string.squad_add), onAdd)
             }
         }
-        Box(Modifier.height(HeadHeight), Alignment.Center) { sosButton(Modifier) }
+        Box(Modifier.height(HeadHeight), Alignment.Center) { SosOnPage { sosButton(Modifier) } }
     }
     BusyBar(isBusy)
 }

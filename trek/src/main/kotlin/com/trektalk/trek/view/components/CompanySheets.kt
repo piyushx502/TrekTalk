@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,11 +53,11 @@ private val RowShape = RoundedCornerShape(24.dp)
 /** Why the question is asked. */
 internal enum class CompanyQuestion { Start, Continue, Change, Lost }
 
-/** What stands in the sheet that asks who comes along. The [sosButton] is in it, because the sheet covers the other. */
+/** What stands in the sheet that asks who comes along. */
 @Composable
 internal fun CompanyContent(
-    company: Company, now: Long, question: CompanyQuestion, sosButton: @Composable (Modifier) -> Unit,
-    onCancel: () -> Unit, onChoose: (TrekCompany) -> Unit,
+    company: Company, now: Long, question: CompanyQuestion, onCancel: () -> Unit,
+    onChoose: (TrekCompany) -> Unit,
 ) {
     // Empty stands for "Only me".
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -77,7 +75,6 @@ internal fun CompanyContent(
         } else {
             stringResource(R.string.company_question)
         },
-        sosButton,
     )
     SheetText(
         when {
@@ -164,11 +161,11 @@ internal fun Company.nameOf(company: TrekCompany?): String = when (company) {
 /** What stands in the sheet after "Only me" if no number is saved. */
 @Composable
 internal fun ContactContent(
-    isStart: Boolean, sosButton: @Composable (Modifier) -> Unit, onSave: (String) -> Unit, onSkip: () -> Unit,
+    isStart: Boolean, onSave: (String) -> Unit, onSkip: () -> Unit,
 ) {
     var number by rememberSaveable { mutableStateOf("") }
     val canSave = number.any { it.isDigit() }
-    SheetHead(stringResource(R.string.company_contact_question), sosButton)
+    SheetHead(stringResource(R.string.company_contact_question))
     SheetText(stringResource(R.string.company_contact_text))
     Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(Space.m)) {
         PageField(
@@ -188,20 +185,11 @@ internal fun ContactContent(
     }
 }
 
-/** The SOS button goes below the title if large text leaves no room beside it. */
 @Composable
-private fun SheetHead(title: String, sosButton: @Composable (Modifier) -> Unit) = FlowRow(
-    Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(Space.s),
-    itemVerticalAlignment = Alignment.CenterVertically,
-) {
-    Text(
-        title,
-        Modifier.padding(horizontal = Space.xs).widthIn(max = 210.dp * LocalDensity.current.fontScale)
-            .semantics { heading() },
-        LocalPageColors.current.content, style = MaterialTheme.typography.titleLarge,
-    )
-    sosButton(Modifier)
-}
+private fun SheetHead(title: String) = Text(
+    title, Modifier.padding(horizontal = Space.xs).semantics { heading() }, LocalPageColors.current.content,
+    style = MaterialTheme.typography.titleLarge,
+)
 
 @Composable
 private fun SheetText(text: String) = Text(
