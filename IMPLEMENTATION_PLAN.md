@@ -199,7 +199,7 @@ Overhead is 50 bytes. Derive the encryption key from `squadKey` with HKDF. Radio
 
 **Done when:** two phones on different networks join by QR and see each other. A non-member cannot read or send. A phone reconnects after airplane mode without duplicates.
 
-The database commands are in `supabase/setup.sql` and then `supabase/join-approval.sql`, each run once in this order. They include `leave_squad`, which also deletes a squad when its last member leaves.
+The database commands began with `supabase/setup.sql` and then `supabase/join-approval.sql`, each run once in this order. All files and their order are in `specs/architecture/api-contract.md`. They include `leave_squad`, which also deletes a squad when its last member leaves.
 
 ### Step 5: Near-live voice
 
