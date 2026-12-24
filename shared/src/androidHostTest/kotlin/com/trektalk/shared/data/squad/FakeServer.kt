@@ -3,20 +3,24 @@ package com.trektalk.shared.data.squad
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.network.AppError
+import com.trektalk.shared.storage.Lane
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 
-private val START = Instant.parse("2026-12-22T00:00:00Z")
+/** The clock of the server when a test begins. Phones have the same unless a test changes it. */
+val START = Instant.fromEpochSeconds(1_800_000_000)
 
 /**
- * Stands in for Supabase, with the rules of join-approval.sql and leaving-and-new-members.sql.
+ * Stands in for Supabase, with the rules of join-approval.sql, leaving-and-new-members.sql and chat.sql.
  * Signal can be lost at any moment.
  */
 class FakeServer(private val clock: () -> Long) {
     class MemberRow(var role: Role, val card: ByteArray, var key: ByteArray)
+    class OldKey(val version: Int, val key: ByteArray, val replacedAt: Long)
     class RequestRow(val userId: String, val card: ByteArray, val time: Long)
     class Room(val secret: String) {
         var keyVersion = 1
@@ -27,6 +31,7 @@ class FakeServer(private val clock: () -> Long) {
         val joinedAt = mutableMapOf<String, Long>()
         val members = linkedMapOf<String, MemberRow>()
         val requests = linkedMapOf<String, RequestRow>()
+        val oldKeys = mutableMapOf<String, List<OldKey>>()
     }
 
     var signal = true
@@ -47,9 +52,45 @@ class FakeServer(private val clock: () -> Long) {
     /** Squads for which the server answers nothing but errors. */
     val broken = mutableSetOf<String>()
 
-    /** Like storage-limits.sql: how many messages other than SOS each person may store. */
+    /** Like a server on which chat.sql was not run yet, if false. */
+    var knowsChat = true
+
+    /** How many messages other than SOS each person may ever store. */
     var storeLimit = Int.MAX_VALUE
     private val storedBy = mutableMapOf<String, Int>()
+
+    private class Counted(val userId: String, val lane: Lane, val time: Long)
+    private val counted = mutableListOf<Counted>()
+
+    /** A weak signal: how many bytes get through in a second, up or down. */
+    var bytesPerSecond: Int? = null
+
+    /** What each kind of request loaded, in order. */
+    val fetched = mutableListOf<Pair<Lane?, Int>>()
+    var rowsInPage = 2
+
+    private suspend fun carry(bytes: Int) {
+        bytesPerSecond?.let { delay(bytes * 1000L / it) }
+    }
+
+    private val keepSeconds get() = (if (knowsChat) 15 else 1) * 24 * 60 * 60L
+
+    /** The hourly clean-up. */
+    fun cleanUp() {
+        stored.removeAll { Instant.parse(it.third.storedAt) < START + (clock() - keepSeconds).seconds }
+    }
+
+    private fun checkAllowance(userId: String, lane: Lane) {
+        val group = if (knowsChat || lane == Lane.Urgent) lane else Lane.Voice
+        val most = when (group) {
+            Lane.Urgent -> 300
+            Lane.Written -> 200
+            Lane.Voice -> 60
+        }
+        val count = counted.count { it.userId == userId && it.lane == group && it.time > clock() - 3600 }
+        if (count >= most) throw AppError.RateLimited.TooManyMessages()
+        counted += Counted(userId, group, clock())
+    }
 
     /** Runs once, just before the next change by an admin, to let another phone be faster. */
     var beforeChange: (suspend () -> Unit)? = null
@@ -132,6 +173,7 @@ class FakeServer(private val clock: () -> Long) {
             val room = rooms[roomId] ?: return
             room.requests.values.removeAll { it.userId == userId }
             val left = room.members.remove(userId) ?: return
+            room.oldKeys -= userId
             val next = room.members.values.firstOrNull {
                 it.role == Role.Admin
             } ?: room.members.values.firstOrNull()
@@ -161,6 +203,12 @@ class FakeServer(private val clock: () -> Long) {
                 },
                 room.isKeyDue,
                 room.look, if (room.picture == null) 0 else room.pictureVersion,
+                if (!knowsChat) {
+                    null
+                } else {
+                    room.oldKeys[userId].orEmpty().filter { it.replacedAt > clock() - keepSeconds }
+                        .associate { it.version to it.key }
+                },
             )
         }
 
@@ -204,10 +252,14 @@ class FakeServer(private val clock: () -> Long) {
                 throw AppError.Conflict.SquadChanged()
             }
             room.members -= userId
+            room.oldKeys -= userId
             changeKey(room, lockedKeys)
         }
 
         private fun changeKey(room: Room, lockedKeys: Map<String, ByteArray>) {
+            for ((id, row) in room.members) {
+                room.oldKeys[id] = room.oldKeys[id].orEmpty() + OldKey(room.keyVersion, row.key, clock())
+            }
             room.keyVersion++
             room.isKeyDue = false
             for ((id, row) in room.members) row.key = lockedKeys.getValue(id)
@@ -284,21 +336,37 @@ class FakeServer(private val clock: () -> Long) {
                     if (count >= storeLimit) throw AppError.RateLimited.TooManyMessages()
                     storedBy[userId] = count + 1
                 }
+                carry(message.size)
+                roomAs(roomId)
+                if (message.size > if (knowsChat) 150_000 else 75_000) throw AppError.Validation()
+                if (stored.none { it.second == id }) checkAllowance(userId, Lane.of(message[1]))
                 sent += message
                 if (stored.none { it.second == id }) {
                     val time = (START + clock().seconds).toString()
-                    stored += Triple(roomId, id, StoredMessage(time, message))
+                    stored += Triple(roomId, id, StoredMessage(time, message, id))
                 }
                 if (failStoreReplies-- > 0) throw AppError.Offline()
             }
 
-            override suspend fun fetchStored(since: String?, offset: Int): List<StoredMessage> {
+            override suspend fun fetchStored(after: StoredPlace?, lane: Lane?, limit: Int): List<StoredMessage> {
                 roomAs(roomId)
+                if (lane != null && !knowsChat) throw AppError.Unknown("no such column")
+                cleanUp()
                 val joined = START + (rooms.getValue(roomId).joinedAt[userId] ?: 0).seconds
-                return stored.filter { it.first == roomId }.map { it.third }
+                val rows = stored.filter { it.first == roomId }.map { it.third }
                     .filter { Instant.parse(it.storedAt) >= joined }
-                    .filter { since == null || Instant.parse(it.storedAt) >= Instant.parse(since) }
-                    .drop(offset).take(2)
+                    .filter { lane == null || Lane.of(checkNotNull(it.message)[1]) == lane }
+                    .sortedWith(compareBy({ Instant.parse(it.storedAt) }, { it.id }))
+                    .filter { row ->
+                        val time = after?.let { Instant.parse(it.storedAt) }
+                        val at = Instant.parse(row.storedAt)
+                        time == null || at > time || (at == time && after.id?.let { row.id > it } != false)
+                    }
+                    .take(minOf(limit, rowsInPage))
+                carry(rows.sumOf { it.message?.size ?: 0 })
+                roomAs(roomId)
+                fetched += lane to rows.size
+                return rows
             }
 
             override suspend fun keepAlive() = check()
