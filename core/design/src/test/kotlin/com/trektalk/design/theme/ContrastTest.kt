@@ -148,8 +148,22 @@ class ContrastTest {
                 check("who is talking", page.content, hill, TEXT)
                 check("not connected", scheme.error, hill, TEXT)
             }
+            check("load a photo", page.content, chat.photo, TEXT)
+            check("loading a photo", page.quiet, chat.photo, TEXT)
             check("live talk", chat.onLive, chat.live, TEXT)
             check("key of the live talk", chat.live, chat.hills.last(), SIGN)
+        }
+    }
+
+    @Test
+    fun `the page of a photo and the mark on a map can be read`() {
+        check("words", PhotoPage.content, PhotoPage.ground, TEXT)
+        check("days left", PhotoPage.quiet, PhotoPage.ground, TEXT)
+        check("save", PhotoPage.onKey, PhotoPage.key, TEXT)
+        check("reply", PhotoPage.content, PhotoPage.tile, TEXT)
+        check("SOS", PhotoPage.sosOutline, PhotoPage.ground, SIGN)
+        for (ground in listOf(DrawnMapColors.Land, DrawnMapColors.Hill, DrawnMapColors.River)) {
+            check("mark", DrawnMapColors.Mark, ground, SIGN)
         }
     }
 

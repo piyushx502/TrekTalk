@@ -19,7 +19,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - **Trek check** has the line **SOS while TrekTalk is closed**. It says what is missing. There you can also tap **Send a test alarm to this phone**. Do this once before a trek, with TrekTalk closed and the phone locked.
 - **After Force stop in Android's settings, nothing arrives** until you open TrekTalk again. After a restart, nothing arrives until you unlock the phone.
 - Some phones stop closed apps. Choose **No restrictions** for the battery, and on a Xiaomi, Redmi or Poco phone also allow **Autostart**.
-- You can silence messages, requests and SOS separately in Android's settings. SOS has two entries there. Leave both on.
+- You can silence messages, requests, SOS and the notice about photos separately in Android's settings. SOS has two entries there. Leave both on.
 - A phone without Google services gets nothing while TrekTalk is closed. Keep it open or record a trek.
 
 ## Recording
@@ -37,6 +37,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
 - **Usual recording mode** is what the Trek tab starts with. An SOS always records in Endurance.
 - **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
+- **Loading photos** says when photos in your chats are loaded: **Wi-Fi and mobile data**, **Only on Wi-Fi**, or **Only after a tap**. A photo has about 70 KB. Texts, voice messages, places and SOS always load.
 - **Emergency contact**, **Trek check**, **Privacy** and **About TrekTalk** are here too.
 
 ## Your squad
@@ -48,15 +49,21 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - The creator or an admin must accept each person. If they are not next to you, compare the four-digit number on both phones first.
 - Make a second person an admin, in case the creator's phone is lost.
 - A squad holds up to 12 phones.
-- Others see your position only while you record a trek with them, or during your SOS. Always look at how old a position is.
+- Others see your position only while you record a trek with them, or during your SOS. The only exception is a place that you send yourself in the chat, with **My place**. Always look at how old a position is.
 
 ## The chat
 
 - Write a message and send it, or hold the microphone beside it to record a voice message of up to 1 minute. Slide up while you hold it to go on without holding. You need no trek for this.
+- Tap the plus beside the field to send photos or your place. **Camera** takes one, **Photos** lets you choose up to 5, and you can add words. Nothing is sent before you tap the send button.
+- Photos are made small before they are sent, and hidden facts such as the place where they were taken are removed. Your original does not change.
+- Tap a photo to see it in full, and **Save** to put it into your gallery, in an album with the squad's name. What you save stays, also after the chat is deleted.
+- **My place** sends where you are at that moment. It does not move along, so look at the time beside it. It needs no trek. A tap on a place opens the map, with the distance and direction from you.
 - Hold a message to react, reply, copy, see who has read it, or delete it. **Delete for everyone** works for 24 hours, and only for your own messages.
 - One tick means sent. Two mean that at least one person has read it.
 - Without signal, a message says **Waiting for signal** and goes out by itself later, also after you closed the app.
 - **Every message is deleted after 15 days, for the whole squad.** If your phone was offline for longer, the chat says that older messages are gone.
+- **Photos are deleted too.** About a day before, a notification says how many you have not saved, and a tap leads to saving them. If these notifications are switched off, the chat says it instead. A phone that is off all that time warns nobody, so save what matters to you soon.
+- If you leave a squad or are removed from it, the app first offers to save its photos. After you were removed, you can read the chat until you choose, but its messages and photos are still deleted after 15 days. Only photos that are already on your phone can still be saved then. With **Only after a tap**, those you never tapped are lost.
 - Voice messages never play by themselves. Tap one to hear it.
 - The magnifying glass on the Squad tab searches your squads and the messages on this phone.
 - Everyone in the squad needs a version of the app with the chat. Older ones do not show it.

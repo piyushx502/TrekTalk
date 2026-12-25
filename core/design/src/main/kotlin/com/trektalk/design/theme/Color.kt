@@ -187,6 +187,8 @@ data class ChatColors(
     /** The key to talk live. */
     val live: Color,
     val onLive: Color,
+    /** Where a photo will stand once it is loaded. */
+    val photo: Color,
     /** Over the page while one message is held. */
     val dim: Color,
 )
@@ -250,6 +252,7 @@ internal val LightPage = PageColors(
         hills = listOf(Color(0xFFEEECD8), Color(0xFFE8EBD5), Color(0xFFE1E9D1)),
         live = Color(0xFF18382A),
         onLive = Color(0xFFF7EED3),
+        photo = Color(0xFFE3E4D2),
         dim = Color(0x8C0C1A13),
     ),
 )
@@ -285,9 +288,23 @@ internal val DarkPage = PageColors(
         hills = listOf(Color(0xFF182B21), Color(0xFF1A2F24), Color(0xFF1D3327)),
         live = Color(0xFFDDD4B8),
         onLive = Color(0xFF14271D),
+        photo = Color(0xFF2A4236),
         dim = Color(0x9906100B),
     ),
 )
+
+/** Around a photo in full. It is dark in the light look too, so that nothing outshines the photo. */
+val PhotoPage = DarkPage.copy(ground = Color(0xFF0E1814), key = Color(0xFFDDD4B8), onKey = Color(0xFF14271D))
+
+/** A drawn map with a mark. Like a real one, it stays light in the dark. */
+object DrawnMapColors {
+    val Land = Color(0xFFCFEAD6)
+    val Hill = Color(0xFFA9D9B6)
+    val LowHill = Color(0xFFB9E0C3)
+    val River = Color(0xFFCFE0E8)
+    val Path = Color(0xFFFBF6E7)
+    val Mark = Color(0xFF18382A)
+}
 
 val LocalPageColors = staticCompositionLocalOf { LightPage }
 

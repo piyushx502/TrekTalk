@@ -169,7 +169,7 @@ internal fun TrackMap(
 
 // Guarded by a runtime check in case permission was revoked before state updated.
 @SuppressLint("MissingPermission")
-private suspend fun MapLibreMap.followPhone(
+internal suspend fun MapLibreMap.followPhone(
     context: Context, style: Style, moveCamera: Boolean, moveMillis: Long,
 ) {
     val hasLocation = context.hasPreciseLocation() || context.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)

@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import com.trektalk.app.push.Tap
 import com.trektalk.design.components.SosTouch
+import com.trektalk.shared.data.push.Notice
+import com.trektalk.shared.data.push.NoticeBoard
 import com.trektalk.shared.data.push.PushSignals
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -25,6 +27,7 @@ internal fun OpenTapped(
     tap: Tap?, onDone: () -> Unit, navController: NavHostController, squads: SquadViewModel, sos: SosViewModel,
 ) {
     val signals: PushSignals = koinInject()
+    val board: NoticeBoard = koinInject()
     LaunchedEffect(tap) {
         // Nothing may take the page away from under a finger on the SOS button.
         if (tap == null || SosTouch.isHeld) return@LaunchedEffect onDone()
@@ -35,9 +38,13 @@ internal fun OpenTapped(
 
             Tap.OwnSos -> sos.openOwn()
 
-            is Tap.Chat -> navController.openChat(squads, SquadChat(tap.roomId))
+            is Tap.Chat, is Tap.Details -> tap.chat()?.let { navController.openChat(squads, it) }
 
-            is Tap.Details -> navController.openChat(squads, SquadChat(tap.roomId, isAboutPeople = true))
+            is Tap.Photos -> {
+                // The button in a notification does not close it by itself.
+                board.remove(Notice.PHOTOS + tap.roomId)
+                tap.chat()?.let { navController.openChat(squads, it) }
+            }
 
             Tap.Squads -> navController.open(BottomNavOptions.Squad)
 
@@ -51,6 +58,14 @@ internal fun OpenTapped(
         }
         onDone()
     }
+}
+
+/** The chat that belongs to a notification, and what is open in it at once. */
+internal fun Tap.chat(): SquadChat? = when (this) {
+    is Tap.Chat -> SquadChat(roomId)
+    is Tap.Details -> SquadChat(roomId, isAboutPeople = true)
+    is Tap.Photos -> SquadChat(roomId, savePhotos = true)
+    else -> null
 }
 
 /** The squad may be gone by the time somebody taps. */

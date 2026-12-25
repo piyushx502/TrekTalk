@@ -119,15 +119,44 @@ internal fun ChatBody?.shortText(): String = when (this) {
             if (isLiveTalk) R.string.chat_live_with_length else R.string.chat_voice_with_length, lengthText(seconds),
         )
 
+    is ChatBody.Photo -> text.ifEmpty { stringResource(R.string.chat_photo) }
+
+    is ChatBody.Place -> text.ifEmpty { stringResource(R.string.chat_place) }
+
     ChatBody.Deleted -> stringResource(R.string.chat_deleted)
 }
 
 @Composable
-internal fun ChatBody?.spokenText(): String = if (this is ChatBody.Voice) {
-    stringResource(if (isLiveTalk) R.string.chat_live_spoken else R.string.chat_voice_spoken, spokenLength(seconds))
-} else {
-    shortText()
+internal fun ChatBody?.spokenText(): String = when {
+    this is ChatBody.Voice -> stringResource(
+        if (isLiveTalk) R.string.chat_live_spoken else R.string.chat_voice_spoken, spokenLength(seconds),
+    )
+
+    this is ChatBody.Photo && text.isNotEmpty() -> stringResource(R.string.chat_photo_spoken, text)
+
+    this is ChatBody.Place && text.isNotEmpty() -> stringResource(R.string.chat_place_spoken, text)
+
+    else -> shortText()
 }
+
+/** A sign before a message in one line, because its words alone do not say what it is. */
+@get:DrawableRes
+internal val ChatBody?.sign: Int?
+    get() = when (this) {
+        is ChatBody.Voice -> R.drawable.ic_chat_mic
+        is ChatBody.Photo -> R.drawable.ic_chat_photo
+        is ChatBody.Place -> R.drawable.ic_chat_place
+        else -> null
+    }
+
+/** The words that somebody wrote, or null if there are none. */
+internal val ChatBody.words: String?
+    get() = when (this) {
+        is ChatBody.Text -> text
+        is ChatBody.Photo -> text
+        is ChatBody.Place -> text
+        is ChatBody.Voice, ChatBody.Deleted -> null
+    }?.ifEmpty { null }
 
 @Composable
 internal fun SendState.text(): String = stringResource(
@@ -153,3 +182,9 @@ internal fun ChatEntry.Message.spoken(): String {
 
 @Composable
 internal fun names(people: List<ChatPerson>): String = people.map { it.shownName() }.joinToString()
+
+/** Whether [dayText] says today or yesterday. */
+internal fun isRecentDay(time: Long, now: Long): Boolean = daysAgo(time, now) in 0L..1L
+
+/** Whether [time] is on a later day. */
+internal fun isDeletedLater(time: Long, now: Long): Boolean = daysAgo(time, now) < 0L

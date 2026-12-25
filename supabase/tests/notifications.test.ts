@@ -63,7 +63,7 @@ describe("who gets a signal", () => {
   });
 
   test("everything else is silent", async () => {
-    for (const type of [1, 2, 3, TALK, 8, 11, 12, 13, 14, 15, 200]) await store(db, ravi, squad, type);
+    for (const type of [1, 2, 3, TALK, 8, 11, 12, 13, 14, 17, 200]) await store(db, ravi, squad, type);
     await as(db, ravi, "insert into public.squad_messages (id, squad_id, payload) values (gen_random_uuid(), $1, 'x')", [squad]);
     expect(await queue()).toEqual([]);
     expect(await signals()).toEqual([]);
@@ -699,7 +699,7 @@ describe("what the owner does", () => {
     expect(await refused(db.exec(read("notifications.sql")) as Promise<unknown>)).toContain("This file was run before");
     await db.exec("rollback");
     expect(await rows(db, "select secret from public.push_settings")).toEqual(before);
-    const early = await open(FILES.slice(0, -2));
+    const early = await open(FILES.slice(0, FILES.indexOf("chat.sql")));
     expect(await refused(early.exec(read("notifications.sql")))).toContain("Run chat.sql first");
     await early.exec("rollback");
     expect(await rows(early, "select to_regclass('public.push_queue') as t")).toEqual([{ t: null }]);

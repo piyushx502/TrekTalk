@@ -10,7 +10,12 @@ import com.trektalk.shared.data.chat.Recording
 import com.trektalk.shared.domain.chat.ChatBody
 import com.trektalk.shared.domain.chat.ChatContent
 import com.trektalk.shared.domain.chat.ChatEntry
+import com.trektalk.shared.domain.chat.FoundPlace
 import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
+import com.trektalk.shared.domain.chat.MAX_PHOTOS_AT_ONCE
+import com.trektalk.shared.domain.chat.OutgoingPhoto
+import com.trektalk.shared.domain.chat.PhotosSent
+import com.trektalk.shared.domain.chat.PlaceSent
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.message.MessageId
@@ -20,6 +25,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -194,7 +200,7 @@ class ChatViewModel(
 
     fun send(text: String) {
         val chats = chats ?: return
-        val clean = text.trim().take(MAX_CHAT_TEXT)
+        val clean = clean(text)
         if (clean.isEmpty()) return
         draftJob?.cancel()
         val replyTo = takeReply()
@@ -224,6 +230,43 @@ class ChatViewModel(
     private fun takeReply(): MessageId? = replyNow().also { replyId.value = null }
 
     fun tryAgain(id: MessageId) = change { tryAgain(roomId, id) }
+
+    private fun clean(text: String) = text.trim().take(MAX_CHAT_TEXT)
+
+    // Photos and places
+
+    /**
+     * Each one is a message of its own. [text] goes with the first, because that one arrives first. The same [draft]
+     * sends nothing twice. What was begun is finished even if the page is closed meanwhile.
+     */
+    suspend fun sendPhotos(photos: List<OutgoingPhoto>, text: String, draft: String): PhotosSent {
+        val chats = chats ?: return PhotosSent(photos.indices.toList())
+        if (photos.isEmpty()) return PhotosSent(emptyList())
+        val replyTo = replyNow()
+        val fitting = photos.take(MAX_PHOTOS_AT_ONCE)
+        val sent = work.async { chats.sendPhotos(roomId, fitting, clean(text), replyTo, draft) }.await()
+        if (sent.refused.size < fitting.size) dropReply(replyTo)
+        return sent.copy(refused = sent.refused + (fitting.size until photos.size))
+    }
+
+    suspend fun sendPlace(place: FoundPlace, text: String, draft: String): PlaceSent {
+        val chats = chats ?: return PlaceSent.TooOld
+        val replyTo = replyNow()
+        val result = work.async { chats.sendPlace(roomId, place, clean(text), replyTo, draft) }.await()
+        if (result == PlaceSent.Sent) dropReply(replyTo)
+        return result
+    }
+
+    /** The user may have chosen another message to answer meanwhile. */
+    private fun dropReply(sent: MessageId?) {
+        if (replyId.value == sent) replyId.value = null
+    }
+
+    /** The user has tapped it. */
+    fun loadPhoto(id: MessageId) = change { loadPhoto(roomId, id) }
+
+    /** Null if it is not on this phone. */
+    suspend fun photo(id: MessageId): ByteArray? = chats?.photo(roomId, id)
 
     // One message
 

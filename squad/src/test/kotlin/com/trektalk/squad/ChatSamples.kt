@@ -1,11 +1,17 @@
 package com.trektalk.squad
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import com.trektalk.shared.domain.chat.ChatBody
 import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.chat.ChatHit
 import com.trektalk.shared.domain.chat.ChatPerson
 import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.EventKind
+import com.trektalk.shared.domain.chat.PhotoState
+import com.trektalk.shared.domain.chat.PhotoToSave
 import com.trektalk.shared.domain.chat.Quote
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReactionCount
@@ -15,8 +21,11 @@ import com.trektalk.shared.presentation.chat.ChatLine
 import com.trektalk.shared.presentation.chat.ChatListState
 import com.trektalk.shared.presentation.chat.ChatState
 import com.trektalk.shared.presentation.chat.FoundMessages
+import com.trektalk.squad.view.components.PhotoPictures
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 
 internal val me = ChatPerson(0, "Asha", isMe = true)
 internal val meera = ChatPerson("Meera".hashCode().toLong(), "Meera")
@@ -122,3 +131,65 @@ internal val found = listed.copy(
         ),
     ),
 )
+
+/** A landscape, because a plain area would hide how a photo is cut. */
+internal fun scene(width: Int, height: Int, sky: Int = 0xFF9FC4D8.toInt()): ByteArray {
+    val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(image)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    canvas.drawColor(sky)
+    fun hill(color: Int, peak: Float, top: Float) {
+        paint.color = color
+        val path = Path().apply {
+            moveTo(0f, height * 0.75f)
+            lineTo(width * peak, height * top)
+            lineTo(width.toFloat(), height * 0.8f)
+            lineTo(width.toFloat(), height.toFloat())
+            lineTo(0f, height.toFloat())
+            close()
+        }
+        canvas.drawPath(path, paint)
+    }
+    hill(0xFF5E8A78.toInt(), 0.65f, 0.3f)
+    hill(0xFF2F6049.toInt(), 0.25f, 0.5f)
+    paint.color = 0xFFF2C14E.toInt()
+    canvas.drawCircle(width * 0.8f, height * 0.2f, minOf(width, height) * 0.08f, paint)
+    return ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+}
+
+internal fun photo(text: String = "", width: Int = 1200, height: Int = 900, state: PhotoState = PhotoState.Here) =
+    ChatBody.Photo(text, width, height, 68_000, state)
+
+internal val camp = ChatBody.Place("Camp for tonight", 18.5204, 73.8567, 8f)
+
+/** As on the drawing of a chat with photos. */
+internal val withPhotos = chatOf(
+    listOf(
+        message(30, ravi, photo("The view from the top"), 40),
+        message(31, meera, photo(state = PhotoState.NotLoaded), 41),
+        message(32, ravi, camp, 42),
+        message(33, me, photo(width = 720, height = 1280), 43, SendState.Waiting),
+    ),
+)
+
+/** Every other state of a photo or a place. */
+internal val otherPhotos = chatOf(
+    listOf(
+        message(34, meera, photo(state = PhotoState.Loading), 44),
+        message(35, meera, photo("At the river", state = PhotoState.Gone), 45),
+        message(36, me, photo("Look at this"), 46, SendState.Failed),
+        message(37, me, camp.copy(text = ""), 47, SendState.WaitingForAllowance),
+        message(
+            38, me, ChatBody.Text("On my way"), 48, quote = Quote(idOf(32), ravi, camp),
+            reactions = listOf(ReactionCount(Reaction.Thumb, listOf(meera))),
+        ),
+        message(39, meera, ChatBody.Text("Beautiful"), 49, quote = Quote(idOf(30), ravi, photo())),
+    ),
+)
+
+/** The photo of every message, without waiting for another thread. */
+internal fun scenes() = PhotoPictures(
+    { if (it.seq in listOf(33)) scene(720, 1280) else scene(1200, 900) }, Dispatchers.Main.immediate,
+)
+
+internal fun toSave(seq: Int, time: Long) = PhotoToSave(idOf(seq), time, isHere = true)

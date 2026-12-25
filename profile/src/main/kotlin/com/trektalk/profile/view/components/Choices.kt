@@ -31,6 +31,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.profile.R
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.trek.TrackingMode
 
 @get:StringRes
@@ -63,6 +64,22 @@ private val Appearance.text: Int
         Appearance.Dark -> R.string.profile_always_dark_text
     }
 
+@get:StringRes
+internal val PhotoLoading.title: Int
+    get() = when (this) {
+        PhotoLoading.Always -> R.string.profile_photos_always
+        PhotoLoading.OnlyWifi -> R.string.profile_photos_wifi
+        PhotoLoading.AfterTap -> R.string.profile_photos_tap
+    }
+
+@get:StringRes
+private val PhotoLoading.text: Int
+    get() = when (this) {
+        PhotoLoading.Always -> R.string.profile_photos_always_text
+        PhotoLoading.OnlyWifi -> R.string.profile_photos_wifi_text
+        PhotoLoading.AfterTap -> R.string.profile_photos_tap_text
+    }
+
 @Composable
 internal fun ModeChoices(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit) = ChoiceArea {
     for (mode in TrackingMode.entries) {
@@ -76,6 +93,13 @@ internal fun AppearanceChoices(chosen: Appearance, onChoose: (Appearance) -> Uni
         ChoiceRow(stringResource(appearance.title), stringResource(appearance.text), appearance == chosen) {
             onChoose(appearance)
         }
+    }
+}
+
+@Composable
+internal fun PhotoChoices(chosen: PhotoLoading, onChoose: (PhotoLoading) -> Unit) = ChoiceArea {
+    for (loading in PhotoLoading.entries) {
+        ChoiceRow(stringResource(loading.title), stringResource(loading.text), loading == chosen) { onChoose(loading) }
     }
 }
 

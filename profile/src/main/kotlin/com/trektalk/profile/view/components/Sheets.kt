@@ -23,6 +23,7 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.trek.TrackingMode
 
@@ -92,6 +93,23 @@ internal fun ModeForm(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit, on
         Modifier.padding(start = Space.xs, end = Space.xs, bottom = Space.l), LocalPageColors.current.quiet,
         style = MaterialTheme.typography.bodySmall,
     )
+    PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
+}
+
+@Composable
+internal fun PhotoSheet(chosen: PhotoLoading, onChoose: (PhotoLoading) -> Unit, onClose: () -> Unit) =
+    PageSheet(stringResource(R.string.profile_photos), onClose) { close ->
+        PhotoForm(chosen, onChoose) { close { } }
+    }
+
+@Composable
+internal fun PhotoForm(chosen: PhotoLoading, onChoose: (PhotoLoading) -> Unit, onDone: () -> Unit) {
+    Text(
+        stringResource(R.string.profile_photos_text),
+        Modifier.padding(start = Space.xs, end = Space.xs, top = Space.xs), LocalPageColors.current.quiet,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    PhotoChoices(chosen, onChoose)
     PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
 }
 

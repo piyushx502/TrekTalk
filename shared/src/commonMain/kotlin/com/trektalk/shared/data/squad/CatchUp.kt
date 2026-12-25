@@ -25,7 +25,19 @@ private const val VOICE_PAGE_SIZE = 5
  */
 private const val CATCH_UP_SECONDS = 60L
 
+/** After about a minute. */
+private const val STUCK_TRIES = 6
+
+/** The longest pause, in seconds, between two tries to connect or to read the missed SOS messages. */
+internal const val LONGEST_PAUSE = 16L
+
+/** Photos are loaded one by one, and only as the user wants. */
+private val LANES = Lane.entries - Lane.Photo
+
 internal fun endsConnection(e: Exception) = e is AppError.NotFound || e is AppError.Forbidden.NotAMember
+
+/** The server did not give the messages. Nobody was asked for a new squad key, nor was the phone refused. */
+private class NotLoaded(cause: Exception) : Exception(cause)
 
 /** Reads what the server has stored for one squad, during an absence and whenever something did not arrive live. */
 internal class CatchUp(
@@ -37,9 +49,13 @@ internal class CatchUp(
     private val isQuiet: () -> Boolean,
     /** False without chat.sql. The server then cannot tell the kinds of messages apart. */
     private val knowsChat: () -> Boolean,
+    /** False without photos.sql. The photos are then among the voice messages, and are ignored there. */
+    private val knowsPhotos: () -> Boolean,
     /** Returns the last message that need not be read again, or null if there is none. */
     private val open: suspend (List<StoredMessage>) -> StoredMessage?,
     private val onCaughtUp: suspend () -> Unit,
+    /** Something cannot be read for a while already. It is still tried again. */
+    private val onStuck: () -> Unit,
 ) {
     /** A live message could not be opened, but the server may have a copy that can be opened later. */
     private val missedSome = Channel<Unit>(Channel.CONFLATED)
@@ -58,7 +74,7 @@ internal class CatchUp(
         var isSettled = false
     }
 
-    private val readings = (Lane.entries + null).associateWith { Reading() }
+    private val readings = (LANES + null).associateWith { Reading() }
 
     fun missedSome() {
         missedSome.trySend(Unit)
@@ -66,6 +82,26 @@ internal class CatchUp(
 
     fun voiceStored() {
         voiceStored.trySend(Unit)
+    }
+
+    /**
+     * Reads the missed SOS messages, or everything without chat.sql. Returns false if the server cannot give them now.
+     * Live messages and the own SOS may still get through then, so only other trouble may end the connection.
+     */
+    suspend fun isSosRead(connection: Connection): Boolean = try {
+        urgency.beforePhotos { fetchMissed(connection, if (knowsChat()) Lane.Urgent else null) }
+        true
+    } catch (_: NotLoaded) {
+        false
+    }
+
+    /** After [isSosRead] was false. Returns only after they were read. */
+    suspend fun repeatSos(connection: Connection) {
+        var pause = 1L
+        do {
+            delay(pause * 1000)
+            pause = (pause * 2).coerceAtMost(LONGEST_PAUSE)
+        } while (!isSosRead(connection))
     }
 
     /** Fails only if the connection must end. No other trouble may end it, because SOS and live talk need it. */
@@ -86,7 +122,7 @@ internal class CatchUp(
             delay(CATCH_UP_SECONDS * 1000)
             val rest = (QUIET_SECONDS - CATCH_UP_SECONDS) * 1000
             isRoutine = withTimeoutOrNull(rest) { missedSome.receive() } == null
-            lanes = if (knowsChat()) Lane.entries else listOf(null)
+            lanes = if (knowsChat()) LANES else listOf(null)
         }
     }
 
@@ -108,7 +144,9 @@ internal class CatchUp(
     /** Returns only after everything of this kind was read. */
     private suspend fun read(connection: Connection, lane: Lane?, isRoutine: Boolean) {
         var pause = 2L
+        var tries = 0
         while (!isRead(connection, lane, isRoutine)) {
+            if (++tries == STUCK_TRIES) onStuck()
             delay(pause * 1000)
             pause = (pause * 2).coerceAtMost(60)
         }
@@ -169,11 +207,12 @@ internal class CatchUp(
     ): List<StoredMessage> {
         val most = if (lane == Lane.Voice) VOICE_PAGE_SIZE else PAGE_SIZE
         val size = reading.pageSize ?: most
+        val skipsPhotos = lane == Lane.Voice && knowsPhotos()
         return try {
             val page = if (lane == Lane.Urgent) {
-                connection.fetchStored(after, lane, size)
+                urgency.beforeNextPhoto { connection.fetchStored(after, lane, size) }
             } else {
-                urgency.afterwards { connection.fetchStored(after, lane, size) }
+                urgency.afterwards { connection.fetchStored(after, lane, size, skipsPhotos) }
             }
             reading.pageSize = (size * 2).coerceAtMost(most)
             page
@@ -182,7 +221,8 @@ internal class CatchUp(
         } catch (e: Exception) {
             // Perhaps it was too much for this signal.
             reading.pageSize = (size / 3).coerceAtLeast(1)
-            throw e
+            // A new connection signs in again.
+            throw if (endsConnection(e) || e is AppError.Unauthorized) e else NotLoaded(e)
         }
     }
 }

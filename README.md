@@ -14,11 +14,12 @@ It is made for groups of 2 to 12 people, also where the signal is weak. If you w
 - **See your totals and records** in Profile, worked out on the phone.
 - **Form a squad** with a QR code or a shared invite. The creator or an admin accepts each person and can remove them.
 - **See the others on the map**, always with the age of their position. Positions are shared only while recording a trek or during your own SOS.
+- **Chat with the squad**: texts, voice messages, photos and the place where you are, kept for 15 days. Photos can be saved in the gallery.
 - **Hold a button and talk** for up to 15 seconds. Who missed it can listen for 15 days.
 - **Send an SOS** by holding a button for 3 seconds. The app says clearly if it was not sent, and keeps trying.
 - **Check the phone before a trek**, for example its battery and location settings.
 
-A phone receives voice and SOS only with TrekTalk on screen or while recording. There are no contour lines, no route planning and no iPhone version. The [user guide](docs/user-guide.md) explains how to use everything.
+A phone plays live talks only with TrekTalk on screen or while recording. While it is closed, an SOS and messages come as notifications, if the phone has Google services. There are no contour lines, no route planning and no iPhone version. The [user guide](docs/user-guide.md) explains how to use everything.
 
 ## Status
 
@@ -29,7 +30,7 @@ The version is **0.8.0**. It is not published on Google Play.
 | Features for the phone | All written |
 | Tests on the PC | Automatic tests, simulated phones and virtual phones cover most of the app |
 | Tests on real phones | Only an early version, 0.3.0: an update that kept all treks, and a 31-minute recording that hardly moved |
-| **Not yet tested on real phones** | Squads, voice over mobile data, positions of others, SOS, offline maps, GPX export, the new look, long recordings and battery use |
+| **Not yet tested on real phones** | Squads, photos and places in the chat, voice over mobile data, positions of others, SOS, offline maps, GPX export, the new look, long recordings and battery use |
 | Security | **No independent expert has reviewed it.** Until then, strangers should not rely on it |
 
 One known limit: all members of a squad share one key, so a member could pretend to be another member. More are listed under [security and privacy](specs/conventions/security-privacy.md).
@@ -39,7 +40,7 @@ The [plan](IMPLEMENTATION_PLAN.md) has the current status and the next action. T
 ## How it works
 
 - **The app** is written in Kotlin with Jetpack Compose. It needs Android 10 or newer.
-- **The server** is a [Supabase](https://supabase.com) project. It passes messages on and stores chat messages, talks and SOS alerts for 15 days, all of them locked. There is no server program of our own.
+- **The server** is a [Supabase](https://supabase.com) project. It passes messages on and stores chat messages, talks and SOS alerts for 15 days, all of them locked. The only program of our own there wakes closed phones.
 - **The map** is drawn by [MapLibre](https://maplibre.org) with data from [OpenFreeMap](https://openfreemap.org). It needs no account or key.
 - **The encryption** is end to end, with published standards (AES-GCM, HKDF and P-256). The squad's keys stay on the members' phones, locked by the Android Keystore. The server gets them only in locked form.
 
@@ -85,7 +86,7 @@ This is needed only once, and only for squads.
 
 1. Create a project in Supabase. The free plan is enough for tests and a few squads.
 2. Allow anonymous sign-ins, and turn off public access to Realtime.
-3. Open **SQL Editor** and run these files, each once and in this order:
+3. Open **SQL Editor** and run these files, each once and in this order. The last two have steps of their own in the [phone tests](docs/phone-tests.md):
    1. [`supabase/setup.sql`](supabase/setup.sql)
    2. [`supabase/join-approval.sql`](supabase/join-approval.sql), which deletes any squads made before it
    3. [`supabase/storage-limits.sql`](supabase/storage-limits.sql), which limits how much one person can store
@@ -93,6 +94,8 @@ This is needed only once, and only for squads.
    5. [`supabase/indexes-and-checks.sql`](supabase/indexes-and-checks.sql), for speed and stricter checks
    6. [`supabase/squad-looks.sql`](supabase/squad-looks.sql), for names and pictures of squads
    7. [`supabase/chat.sql`](supabase/chat.sql), which makes room for the chat and keeps messages 15 days
+   8. [`supabase/notifications.sql`](supabase/notifications.sql), which wakes closed phones. It also needs a small program and a key from Google
+   9. [`supabase/photos.sql`](supabase/photos.sql), which gives photos their own space. Run it when nobody is on a trek
 4. Put the two values into `local.properties` and build the app again.
 
 A free project pauses after a week without use, so open the app the day before a trek.
@@ -109,7 +112,7 @@ A person must publish the draft. Nothing is uploaded to Google Play. The steps, 
 
 ## Privacy
 
-Treks with their totals and records, downloaded maps, the emergency contact and the app's settings stay on the phone. Names, positions, voice and SOS can be read only by the squad. Supabase still sees internet addresses, which squad a phone is in, and the time, type and size of messages. OpenFreeMap sees internet addresses and which parts of the map are loaded.
+Treks with their totals and records, downloaded maps, the emergency contact and the app's settings stay on the phone. Names, positions, messages, photos, voice and SOS can be read only by the squad. Supabase still sees internet addresses, which squad a phone is in, and the time, type and size of messages. OpenFreeMap sees internet addresses and which parts of the map are loaded.
 
 The details are in the [privacy policy](docs/privacy-policy.md). It is a draft until the owner has filled in the contact.
 

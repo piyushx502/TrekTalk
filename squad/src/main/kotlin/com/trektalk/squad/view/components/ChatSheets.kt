@@ -42,7 +42,24 @@ import com.trektalk.shared.domain.squad.Role as MemberRole
 import com.trektalk.squad.R
 
 /** What can lie over a chat. */
-internal enum class ChatPart { Details, Invite, ReadBy, Reactions, DeleteForMe, DeleteForAll }
+internal enum class ChatPart {
+    Details,
+    Invite,
+    ReadBy,
+    Reactions,
+    DeleteForMe,
+    DeleteForAll,
+
+    /** What the plus button in the field offers. */
+    Add,
+    MyPlace,
+
+    /** Photos that are deleted soon. */
+    SavePhotos,
+
+    /** The chat of a squad that this phone is no longer in. */
+    Left,
+}
 
 /** Who has read an own message, and who has not. [members] tell when somebody was last seen. */
 @Composable

@@ -14,6 +14,7 @@ import com.trektalk.shared.presentation.chat.messageIdOf
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.squad.view.components.ChatCard
+import com.trektalk.squad.view.components.ChatPart
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.screens.ChatRoute
 import com.trektalk.squad.view.screens.SquadRoute
@@ -24,10 +25,13 @@ data object SquadHome
 
 /**
  * The chat of one squad. [at] is a message that the search found, or null for the newest. With [isAboutPeople] the
- * squad's details are open, because somebody wants to join.
+ * squad's details are open, because somebody wants to join. With [savePhotos] the chat asks at once whether to save the
+ * photos that are deleted soon, because a notification said so.
  */
 @Serializable
-data class SquadChat(val roomId: String, val at: String? = null, val isAboutPeople: Boolean = false)
+data class SquadChat(
+    val roomId: String, val at: String? = null, val isAboutPeople: Boolean = false, val savePhotos: Boolean = false,
+)
 
 /**
  * The list and the chats that grow out of it. [talk] is the key to talk live. [isTabOpen] tells whether the next screen
@@ -61,7 +65,11 @@ fun NavGraphBuilder.squadScreens(
             },
             onOpen = onSwitch,
             onGone = onLeft,
-            hasDetails = chat.isAboutPeople,
+            first = when {
+                chat.savePhotos -> ChatPart.SavePhotos
+                chat.isAboutPeople -> ChatPart.Details
+                else -> null
+            },
         )
     }
 }

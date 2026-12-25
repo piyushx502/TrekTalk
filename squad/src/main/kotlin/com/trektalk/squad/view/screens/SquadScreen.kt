@@ -41,9 +41,11 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.chat.ChatHit
+import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.presentation.chat.ChatListState
 import com.trektalk.shared.presentation.chat.ChatListViewModel
+import com.trektalk.shared.presentation.chat.SavePhotosViewModel
 import com.trektalk.shared.presentation.chat.key
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -74,6 +76,7 @@ import com.trektalk.squad.view.components.VoiceLine
 import com.trektalk.squad.view.components.freshColor
 import com.trektalk.squad.view.components.name
 import com.trektalk.squad.view.components.rememberSeconds
+import com.trektalk.squad.view.components.savePhotosViewModel
 import com.trektalk.squad.view.components.shareInvite
 import com.trektalk.squad.view.components.squadNews
 import com.trektalk.squad.view.navigation.SquadChat
@@ -83,13 +86,14 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun SquadRoute(
     viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, sosButton: @Composable (Modifier) -> Unit,
     onMessage: (String) -> Unit, card: ChatCard, onOpen: (SquadChat) -> Unit,
-    listViewModel: ChatListViewModel = koinViewModel(),
+    listViewModel: ChatListViewModel = koinViewModel(), photosViewModel: SavePhotosViewModel = savePhotosViewModel(),
 ) {
     val context = LocalContext.current
     val message by rememberUpdatedState(onMessage)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val voice by voiceViewModel.state.collectAsStateWithLifecycle()
     val chats by listViewModel.state.collectAsStateWithLifecycle()
+    val left by photosViewModel.leftChats.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.setWatching(true, null)
         onPauseOrDispose { viewModel.setWatching(false) }
@@ -107,7 +111,7 @@ internal fun SquadRoute(
             if (from != null) card.open(chat, from, viewModel, listViewModel, roomId, hit, now::longValue)
             onOpen(chat)
         },
-        squadNews, card = card.place,
+        squadNews, card = card.place, left = left.orEmpty(),
     )
 }
 
@@ -160,6 +164,8 @@ internal fun SquadScreen(
     sosButton: @Composable (Modifier) -> Unit, onOpen: (roomId: String, ChatHit?, Rect?) -> Unit = { _, _, _ -> },
     news: SquadNews = remember { SquadNews() }, card: OpenCard = remember { OpenCard() },
     list: LazyListState = rememberLazyListState(),
+    /** Squads that this phone was removed from, whose chats can still be read. */
+    left: List<LeftChat> = emptyList(),
 ) {
     val page = LocalPageColors.current
     if (!state.isSetUp) {
@@ -179,7 +185,7 @@ internal fun SquadScreen(
         news.created = null
         adding = it
     }
-    val isEmpty = state.squads.isEmpty() && state.waitingNumber == null
+    val isEmpty = state.squads.isEmpty() && state.waitingNumber == null && left.isEmpty()
     // Whoever left their last squad has nothing to search in.
     val search = ChatSearch(searched.takeIf { !isEmpty }, { searched = it }, wantsFocus)
     LaunchedEffect(search.text) { actions.onSearch(search.text.orEmpty()) }
@@ -227,6 +233,7 @@ internal fun SquadScreen(
                             onTakeBack = actions.onCancelRequest,
                             isHidden = { card.hides(SquadChat(it)) },
                         ),
+                        left,
                     )
                     Box(Modifier.widthIn(max = MaxWidth.list).fillMaxSize(), Alignment.BottomEnd) {
                         AddButton({ add(AddSheet.Choose) }, Modifier.padding(Space.l))

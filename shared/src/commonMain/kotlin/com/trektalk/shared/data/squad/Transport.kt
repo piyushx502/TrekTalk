@@ -27,6 +27,8 @@ class SquadInfo(
      * Null if chat.sql was not run on the server yet.
      */
     val olderKeys: Map<Int, ByteArray>? = null,
+    /** False if photos.sql was not run on the server yet. */
+    val knowsPhotos: Boolean = false,
 )
 
 /** The picture of a squad, locked. */
@@ -77,9 +79,15 @@ interface Transport {
 interface StoredMessages {
     /**
      * At most [limit] stored messages that follow [after], the oldest first. A place in the list would not do, because
-     * the server deletes old messages meanwhile. With [lane] only messages of that kind, which needs chat.sql.
+     * the server deletes old messages meanwhile. With [lane] only messages of that kind, which needs chat.sql. Photos
+     * are among the voice messages unless this [skipsPhotos], which needs photos.sql.
      */
-    suspend fun fetchStored(after: StoredPlace?, lane: Lane? = null, limit: Int = 50): List<StoredMessage>
+    suspend fun fetchStored(
+        after: StoredPlace?, lane: Lane? = null, limit: Int = 50, skipsPhotos: Boolean = false,
+    ): List<StoredMessage>
+
+    /** The message with this [id]. Null if the server does not have it, or does not show it to this phone. */
+    suspend fun fetchOne(id: String): StoredMessage?
 }
 
 interface Connection : StoredMessages {

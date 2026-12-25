@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -72,6 +73,8 @@ class SquadRepository(
     private val listener: SquadListener,
     private val isRecording: StateFlow<Boolean>,
     private val now: () -> Long = ::secondsNow,
+    /** Whether the app is on the screen. */
+    isVisible: Flow<Boolean> = emptyFlow(),
 ) {
     private class Current(val squad: Squad, val session: SquadSession)
 
@@ -81,7 +84,7 @@ class SquadRepository(
     val watching: StateFlow<Watching> = mutableWatching.asStateFlow()
 
     private val trek = TrekSquad(store)
-    private val urgency = Urgency()
+    private val urgency = Urgency(now)
     private val joined: MutableStateFlow<List<Current>> =
         MutableStateFlow(store.loadAll().also { store.readAgainAfterUpdate() }.map(::start))
     private val mutableName = MutableStateFlow(store.name)
@@ -154,6 +157,15 @@ class SquadRepository(
     val rooms: Flow<List<String>> = joined.map { all -> all.map { it.squad.roomId } }.distinctUntilChanged()
     val roomIds: List<String> get() = joined.value.map { it.squad.roomId }
 
+    /** Those that were deleted on the server, until the user leaves them. */
+    val goneRooms: Flow<Set<String>> = joined.flatMapLatest { all ->
+        if (all.isEmpty()) {
+            flowOf(emptySet())
+        } else {
+            combine(all.map { it.session.state }) { all.map { it.squad.roomId }.toSet() - all.living().toSet() }
+        }
+    }.distinctUntilChanged()
+
     /** Without those that were deleted on the server. Only these can get an SOS. */
     val livingRooms: Flow<List<String>> = joined.flatMapLatest { all ->
         if (all.isEmpty()) flowOf(emptyList()) else combine(all.map { it.session.state }) { all.living() }
@@ -171,6 +183,11 @@ class SquadRepository(
     init {
         scope.launch {
             active.distinctUntilChanged().collectLatest { active -> if (active) stayConnected() }
+        }
+        scope.launch {
+            isVisible.distinctUntilChanged().collect { isVisible ->
+                if (isVisible) joined.value.forEach { it.session.tryNow() }
+            }
         }
         scope.launch {
             combine(mutableAttempt, active) { attempt, active -> attempt?.takeIf { active } }
@@ -370,8 +387,31 @@ class SquadRepository(
      * [capturedAt] is in Unix seconds. Give the [id] only for a message that already has one. Returns null if the phone
      * cannot send in this squad yet.
      */
-    suspend fun queue(roomId: String, content: Content, capturedAt: Long, id: MessageId? = null): Queued? =
-        session(roomId)?.queue(content, capturedAt, id)
+    suspend fun queue(
+        roomId: String, content: Content, capturedAt: Long, id: MessageId? = null, onQueued: (Long) -> Unit = {},
+    ): Queued? = session(roomId)?.queue(content, capturedAt, id, onQueued)
+
+    /** See [SquadSession.tryNow]. */
+    fun tryNow(roomId: String) = session(roomId)?.tryNow()
+
+    /** See [StoredPhotos.fetch]. */
+    suspend fun fetchPhoto(roomId: String, storedId: String, senderId: Long): ByteArray? =
+        (session(roomId) ?: throw AppError.NotFound()).photos.fetch(storedId, senderId)
+
+    /**
+     * The connected squads, once all of them have read everything that is more urgent than photos. A squad without a
+     * connection does not hold up the others.
+     */
+    val roomsReadyForPhotos: Flow<Set<String>> = joined.flatMapLatest { all ->
+        if (all.isEmpty()) {
+            flowOf(emptySet())
+        } else {
+            combine(all.map { it.session.isReadyForPhotos }) { ready ->
+                val connected = all.indices.filter { ready[it] != null }
+                if (connected.all { ready[it] == true }) connected.map { all[it].squad.roomId }.toSet() else emptySet()
+            }
+        }
+    }.distinctUntilChanged()
 
     private suspend fun inSquad(
         roomId: String, otherwise: SquadProblem = SquadProblem.NoConnection, action: suspend (SquadSession) -> Unit,
@@ -455,6 +495,8 @@ class SquadRepository(
         withContext(io) {
             store.save(squad)
             database.squadCardDao().add(SquadCard(squad.roomId, now()))
+            // The chat may still be here, because the user has not chosen about its photos.
+            database.chatDao().setJoined(squad.roomId)
         }
         val new = start(squad)
         joined.value = joined.value.filter { it.squad.roomId != squad.roomId } + new
@@ -463,8 +505,9 @@ class SquadRepository(
 
     private suspend fun wasRemoved(removed: Current) = serverLock.withLock {
         if (removed !in joined.value) return@withLock
-        tell(notice(Notice.Removed, removed.squad.roomId))
-        forget(removed)
+        val notice = notice(Notice.Removed, removed.squad.roomId)
+        tell(notice)
+        forget(removed, removedFrom = notice.squad.orEmpty())
         passOnSos()
     }
 
@@ -491,10 +534,16 @@ class SquadRepository(
         leaving.value = store.leaving
     }
 
-    private suspend fun forget(gone: Current) {
+    /**
+     * With [removedFrom], the title of a squad that this phone did not leave by itself, the chat stays as long as there
+     * are photos in it that would be lost.
+     */
+    private suspend fun forget(gone: Current, removedFrom: String? = null) {
         val squad = gone.squad
         joined.value -= gone
         withContext(io) {
+            // First, because a chat without a squad is deleted when the app starts.
+            val isKept = removedFrom != null && database.inTransaction { keepChat(squad.roomId, removedFrom) }
             trek.squadGone(squad.roomId)
             store.forgetSquad(squad.roomId)
             database.squadCardDao().delete(squad.roomId)
@@ -504,8 +553,17 @@ class SquadRepository(
             database.messageDao().clearOutbox(squad.roomId)
             database.voiceDao().deleteAll(squad.roomId)
             database.positionDao().deleteAll(squad.roomId)
-            database.inTransaction { database.chatDao().deleteRoom(squad.roomId) }
+            if (!isKept) database.inTransaction { database.chatDao().deleteRoom(squad.roomId) }
         }
+    }
+
+    private fun keepChat(roomId: String, title: String): Boolean {
+        val chat = database.chatDao()
+        if (chat.countUnsavedHere(roomId, now()) == 0) return false
+        // The list of members is deleted, but the chat still shows who wrote what.
+        for (member in database.memberDao().all(roomId)) chat.setName(roomId, member.senderId, member.name)
+        chat.keepLeft(roomId, title)
+        return true
     }
 
     private suspend fun tellServer(rooms: Set<String>) {

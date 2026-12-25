@@ -39,7 +39,7 @@ The tests against the real server run only on request, see [testing](specs/conve
 | `trek/`, `squad/`, `sos/`, `history/`, `maps/`, `profile/` | The screens of one feature each |
 | `build-logic/` | Build settings that all modules share |
 | `gradle/libs.versions.toml` | The only place for library versions |
-| `supabase/` | The database commands, run by the owner in this order: `setup.sql`, `join-approval.sql`, `storage-limits.sql`, `leaving-and-new-members.sql`, `indexes-and-checks.sql`, `squad-looks.sql`, `chat.sql` |
+| `supabase/` | The database commands, run by the owner in this order: `setup.sql`, `join-approval.sql`, `storage-limits.sql`, `leaving-and-new-members.sql`, `indexes-and-checks.sql`, `squad-looks.sql`, `chat.sql`, `notifications.sql`, `photos.sql` |
 | `specs/features/` | One spec for each feature, and `_TEMPLATE.md` for new ones |
 | `specs/architecture/` | [How the app is built](specs/architecture/current.md), [what the layout must keep](specs/architecture/target.md), [how it talks to the server](specs/architecture/api-contract.md) |
 | `specs/product/` | [What the app is for](specs/product/overview.md) and [what it must do](specs/product/requirements.md) |

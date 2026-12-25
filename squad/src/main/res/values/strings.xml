@@ -197,6 +197,8 @@
     <string name="chat_try_again">Try again</string>
     <string name="chat_delete">Delete</string>
     <string name="chat_deleted">Message deleted</string>
+    <string name="chat_photo">Photo</string>
+    <string name="chat_place">Place</string>
     <string name="chat_not_available">Message not available</string>
     <string name="chat_answers">Answers %1$s: %2$s</string>
     <string name="chat_answers_unknown">Answers a message that is not available</string>
@@ -265,6 +267,142 @@
     <string name="chat_live_hold">Hold to talk live</string>
     <string name="chat_live_first">Finish talking live first</string>
     <string name="chat_live_busy_recording">Finish your voice message first</string>
+
+    <!-- Photos and places -->
+    <string name="chat_add">Add a photo or your place</string>
+    <string name="chat_add_title">Send to the squad</string>
+    <string name="chat_camera">Camera</string>
+    <string name="chat_camera_text">Take a photo now</string>
+    <string name="chat_photos">Photos</string>
+    <string name="chat_photos_text">Choose up to %1$d</string>
+    <string name="chat_my_place">My place</string>
+    <string name="chat_my_place_text">Where you are now</string>
+    <string name="chat_camera_refused">TrekTalk may not use the camera. You can still choose photos that you have already.</string>
+    <string name="chat_camera_missing">This phone has no app that can take a photo. You can still choose photos that you have already.</string>
+    <string name="chat_photos_missing">This phone has no app to choose photos with.</string>
+    <string name="chat_photos_most">You can send %1$d photos at once. The others were left out.</string>
+    <plurals name="chat_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="chat_photos_to">to %1$s</string>
+    <string name="chat_photos_close">Close, send nothing</string>
+    <string name="chat_photo_large">The chosen photo, large</string>
+    <string name="chat_photo_number">Photo %1$d</string>
+    <string name="chat_photo_add">Add another photo</string>
+    <string name="chat_photo_small">Sent small, without the place in the photo</string>
+    <string name="chat_photo_take_out">Take out</string>
+    <string name="chat_photo_take_out_spoken">Take this photo out</string>
+    <string name="chat_photo_preparing">Getting the photo ready</string>
+    <plurals name="chat_photos_unreadable">
+        <item quantity="one">Photo %1$s cannot be read, so it is left out.</item>
+        <item quantity="other">Photos %1$s cannot be read, so they are left out.</item>
+    </plurals>
+    <plurals name="chat_photos_refused">
+        <item quantity="one">Photo %1$s could not be sent.</item>
+        <item quantity="other">Photos %1$s could not be sent.</item>
+    </plurals>
+    <plurals name="chat_photos_none_readable">
+        <item quantity="one">This photo cannot be read. Nothing was sent.</item>
+        <item quantity="other">These photos cannot be read. Nothing was sent.</item>
+    </plurals>
+    <string name="chat_words">Add words</string>
+    <plurals name="chat_photos_send">
+        <item quantity="one">Send %1$d photo</item>
+        <item quantity="other">Send %1$d photos</item>
+    </plurals>
+    <string name="chat_photo_load">Load photo, %1$d KB</string>
+    <string name="chat_photo_loading">Loading photo</string>
+    <string name="chat_photo_gone">This photo is no longer available</string>
+    <string name="chat_photo_damaged">This photo cannot be shown</string>
+    <string name="chat_photo_open">Open the photo</string>
+    <string name="chat_photo_spoken">Photo: %1$s</string>
+    <string name="chat_photo_full">The photo in full</string>
+    <string name="chat_photo_larger">Make larger</string>
+    <string name="chat_photo_smaller">Make smaller</string>
+    <plurals name="chat_photo_days">
+        <item quantity="one">Deleted for everybody in %1$d day</item>
+        <item quantity="other">Deleted for everybody in %1$d days</item>
+    </plurals>
+    <string name="chat_photo_last_day">Deleted for everybody within a day</string>
+    <string name="chat_photo_saved">Saved in your gallery, in the album %1$s</string>
+    <string name="chat_photo_is_saved">Saved</string>
+    <string name="chat_photo_not_saved">The photo could not be saved. Check if your phone has room for it, then try again.</string>
+    <string name="chat_to_chat">Back to the chat</string>
+    <string name="chat_place_spoken">Place: %1$s</string>
+    <string name="chat_place_open">Show it on the map</string>
+    <string name="chat_place_send">Send my place</string>
+    <string name="chat_place_text">Where you are now. It does not move along with you.</string>
+    <string name="chat_place_exact">Where you are now, exact to about %1$s. It does not move along with you.</string>
+    <string name="chat_place_words">Add words, such as Camp for tonight</string>
+    <string name="chat_place_looking">Looking for your place</string>
+    <string name="chat_place_again">Your place was too old, so nothing was sent. The new one is here soon.</string>
+    <string name="chat_place_not_found">Your place was not found. Go where you can see more of the sky, then try again.</string>
+    <string name="chat_place_not_allowed">TrekTalk needs your location to send where you are. It also shows where you are on a map, and how far away a place is. Only what you send reaches the squad.</string>
+    <string name="chat_not_in_squad">You are no longer in this squad. Nothing was sent.</string>
+    <string name="chat_place_refused">TrekTalk may not use your location. You can allow it in the settings of your phone.</string>
+    <string name="chat_place_off">Location is switched off on this phone. Switch it on to send where you are.</string>
+    <string name="chat_place_was_here">%1$s was here, %2$s at %3$s</string>
+    <string name="chat_place_you_were_here">You were here, %1$s at %2$s</string>
+    <string name="chat_place_inexact">Exact to about %1$s</string>
+    <string name="chat_place_near">Very close to you</string>
+    <string name="chat_place_away">%1$s from you</string>
+    <string name="chat_place_away_north">%1$s from you, north</string>
+    <string name="chat_place_away_north_east">%1$s from you, north-east</string>
+    <string name="chat_place_away_east">%1$s from you, east</string>
+    <string name="chat_place_away_south_east">%1$s from you, south-east</string>
+    <string name="chat_place_away_south">%1$s from you, south</string>
+    <string name="chat_place_away_south_west">%1$s from you, south-west</string>
+    <string name="chat_place_away_west">%1$s from you, west</string>
+    <string name="chat_place_away_north_west">%1$s from you, north-west</string>
+    <string name="chat_place_elsewhere">Open in another map app</string>
+
+    <!-- Saving photos before they are deleted -->
+    <plurals name="chat_soon_tomorrow">
+        <item quantity="one">%1$d photo is deleted tomorrow</item>
+        <item quantity="other">%1$d photos are deleted tomorrow</item>
+    </plurals>
+    <plurals name="chat_soon_by_tomorrow">
+        <item quantity="one">%1$d photo is deleted by tomorrow</item>
+        <item quantity="other">%1$d photos are deleted by tomorrow</item>
+    </plurals>
+    <plurals name="chat_soon_today">
+        <item quantity="one">%1$d photo is deleted today</item>
+        <item quantity="other">%1$d photos are deleted today</item>
+    </plurals>
+    <string name="chat_soon_text">Messages and photos in %1$s are kept for 15 days. Save the photos you want to keep.</string>
+    <plurals name="chat_soon_save">
+        <item quantity="one">Save %1$d photo to my phone</item>
+        <item quantity="other">Save %1$d photos to my phone</item>
+    </plurals>
+    <string name="chat_soon_later">Not now</string>
+    <string name="chat_soon_none">No photos to save</string>
+    <string name="chat_soon_none_text">All photos that are deleted soon are saved already, or they are your own from the gallery.</string>
+    <string name="chat_saving">Saving the photos</string>
+    <plurals name="chat_photos_saved">
+        <item quantity="one">%1$d photo saved in the album %2$s.</item>
+        <item quantity="other">%1$d photos saved in the album %2$s.</item>
+    </plurals>
+    <plurals name="chat_photos_not_saved">
+        <item quantity="one">%1$d photo could not be saved. Check your signal and the room on your phone.</item>
+        <item quantity="other">%1$d photos could not be saved. Check your signal and the room on your phone.</item>
+    </plurals>
+    <plurals name="squad_leave_photos">
+        <item quantity="one">There is %1$d photo in it that you have not saved.</item>
+        <item quantity="other">There are %1$d photos in it that you have not saved.</item>
+    </plurals>
+    <string name="squad_leave_save">Save photos, then leave</string>
+    <string name="squad_leave_without">Leave without saving</string>
+    <string name="squad_left_title">You are no longer in %1$s</string>
+    <string name="squad_left_line">You are no longer in this squad</string>
+    <plurals name="squad_left_text">
+        <item quantity="one">This chat is deleted from your phone. Do you want to save its photo first?</item>
+        <item quantity="other">This chat is deleted from your phone. Do you want to save its %1$d photos first?</item>
+    </plurals>
+    <string name="squad_left_save">Save photos, then delete the chat</string>
+    <string name="squad_left_delete">Delete the chat now</string>
+    <string name="squad_left_stays">You can read it until you choose. Messages are still deleted after 15 days.</string>
+    <string name="squad_left_choose">Save its photos or delete the chat</string>
 
     <!-- Messages -->
     <string name="squad_notice_removed">You were removed from %1$s. Its chat is deleted from this phone. Your saved treks are still here.</string>
