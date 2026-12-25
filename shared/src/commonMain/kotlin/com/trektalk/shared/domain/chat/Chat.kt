@@ -4,6 +4,11 @@ import com.trektalk.shared.domain.message.MessageId
 
 const val MAX_CHAT_TEXT = 1_000
 const val MAX_VOICE_MESSAGE_SECONDS = 60
+const val MAX_PHOTOS_AT_ONCE = 5
+
+/** A sent photo aims at 70,000 bytes, has at most this many, and its longer side at most [MAX_PHOTO_SIDE] dots. */
+const val MAX_PHOTO_BYTES = 90_000
+const val MAX_PHOTO_SIDE = 1_280
 
 /** Every message is deleted this long after it was sent: on the server and on every phone. */
 const val KEEP_CHAT_SECONDS = 15 * 24 * 60 * 60L
@@ -14,6 +19,9 @@ enum class Reaction(val code: Byte) { Thumb(1), Heart(2), Smile(3), Sun(4), Flag
 
 /** Who wrote something. [key] stays the same for a person in a squad and chooses the colour. */
 data class ChatPerson(val key: Long, val name: String, val isMe: Boolean = false)
+
+/** [Gone] means that the server does not have it any more. */
+enum class PhotoState { NotLoaded, Loading, Here, Gone }
 
 enum class SendState { Waiting, WaitingForAllowance, Sent, Read, Failed }
 
@@ -28,6 +36,18 @@ sealed interface ChatBody {
         val isNew: Boolean,
         val isMissing: Boolean = false,
     ) : ChatBody
+
+    /** [text] may be empty. The picture itself comes from Chats.photo once the [state] is Here. */
+    data class Photo(
+        val text: String,
+        val width: Int,
+        val height: Int,
+        val bytes: Int,
+        val state: PhotoState,
+    ) : ChatBody
+
+    /** [accuracy] is in metres, and [text] may be empty. */
+    data class Place(val text: String, val latitude: Double, val longitude: Double, val accuracy: Float?) : ChatBody
 
     /** Deleted for everyone. */
     data object Deleted : ChatBody

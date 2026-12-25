@@ -84,12 +84,18 @@ private const val CHANGE_EVENT = "c"
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val UNIQUE_VIOLATION = "23505"
 
-/** The stored messages of a squad that follow [after]. Only a server with chat.sql knows the [lane]. */
-internal fun PostgrestFilterBuilder.stored(roomId: String, after: StoredPlace?, lane: Lane?) {
+/**
+ * The stored messages of a squad that follow [after]. Only a server with chat.sql knows the [lane], and only one with
+ * photos.sql can leave out the photos.
+ */
+internal fun PostgrestFilterBuilder.stored(
+    roomId: String, after: StoredPlace?, lane: Lane?, skipsPhotos: Boolean = false,
+) {
     eq("squad_id", roomId)
     if (lane != null) {
         eq("is_urgent", lane == Lane.Urgent)
         eq("is_written", lane == Lane.Written)
+        if (skipsPhotos) eq("is_photo", false)
     }
     if (after == null) return
     gte("created_at", after.storedAt)
@@ -183,6 +189,8 @@ class SupabaseTransport(
             // Missing until chat.sql was run.
             olderKeys = (state["keys"] as? JsonArray)?.map { it.jsonObject }
                 ?.associate { it.getValue("version").jsonPrimitive.int to decode(it.text("key")) },
+            // Missing until photos.sql was run.
+            knowsPhotos = state["photos"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }
 
@@ -333,22 +341,34 @@ class SupabaseTransport(
 
     private inner class SupabaseMessages(private val roomId: String) : StoredMessages {
         override suspend fun fetchStored(
-            after: StoredPlace?, lane: Lane?, limit: Int,
+            after: StoredPlace?, lane: Lane?, limit: Int, skipsPhotos: Boolean,
         ): List<StoredMessage> = answering {
             signIn()
             // Missed SOS messages are small too, and the connection waits for them.
             val reader = if (lane == Lane.Urgent) client else patientClient
-            reader.postgrest.from("squad_messages").select(Columns.list("id", "payload", "created_at")) {
-                filter { stored(roomId, after, lane) }
+            reader.postgrest.from("squad_messages").select(columns) {
+                filter { stored(roomId, after, lane, skipsPhotos) }
                 order("created_at", Order.ASCENDING)
                 order("id", Order.ASCENDING)
                 limit(limit.toLong())
-            }.decodeList<JsonObject>().map { row ->
-                StoredMessage(
-                    Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")), row.text("id"),
-                )
-            }
+            }.decodeList<JsonObject>().map(::read)
         }
+
+        override suspend fun fetchOne(id: String): StoredMessage? = answering {
+            signIn()
+            patientClient.postgrest.from("squad_messages").select(columns) {
+                filter {
+                    eq("squad_id", roomId)
+                    eq("id", id)
+                }
+            }.decodeList<JsonObject>().firstOrNull()?.let(::read)
+        }
+
+        private val columns = Columns.list("id", "payload", "created_at")
+
+        private fun read(row: JsonObject) = StoredMessage(
+            Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")), row.text("id"),
+        )
 
         private fun readMessage(text: String): ByteArray? = try {
             Base64.decode(text)

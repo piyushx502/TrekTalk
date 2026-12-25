@@ -26,20 +26,29 @@ class OutboxMessage(
     @ColumnInfo(defaultValue = "0") val tried: Boolean = false,
 )
 
-/** Each waits only for itself. [Written] and [Voice] are the groups that the server counts separately. */
+/**
+ * Each waits only for itself. [Written], [Voice] and [Photo] are the groups that the server counts separately. What is
+ * in [Photo] is never read together, but one by one when it is wanted.
+ */
 enum class Lane {
     Urgent,
     Written,
     Voice,
+    Photo,
     ;
 
     companion object {
-        fun of(type: Byte): Lane = when (MessageType.of(type)) {
+        /** Without photos.sql, the server counts the note of a photo and a place as voice. */
+        fun of(type: Byte, knowsPhotos: Boolean = true): Lane = when (MessageType.of(type)) {
             MessageType.Sos, MessageType.SosAck, MessageType.SosClear -> Urgent
 
             MessageType.ChatText, MessageType.ChatReaction, MessageType.ChatRead, MessageType.ChatDelete,
             MessageType.ChatTrek,
             -> Written
+
+            MessageType.ChatPhoto, MessageType.ChatPlace -> if (knowsPhotos) Written else Voice
+
+            MessageType.ChatPhotoData -> Photo
 
             else -> Voice
         }
@@ -74,14 +83,15 @@ interface MessageDao {
     @Query(
         "SELECT * FROM outbox WHERE squadId = :squadId AND " +
             "CASE WHEN type BETWEEN 5 AND 7 THEN 'Urgent' WHEN type IN (9, 11, 12, 13, 14) THEN 'Written' " +
+            "WHEN type IN (15, 16) AND :knowsPhotos THEN 'Written' WHEN type = 17 THEN 'Photo' " +
             "ELSE 'Voice' END = :lane ORDER BY id LIMIT 1",
     )
-    fun nextInOutbox(squadId: String, lane: Lane): OutboxMessage?
+    fun nextInOutbox(squadId: String, lane: Lane, knowsPhotos: Boolean = true): OutboxMessage?
 
     /** Like [nextInOutbox], for sending it now. Nobody can take it back unnoticed after this. */
     @Transaction
-    fun takeFromOutbox(squadId: String, lane: Lane): OutboxMessage? =
-        nextInOutbox(squadId, lane)?.also { setTried(it.id, true) }
+    fun takeFromOutbox(squadId: String, lane: Lane, knowsPhotos: Boolean = true): OutboxMessage? =
+        nextInOutbox(squadId, lane, knowsPhotos)?.also { setTried(it.id, true) }
 
     @Query("UPDATE outbox SET tried = :tried WHERE id = :id")
     fun setTried(id: Long, tried: Boolean)
@@ -94,7 +104,7 @@ interface MessageDao {
     fun dropOthers(type: Byte, squadId: String, id: Long)
 
     /** Chat messages that are deleted everywhere by now. */
-    @Query("DELETE FROM outbox WHERE type BETWEEN 9 AND 14 AND createdAt < :time")
+    @Query("DELETE FROM outbox WHERE type BETWEEN 9 AND 17 AND createdAt < :time")
     fun dropOldChat(time: Long)
 
     @Query("DELETE FROM outbox WHERE type = :type")

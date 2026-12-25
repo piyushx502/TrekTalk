@@ -82,8 +82,15 @@ internal class MessageWays(
     val onQuote: (MessageId) -> Unit = {},
     val onReactions: (MessageId) -> Unit = {},
     val onPlay: (MessageId) -> Unit = {},
-    val onTryAgain: (MessageId) -> Unit = {},
-    val onDelete: (MessageId) -> Unit = {},
+    /** Opens a photo in full. */
+    val onPhoto: (MessageId) -> Unit = {},
+    val onLoad: (MessageId) -> Unit = {},
+    /** Opens a place on the map. */
+    val onPlace: (MessageId) -> Unit = {},
+    /** Null in a chat that nothing can be sent to. */
+    val onTryAgain: ((MessageId) -> Unit)? = {},
+    /** Null there too. The whole chat goes at once. */
+    val onDelete: ((MessageId) -> Unit)? = {},
 )
 
 /**
@@ -148,9 +155,17 @@ internal fun Bubble(
     } else {
         RoundedCornerShape(8.dp, 22.dp, 22.dp, 22.dp)
     }
+    val hasPicture = body is ChatBody.Photo || body is ChatBody.Place
     Column(
         // As wide as its longest line, and all of it can be held.
-        modifier.width(IntrinsicSize.Max).then(if (body is ChatBody.Voice) Modifier.width(VoiceWidth) else Modifier)
+        modifier.width(IntrinsicSize.Max)
+            .then(
+                when {
+                    hasPicture -> Modifier.width(PictureBubbleWidth)
+                    body is ChatBody.Voice -> Modifier.width(VoiceWidth)
+                    else -> Modifier
+                },
+            )
             .background(if (isMine) page.tile else page.card, shape)
             .semantics(mergeDescendants = true) {
                 contentDescription = spoken
@@ -168,22 +183,57 @@ internal fun Bubble(
                     Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { hold() }) }
                 },
             )
-            .padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 7.dp),
+            .then(
+                if (hasPicture) {
+                    Modifier.padding(AroundPicture)
+                } else {
+                    Modifier.padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 7.dp)
+                },
+            ),
     ) {
+        // Words begin where they do in the other bubbles, and only the picture goes nearer to the edge.
+        val beside = if (hasPicture) Modifier.padding(horizontal = 6.dp) else Modifier
         if (!isMine && showsName) {
-            Text(message.person.shownName(), color = page.content, style = MaterialTheme.typography.labelMedium)
+            Text(
+                message.person.shownName(), beside.padding(bottom = if (hasPicture) Space.xs else 0.dp), page.content,
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
         message.quote?.let { QuoteBox(it, ways.onQuote, { hold() }) }
+        val held: (() -> Unit)? = if (onHold == null) null else ({ hold() })
         when (body) {
             is ChatBody.Text -> Text(body.text, color = page.content, style = MaterialTheme.typography.bodyLarge)
+
             is ChatBody.Voice -> VoiceBody(message, body, playing, ways)
+
+            is ChatBody.Photo -> {
+                PhotoBody(message.id, body, ways, held)
+                if (body.text.isNotEmpty()) {
+                    Text(
+                        body.text, beside.padding(top = 6.dp), page.content,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+
+            is ChatBody.Place -> {
+                PlaceBody(message.id, ways, held)
+                Text(
+                    body.shortText(), beside.padding(top = 6.dp), page.content,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+
             ChatBody.Deleted -> DeletedBody()
         }
-        Foot(message)
-        if (message.state == SendState.Failed) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-                TextKey(stringResource(R.string.chat_try_again)) { ways.onTryAgain(message.id) }
-                TextKey(stringResource(R.string.chat_delete)) { ways.onDelete(message.id) }
+        Foot(message, beside)
+        val isFailed = message.state == SendState.Failed
+        val tryAgain = ways.onTryAgain?.takeIf { isFailed || message.state == SendState.WaitingForAllowance }
+        val delete = ways.onDelete?.takeIf { isFailed }
+        if (tryAgain != null || delete != null) {
+            FlowRow(beside, horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
+                if (tryAgain != null) TextKey(stringResource(R.string.chat_try_again)) { tryAgain(message.id) }
+                if (delete != null) TextKey(stringResource(R.string.chat_delete)) { delete(message.id) }
             }
         }
     }
@@ -200,13 +250,13 @@ private fun DeletedBody() = Row(
 
 /** The time, and how far an own message got. */
 @Composable
-private fun ColumnScope.Foot(message: ChatEntry.Message) {
+private fun ColumnScope.Foot(message: ChatEntry.Message, modifier: Modifier) {
     val page = LocalPageColors.current
     val style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 18.sp)
     val voice = message.body as? ChatBody.Voice
     val state = message.state
     FlowRow(
-        Modifier.align(Alignment.End), Arrangement.spacedBy(Space.s, Alignment.End),
+        modifier.align(Alignment.End), Arrangement.spacedBy(Space.s, Alignment.End),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (voice?.isNew == true) {

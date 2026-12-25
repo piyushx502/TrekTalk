@@ -98,6 +98,7 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         rooms -= roomId
         settings.remove(
             nameFor(roomId), *syncNames(roomId), "requests $roomId", "connectedUntil $roomId", "sawChat $roomId",
+            "sawPhotos $roomId",
         )
     }
 
@@ -187,6 +188,10 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     /** The server kept messages for 15 days at that time, and not only for one. */
     fun sawChatServer(roomId: String): Boolean = settings.flag("sawChat $roomId")
     fun setSawChatServer(roomId: String, isSeen: Boolean) = settings.setFlag("sawChat $roomId", isSeen)
+
+    /** The server could tell photos from voice messages the last time. */
+    fun sawPhotoServer(roomId: String): Boolean = settings.flag("sawPhotos $roomId")
+    fun setSawPhotoServer(roomId: String, isSeen: Boolean) = settings.setFlag("sawPhotos $roomId", isSeen)
 
     /**
      * After an update that knows new kinds of messages, those that are still on the server are fetched again, because

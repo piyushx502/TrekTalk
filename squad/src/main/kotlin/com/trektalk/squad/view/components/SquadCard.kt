@@ -43,7 +43,6 @@ import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SquadTile
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
-import com.trektalk.shared.domain.chat.ChatBody
 import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.SendState
@@ -188,7 +187,7 @@ private fun LastMessage(message: ChatEntry.Message, isNew: Boolean) {
             SendState.Waiting, SendState.WaitingForAllowance -> LineSign(DesignR.drawable.ic_time)
             else -> Unit
         }
-        if (message.body is ChatBody.Voice) LineSign(R.drawable.ic_chat_mic, if (isNew) page.content else page.quiet)
+        message.body.sign?.let { LineSign(it, if (isNew) page.content else page.quiet) }
         OneLine(
             stringResource(R.string.chat_says, message.person.shownName(), message.body.shortText()), isNew,
         )

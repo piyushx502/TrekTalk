@@ -18,10 +18,13 @@ enum class ChatKind {
     TrekStarted,
     TrekEnded,
     Gap,
+    Photo,
+    Place,
     ;
 
     /** Somebody wrote or said it. The others are the quiet lines in the middle. */
-    val isMessage: Boolean get() = this == Text || this == Voice || this == LiveTalk
+    val isMessage: Boolean
+        get() = this == Text || this == Voice || this == LiveTalk || this == Photo || this == Place
 }
 
 /** How far a message got. The names are saved. */
@@ -82,7 +85,24 @@ data class ChatLine(
     val hasSound: Boolean,
     /** Somebody else has read it. */
     val hasReader: Boolean,
+    @Embedded(prefix = "photo_") val photo: PhotoLine? = null,
+    @Embedded(prefix = "place_") val place: PlaceLine? = null,
 )
+
+/** A [ChatPhotoRow] without the picture. */
+data class PhotoLine(
+    val width: Int, val height: Int, val bytes: Int, val storedId: String?, val isGone: Boolean, val isHere: Boolean,
+)
+
+data class PlaceLine(val latitude: Double, val longitude: Double, val accuracy: Float?)
+
+/** A photo that is still only on the server. It must have this size, and as many [bytes]. */
+data class PhotoOnServer(
+    val roomId: String, @Embedded val id: MessageId, val storedId: String, val width: Int, val height: Int,
+    val bytes: Int,
+)
+
+class UnsavedPhoto(@Embedded val id: MessageId, val time: Long, val isHere: Boolean)
 
 /** A message that nobody has read on this phone. [name] is null if this phone does not know the sender. */
 data class UnreadMessage(val roomId: String, @Embedded val id: MessageId, val kind: ChatKind, val name: String?)
@@ -101,6 +121,58 @@ data class UnreadMessage(val roomId: String, @Embedded val id: MessageId, val ki
     ],
 )
 class ChatSound(val roomId: String, @Embedded val id: MessageId, val sound: ByteArray)
+
+/** The photo of a message. It goes away with it. Questions about many photos must leave out the [jpeg]. */
+@Entity(
+    tableName = "chat_photos",
+    primaryKeys = ["roomId", "senderId", "session", "seq"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ChatRow::class,
+            parentColumns = ["roomId", "senderId", "session", "seq"],
+            childColumns = ["roomId", "senderId", "session", "seq"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+class ChatPhotoRow(
+    val roomId: String,
+    @Embedded val id: MessageId,
+    val width: Int,
+    val height: Int,
+    val bytes: Int,
+    /** Where the server keeps it. Null for an own photo that is not there yet. */
+    val storedId: String? = null,
+    /** An own one that is in the gallery anyway. */
+    val isFromGallery: Boolean = false,
+    /** What the gallery calls the copy that the user has saved. */
+    val savedAs: String? = null,
+    /** The server does not have it any more, or never had the right one. */
+    val isGone: Boolean = false,
+    /** Null until it is loaded. The last column, so that reading the others does not touch it. */
+    val jpeg: ByteArray? = null,
+)
+
+@Entity(
+    tableName = "chat_places",
+    primaryKeys = ["roomId", "senderId", "session", "seq"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ChatRow::class,
+            parentColumns = ["roomId", "senderId", "session", "seq"],
+            childColumns = ["roomId", "senderId", "session", "seq"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+class ChatPlaceRow(
+    val roomId: String,
+    @Embedded val id: MessageId,
+    val latitude: Double,
+    val longitude: Double,
+    /** In metres. */
+    val accuracy: Float?,
+)
 
 /** The words of a message as the search compares them. */
 @Entity(
@@ -183,4 +255,6 @@ data class ChatRoom(
     val isOnTrek: Boolean = false,
     /** From now on, a new member is somebody who joined. */
     val knowsMembers: Boolean = false,
+    /** The title of a squad that has removed this phone. The chat stays until the user has chosen about its photos. */
+    val leftTitle: String? = null,
 )

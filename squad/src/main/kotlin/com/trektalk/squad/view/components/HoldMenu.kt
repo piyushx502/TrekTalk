@@ -70,6 +70,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.shared.data.chat.Playing
 import com.trektalk.shared.domain.chat.ChatBody
 import com.trektalk.shared.domain.chat.ChatEntry
+import com.trektalk.shared.domain.chat.PhotoState
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.chat.SendState
@@ -88,10 +89,19 @@ internal class HoldWays(
     val onReact: (Reaction?) -> Unit = {},
     val onReply: () -> Unit = {},
     val onCopy: () -> Unit = {},
+    /** Puts a photo into the gallery. Null where that is not possible. */
+    val onSave: (() -> Unit)? = null,
     val onReadBy: () -> Unit = {},
     val onDeleteForMe: () -> Unit = {},
     val onDeleteForAll: () -> Unit = {},
+    /** This phone is no longer in the squad, so the message can only be read and kept. */
+    val isReadOnly: Boolean = false,
 )
+
+/** Whether a message in a chat that can only be read has anything to offer. */
+internal fun ChatBody.canBeKept(canSave: Boolean): Boolean = words != null || (canSave && isSavable)
+
+private val ChatBody.isSavable: Boolean get() = this is ChatBody.Photo && state != PhotoState.Gone
 
 /** Nobody else has it yet, so nobody can react to it or answer it. */
 internal val ChatEntry.Message.isOut: Boolean
@@ -165,7 +175,9 @@ internal fun HoldMenu(
             val aside = (this@BoxWithConstraints.maxWidth - MaxWidth.list).coerceAtLeast(0.dp) / 2
             val left = with(density) { from.left.toDp() - aside - Space.s }.coerceAtLeast(0.dp)
             val fades = Modifier.graphicsLayer { alpha = shown.value }
-            if (message.isOut && message.body != ChatBody.Deleted) {
+            if (ways.isReadOnly) {
+                Spacer(Modifier.height(PillHeight))
+            } else if (message.isOut && message.body != ChatBody.Deleted) {
                 val mine = message.reactions.find { count -> count.people.any { it.isMe } }?.reaction
                 ReactionPill(mine, fades) { close { ways.onReact(it.takeIf { it != mine }) }() }
             } else if (message.isOut) {
@@ -220,12 +232,16 @@ private fun HoldActions(
     val isComplete = message.isOut && !isDeleted
     // Zero for a message of somebody else, and while nobody else is in the squad.
     val readers = readBy?.run { read.size + notYet.size }.takeIf { message.person.isMe && isComplete } ?: 0
-    if (isComplete) {
+    if (isComplete && !ways.isReadOnly) {
         HoldRow(R.drawable.ic_chat_reply, stringResource(R.string.chat_reply), close(ways.onReply))
     }
-    if (message.body is ChatBody.Text) {
+    if (message.body.words != null) {
         HoldRow(R.drawable.ic_chat_copy, stringResource(R.string.chat_copy), close(ways.onCopy))
     }
+    if (ways.onSave != null && message.body.isSavable) {
+        HoldRow(R.drawable.ic_chat_load, stringResource(R.string.squad_save), close(ways.onSave))
+    }
+    if (ways.isReadOnly) return@Column
     if (readBy != null && readers > 0) {
         HoldRow(
             R.drawable.ic_chat_ticks, stringResource(R.string.chat_read_by, readBy.read.size, readers),

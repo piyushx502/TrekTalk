@@ -11,13 +11,17 @@ import com.trektalk.shared.domain.message.Link
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.MessageReceiver
 import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.message.PhotoNote
 import com.trektalk.shared.domain.message.ReceiveResult
 import com.trektalk.shared.domain.message.ReceivedMessage
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
-/** Made by version 0.8.0. Every later version must still open them, or phones could not talk to each other. */
+/**
+ * Made by version 0.8.0, and the photos and places by the first version with them. Every later version must still open
+ * them, or phones could not talk to each other.
+ */
 class SamplesTest {
     private fun String.hex() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
@@ -36,6 +40,17 @@ class SamplesTest {
         Content.Text("Wait at the bridge"),
     )
 
+    private val photoContents = listOf(
+        Content.ChatPhotoData(ByteArray(60) { (it * 7).toByte() }),
+        Content.ChatPhoto(
+            PhotoNote("01234567-89ab-4def-8123-456789abcdef", 1_280, 720, 68_000), "Camp है 🏔️", "आशा é",
+            MessageId(-5, 6, -7),
+        ),
+        Content.ChatPhoto(PhotoNote("01234567-89ab-4def-8123-456789abcdef", 1, 1_280, 90_000), "", ""),
+        Content.ChatPlace(32.2432001, -77.1892007, 12.5f, "Left path", "Ravi", MessageId(1, 2, 3)),
+        Content.ChatPlace(-90.0, 180.0, null, "", ""),
+    )
+
     private object EveryMessageIsNew : AcceptedMessages {
         override fun ifNew(id: MessageId, time: Long, keepSeconds: Long, action: () -> Unit): Boolean {
             action()
@@ -51,6 +66,22 @@ class SamplesTest {
             assertEquals(ReceiveResult.Accepted, receiver.receive(line[1].hex(), 4_000_000_100, handle = received::add))
         }
         val expected = contents.mapIndexed { i, content ->
+            ReceivedMessage(MessageId(-1234567890123456789, -77, i), 4_000_000_000 + i, content)
+        }
+        assertEquals(expected, received)
+    }
+
+    @Test
+    fun `photos and places are still understood`() {
+        val samples = checkNotNull(javaClass.getResourceAsStream("/samples-photos.txt")).bufferedReader().readLines()
+            .map { it.split(" ") }
+        val receiver = MessageReceiver(MessageCrypto(value("key").hex()), 1, EveryMessageIsNew)
+        val received = mutableListOf<ReceivedMessage>()
+        for ((message, id) in samples) {
+            assertEquals(id, storedMessageId(message.hex()))
+            assertEquals(ReceiveResult.Accepted, receiver.receive(message.hex(), 4_000_000_100, handle = received::add))
+        }
+        val expected = photoContents.mapIndexed { i, content ->
             ReceivedMessage(MessageId(-1234567890123456789, -77, i), 4_000_000_000 + i, content)
         }
         assertEquals(expected, received)

@@ -56,6 +56,14 @@
     <string name="profile_the_app">The app</string>
     <string name="profile_usual_mode">Usual recording mode</string>
     <string name="profile_light_or_dark">Light or dark</string>
+    <string name="profile_photos">Loading photos</string>
+    <string name="profile_photos_text">When photos in your chats are loaded.</string>
+    <string name="profile_photos_always">Wi-Fi and mobile data</string>
+    <string name="profile_photos_always_text">Photos load by themselves</string>
+    <string name="profile_photos_wifi">Only on Wi-Fi</string>
+    <string name="profile_photos_wifi_text">On mobile data you tap each photo</string>
+    <string name="profile_photos_tap">Only after a tap</string>
+    <string name="profile_photos_tap_text">Nothing loads by itself</string>
     <string name="profile_about_title">About TrekTalk</string>
     <string name="profile_version">Version %1$s</string>
     <string name="profile_name_label">Name</string>

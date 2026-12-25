@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import com.trektalk.design.components.calm
 import com.trektalk.design.components.part
 import com.trektalk.design.components.soft
 import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.PhotoPage
 
 /**
  * How a chat grows out of its row, or out of what the search found. [from] is where that stood, and [face] is what was
@@ -82,6 +84,8 @@ private const val FACE_GONE = 0.28f
 @Composable
 internal fun GrowingPage(
     growth: ChatGrowth, sosButton: @Composable (Modifier) -> Unit, over: @Composable BoxScope.() -> Unit,
+    /** A dark page lies over this one, so the SOS button needs its light outline. */
+    isDark: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) = Box(Modifier.fillMaxSize()) {
     val from = growth.from
@@ -138,8 +142,10 @@ internal fun GrowingPage(
         over()
     }
     if (!growth.isLeaving) {
-        ChatSos(sosButton, Modifier.align(Alignment.TopCenter)) { place ->
-            page.value?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(place, clipBounds = false) }
+        CompositionLocalProvider(LocalPageColors provides if (isDark) PhotoPage else LocalPageColors.current) {
+            ChatSos(sosButton, Modifier.align(Alignment.TopCenter)) { place ->
+                page.value?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(place, clipBounds = false) }
+            }
         }
     }
 }
