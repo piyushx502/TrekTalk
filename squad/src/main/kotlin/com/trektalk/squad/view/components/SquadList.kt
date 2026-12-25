@@ -1,14 +1,21 @@
 package com.trektalk.squad.view.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,14 +29,17 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.node.Ref
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.SquadTile
 import com.trektalk.design.components.card
 import com.trektalk.design.components.plain
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.presentation.chat.ChatListState
 import com.trektalk.shared.presentation.squad.SquadState
@@ -49,7 +59,7 @@ internal val AddRoom = AddSize + Space.l * 2
 @Composable
 internal fun SquadList(
     state: SquadState, chats: ChatListState, isOffline: Boolean, list: LazyListState, now: () -> Long,
-    ways: ListWays,
+    ways: ListWays, left: List<LeftChat> = emptyList(),
 ) = LazyColumn(
     Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = AddRoom),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -101,6 +111,36 @@ internal fun SquadList(
                     onClick = { ways.onOpen(squad.roomId, place.value) },
                 ),
             hasLine = !isOnTrek && index < state.squads.lastIndex,
+        )
+    }
+    items(left, { "left ${it.roomId}" }, { "left" }) { chat ->
+        LeftRow(
+            chat,
+            Modifier.widthIn(max = MaxWidth.list).clickable(
+                null, indication = null, onClickLabel = stringResource(R.string.squad_open_chat), role = Role.Button,
+                onClick = { ways.onOpen(chat.roomId, null) },
+            ),
+        )
+    }
+}
+
+/** The chat of a squad that this phone was removed from. It can be read until the user has chosen. */
+@Composable
+internal fun LeftRow(chat: LeftChat, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().heightIn(min = RowHeight).padding(horizontal = RowSide, vertical = Space.m),
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) {
+    val page = LocalPageColors.current
+    val name = chat.name()
+    SquadTile(name, 0, null, size = 56.dp, radius = 17.dp)
+    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+        Text(
+            name, color = page.content, maxLines = if (isTextLarge()) 2 else 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            stringResource(R.string.squad_left_line), color = page.quiet, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
         )
     }
 }

@@ -21,6 +21,8 @@ fun Context.wordsOf(notice: Notice): NoticeWords = when (notice) {
 
     is Notice.Messages -> NoticeWords(squad(notice.squad), messages(notice))
 
+    is Notice.Photos -> NoticeWords(squad(notice.squad), photos(notice) + " " + save(notice))
+
     is Notice.WantsToJoin -> NoticeWords(squad(notice.squad), getString(R.string.notice_request, notice.name))
 
     Notice.General.Sos -> NoticeWords(getString(R.string.notice_any_sos), getString(R.string.notice_open_now))
@@ -39,6 +41,7 @@ fun Context.wordsOf(notice: Notice): NoticeWords = when (notice) {
 /** What a locked screen shows if Android hides private content. Null if everybody may read all of it. */
 fun Context.publicWordsOf(notice: Notice): NoticeWords? = when (notice) {
     is Notice.Messages -> NoticeWords(getString(R.string.notice_new_message))
+    is Notice.Photos -> NoticeWords(photos(notice))
     is Notice.WantsToJoin -> NoticeWords(getString(R.string.notice_any_request))
     else -> null
 }
@@ -51,12 +54,27 @@ private fun Context.where(squad: String?) =
 
 private fun Context.messages(notice: Notice.Messages): String {
     val people = people(notice.names.map { name(it) })
-    return when {
-        notice.count > 1 -> getString(R.string.notice_messages, notice.count, people)
-        notice.isVoice -> getString(R.string.notice_voice, people)
-        else -> getString(R.string.notice_message, people)
+    if (notice.count > 1) return getString(R.string.notice_messages, notice.count, people)
+    val text = when (notice.kind) {
+        Notice.Messages.Kind.Any -> R.string.notice_message
+        Notice.Messages.Kind.Voice -> R.string.notice_voice
+        Notice.Messages.Kind.Photo -> R.string.notice_photo
+        Notice.Messages.Kind.Place -> R.string.notice_place
     }
+    return getString(text, people)
 }
+
+private fun Context.photos(notice: Notice.Photos): String {
+    val words = when (notice.until) {
+        Notice.Photos.Until.Today -> R.plurals.notice_photos_today
+        Notice.Photos.Until.ByTomorrow -> R.plurals.notice_photos_by_tomorrow
+        Notice.Photos.Until.Tomorrow -> R.plurals.notice_photos_tomorrow
+    }
+    return resources.getQuantityString(words, notice.count, notice.count)
+}
+
+private fun Context.save(notice: Notice.Photos) =
+    resources.getQuantityString(R.plurals.notice_photos_save, notice.count)
 
 private fun Context.people(names: List<String>): String {
     if (names.size == 1) return names.single()

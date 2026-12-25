@@ -59,6 +59,8 @@ internal class WriteWays(
     val onText: (TextFieldValue) -> Unit = {},
     val onSend: () -> Unit = {},
     val onStopReply: () -> Unit = {},
+    /** Opens the choice between a photo and the own place. */
+    val onAdd: () -> Unit = {},
     val record: RecordWays = RecordWays(),
     /** Nobody is talking live. */
     val isSoundFree: Boolean = true,
@@ -121,7 +123,7 @@ private fun WriteRow(
         if (isHeld) {
             HeldStrip(recording, slide)
         } else {
-            MessageField(text, ways.onText, Modifier.focusRequester(focus))
+            MessageField(text, ways.onText, Modifier.focusRequester(focus), onAdd = ways.onAdd)
         }
     }
     Box(contentAlignment = Alignment.BottomCenter) {

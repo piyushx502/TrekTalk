@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.trektalk.shared.domain.chat.ExpiringPhotos
+import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.message.MessageId
 import kotlinx.coroutines.flow.Flow
 
@@ -14,7 +16,34 @@ private const val LINES =
         "EXISTS (SELECT 1 FROM chat_sounds s WHERE s.roomId = m.roomId AND s.senderId = m.senderId " +
         "AND s.session = m.session AND s.seq = m.seq) AS hasSound, " +
         "EXISTS (SELECT 1 FROM chat_receipts r WHERE r.roomId = m.roomId AND r.senderId = m.senderId " +
-        "AND r.session = m.session AND r.seq = m.seq) AS hasReader FROM chat_messages m "
+        "AND r.session = m.session AND r.seq = m.seq) AS hasReader, " +
+        "p.width AS photo_width, p.height AS photo_height, p.bytes AS photo_bytes, p.storedId AS photo_storedId, " +
+        "p.isGone AS photo_isGone, CASE WHEN p.width IS NOT NULL THEN p.jpeg IS NOT NULL END AS photo_isHere, " +
+        "l.latitude AS place_latitude, l.longitude AS place_longitude, l.accuracy AS place_accuracy " +
+        "FROM chat_messages m LEFT JOIN chat_photos p ON p.roomId = m.roomId AND p.senderId = m.senderId " +
+        "AND p.session = m.session AND p.seq = m.seq LEFT JOIN chat_places l ON l.roomId = m.roomId " +
+        "AND l.senderId = m.senderId AND l.session = m.session AND l.seq = m.seq "
+
+private const val PHOTOS =
+    "FROM chat_photos p JOIN chat_messages m ON m.roomId = p.roomId AND m.senderId = p.senderId " +
+        "AND m.session = p.session AND m.seq = p.seq "
+
+private const val NOT_LOADED = "p.jpeg IS NULL AND p.isGone = 0 AND p.storedId IS NOT NULL AND m.deleteAt > :now"
+
+/** See [PhotoOnServer]. */
+private const val ON_SERVER = "SELECT p.roomId, p.senderId, p.session, p.seq, p.storedId, p.width, p.height, p.bytes " +
+    "$PHOTOS WHERE $NOT_LOADED"
+
+/** Squads that have removed this phone. */
+private const val LEFT = "(SELECT roomId FROM chat_rooms WHERE leftTitle IS NOT NULL)"
+
+/** What the user would lose. From a squad that has removed this phone, nothing can be loaded any more. */
+private const val UNSAVED =
+    "$PHOTOS WHERE p.savedAs IS NULL AND p.isGone = 0 AND NOT (m.isMine = 1 AND p.isFromGallery = 1) " +
+        "AND m.deleteAt > :now AND (p.jpeg IS NOT NULL OR p.roomId NOT IN $LEFT)"
+
+/** The same for squads that were deleted. The user has not left them yet, so the database does not know it. */
+private const val NOT_LOST = "AND (p.jpeg IS NOT NULL OR p.roomId NOT IN (:gone))"
 
 /** One message. */
 private const val THIS = "roomId = :roomId AND senderId = :senderId AND session = :session AND seq = :seq"
@@ -38,9 +67,19 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun add(words: ChatWords)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun add(photo: ChatPhotoRow)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun add(place: ChatPlaceRow)
+
     @Query("SELECT * FROM chat_messages WHERE $THIS")
     fun find(roomId: String, senderId: Long, session: Int, seq: Int): ChatRow?
     fun find(roomId: String, id: MessageId) = find(roomId, id.senderId, id.session, id.seq)
+
+    /** What was sent from one draft. */
+    @Query("SELECT * FROM chat_messages WHERE roomId = :roomId AND senderId = :senderId AND session = :session")
+    fun ofSession(roomId: String, senderId: Long, session: Int): List<ChatRow>
 
     @Query("$LINES WHERE m.roomId = :roomId AND m.senderId = :senderId AND m.session = :session AND m.seq = :seq")
     fun line(roomId: String, senderId: Long, session: Int, seq: Int): ChatLine?
@@ -70,7 +109,7 @@ interface ChatDao {
     @Query(
         "$LINES JOIN chat_words w ON w.roomId = m.roomId AND w.senderId = m.senderId AND w.session = m.session " +
             "AND w.seq = m.seq WHERE instr(w.words, :first) > 0 AND instr(w.words, :second) > 0 " +
-            "AND instr(w.words, :third) > 0 AND m.deleteAt > :now " +
+            "AND instr(w.words, :third) > 0 AND m.deleteAt > :now AND m.roomId NOT IN $LEFT " +
             "ORDER BY m.time DESC, m.session DESC, m.seq DESC LIMIT :most",
     )
     fun search(first: String, second: String, third: String, now: Long, most: Int): List<ChatLine>
@@ -85,6 +124,12 @@ interface ChatDao {
     @Query("DELETE FROM chat_words WHERE $THIS")
     fun deleteWords(roomId: String, senderId: Long, session: Int, seq: Int)
 
+    @Query("DELETE FROM chat_photos WHERE $THIS")
+    fun deletePhoto(roomId: String, senderId: Long, session: Int, seq: Int)
+
+    @Query("DELETE FROM chat_places WHERE $THIS")
+    fun deletePlace(roomId: String, senderId: Long, session: Int, seq: Int)
+
     @Query(
         "UPDATE chat_messages SET isDeleted = 1, isRead = 1, text = NULL, bars = NULL, reply_senderId = NULL, " +
             "reply_session = NULL, reply_seq = NULL WHERE $THIS",
@@ -97,6 +142,8 @@ interface ChatDao {
         markDeleted(roomId, id.senderId, id.session, id.seq)
         deleteSound(roomId, id.senderId, id.session, id.seq)
         deleteWords(roomId, id.senderId, id.session, id.seq)
+        deletePhoto(roomId, id.senderId, id.session, id.seq)
+        deletePlace(roomId, id.senderId, id.session, id.seq)
         deleteReactions(roomId, id.senderId, id.session, id.seq)
     }
 
@@ -122,6 +169,117 @@ interface ChatDao {
 
     @Query("SELECT * FROM chat_messages WHERE state = 'NoKey' AND roomId = :roomId ORDER BY time, session, seq")
     fun withoutKey(roomId: String): List<ChatRow>
+
+    // Photos
+
+    @Query("SELECT jpeg FROM chat_photos WHERE $THIS")
+    fun photo(roomId: String, senderId: Long, session: Int, seq: Int): ByteArray?
+    fun photo(roomId: String, id: MessageId) = photo(roomId, id.senderId, id.session, id.seq)
+
+    /** The own photo whose data is this message of the outbox. Null if the user has taken it back. */
+    @Query(
+        "SELECT * FROM chat_messages WHERE roomId = :roomId AND outboxId = :outboxId AND state = 'Queued' " +
+            "AND kind = 'Photo' AND isDeleted = 0",
+    )
+    fun photoInOutbox(roomId: String, outboxId: Long): ChatRow?
+
+    @Query("UPDATE chat_photos SET storedId = :storedId WHERE $THIS")
+    fun setStoredId(roomId: String, senderId: Long, session: Int, seq: Int, storedId: String)
+    fun setStoredId(roomId: String, id: MessageId, storedId: String) =
+        setStoredId(roomId, id.senderId, id.session, id.seq, storedId)
+
+    /** The newest first. */
+    @Query(
+        "$ON_SERVER ORDER BY m.time DESC, m.session DESC, m.seq DESC",
+    )
+    fun photosToLoad(now: Long): List<PhotoOnServer>
+
+    @Query(
+        "$ON_SERVER AND p.roomId = :roomId AND p.senderId = :senderId AND p.session = :session AND p.seq = :seq",
+    )
+    fun photoToLoad(roomId: String, senderId: Long, session: Int, seq: Int, now: Long): PhotoOnServer?
+    fun photoToLoad(roomId: String, id: MessageId, now: Long) =
+        photoToLoad(roomId, id.senderId, id.session, id.seq, now)
+
+    /** Does nothing if the message was deleted while it was loading. */
+    @Query("UPDATE chat_photos SET jpeg = :jpeg WHERE $THIS")
+    fun setJpeg(roomId: String, senderId: Long, session: Int, seq: Int, jpeg: ByteArray)
+    fun setJpeg(roomId: String, id: MessageId, jpeg: ByteArray) =
+        setJpeg(roomId, id.senderId, id.session, id.seq, jpeg)
+
+    @Query("UPDATE chat_photos SET isGone = 1 WHERE $THIS AND jpeg IS NULL")
+    fun setGone(roomId: String, senderId: Long, session: Int, seq: Int)
+    fun setGone(roomId: String, id: MessageId) = setGone(roomId, id.senderId, id.session, id.seq)
+
+    @Query("UPDATE chat_photos SET savedAs = :savedAs WHERE $THIS")
+    fun setSavedAs(roomId: String, senderId: Long, session: Int, seq: Int, savedAs: String)
+    fun setSavedAs(roomId: String, id: MessageId, savedAs: String) =
+        setSavedAs(roomId, id.senderId, id.session, id.seq, savedAs)
+
+    @Query("SELECT savedAs FROM chat_photos WHERE $THIS")
+    fun savedAs(roomId: String, senderId: Long, session: Int, seq: Int): String?
+    fun savedAs(roomId: String, id: MessageId) = savedAs(roomId, id.senderId, id.session, id.seq)
+
+    @Query(
+        "SELECT p.senderId, p.session, p.seq, m.time, p.jpeg IS NOT NULL AS isHere $UNSAVED $NOT_LOST " +
+            "AND p.roomId = :roomId ORDER BY m.time, m.session, m.seq",
+    )
+    fun unsavedPhotos(roomId: String, now: Long, gone: Set<String>): List<UnsavedPhoto>
+
+    @Query(
+        "SELECT p.roomId, COUNT(*) AS count, MIN(m.deleteAt) AS deleteAt, SUM(m.deleteAt < :tomorrow) AS today " +
+            "$UNSAVED $NOT_LOST AND m.deleteAt < :until GROUP BY p.roomId ORDER BY MIN(m.deleteAt), p.roomId",
+    )
+    fun expiringPhotos(now: Long, tomorrow: Long, until: Long, gone: Set<String>): List<ExpiringPhotos>
+
+    // Squads that have removed this phone
+
+    @Query("SELECT COUNT(*) $UNSAVED AND p.roomId = :roomId AND p.jpeg IS NOT NULL")
+    fun countUnsavedHere(roomId: String, now: Long): Int
+
+    /** The chat can still be read, but nothing in it is news, and nothing leaves this phone any more. */
+    @Transaction
+    fun keepLeft(roomId: String, title: String) {
+        addRoom(ChatRoom(roomId))
+        setLeft(roomId, title)
+        readAll(roomId)
+        stopSending(roomId)
+    }
+
+    @Query(
+        "UPDATE chat_rooms SET leftTitle = :title, draft = '', isReadDue = 0, isOnTrek = 0, knowsMembers = 0 " +
+            "WHERE roomId = :roomId",
+    )
+    fun setLeft(roomId: String, title: String)
+
+    @Query("UPDATE chat_messages SET isRead = 1 WHERE roomId = :roomId AND isRead = 0")
+    fun readAll(roomId: String)
+
+    @Query("UPDATE chat_messages SET state = 'Refused' WHERE roomId = :roomId AND state IN ('NoKey', 'Queued')")
+    fun stopSending(roomId: String)
+
+    /** The phone is in this squad again. */
+    @Query("UPDATE chat_rooms SET leftTitle = NULL WHERE roomId = :roomId")
+    fun setJoined(roomId: String)
+
+    @Query("SELECT roomId FROM chat_rooms WHERE leftTitle IS NOT NULL")
+    fun leftRooms(): List<String>
+
+    @Query("SELECT EXISTS (SELECT 1 FROM chat_rooms WHERE roomId = :roomId AND leftTitle IS NOT NULL)")
+    fun observeIsLeft(roomId: String): Flow<Boolean>
+
+    @Query(
+        "SELECT r.roomId, r.leftTitle AS title, (SELECT COUNT(*) $UNSAVED AND p.roomId = r.roomId) AS photos " +
+            "FROM chat_rooms r WHERE r.leftTitle IS NOT NULL ORDER BY r.roomId",
+    )
+    fun leftChats(now: Long): List<LeftChat>
+
+    /** Everything in them is over 15 days old, so there is nothing to choose any more. */
+    @Query(
+        "SELECT roomId FROM chat_rooms WHERE leftTitle IS NOT NULL " +
+            "AND roomId NOT IN (SELECT roomId FROM chat_messages)",
+    )
+    fun emptyLeftRooms(): List<String>
 
     // Sound
 
@@ -186,27 +344,30 @@ interface ChatDao {
             "(SELECT p.name FROM members p WHERE p.roomId = m.roomId AND p.senderId = m.senderId LIMIT 1), " +
             "(SELECT q.name FROM chat_people q WHERE q.roomId = m.roomId AND q.senderId = m.senderId)) AS name " +
             "FROM chat_messages m WHERE m.isRead = 0 AND m.isMine = 0 AND m.isDeleted = 0 " +
-            "AND m.kind IN ('Text', 'Voice') ORDER BY m.time, m.session, m.seq",
+            "AND m.kind IN ('Text', 'Voice', 'Photo', 'Place') ORDER BY m.time, m.session, m.seq",
     )
     fun observeUnread(): Flow<List<UnreadMessage>>
 
     /** The newest message of somebody else up to this place. */
     @Query(
         "SELECT * FROM chat_messages WHERE roomId = :roomId AND isRead = 1 AND isMine = 0 " +
-            "AND kind IN ('Text', 'Voice', 'LiveTalk') AND $UP_TO ORDER BY time DESC, session DESC, seq DESC LIMIT 1",
+            "AND kind IN ('Text', 'Voice', 'LiveTalk', 'Photo', 'Place') AND $UP_TO " +
+            "ORDER BY time DESC, session DESC, seq DESC LIMIT 1",
     )
     fun lastReadUpTo(roomId: String, time: Long, session: Int, seq: Int): ChatRow?
 
     /**
      * Somebody has read everything up to this place. That can only be what the server had by then: a message that
-     * waited for a signal may be older than others which were read before it arrived.
+     * waited for a signal may be older than others which were read before it arrived. As long as the outbox has the
+     * data of a photo (17), nobody has heard of the photo.
      */
     @Query(
         "INSERT OR IGNORE INTO chat_receipts (roomId, senderId, session, seq, readerId) " +
             "SELECT roomId, senderId, session, seq, :readerId FROM chat_messages m " +
-            "WHERE roomId = :roomId AND isMine = 1 AND kind IN ('Text', 'Voice', 'LiveTalk') AND $UP_TO " +
+            "WHERE roomId = :roomId AND isMine = 1 " +
+            "AND kind IN ('Text', 'Voice', 'LiveTalk', 'Photo', 'Place') AND $UP_TO " +
             "AND ((state = 'Stored' AND sentAt <= :storedBy) OR (:isLive AND state = 'Queued' " +
-            "AND EXISTS (SELECT 1 FROM outbox o WHERE o.id = m.outboxId AND o.tried = 1)))",
+            "AND EXISTS (SELECT 1 FROM outbox o WHERE o.id = m.outboxId AND o.tried = 1 AND o.type != 17)))",
     )
     fun addReceipts(
         roomId: String, readerId: Long, time: Long, session: Int, seq: Int, storedBy: Long, isLive: Boolean,
@@ -297,7 +458,7 @@ interface ChatDao {
     @Query("UPDATE chat_deletions SET savedAt = :now WHERE savedAt > :latest")
     fun bringBackDeletions(latest: Long, now: Long)
 
-    /** Sounds, words and receipts go away with their messages. */
+    /** Sounds, photos, places, words and receipts go away with their messages. */
     @Transaction
     fun deleteRoom(roomId: String) {
         deleteMessages(roomId)

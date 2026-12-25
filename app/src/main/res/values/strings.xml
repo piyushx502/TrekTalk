@@ -15,6 +15,7 @@
     <string name="sos_alarm_channel">SOS when the phone itself plays the alarm</string>
     <string name="messages_channel">Messages</string>
     <string name="requests_channel">Requests to join</string>
+    <string name="photos_channel">Photos that are deleted soon</string>
     <string name="notice_where">Tap to see where</string>
     <string name="notice_where_squad">%1$s · tap to see where</string>
     <string name="notice_old_sos">Old SOS from %1$s</string>
@@ -23,11 +24,32 @@
     <string name="notice_squad">Your squad</string>
     <string name="notice_message">New message from %1$s</string>
     <string name="notice_voice">Voice message from %1$s</string>
+    <string name="notice_photo">Photo from %1$s</string>
+    <string name="notice_place">Place from %1$s</string>
     <string name="notice_messages">%1$d new messages from %2$s</string>
     <string name="notice_people">%1$s and %2$s</string>
     <string name="notice_more_people">%1$s and %2$d others</string>
     <string name="notice_request">%1$s wants to join</string>
     <string name="notice_new_message">New message</string>
+    <plurals name="notice_photos_tomorrow">
+        <item quantity="one">%1$d photo is deleted tomorrow.</item>
+        <item quantity="other">%1$d photos are deleted tomorrow.</item>
+    </plurals>
+    <plurals name="notice_photos_today">
+        <item quantity="one">%1$d photo is deleted today.</item>
+        <item quantity="other">%1$d photos are deleted today.</item>
+    </plurals>
+    <!-- Some of them today, the others tomorrow -->
+    <plurals name="notice_photos_by_tomorrow">
+        <item quantity="one">%1$d photo is deleted by tomorrow.</item>
+        <item quantity="other">%1$d photos are deleted by tomorrow.</item>
+    </plurals>
+    <!-- Follows one of the sentences above -->
+    <plurals name="notice_photos_save">
+        <item quantity="one">Tap to save it.</item>
+        <item quantity="other">Tap to save them.</item>
+    </plurals>
+    <string name="notice_save_photos">Save photos</string>
     <string name="notice_any_sos">SOS in one of your squads.</string>
     <string name="notice_open_now">Open TrekTalk now.</string>
     <string name="notice_any_message">New message in one of your squads</string>

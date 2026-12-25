@@ -5,7 +5,10 @@ import com.trektalk.shared.data.squad.FakeServer
 import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.data.squad.isAppOpen
 import com.trektalk.shared.domain.message.Content
+import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.storage.ChatKind
+import com.trektalk.shared.storage.ChatRow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -447,7 +450,8 @@ class NotificationsTest : PhonesTest() {
         ravi.signal(PushKind.Message)
         seconds(2)
         val first = ravi.texts().single() as Notice.Messages
-        assertEquals(listOf("Friends", 1, listOf("Asha"), false), first.run { listOf(squad, count, names, isVoice) })
+        val text = Notice.Messages.Kind.Any
+        assertEquals(listOf("Friends", 1, listOf("Asha"), text), first.run { listOf(squad, count, names, kind) })
 
         asha.write("Two")
         seconds(5)
@@ -464,6 +468,41 @@ class NotificationsTest : PhonesTest() {
         assertEquals(3, (ravi.texts().single() as Notice.Messages).count)
         assertEquals(2, ravi.board.sounds())
         assertFalse(ravi.siren.rings)
+    }
+
+    @Test
+    fun `one photo or one place is called by its name, and different kinds are messages`() = runTest {
+        val (_, ravi) = pair()
+        val dao = ravi.phone.database.chatDao()
+        val room = ravi.phone.room()
+        val time = ravi.phone.now()
+        var seq = 0
+        suspend fun arrives(kind: ChatKind): Notice.Messages {
+            val id = MessageId(5, 1, ++seq)
+            dao.add(ChatRow(room, id, kind, time + seq, time + 1_000, isRead = false, text = "Camp"))
+            seconds(1)
+            return ravi.texts().single() as Notice.Messages
+        }
+        assertEquals(1 to Notice.Messages.Kind.Photo, arrives(ChatKind.Photo).run { count to kind })
+        assertEquals(2 to Notice.Messages.Kind.Photo, arrives(ChatKind.Photo).run { count to kind })
+        assertEquals(3 to Notice.Messages.Kind.Any, arrives(ChatKind.Place).run { count to kind })
+        dao.markRead(room, time + seq, 1, seq)
+        seconds(1)
+        assertEquals(1 to Notice.Messages.Kind.Place, arrives(ChatKind.Place).run { count to kind })
+        assertFalse("never the words", "Camp" in ravi.board.log.toString())
+    }
+
+    @Test
+    fun `what is said about photos is left alone`() = runTest {
+        val (asha, ravi) = pair()
+        val photos = Notice.Photos(ravi.phone.room(), "Friends", 4, Notice.Photos.Until.Tomorrow)
+        ravi.board.show(photos, Manner.Normal)
+        asha.write("One")
+        seconds(2)
+        ravi.signal(PushKind.Message)
+        seconds(2)
+        assertTrue(photos in ravi.texts())
+        assertEquals(2, ravi.texts().size)
     }
 
     @Test

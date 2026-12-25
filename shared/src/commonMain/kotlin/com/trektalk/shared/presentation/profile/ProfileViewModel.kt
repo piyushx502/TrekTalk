@@ -3,6 +3,7 @@ package com.trektalk.shared.presentation.profile
 import androidx.lifecycle.ViewModel
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.millisNow
 import com.trektalk.shared.domain.trek.TrackingMode
@@ -19,6 +20,7 @@ data class ProfileState(
     val totals: TrekTotals? = null,
     val usualMode: TrackingMode = TrackingMode.Endurance,
     val appearance: Appearance = Appearance.LikePhone,
+    val photoLoading: PhotoLoading = PhotoLoading.Always,
 )
 
 class ProfileViewModel(
@@ -26,10 +28,14 @@ class ProfileViewModel(
 ) : ViewModel() {
     val state: StateFlow<ProfileState> = combine(
         treks.finished.map { trekTotals(it, nowMillis(), TimeZone.currentSystemDefault()) },
-        settings.usualMode, settings.appearance, ::ProfileState,
-    ).asState(this, ProfileState(usualMode = settings.usualMode.value, appearance = settings.appearance.value))
+        settings.usualMode, settings.appearance, settings.photoLoading, ::ProfileState,
+    ).asState(
+        this, ProfileState(null, settings.usualMode.value, settings.appearance.value, settings.photoLoading.value),
+    )
 
     fun setUsualMode(mode: TrackingMode) = settings.setUsualMode(mode)
+
+    fun setPhotoLoading(loading: PhotoLoading) = settings.setPhotoLoading(loading)
 
     fun setAppearance(appearance: Appearance) = settings.setAppearance(appearance)
 }

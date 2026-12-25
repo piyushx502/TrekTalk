@@ -53,7 +53,12 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
         val requests = NotificationChannel(
             REQUESTS, context.getString(R.string.requests_channel), NotificationManager.IMPORTANCE_HIGH,
         )
-        manager.createNotificationChannels(listOf(sos, alarm, messages, requests))
+        // Of its own, so that whoever does not want it need not switch off the messages. It can wait, so it does not
+        // appear on top of what the user is doing.
+        val photos = NotificationChannel(
+            PHOTOS, context.getString(R.string.photos_channel), NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        manager.createNotificationChannels(listOf(sos, alarm, messages, requests, photos))
     }
 
     fun isAllowed(): Boolean = manager.areNotificationsEnabled()
@@ -61,6 +66,10 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
     fun isSosOn(): Boolean = isAllowed() && listOf(SOS, SOS_ALARM).none {
         manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
     }
+
+    /** The user can switch off this kind alone. */
+    fun isPhotosOn(): Boolean = isAllowed() &&
+        manager.getNotificationChannel(PHOTOS)?.importance != NotificationManager.IMPORTANCE_NONE
 
     override fun shown(): Set<String> {
         val tags = attempt { manager.activeNotifications.filter { it.id == NOTICE_ID }.mapNotNull { it.tag }.toSet() }
@@ -111,18 +120,20 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
 
     fun build(notice: Notice, manner: Manner): Notification {
         val channel = channelOf(notice, manner)
-        val builder = builder(channel, context.wordsOf(notice))
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context, REQUEST_CODE_OPEN, notice.intent(context),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
-            )
+        val open = PendingIntent.getActivity(
+            context, REQUEST_CODE_OPEN, notice.intent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = builder(channel, context.wordsOf(notice)).setContentIntent(open)
         when (notice) {
             is Notice.NeedsHelp, Notice.General.Sos -> builder.setCategory(Notification.CATEGORY_ALARM).setOngoing(true)
             Notice.Test -> builder.setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true)
             is Notice.Messages, Notice.General.Message ->
                 builder.setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true)
+            is Notice.Photos -> {
+                val save = Notification.Action.Builder(null, context.getString(R.string.notice_save_photos), open)
+                builder.setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).addAction(save.build())
+            }
             else -> builder.setAutoCancel(true)
         }
         val public = context.publicWordsOf(notice)
@@ -143,6 +154,7 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
     private fun channelOf(notice: Notice, manner: Manner) = when (notice) {
         is Notice.Messages, Notice.General.Message -> MESSAGES
         is Notice.WantsToJoin, Notice.General.Request -> REQUESTS
+        is Notice.Photos -> PHOTOS
         else -> if (manner == Manner.Alarm) SOS_ALARM else SOS
     }
 
@@ -158,6 +170,7 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
         const val SOS_ALARM = "sos_alarm"
         const val MESSAGES = "messages"
         const val REQUESTS = "requests"
+        const val PHOTOS = "photos"
 
         /** Up to version 0.8.0 this was the number of every SOS notification. */
         const val NOTICE_ID = 3

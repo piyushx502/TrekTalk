@@ -9,6 +9,9 @@ import com.trektalk.shared.domain.chat.ChatPerson
 import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.DELETE_FOR_ALL_SECONDS
 import com.trektalk.shared.domain.chat.EventKind
+import com.trektalk.shared.domain.chat.ExpiringPhotos
+import com.trektalk.shared.domain.chat.LeftChat
+import com.trektalk.shared.domain.chat.PhotoState
 import com.trektalk.shared.domain.chat.Quote
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReactionCount
@@ -16,6 +19,7 @@ import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.chat.SendState
 import com.trektalk.shared.domain.chat.foldForSearch
 import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.storage.ChatKind
 import com.trektalk.shared.storage.ChatLine
 import com.trektalk.shared.storage.ChatReactionRow
@@ -26,6 +30,7 @@ import com.trektalk.shared.storage.Lane
 import com.trektalk.shared.storage.TrekDatabase
 import com.trektalk.shared.storage.inTransaction
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +42,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 
 /** A long chat shows this many of its newest messages first, and all of them a moment later. */
 private const val FIRST_LINES = 200
@@ -51,8 +61,14 @@ internal class ChatReader(
     private val store: SquadStore,
     /** Where messages wait because the server takes no more for now. */
     private val usedUp: StateFlow<Set<Pair<String, Lane>>>,
+    /** The photos that are being loaded. */
+    private val loading: StateFlow<Set<Pair<String, MessageId>>>,
+    /** Squads that were deleted. */
+    private val goneRooms: StateFlow<Set<String>>,
+    private val knowsPhotos: () -> Boolean,
     private val io: CoroutineContext,
     private val now: () -> Long,
+    private val zone: () -> TimeZone,
 ) {
     private val dao = database.chatDao()
 
@@ -66,16 +82,29 @@ internal class ChatReader(
     private val ticks = flow {
         while (true) {
             emit(Unit)
-            delay(TICK_MILLIS)
+            // Also at midnight, because "tomorrow" is another day then.
+            val now = now()
+            delay(((startOfDay(now, 1) - now).coerceAtLeast(1) * 1000).coerceAtMost(TICK_MILLIS))
         }
+    }
+
+    /** In Unix seconds. A day can have 23 or 25 hours. */
+    private fun startOfDay(now: Long, daysLater: Int): Long {
+        val zone = zone()
+        val today = Instant.fromEpochSeconds(now).toLocalDateTime(zone).date
+        return today.plus(daysLater, DateTimeUnit.DAY).atStartOfDayIn(zone).epochSeconds
     }
 
     /** Emits at once, and then whenever something in a chat may look different. */
     private fun changes(): Flow<Lines> {
         val tables = database.invalidationTracker.createFlow(
-            "chat_messages", "chat_sounds", "chat_reactions", "chat_receipts", "chat_rooms", "outbox",
+            "chat_messages", "chat_sounds", "chat_photos", "chat_reactions", "chat_receipts", "chat_rooms", "outbox",
         )
-        return combine(tables, names, usedUp, ticks) { _, names, usedUp, _ -> Lines(names, usedUp) }.conflate()
+        // Changes of the squads this phone was removed from are among the tables.
+        val lost = combine(tables, goneRooms) { _, gone -> gone + dao.leftRooms() }
+        return combine(lost, names, usedUp, loading, ticks) { lost, names, usedUp, loading, _ ->
+            Lines(names, usedUp, loading, lost)
+        }.conflate()
     }
 
     fun content(roomId: String): Flow<ChatContent> {
@@ -92,16 +121,25 @@ internal class ChatReader(
 
     val previews: Flow<Map<String, ChatPreview>> = changes().map { lines ->
         val now = now()
-        dao.roomIds().associateWith { roomId ->
+        (dao.roomIds() - dao.leftRooms().toSet()).associateWith { roomId ->
             val last = dao.newestLines(roomId, now, 1).singleOrNull()
             ChatPreview(roomId, last?.let { lines.entry(it, emptyList()) }, dao.countUnread(roomId, now))
         }
     }.distinctUntilChanged().flowOn(io)
 
+    private fun <T> photos(read: (now: Long, gone: Set<String>) -> T): Flow<T> = combine(
+        database.invalidationTracker.createFlow("chat_messages", "chat_photos", "chat_rooms"), goneRooms, ticks,
+    ) { _, gone, _ -> read(now(), gone) }.distinctUntilChanged().flowOn(io)
+
+    val expiringPhotos: Flow<List<ExpiringPhotos>> = photos { now, gone ->
+        dao.expiringPhotos(now, tomorrow = startOfDay(now, 1), until = startOfDay(now, 2), gone)
+    }
+    val leftChats: Flow<List<LeftChat>> = photos { now, _ -> dao.leftChats(now) }
+
     fun readBy(roomId: String, id: MessageId): Flow<ReadBy> = combine(
         database.invalidationTracker.createFlow("chat_receipts", "chat_people", "members"), names,
     ) { _, names ->
-        val lines = Lines(names, emptySet())
+        val lines = Lines(names, emptySet(), emptySet(), emptySet())
         val readers = dao.readers(roomId, id)
         val joined = dao.people(roomId).associate { it.senderId to it.joinedAt }
         val time = dao.find(roomId, id)?.time ?: 0
@@ -126,7 +164,7 @@ internal class ChatReader(
             dao.people(roomId).map { (roomId to it.senderId) to it.name } +
                 database.memberDao().all(roomId).map { (roomId to it.senderId) to it.name }
         }
-        val lines = Lines(people.toMap(), usedUp.value)
+        val lines = Lines(people.toMap(), usedUp.value, loading.value, goneRooms.value)
         found.take(MOST_HITS).mapNotNull { line ->
             val id = line.row.id
             val reactions = dao.reactions(line.row.roomId, id.senderId, id.session, id.seq)
@@ -136,6 +174,9 @@ internal class ChatReader(
 
     private inner class Lines(
         private val names: Map<Pair<String, Long>, String>, private val usedUp: Set<Pair<String, Lane>>,
+        private val loading: Set<Pair<String, MessageId>>,
+        /** Squads in which nothing can be loaded or sent any more. */
+        private val lost: Set<String>,
     ) {
         /** With [most], only the newest ones. */
         fun content(roomId: String, most: Int?): ChatContent = database.inTransaction {
@@ -174,7 +215,7 @@ internal class ChatReader(
         /** Null for a message. The name is null if this phone's own user did it. */
         private fun event(row: ChatRow): ChatEntry.Event? {
             val kind = when (row.kind) {
-                ChatKind.Text, ChatKind.Voice, ChatKind.LiveTalk -> return null
+                ChatKind.Text, ChatKind.Voice, ChatKind.LiveTalk, ChatKind.Photo, ChatKind.Place -> return null
                 ChatKind.Joined -> EventKind.Joined
                 ChatKind.Left -> EventKind.Left
                 ChatKind.TrekStarted -> EventKind.TrekStarted
@@ -194,10 +235,25 @@ internal class ChatReader(
 
         private fun body(line: ChatLine): ChatBody {
             val row = line.row
+            val photo = line.photo
+            val place = line.place
             return when {
                 row.isDeleted -> ChatBody.Deleted
 
                 row.kind == ChatKind.Text -> ChatBody.Text(row.text.orEmpty())
+
+                photo != null -> ChatBody.Photo(
+                    row.text.orEmpty(), photo.width, photo.height, photo.bytes,
+                    state = when {
+                        photo.isHere -> PhotoState.Here
+                        photo.isGone || row.roomId in lost -> PhotoState.Gone
+                        (row.roomId to row.id) in loading -> PhotoState.Loading
+                        else -> PhotoState.NotLoaded
+                    },
+                )
+
+                place != null ->
+                    ChatBody.Place(row.text.orEmpty(), place.latitude, place.longitude, place.accuracy)
 
                 else -> ChatBody.Voice(
                     seconds = ((row.lengthMillis + 999) / 1000),
@@ -222,18 +278,30 @@ internal class ChatReader(
         private fun state(line: ChatLine): SendState = when (line.row.state) {
             ChatState.Here, ChatState.Stored -> if (line.hasReader) SendState.Read else SendState.Sent
 
-            ChatState.NoKey -> SendState.Waiting
+            ChatState.NoKey -> if (line.row.roomId in lost) SendState.Failed else SendState.Waiting
 
             ChatState.Refused -> SendState.Failed
 
             ChatState.Queued -> when {
-                !line.isInOutbox -> SendState.Failed
-                (line.row.roomId to line.row.lane) in usedUp -> SendState.WaitingForAllowance
+                !line.isInOutbox || line.row.roomId in lost -> SendState.Failed
+                (line.row.roomId to lane(line)) in usedUp -> SendState.WaitingForAllowance
                 else -> SendState.Waiting
             }
         }
+
+        /** Where it waits. Deleting is something written, whatever is deleted. */
+        private fun lane(line: ChatLine): Lane {
+            val type = when {
+                line.row.isDeleted -> MessageType.ChatDelete
+                line.photo != null && line.photo.storedId == null -> MessageType.ChatPhotoData
+                else -> when (line.row.kind) {
+                    ChatKind.Text -> MessageType.ChatText
+                    ChatKind.Photo -> MessageType.ChatPhoto
+                    ChatKind.Place -> MessageType.ChatPlace
+                    else -> MessageType.ChatVoice
+                }
+            }
+            return Lane.of(type.code, knowsPhotos())
+        }
     }
 }
-
-/** Deleting is something written, whatever is deleted. */
-private val ChatRow.lane: Lane get() = if (kind == ChatKind.Text || isDeleted) Lane.Written else Lane.Voice

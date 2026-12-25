@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -315,8 +316,12 @@ class ChatTest {
         show()
         // Nothing could bring back a sound that is missing.
         rule.onNodeWithText("The sound of this message is missing").assertExists()
-        rule.onNode(hasText("Try again") and hasClickAction()).performClick()
-        assertEquals(listOf("again 10"), done.filter { it.startsWith("again") })
+        // The second one only waits for the allowance.
+        val tryAgain = rule.onAllNodes(hasText("Try again") and hasClickAction())
+        tryAgain.assertCountEquals(2)
+        tryAgain[0].performClick()
+        tryAgain[1].performClick()
+        assertEquals(setOf("again 10", "again 11"), done.filter { it.startsWith("again") }.toSet())
         hold("We wait for you")
         rule.onNodeWithText("Reply").assertDoesNotExist()
         rule.onNodeWithContentDescription("Heart").assertDoesNotExist()

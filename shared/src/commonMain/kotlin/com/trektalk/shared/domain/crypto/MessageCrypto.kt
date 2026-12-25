@@ -17,11 +17,18 @@ const val MAX_MESSAGE_BYTES = 64 * 1024
  */
 const val MAX_CHAT_VOICE_BYTES = 150_000
 
+/** Only for a photo in the chat, which has at most MAX_PHOTO_BYTES. */
+const val MAX_PHOTO_MESSAGE_BYTES = 91_000
+
 /** False for everything that cannot be a message, before any of it is used. */
 fun hasMessageSize(message: ByteArray): Boolean {
     if (message.size < MessageLayout.OVERHEAD_BYTES) return false
-    val isVoice = message[MessageLayout.VERSION_BYTES] == MessageType.ChatVoice.code
-    return message.size <= if (isVoice) MAX_CHAT_VOICE_BYTES else MAX_MESSAGE_BYTES
+    val most = when (message[MessageLayout.VERSION_BYTES]) {
+        MessageType.ChatVoice.code -> MAX_CHAT_VOICE_BYTES
+        MessageType.ChatPhotoData.code -> MAX_PHOTO_MESSAGE_BYTES
+        else -> MAX_MESSAGE_BYTES
+    }
+    return message.size <= most
 }
 
 /** The readable start of a message. It is protected, so changing it makes the message invalid. */

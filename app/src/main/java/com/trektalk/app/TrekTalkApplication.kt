@@ -4,6 +4,7 @@ import android.app.Application
 import com.trektalk.app.di.appModule
 import com.trektalk.app.phone.VisibleActivities
 import com.trektalk.app.push.RenewJob
+import com.trektalk.shared.data.push.PhotoWarnings
 import com.trektalk.shared.data.push.PushAddress
 import com.trektalk.shared.data.push.PushSignals
 import com.trektalk.shared.data.squad.SquadRepository
@@ -27,6 +28,9 @@ open class TrekTalkApplication : Application() {
         // Rings and shows notifications, also if a signal from Google has started the closed app.
         koin.get<PushSignals>()
         koin.get<PushAddress>()
-        if (config.hasServer) RenewJob.plan(this)
+        if (config.hasServer) {
+            RenewJob.plan(this)
+            koin.get<PhotoWarnings>()
+        }
     }
 }

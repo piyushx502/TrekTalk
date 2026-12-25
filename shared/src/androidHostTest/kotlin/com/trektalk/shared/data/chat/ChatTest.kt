@@ -61,6 +61,8 @@ class ChatTest : PhonesTest() {
         is ChatBody.Text -> body.text
         is ChatBody.Voice -> if (body.isLiveTalk) "(talk)" else "(voice)"
         ChatBody.Deleted -> "(deleted)"
+        is ChatBody.Photo -> "(photo)"
+        is ChatBody.Place -> "(place)"
     }
 
     private suspend fun Phone.texts() = messages().map { it.text() }
@@ -474,7 +476,8 @@ class ChatTest : PhonesTest() {
         seconds(1)
         assertEquals(1, ravi.sos.alerts.value.size)
         asha.sos.end()
-        seconds(3700)
+        // The pauses between two tries grow to an hour.
+        seconds(5000)
         assertTrue(asha.messages().all { it.state == SendState.Sent })
         assertEquals(262, ravi.messages().size)
     }

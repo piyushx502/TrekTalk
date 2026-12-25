@@ -115,6 +115,8 @@ internal fun ChatSos(
 @Composable
 internal fun ChatHead(
     squad: SquadSummary?, now: () -> Long, onBack: () -> Unit, onDetails: () -> Unit, modifier: Modifier = Modifier,
+    /** The name of a squad that this phone is no longer in. It has no details. */
+    left: String? = null,
 ) = Row(
     modifier.widthIn(max = MaxWidth.list).fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs)
         .heightIn(min = HeadHeight),
@@ -122,14 +124,27 @@ internal fun ChatHead(
 ) {
     val page = LocalPageColors.current
     PillSign(DesignR.drawable.ic_back, stringResource(R.string.chat_back), onBack)
-    Column(
-        Modifier.weight(1f).semantics { heading() }.clickable(
+    val toDetails = if (left != null) {
+        Modifier
+    } else {
+        Modifier.clickable(
             null, indication = null, onClickLabel = stringResource(R.string.chat_details), role = Role.Button,
             onClick = onDetails,
-        ).heightIn(min = TouchSize.least),
-        Arrangement.Center,
+        )
+    }
+    Column(
+        Modifier.weight(1f).semantics { heading() }.then(toDetails).heightIn(min = TouchSize.least), Arrangement.Center,
     ) {
-        if (squad != null) {
+        if (left != null) {
+            Text(
+                left, color = page.content, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
+            )
+            Text(
+                stringResource(R.string.squad_left_line), color = page.quiet, maxLines = if (isTextLarge()) 2 else 1,
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+            )
+        } else if (squad != null) {
             Text(
                 squad.name(), color = page.content, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),

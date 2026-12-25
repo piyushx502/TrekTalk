@@ -194,6 +194,48 @@ There should be 12 lines, and each should say **yes**. For this check, Google on
 
 Steps 13 to 16 can be repeated at any time. Each time, the database and the program get a new password.
 
+## The database file for photos and places
+
+Do this once, when Claude says that photos are ready. It takes about 5 minutes. It deletes nothing, and phones with an older version keep working. Without it, photos and places work too, but they share the space of voice messages.
+
+**Run it only when nobody is on a trek and nobody has started an SOS.** For a moment nothing can be stored on the server, an SOS included. In the tests this took less than a second. At worst it is about 6 seconds.
+
+1. Open [supabase.com/dashboard](https://supabase.com/dashboard) and choose the TrekTalk project.
+2. On the left, choose **SQL Editor**, then **New query**.
+3. Open the file `supabase/photos.sql` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C.
+4. Click into the empty query in Supabase and press Ctrl+V. Nothing in it may be marked, because then only the marked part runs. Choose **Run**. If Supabase asks whether to run it, confirm.
+5. It should say **Success**. If there is a red text instead, nothing was changed:
+   - **The database is busy:** wait a minute, then choose **Run** again.
+   - **This file was run before:** that is fine, it is active already. Go on with step 6. A second run changes nothing.
+   - **Run notifications.sql first:** do [the database file for the notifications](#the-database-file-for-the-notifications), then start again here.
+   - Anything else: copy the text and send it to Claude.
+6. Now check it. Choose **New query** again, paste the text below, and choose **Run**. It only reads.
+
+```sql
+select checked, case when ok then 'yes' else 'NO' end as active
+from (values
+  ('Photos are counted apart', (
+    select count(*) = 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+    where t.tgrelid = 'public.squad_messages'::regclass and t.tgname = 'limit_messages' and t.tgenabled = 'O'
+      and p.prosrc like '%is_photo%'
+  )),
+  ('The space of photos is counted apart', (
+    select count(*) = 1 from pg_constraint
+    where conrelid = to_regclass('public.stored_sizes') and contype = 'p' and pg_get_constraintdef(oid) like '%is_photo%'
+  )),
+  ('Photos and places wake phones', (
+    select count(*) = 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+    where t.tgrelid = 'public.squad_messages'::regclass and t.tgname = 'push_after_message' and t.tgenabled = 'O'
+      and p.prosrc like '%(9, 10, 15, 16)%'
+  )),
+  ('Phones can see that this file was run', (
+    select count(*) = 1 from pg_proc where oid = to_regprocedure('public.squad_state(uuid)') and prosrc like '%''photos''%'
+  ))
+) as checks (checked, ok);
+```
+
+There should be 4 lines, and each should say **yes**. If one says **NO**, or if there is an error, send Claude a picture of it.
+
 ## At home (about 30 minutes)
 
 - [ ] Your old treks are still in **History**.
@@ -232,6 +274,19 @@ Steps 13 to 16 can be repeated at any time. Each time, the database and the prog
 - [ ] Send an SOS from the other phone while this one plays a message, and while it records. The alarm is loud at once.
 - [ ] Try it with Bluetooth headphones: record, play, and a live talk.
 - [ ] Open a chat with many new voice messages. Every bubble gets its wave, and scrolling stays smooth.
+
+## Photos and places in the chat (about 15 minutes)
+
+Both phones need the new version.
+
+- [ ] Send one photo with words from the camera. It arrives within a few seconds.
+- [ ] Send 5 photos from the gallery.
+- [ ] Turn on airplane mode, send a photo and close the app. Open it and turn airplane mode off. The photo arrives once.
+- [ ] Open a photo in full and save it. Look for the album **TrekTalk** with the squad's name in the gallery. The photo stands there with the day it was sent.
+- [ ] In **Profile**, open **Loading photos** and choose **Only after a tap**. Send a photo from the other phone, and tap it.
+- [ ] Send your place, and open it on the other phone. Then try **Open in another map app**.
+- [ ] Leave a test squad that has photos, and save them.
+- [ ] Two weeks later: about a day before the first photos are deleted, a notification says how many, between 9:00 and 21:00. Tap it and save them.
 
 ## Several squads (about 20 minutes). Never call 112 as a test
 

@@ -42,11 +42,11 @@ A Kotlin Multiplatform module with one target, Android. Nearly everything is in 
 | `presentation` | One view model for each screen or part of it | `TrekViewModel`, `HistoryViewModel`, `TrekDetailsViewModel`, `SquadViewModel`, `VoiceViewModel`, `SosViewModel`, `OfflineMapsViewModel`, `ProfileViewModel` |
 | `di` | Connects the parts with Koin | `sharedModule`, `androidSharedModule`, `SharedConfig` |
 
-`TrekTotals` (in `domain/trek`) has the totals, the months of this year and the records of all finished treks. It is worked out from the same numbers as History and not saved. `AppSettings` (in `data/settings`) has the usual recording mode and the choice of light or dark.
+`TrekTotals` (in `domain/trek`) has the totals, the months of this year and the records of all finished treks. It is worked out from the same numbers as History and not saved. `AppSettings` (in `data/settings`) has the usual recording mode, the choice of light or dark, and when photos are loaded.
 
 `domain` uses none of the others. `presentation` uses `data` and `domain`, never the server directly.
 
-What the phone itself must do is described in `:shared` by interfaces and written in `:app`: `Microphone`, `Loudspeaker`, `OfflineMaps`, `PhoneStatus`, `AppVisibility`, `TrackingControl`, `PushPhone`, `NoticeBoard` and `Siren`.
+What the phone itself must do is described in `:shared` by interfaces and written in `:app`: `Microphone`, `Loudspeaker`, `OfflineMaps`, `PhoneStatus`, `AppVisibility`, `TrackingControl`, `PushPhone`, `NoticeBoard`, `Siren`, `PhoneNetwork`, `PhotoAlbums`, `PlaceFinder` and `PhotoAlarm`.
 
 ## Inside `:app`
 
@@ -55,9 +55,9 @@ What the phone itself must do is described in `:shared` by interfaces and writte
 | `tracking` | The recording service (`TrackingService`) |
 | `voice` | `PhoneMicrophone`, `PhoneLoudspeaker`, `PhoneLoudness` and the Opus encoder of Android |
 | `sos` | `SosRinger`: the noise of the alarm |
-| `push` | Notifications and signals from Google: `SignalService`, `GooglePushPhone`, `PhoneNoticeBoard`, `PhoneSiren`, `AlarmService`, `RenewJob`, and what a tap opens (`Tap`) |
+| `push` | Notifications and signals from Google: `SignalService`, `GooglePushPhone`, `PhoneNoticeBoard`, `PhoneSiren`, `AlarmService`, `RenewJob`, `PhotoAlarmReceiver`, and what a tap opens (`Tap`) |
 | `map` | Offline areas (`PhoneOfflineMaps`), and `StableTiles`, which keeps the addresses of map tiles the same after an update of the map |
-| `phone` | Battery, last known places, and whether the app is on screen |
+| `phone` | Battery, last known places, whether the app is on screen and whether the network is free (`AndroidPhoneNetwork`), the gallery (`PhonePhotoAlbums`), and where the phone is now (`PhonePlaceFinder`) |
 | `view` | The four tabs with Talk in the middle, and the navigation between all screens |
 | `di` | Tells Koin about all of the above |
 
@@ -108,9 +108,15 @@ The phone is connected while the app is on screen, while a trek is being recorde
 
 `SosAlarm` alone switches the siren, for the open and the closed app. `PushAddress` keeps the phone's address on the server, or takes it back. Why it is built this way is in [record 7](../../docs/adr/0007-waking-a-closed-app.md).
 
+## Before photos are deleted
+
+The server cannot know which photos were saved, so each phone warns by itself. `PhotoWarnings` reads the unsaved photos that are deleted today or tomorrow and shows one notification for each squad. `PhotoTimes` has the rule: from 9:00 to 21:00, once a day. Only if the photos would be gone by the morning does it come at night, without a sound. If the user has switched these notifications off, `PhotoWarningState` says so and the chat shows a line instead.
+
+After each look, `PhotoWarnings` plans the next one with `PhotoAlarm`. In `:app` that is an alarm of Android that need not be exact. It also wakes a closed app, about five times a day, and only while the phone is in a squad. `PhotoAlarmReceiver` looks again after a restart of the phone and after an update, because Android has then forgotten the alarm.
+
 ## What is saved on the phone
 
-The database file is `treks.db`, version 8. Its tables, with the layout of every version, are in `shared/schemas/`.
+The database file is `treks.db`, version 9. Its tables, with the layout of every version, are in `shared/schemas/`.
 
 | Table | Holds |
 |---|---|
@@ -120,12 +126,13 @@ The database file is `treks.db`, version 8. Its tables, with the layout of every
 | `members`, `positions` | The squad and where its members were last |
 | `voice_messages` | Received talks, for 15 days |
 | `chat_messages`, `chat_sounds`, `chat_words` | What was written and recorded, its sound, and the words for the search, for 15 days |
+| `chat_photos`, `chat_places` | The small photos of the chats, with what the gallery calls a saved copy, and the places that were sent. They go away with their message |
 | `chat_reactions`, `chat_receipts`, `chat_deletions` | Reactions, who has read how far, and what was deleted |
 | `chat_people`, `chat_rooms` | Names of the writers, also after they left, and how far each chat was read and fetched |
 | `squad_cards` | The name, colour and picture of each squad |
 | `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |
 
-The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode and the choice of light or dark. So are the address for notifications and what was already shown. Downloaded maps are kept by the map library.
+The squad's invite and keys are in the app's settings, locked with a key from the Android Keystore. Your name and the emergency contact are there too, without that extra lock, and so are the usual recording mode, the choice of light or dark and when photos are loaded. So are the address for notifications and what was already shown. Downloaded maps are kept by the map library.
 
 The names of the database file and of the settings must never change. An update would otherwise start empty.
 

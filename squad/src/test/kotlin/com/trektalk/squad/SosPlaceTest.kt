@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,16 +25,32 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.LayoutDirection
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.shared.data.chat.PlaceFinder
+import com.trektalk.shared.domain.chat.FoundPlace
+import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.squad.Notice
 import com.trektalk.shared.domain.squad.SquadNotice
+import com.trektalk.shared.presentation.chat.SavingState
 import com.trektalk.shared.presentation.voice.VoiceState
+import com.trektalk.squad.view.components.ChatDrafts
+import com.trektalk.squad.view.components.ChatPart
+import com.trektalk.squad.view.components.ChatPhotos
+import com.trektalk.squad.view.components.LeftChatSheet
 import com.trektalk.squad.view.components.NoticeSheet
 import com.trektalk.squad.view.components.OfferedInvite
+import com.trektalk.squad.view.components.PhotoActions
+import com.trektalk.squad.view.components.PhotoDraft
+import com.trektalk.squad.view.components.PlaceSearch
+import com.trektalk.squad.view.components.ReadyPhoto
+import com.trektalk.squad.view.components.SaveWays
 import com.trektalk.squad.view.components.SquadNews
+import com.trektalk.squad.view.components.chatDrafts
 import com.trektalk.squad.view.components.rememberMicrophone
 import com.trektalk.squad.view.screens.ChatActions
 import com.trektalk.squad.view.screens.ChatScreen
@@ -40,6 +58,8 @@ import com.trektalk.squad.view.screens.ChatSounds
 import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,19 +90,44 @@ class SosPlaceTest(
     private var isOffered by mutableStateOf(false)
     private var isTold by mutableStateOf(false)
     private var isChat by mutableStateOf(false)
+    private var chat by mutableStateOf(talked)
     private var isTalk by mutableStateOf(false)
+    private var isLeft by mutableStateOf(false)
+    private var first: ChatPart? = null
+    private val saving = SaveWays(true, SavingState(List(4) { toSave(it, now) }))
+    private var photos by mutableStateOf(
+        ChatPhotos(
+            PhotoActions(scenes(), onSave = { _, _ -> true }), saving, PlaceSearch(PlaceFinder.Result.Found(here)),
+        ),
+    )
+    private var isSending by mutableStateOf(false)
+
+    /** Photos that were chosen and are ready. */
+    private val drafts by lazy {
+        val folder = File("build/tmp/photos").apply { mkdirs() }
+        val ready = List(5) {
+            val file = File(folder, "sos$it.jpg").apply { writeBytes(scene(900, 1200)) }
+            ReadyPhoto(file.absolutePath, 900, 1200, true, it + 1)
+        }
+        ChatDrafts(
+            CoroutineScope(Dispatchers.Main), RuntimeEnvironment.getApplication(),
+            PhotoDraft(ready, unreadable = listOf(6), words = TextFieldValue("Take the left path. ".repeat(15))),
+        )
+    }
+    private val here get() = FoundPlace(18.5204, 73.8467, 12f, 0)
 
     private fun show() {
         RuntimeEnvironment.setQualifiers(qualifiers)
         RuntimeEnvironment.setFontScale(fontScale)
         val state = asha.copy(squads = listOf(long, family))
         rule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction, LocalInspectionMode provides true) {
                 TrekTalkTheme {
                     if (isChat) {
                         ChatScreen(
-                            "trek", state, talked, ChatSounds(), null, SquadActions(), ChatActions(),
-                            { SosStandIn(it.testTag("SOS")) }, {}, news = news,
+                            "trek", state, chat, ChatSounds(), null, SquadActions(), ChatActions(),
+                            { SosStandIn(it.testTag("SOS")) }, {}, news = news, first = first, photos = photos,
+                            drafts = if (isSending) drafts else chatDrafts("trek"),
                         )
                     } else {
                         SquadScreen(
@@ -97,6 +142,11 @@ class SosPlaceTest(
                     // The talk button stands on every page, so its question does too.
                     val microphone = rememberMicrophone({ SosStandIn(it.testTag("SOS")) }) { }
                     LaunchedEffect(isTalk) { if (isTalk) microphone.isAllowed() }
+                    if (isLeft) {
+                        LeftChatSheet(
+                            LeftChat("left", LONG_NAME, 4), news, saving, {}, { SosStandIn(it.testTag("SOS")) }, {},
+                        )
+                    }
                     if (isTold) {
                         NoticeSheet(SquadNotice(Notice.Removed, LONG_NAME), {}, { SosStandIn(it.testTag("SOS")) })
                     }
@@ -198,6 +248,95 @@ class SosPlaceTest(
     }
 
     @Test
+    fun `it keeps its place over the ways to send a photo or a place`() {
+        isChat = true
+        show()
+        tapSign("Add a photo or your place")
+        check("chat-add")
+        tap("My place")
+        check("my-place")
+    }
+
+    @Test
+    fun `it keeps its place over the questions about photos that would be lost`() {
+        isChat = true
+        first = ChatPart.SavePhotos
+        show()
+        check("soon")
+        tap("Not now")
+        openDetails()
+        tap("Leave squad")
+        check("leave-photos")
+    }
+
+    @Test
+    fun `it keeps its place over the question after a removal`() {
+        show()
+        isLeft = true
+        rule.waitForIdle()
+        check("left")
+    }
+
+    @Test
+    fun `it keeps its place over a photo and a place in full`() {
+        isChat = true
+        chat = chatOf(listOf(message(30, ravi, photo("The view"), 40)))
+        show()
+        val place = buttons().single()
+        tapSign("Open the photo")
+        picture("photo")
+        assertEquals("photo on $window", place, buttons().single())
+        tapSign("Back to the chat")
+        chat = chatOf(listOf(message(32, ravi, camp, 42)))
+        rule.waitForIdle()
+        tapSign("Show it on the map")
+        picture("place")
+        assertEquals("place on $window", place, buttons().single())
+    }
+
+    @Test
+    fun `it keeps its place over photos that are about to be sent, and all of that page can be reached`() {
+        isChat = true
+        isSending = true
+        show()
+        picture("sending")
+        val sos = buttons().single()
+        isSending = false
+        rule.waitForIdle()
+        assertEquals("sending on $window", buttons().single(), sos)
+        isSending = true
+        rule.waitForIdle()
+        val large = rule.onNodeWithContentDescription("The chosen photo, large").fetchSemanticsNode()
+        assertTrue("the photo on $window", large.boundsInRoot.height >= 70 * large.layoutInfo.density.density)
+        assertWhole("Send 5 photos", sos)
+        rule.onNodeWithContentDescription("Take this photo out").performScrollTo()
+        assertWhole("Take this photo out", sos)
+    }
+
+    /** Whole in sight, and not below the SOS button. */
+    private fun assertWhole(words: String, sos: Rect) {
+        rule.waitForIdle()
+        val node = rule.onNode(hasContentDescription(words) or (hasText(words) and hasClickAction()))
+            .fetchSemanticsNode()
+        val seen = node.boundsInRoot
+        assertTrue("$words is cut on $window: $seen", seen.height >= node.size.height - 1)
+        assertTrue("$words is cut on $window: $seen", seen.width >= node.size.width - 1)
+        assertFalse("$words is covered on $window", seen.overlaps(sos))
+    }
+
+    @Test
+    fun `the buttons of a photo in full are in sight at once`() {
+        isChat = true
+        chat = chatOf(listOf(message(30, ravi, photo("Take the left path at the bridge. ".repeat(25)), 40)))
+        show()
+        val sos = buttons().single()
+        tapSign("Open the photo")
+        picture("photo-words")
+        assertWhole("Save", sos)
+        assertWhole("Reply", sos)
+    }
+
+    @Test
     fun `it keeps its place over the sheet about a person`() {
         isChat = true
         show()
@@ -255,6 +394,8 @@ class SosPlaceTest(
             arrayOf<Any>("small", "w320dp-h510dp-notnight-xhdpi", 1f, LayoutDirection.Ltr),
             arrayOf<Any>("sideways", "w800dp-h360dp-land-notnight-xhdpi", 1f, LayoutDirection.Ltr),
             arrayOf<Any>("sideways-large", "w800dp-h360dp-land-notnight-xhdpi", 2f, LayoutDirection.Ltr),
+            arrayOf<Any>("sideways-small-large", "w640dp-h360dp-land-notnight-xhdpi", 2f, LayoutDirection.Ltr),
+            arrayOf<Any>("low-large", "w360dp-h380dp-port-notnight-xhdpi", 2f, LayoutDirection.Ltr),
             arrayOf<Any>("rtl", "w390dp-h844dp-notnight-xhdpi", 1f, LayoutDirection.Rtl),
             arrayOf<Any>("sideways-rtl", "w800dp-h360dp-land-notnight-xhdpi", 1f, LayoutDirection.Rtl),
             arrayOf<Any>("tablet", "w1000dp-h800dp-land-notnight-xhdpi", 1f, LayoutDirection.Ltr),

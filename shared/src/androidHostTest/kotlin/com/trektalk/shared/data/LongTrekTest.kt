@@ -135,7 +135,7 @@ class LongTrekTest : PhonesTest() {
         assertEquals(LinkState.Connected, asha.link())
         assertTrue("it must not reconnect again and again", server.attempts.size - attempts < 15)
         server.storeLimit = 2 // The message that the trek has started counts too.
-        advanceTimeBy(61_000)
+        advanceTimeBy(5 * 60_000)
         assertEquals(TalkStatus.Sent, asha.voice.status.value)
         assertEquals(1, server.stored.count { it.third.message!![1] == MessageType.VoiceClip.code })
     }

@@ -16,8 +16,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.trektalk.design.components.keptDuringSos
+import com.trektalk.shared.domain.chat.LeftChat
+import com.trektalk.shared.domain.squad.Notice
+import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.domain.voice.TalkStatus
+import com.trektalk.shared.presentation.chat.SavePhotosViewModel
 import com.trektalk.shared.presentation.squad.SquadEffect
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceEffect
@@ -39,6 +43,15 @@ fun SquadOverlay(
     isSquadOpen: () -> Boolean,
     /** The page of an SOS is open. Nothing may lie over Call 112. */
     isSosOpen: Boolean,
+    sosButton: @Composable (Modifier) -> Unit,
+) = SquadOverlay(
+    viewModel, voiceViewModel, onMessage, onOpenSquad, isSquadOpen, isSosOpen, savePhotosViewModel(), sosButton,
+)
+
+@Composable
+internal fun SquadOverlay(
+    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, onMessage: (String) -> Unit, onOpenSquad: () -> Unit,
+    isSquadOpen: () -> Boolean, isSosOpen: Boolean, photosViewModel: SavePhotosViewModel,
     sosButton: @Composable (Modifier) -> Unit,
 ) {
     val newest by viewModel.state.collectAsStateWithLifecycle()
@@ -69,7 +82,12 @@ fun SquadOverlay(
     if (!state.isSetUp) return
     LaunchedEffect(state.offered) { if (state.offered != null) openSquad() }
     // One after the other, or two sheets would lie over each other.
-    val notice = state.notice
+    val left = rememberLeftChat(photosViewModel)
+    // That this phone was removed is told together with the question about the photos.
+    val notice = state.notice?.takeIf { it.notice != Notice.Removed || left.isTold(it) == false }
+    LaunchedEffect(state.notice, left.isKnown) {
+        if (state.notice?.let(left::isTold) == true) viewModel.noticeSeen()
+    }
     when {
         isSosOpen -> Unit
 
@@ -82,8 +100,42 @@ fun SquadOverlay(
             onDecline = viewModel::declineInvite, sosButton,
         )
 
+        left.toAsk != null -> key(left.toAsk.roomId) {
+            val saving by photosViewModel.state.collectAsStateWithLifecycle()
+            LeftChatSheet(
+                left.toAsk, squadNews, saveWaysOf(photosViewModel, saving), { message(it) }, sosButton, left.onLater,
+            )
+        }
+
         notice != null -> key(notice) { NoticeSheet(notice, onSeen = viewModel::noticeSeen, sosButton) }
     }
+}
+
+/** Squads that this phone was removed from, while there is something in their chats that would be lost. */
+private class LeftChats(
+    private val all: List<LeftChat>?,
+    /** The user has not been asked about this one yet. */
+    val toAsk: LeftChat?,
+    /** The chat stays in the list, and leads to the same question there. */
+    val onLater: () -> Unit,
+) {
+    val isKnown: Boolean get() = all != null
+
+    /** Whether the question about the photos says the same as this message. Null until that is known. */
+    fun isTold(notice: SquadNotice): Boolean? = isToldWith(notice, all)
+}
+
+internal fun isToldWith(notice: SquadNotice, left: List<LeftChat>?): Boolean? =
+    left?.any { notice.notice == Notice.Removed && it.title.ifBlank { null } == notice.squad }
+
+@Composable
+private fun rememberLeftChat(viewModel: SavePhotosViewModel): LeftChats {
+    val newest by viewModel.leftChats.collectAsStateWithLifecycle()
+    // Nothing may take the sheet away from under a finger on its SOS button.
+    val all = keptDuringSos(newest)
+    var later by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val toAsk = all?.firstOrNull { it.roomId !in later }
+    return LeftChats(all, toAsk) { if (toAsk != null) later = later + toAsk.roomId }
 }
 
 /** That a talk was sent is not told. That it was not is told on every tab, and only once. */

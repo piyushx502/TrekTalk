@@ -36,6 +36,7 @@ import com.trektalk.profile.view.screens.ProfileChanges
 import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.profile.view.screens.ProfileWays
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
@@ -87,6 +88,7 @@ class ProfileScreenTest {
                     onMode = { state = state.copy(usualMode = it) },
                     onAppearance = { state = state.copy(appearance = it) },
                     onTexts = { done += "texts" },
+                    onPhotos = { state = state.copy(photoLoading = it) },
                 ),
                 textAbility = ability,
             )
@@ -347,6 +349,22 @@ class ProfileScreenTest {
         assertEquals(Appearance.Dark, state.appearance)
         tap("Done")
         find(both("Light or dark", "Always dark"))
+    }
+
+    @Test
+    fun `when photos load is chosen at once`() {
+        show()
+        find(both("Loading photos", "Wi-Fi and mobile data"))
+        open("Loading photos")
+        rule.onNodeWithText("When photos in your chats are loaded.").assertIsDisplayed()
+        rule.onNode(both("Wi-Fi and mobile data", "Photos load by themselves") and isSelectable()).assertIsSelected()
+        rule.onNode(both("Only after a tap", "Nothing loads by itself") and isSelectable()).assertIsNotSelected()
+        rule.onNode(both("Only on Wi-Fi", "On mobile data you tap each photo") and isSelectable()).performClick()
+        rule.waitForIdle()
+        assertEquals(PhotoLoading.OnlyWifi, state.photoLoading)
+        rule.onNode(hasText("Only on Wi-Fi") and isSelectable()).assertIsSelected()
+        tap("Done")
+        find(both("Loading photos", "Only on Wi-Fi"))
     }
 
     /** A screen reader reads the whole card at once. */

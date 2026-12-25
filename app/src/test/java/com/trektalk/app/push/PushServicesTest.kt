@@ -1,7 +1,10 @@
 package com.trektalk.app.push
 
+import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import com.google.firebase.FirebaseApp
@@ -10,6 +13,7 @@ import com.trektalk.app.StartedByTest
 import com.trektalk.shared.data.push.Manner
 import com.trektalk.shared.data.push.Notice
 import com.trektalk.shared.data.push.NoticeBoard
+import com.trektalk.shared.data.push.PhotoAlarm
 import com.trektalk.shared.data.push.Siren
 import kotlin.concurrent.thread
 import org.junit.After
@@ -91,6 +95,42 @@ class PushServicesTest {
         while (worker.isAlive) {
             shadowOf(app.mainLooper).idle()
             Thread.sleep(5)
+        }
+    }
+
+    @Test
+    fun `the look for photos is planned without a question to the user, and replaced by the next plan`() {
+        val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        val before = alarms.scheduledAlarms.size
+        val alarm = GlobalContext.get().get<PhotoAlarm>()
+        alarm.planAt(2_000_000_000)
+        alarm.planAt(2_000_003_600)
+        assertEquals(before + 1, alarms.scheduledAlarms.size)
+        val planned = alarms.scheduledAlarms.single { it.triggerAtMs == 2_000_003_600_000 }
+        assertEquals(AlarmManager.RTC_WAKEUP, planned.type)
+        assertTrue("it also comes while the phone lies still", planned.isAllowWhileIdle)
+        val intent = shadowOf(planned.operation).savedIntent
+        assertEquals(PhotoAlarmReceiver::class.java.name, intent.component?.className)
+        // Without a squad there is nothing to look for, and nothing fails.
+        app.sendBroadcast(intent)
+        shadowOf(app.mainLooper).idle()
+        assertEquals(emptySet<String>(), board.shown())
+    }
+
+    @Test
+    fun `after a restart of the phone and an update, the app looks for photos again`() {
+        for (action in listOf(
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIMEZONE_CHANGED,
+        )) {
+            val receivers = app.packageManager.queryBroadcastReceivers(Intent(action).setPackage(app.packageName), 0)
+            assertTrue(action, receivers.any { it.activityInfo.name == PhotoAlarmReceiver::class.java.name })
+        }
+        val asked = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions.orEmpty()
+        assertTrue(Manifest.permission.RECEIVE_BOOT_COMPLETED in asked)
+        // The gallery and the chooser for photos work without these.
+        for (name in listOf("READ_MEDIA_IMAGES", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE")) {
+            assertFalse(name, "android.permission.$name" in asked)
         }
     }
 

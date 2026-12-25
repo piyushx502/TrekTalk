@@ -136,7 +136,9 @@ class Notices(
         for (tag in shown - wanted) {
             // Only the server knows whether an earlier request was answered.
             val isUnknown = unasked.any { tag.startsWith(Notice.REQUEST + it) }
-            if (tag != Notice.Test.tag && !isUnknown) board.remove(tag)
+            // PhotoWarnings looks after its own.
+            val isOther = tag == Notice.Test.tag || tag.startsWith(Notice.PHOTOS)
+            if (!isOther && !isUnknown) board.remove(tag)
         }
         posted.keys.retainAll(wanted)
     }
@@ -218,7 +220,7 @@ class Notices(
             if (squad == null || squad.isMuted || isOpen(now, roomId)) continue
             val notice = Notice.Messages(
                 roomId, squad.title, unread.size, unread.map { it.name }.distinct(),
-                unread.all { it.kind == ChatKind.Voice },
+                kindOf(unread),
             )
             wanted += notice.tag
             val isNew = known != null && unread.any { (roomId to it.id) !in known }
@@ -229,6 +231,13 @@ class Notices(
                 show(notice, Manner.Quiet)
             }
         }
+    }
+
+    private fun kindOf(unread: List<UnreadMessage>) = when (unread.map { it.kind }.distinct().singleOrNull()) {
+        ChatKind.Voice -> Notice.Messages.Kind.Voice
+        ChatKind.Photo -> Notice.Messages.Kind.Photo
+        ChatKind.Place -> Notice.Messages.Kind.Place
+        else -> Notice.Messages.Kind.Any
     }
 
     private fun isOpen(now: Now, roomId: String) = now.place.isVisible && now.place.openRoomId == roomId

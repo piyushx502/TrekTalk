@@ -7,6 +7,8 @@ import android.content.Intent
 import android.media.AudioAttributes
 import com.trektalk.shared.data.push.Manner
 import com.trektalk.shared.data.push.Notice
+import com.trektalk.shared.data.push.Notice.Messages.Kind
+import com.trektalk.shared.data.push.Notice.Photos.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,8 +35,10 @@ class PhoneNoticeBoardTest {
     )
 
     private fun build(notice: Notice, manner: Manner = Manner.Normal) = board.build(notice, manner)
-    private fun messages(count: Int, vararg names: String?, isVoice: Boolean = false) =
-        Notice.Messages("r", "Family", count, names.toList(), isVoice)
+    private fun messages(count: Int, vararg names: String?, kind: Kind = Kind.Any) =
+        Notice.Messages("r", "Family", count, names.toList(), kind)
+
+    private fun photos(count: Int, until: Until = Until.Tomorrow) = Notice.Photos("r", "Family", count, until)
 
     @Test
     fun `every notification says exactly what the spec says`() {
@@ -45,7 +49,15 @@ class PhoneNoticeBoardTest {
             Notice.SosOver("k", "r", "Ravi") to listOf("Ravi is safe. The SOS is over"),
             Notice.SosSeen("k", "Ravi") to listOf("Ravi has seen your SOS"),
             messages(1, "Ravi") to listOf("Family", "New message from Ravi"),
-            messages(1, "Ravi", isVoice = true) to listOf("Family", "Voice message from Ravi"),
+            messages(1, "Ravi", kind = Kind.Voice) to listOf("Family", "Voice message from Ravi"),
+            messages(1, "Ravi", kind = Kind.Photo) to listOf("Family", "Photo from Ravi"),
+            messages(1, "Ravi", kind = Kind.Place) to listOf("Family", "Place from Ravi"),
+            messages(2, "Ravi", kind = Kind.Photo) to listOf("Family", "2 new messages from Ravi"),
+            photos(4) to listOf("Family", "4 photos are deleted tomorrow. Tap to save them."),
+            photos(1) to listOf("Family", "1 photo is deleted tomorrow. Tap to save it."),
+            photos(4, Until.ByTomorrow) to listOf("Family", "4 photos are deleted by tomorrow. Tap to save them."),
+            photos(4, Until.Today) to listOf("Family", "4 photos are deleted today. Tap to save them."),
+            photos(1, Until.Today) to listOf("Family", "1 photo is deleted today. Tap to save it."),
             messages(5, "Ravi", "Meera") to listOf("Family", "5 new messages from Ravi and Meera"),
             messages(9, "Ravi", "Meera", "Asha", "Tom") to
                 listOf("Family", "9 new messages from Ravi, Meera and 2 others"),
@@ -62,7 +74,9 @@ class PhoneNoticeBoardTest {
 
     @Test
     fun `a locked phone hides who wrote, but never an SOS`() {
-        for (notice in listOf(messages(1, "Ravi"), Notice.WantsToJoin("r", "q", "Meera", "Family"))) {
+        assertEquals(listOf("4 photos are deleted tomorrow."), texts(build(photos(4)).publicVersion))
+        val private = listOf(messages(1, "Ravi"), Notice.WantsToJoin("r", "q", "Meera", "Family"), photos(4))
+        for (notice in private) {
             assertEquals(Notification.VISIBILITY_PRIVATE, build(notice).visibility)
         }
         assertEquals(listOf("New message"), texts(build(messages(5, "Ravi")).publicVersion))
@@ -91,6 +105,17 @@ class PhoneNoticeBoardTest {
     }
 
     @Test
+    fun `photos have a button to save them, and a kind of their own that can be silenced`() {
+        val notification = build(photos(4))
+        assertEquals("photos", notification.channelId)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, manager.getNotificationChannel("photos").importance)
+        val action = notification.actions.single()
+        assertEquals("Save photos", action.title)
+        assertEquals(notification.contentIntent, action.actionIntent)
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, build(photos(4), Manner.Quiet).groupAlertBehavior)
+    }
+
+    @Test
     fun `a switched off kind is noticed`() {
         assertTrue(board.isSosOn())
         val messages = manager.getNotificationChannel("messages")
@@ -100,6 +125,17 @@ class PhoneNoticeBoardTest {
         shadowOf(manager).setNotificationsEnabled(false)
         assertFalse(board.isAllowed())
         assertFalse(board.isSosOn())
+        assertFalse(board.isPhotosOn())
+    }
+
+    @Test
+    fun `the notice about photos can be switched off alone`() {
+        assertTrue(board.isPhotosOn())
+        val photos = manager.getNotificationChannel("photos")
+        photos.importance = NotificationManager.IMPORTANCE_NONE
+        manager.createNotificationChannel(photos)
+        assertFalse(board.isPhotosOn())
+        assertTrue(board.isAllowed())
     }
 
     @Test
@@ -135,6 +171,7 @@ class PhoneNoticeBoardTest {
             Notice.General.OwnSosNews to Tap.OwnSos,
             messages(1, "Ravi") to Tap.Chat("r"),
             Notice.WantsToJoin("r", "q", "Meera", "Family") to Tap.Details("r"),
+            photos(4) to Tap.Photos("r"),
             Notice.General.Message to Tap.Squads,
             Notice.General.Request to Tap.Squads,
             Notice.Test to Tap.TestAlarm,
