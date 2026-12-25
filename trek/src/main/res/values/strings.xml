@@ -4,7 +4,16 @@
     <string name="permission_title">Before your first trek</string>
     <string name="permission_location">TrekTalk needs your precise location to draw your route and measure distance. It records only while a trek is running, including when the screen is locked. Your treks are saved on this phone.</string>
     <string name="permission_notification">Notifications show you that a trek is being recorded.</string>
-    <string name="permission_denied">Precise location is still off, so TrekTalk cannot record a trek. If Android no longer asks, open settings, then Permissions, Location, and choose While using the app with precise location on.</string>
+    <string name="permission_location_why">Why TrekTalk needs it</string>
+    <string name="location_refused_title">Location not allowed</string>
+    <string name="location_refused_text">A trek needs your precise location.</string>
+    <string name="location_refused_help">If Allow does nothing</string>
+    <!-- For screen readers: the number of the step, then what to do. -->
+    <string name="location_refused_step">%1$d. %2$s</string>
+    <string name="location_refused_step_settings">Tap <b>Open settings</b></string>
+    <string name="location_refused_step_permissions"><b>Permissions</b>, then <b>Location</b></string>
+    <string name="location_refused_step_allow">Choose <b>While using the app</b></string>
+    <string name="location_refused_step_precise">Turn on <b>Use precise location</b></string>
     <string name="location_off_title">Location is off</string>
     <string name="location_off_text">Turn on location in your phone\'s settings, then start the trek.</string>
     <string name="endurance">Endurance</string>
@@ -22,9 +31,11 @@
     <string name="recording">Recording</string>
     <string name="climb_so_far">Climb so far</string>
     <string name="waiting_for_gps">Recording. Waiting for GPS; this is faster under open sky.</string>
+    <string name="recording_no_connection">No connection. Your trek is still being recorded.</string>
     <string name="gps_off">Location is off. Turn it on to continue recording.</string>
     <string name="interrupted_text">Recording stopped, but everything up to then is saved.</string>
     <string name="seen_ago">Seen %1$s</string>
+    <string name="seen_battery_low">Battery %1$d%%, low</string>
     <string name="finish_after_sos">You can finish the trek when your SOS is over.</string>
     <string name="company_question">Who are you trekking with?</string>
     <string name="company_shares">This squad sees your position, hears you talk and gets your SOS. The others do not.</string>
@@ -55,7 +66,7 @@
     <string name="company_contact_skip">Skip</string>
     <string name="trek_check">Trek check</string>
     <string name="trek_check_ready">Trek check: ready</string>
-    <string name="trek_check_open">Trek check: %1$d to fix</string>
+    <string name="trek_check_open">Trek check: %1$d to&#160;fix</string>
     <string name="check_ready">Ready</string>
     <string name="check_open">To fix</string>
     <string name="check_battery_setting">Battery setting</string>

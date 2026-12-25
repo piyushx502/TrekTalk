@@ -3,6 +3,7 @@ package com.trektalk.design.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -33,8 +36,25 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
 
-/** Like Talk, a pressed pill changes its colour a little. Nothing flashes over it. */
 private const val PRESSED = 0.14f
+
+/** Like Talk, what is pressed changes its [ground] a little towards its [content]. Nothing flashes over it. */
+@Composable
+fun InteractionSource.pressedGround(ground: Color, content: Color = LocalPageColors.current.content): Color {
+    val isDown by collectIsPressedAsState()
+    return if (isDown) lerp(ground, content, PRESSED) else ground
+}
+
+/** A button on a [ground] of its own. */
+@Composable
+fun Modifier.pressedGently(
+    ground: Color, shape: Shape, enabled: Boolean = true, content: Color = LocalPageColors.current.content,
+    onClick: () -> Unit,
+): Modifier {
+    val touches = remember { MutableInteractionSource() }
+    return clickable(touches, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .background(touches.pressedGround(ground, content), shape)
+}
 
 /**
  * The main action of a page in the new look. It is round at its ends like the floating tabs. A quiet one is for the
@@ -46,8 +66,6 @@ fun PillButton(
     isQuiet: Boolean = false, enabled: Boolean = true, description: String? = null,
 ) {
     val page = LocalPageColors.current
-    val touches = remember { MutableInteractionSource() }
-    val isDown by touches.collectIsPressedAsState()
     val ground = if (isQuiet || !enabled) page.tile else page.key
     val sign = when {
         !enabled -> page.quiet
@@ -56,8 +74,7 @@ fun PillButton(
     }
     Row(
         modifier.semantics { if (description != null) contentDescription = description }
-            .clickable(touches, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(if (isDown) lerp(ground, sign, PRESSED) else ground, CircleShape)
+            .pressedGently(ground, CircleShape, enabled, sign, onClick)
             .heightIn(min = TouchSize.button).padding(horizontal = Space.xxl, vertical = Space.s),
         Arrangement.spacedBy(Space.m, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
@@ -76,12 +93,9 @@ fun PillButton(
 @Composable
 fun PillSign(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val page = LocalPageColors.current
-    val touches = remember { MutableInteractionSource() }
-    val isDown by touches.collectIsPressedAsState()
     Box(
         modifier.size(52.dp).semantics { contentDescription = description }
-            .clickable(touches, indication = null, role = Role.Button, onClick = onClick)
-            .background(if (isDown) lerp(page.card, page.content, PRESSED) else page.card, RoundedCornerShape(20.dp)),
+            .pressedGently(page.card, RoundedCornerShape(20.dp), onClick = onClick),
         Alignment.Center,
     ) { Icon(painterResource(icon), null, Modifier.size(26.dp), tint = page.content) }
 }

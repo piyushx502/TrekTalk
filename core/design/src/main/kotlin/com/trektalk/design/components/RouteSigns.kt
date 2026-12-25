@@ -57,7 +57,7 @@ internal class RouteSigns(
         style.addLayer(SymbolLayer(END, END).withProperties(iconImage(END), *always))
         route.top?.let {
             place(TOP, route.light.at(it.at))
-            circle("$TOP-line", TOP, MapColors.PastTrail, 5.5f)
+            circle("$TOP-line", TOP, MapColors.Trail, 5.5f)
             circle("$TOP-dot", TOP, MapColors.Edge, 3f)
             style.addImage(TOP, label(it.text))
             val layer = SymbolLayer(TOP, TOP)
@@ -114,7 +114,7 @@ internal class RouteSigns(
     private fun ring(id: String, at: MapPoint?, outer: Float, middle: Float, inner: Float) {
         place(id, at)
         circle("$id-edge", id, MapColors.Edge, outer)
-        circle("$id-ring", id, MapColors.PastTrail, middle)
+        circle("$id-ring", id, MapColors.Trail, middle)
         circle("$id-inner", id, MapColors.Edge, inner)
     }
 
@@ -125,7 +125,7 @@ internal class RouteSigns(
     private fun flag(): Bitmap = drawn(32f, 32f) { canvas, paint ->
         paint.color = MapColors.Edge.toArgb()
         canvas.drawRoundRect(0f, 0f, 32f, 32f, 12f, 12f, paint)
-        paint.color = MapColors.PastTrail.toArgb()
+        paint.color = MapColors.Trail.toArgb()
         canvas.drawRoundRect(2f, 2f, 30f, 30f, 10f, 10f, paint)
         paint.color = MapColors.Edge.toArgb()
         val cloth = Path().apply {
@@ -145,7 +145,7 @@ internal class RouteSigns(
         val writing = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 15 * safeScale
             isFakeBoldText = true
-            color = MapColors.PastTrail.toArgb()
+            color = MapColors.Trail.toArgb()
         }
         val shown = TextUtils.ellipsize(text, writing, 120f * safeScale, TextUtils.TruncateAt.END).toString()
         val high = 26 * safeScale
@@ -154,7 +154,7 @@ internal class RouteSigns(
             paint.color = MapColors.Edge.toArgb()
             canvas.drawRoundRect(0f, 0f, wide, high, high / 2, high / 2, paint)
             canvas.withTranslation(9f, high / 2 - 9) {
-                paint.color = MapColors.PastTrail.toArgb()
+                paint.color = MapColors.Trail.toArgb()
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1.6f
                 paint.strokeJoin = Paint.Join.ROUND

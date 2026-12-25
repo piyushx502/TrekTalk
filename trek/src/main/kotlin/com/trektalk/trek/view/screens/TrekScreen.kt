@@ -5,8 +5,6 @@ import android.location.LocationManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,14 +26,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.MapAndPanel
-import com.trektalk.design.components.MapButton
+import com.trektalk.design.components.MapAndSheet
 import com.trektalk.design.components.MapMarker
 import com.trektalk.design.components.MapMarkerLook
 import com.trektalk.design.components.MapPoint
+import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ScreenPreviews
+import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.TrackMap
 import com.trektalk.design.components.hasPreciseLocation
+import com.trektalk.design.components.keptDuringSos
 import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
@@ -57,11 +57,9 @@ import com.trektalk.trek.view.components.CompanyStep
 import com.trektalk.trek.view.components.FinishSheet
 import com.trektalk.trek.view.components.LocationOffSheet
 import com.trektalk.trek.view.components.MarkerCard
-import com.trektalk.trek.view.components.OnTheMap
 import com.trektalk.trek.view.components.PermissionExplanation
 import com.trektalk.trek.view.components.PhaseActions
-import com.trektalk.trek.view.components.PhasePanel
-import com.trektalk.trek.view.components.PhaseReadout
+import com.trektalk.trek.view.components.PhaseContent
 import com.trektalk.trek.view.components.TrekCheckButton
 import com.trektalk.trek.view.components.TrekCheckKey
 import com.trektalk.trek.view.components.TrekPhase
@@ -160,63 +158,47 @@ fun TrekScreen(
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var step by rememberSaveable { mutableStateOf(CompanyStep.None) }
 
-    if (!isAllowed) {
-        PermissionExplanation(sosButton, isDenied, onAllow, onSettings)
+    // While a finger holds SOS, nothing around it may change. Holding it can start a recording, for example. When the
+    // finger is lifted, all catches up. Only the questions below follow the state itself, because an SOS closes them.
+    val seen = keptDuringSos(state)
+    if (!keptDuringSos(isAllowed)) {
+        PermissionExplanation(sosButton, keptDuringSos(isDenied), unlessSosHeld(onAllow), unlessSosHeld(onSettings))
         return
     }
 
-    val phase = state.phase(mode)
+    val phase = seen.phase(mode)
+    // Another finger could press a button that no longer fits.
+    val latest by rememberUpdatedState(state.phase(mode))
     val isRecording = phase is TrekPhase.Recording
     LaunchedEffect(isRecording) { if (isRecording) chosen = null }
-    val points = state.current?.points
+    val points = seen.current?.points
     val trail = remember(points) { points.orEmpty().map { MapPoint(it.latitude, it.longitude) } }
-    val members = state.whereabouts.markers
+    val members = seen.whereabouts.markers
     val markers = remember(members) { members.map { it.toMapMarker() } }
-    val focus = state.focus?.let { MapPoint(it.latitude, it.longitude) }
+    val focus = seen.focus?.let { MapPoint(it.latitude, it.longitude) }
     // It changes every second. As a state, only the card that shows it is drawn again.
-    val whereabouts = rememberUpdatedState(state.whereabouts)
+    val whereabouts = rememberUpdatedState(seen.whereabouts)
+    val hasClimb = hasRoomForClimb()
+    val climb = rememberClimb(if (isRecording && hasClimb) points else null, background)
 
-    val climb = rememberClimb(if (phase is TrekPhase.Recording && hasRoomForClimb()) points else null, background)
-
-    MapAndPanel(
-        map = {
-            Box {
-                TrackMap(
-                    points = trail,
-                    followPosition = true,
-                    recenter = recenter,
-                    markers = markers,
-                    onMarker = { selected = it },
-                    focus = focus,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                OnTheMap(
-                    keys = {
-                        MapButton(
-                            DesignR.drawable.ic_my_location, stringResource(R.string.my_location),
-                            onClick = {
-                                onFollowPhone()
-                                recenter++
-                            },
-                        )
-                    },
-                    card = { SelectedMarker(whereabouts, selected, onClose = { selected = null }) },
-                    name = {
-                        if (isRecording && state.company.isKnown) {
-                            CompanyKey(
-                                state.company, canChange = !state.isSosActive && state.company.squads.isNotEmpty(),
-                                onChange = { step = CompanyStep.Change },
-                            )
-                        }
-                    },
-                )
-            }
+    MapAndSheet(
+        map = { covered ->
+            TrackMap(
+                points = trail,
+                followPosition = true,
+                recenter = recenter,
+                markers = markers,
+                onMarker = { if (!SosTouch.isHeld) selected = it },
+                focus = focus,
+                covered = covered,
+            )
         },
-        readout = if (phase is TrekPhase.Before) null else ({ PhaseReadout(phase) }),
-        panel = { PhasePanel(phase, onMode = { chosen = it }, checkButton, climb) },
+        sheet = {
+            PhaseContent(phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb })
+        },
         actions = {
             PhaseActions(
-                phase,
+                phase, { latest },
                 onStart = {
                     if (mayStart()) {
                         // An unfinished trek goes on with the company it had, if it had one.
@@ -227,20 +209,51 @@ fun TrekScreen(
                 onFinish = { finishing = state.current?.trek?.id }, onFinishInterrupted,
             )
         },
-        corner = { sosButton(Modifier) },
+        sosButton = sosButton,
+        start = {
+            PersonOr(whereabouts, selected, onClose = unlessSosHeld { selected = null }) {
+                if (isRecording && seen.company.isKnown) {
+                    CompanyKey(
+                        seen.company, canChange = !seen.isSosActive && seen.company.squads.isNotEmpty(),
+                        onChange = unlessSosHeld { step = CompanyStep.Change },
+                    )
+                }
+            }
+        },
+        sign = {
+            PillSign(
+                DesignR.drawable.ic_my_location, stringResource(R.string.my_location),
+                onClick = {
+                    onFollowPhone()
+                    recenter++
+                },
+            )
+        },
     )
 
     CompanyQuestions(
-        step, { step = it }, state, isContinuing = phase !is TrekPhase.Before, hasContact, sosButton,
+        step, { step = it }, state, isContinuing = state.current != null, hasContact, sosButton,
         onStart = { onStart(mode, it) }, onCompany, onContact, textsItself,
     )
     FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
 }
 
+/**
+ * A second finger must not open anything while the first one holds SOS. A question of Android or another page would
+ * take the button away from it, and nobody would get the SOS.
+ */
+private fun unlessSosHeld(action: () -> Unit): () -> Unit = {
+    if (!SosTouch.isHeld) action()
+}
+
+/** The card of the [selected] person takes the place of the [name] of the squad. */
 @Composable
-private fun SelectedMarker(whereabouts: State<Whereabouts>, selected: Long?, onClose: () -> Unit) {
+private fun PersonOr(
+    whereabouts: State<Whereabouts>, selected: Long?, onClose: () -> Unit, name: @Composable () -> Unit,
+) {
     val around = whereabouts.value
-    around.markers.find { it.senderId == selected }?.let { MarkerCard(it, around, onClose) }
+    val person = around.markers.find { it.senderId == selected }
+    if (person != null) MarkerCard(person, around, onClose) else name()
 }
 
 private fun Marker.toMapMarker() = MapMarker(

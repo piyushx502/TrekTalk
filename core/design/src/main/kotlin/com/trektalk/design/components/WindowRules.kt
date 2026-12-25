@@ -13,9 +13,6 @@ fun isPanelBeside(width: Dp, height: Dp): Boolean = width >= 480.dp && width > h
 /** How wide the panel beside a map or a list is. */
 fun panelWidth(width: Dp): Dp = (width * 0.4f).coerceIn(280.dp, 400.dp)
 
-/** Too low for the largest figures: a small phone, or a phone on its side. */
-internal fun isLow(width: Dp, height: Dp): Boolean = height < if (width > height) 400.dp else 600.dp
-
 /** The panel leaves the map enough height for the SOS button that floats on it. */
 internal fun panelMaxHeight(height: Dp): Dp {
     val safeHeight = height.coerceAtLeast(0.dp)

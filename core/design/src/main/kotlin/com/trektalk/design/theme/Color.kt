@@ -22,10 +22,8 @@ private val Cream = Color(0xFFF1EBD9)
 
 /** The colours on the map. They are the same in dark mode, because the map is always light. */
 object MapColors {
-    val Trail = Indigo
-
-    /** A route in History. */
-    val PastTrail = Color(0xFF18382A)
+    /** Every route, and the own place. */
+    val Trail = Color(0xFF18382A)
 
     /** The rest of a route in History while a part of it is marked. */
     val PaleTrail = Color(0xFF8FB59C)
@@ -50,66 +48,22 @@ object CodeColors {
     val NearGround = Color(0xFFC6E5CD)
 }
 
-/**
- * The deck is the part of the screen that is touched. Its colours are not in Material's scheme, which knows only one
- * ground for everything.
- */
+/** What is left of the older look, for the pages of an SOS and for a screen without content. */
 @Immutable
-data class DeckColors(
-    val ground: Color,
-    /** Lies lower than the deck: the track of a choice, and the ground under a climb. */
-    val recess: Color,
-    val content: Color,
-    val quietContent: Color,
-    /** The line where the deck begins, and lines on it. */
-    val line: Color,
-    /** The main key, its text, and its hard lower edge. */
-    val key: Color,
-    val onKey: Color,
-    val keyEdge: Color,
-    /** Every other key. Its border and its lower edge have the same colour. */
-    val paleKey: Color,
-    val onPaleKey: Color,
-    val paleKeyEdge: Color,
-    /** The own voice, the own route, and what is being recorded. */
-    val live: Color,
-    val onLive: Color,
-    val liveEdge: Color,
-)
+data class DeckColors(val ground: Color, val content: Color, val quietContent: Color, val line: Color)
 
 internal val LightDeck = DeckColors(
     ground = Color(0xFFCBCA86),
-    recess = Color(0xFFB5B46C),
     content = Ink,
     quietContent = Color(0xFF3F484F),
     line = Color(0xFF8A8942),
-    key = Color(0xFF29323A),
-    onKey = Color(0xFFF5F5EA),
-    keyEdge = Color(0xFF0C0F12),
-    paleKey = Color(0xFFF8F8F0),
-    onPaleKey = Ink,
-    paleKeyEdge = Ink,
-    live = Indigo,
-    onLive = Color.White,
-    liveEdge = Color(0xFF141C4D),
 )
 
 internal val DarkDeck = DeckColors(
     ground = Color(0xFF43442F),
-    recess = Color(0xFF313222),
     content = Bone,
     quietContent = Color(0xFFC9CDC6),
     line = Color(0xFF7D7C4E),
-    key = Color(0xFFDEDDB0),
-    onKey = Ink,
-    keyEdge = Color(0xFF8F8E5C),
-    // Lighter than the deck, so that it looks raised in the dark too.
-    paleKey = Color(0xFF5C5D44),
-    onPaleKey = Bone,
-    paleKeyEdge = Color(0xFFB4B384),
-    live = Color(0xFFB7C0FA),
-    onLive = Ink,
-    liveEdge = Color(0xFF6F7AC4),
 )
 
 val LocalDeckColors = staticCompositionLocalOf { LightDeck }
@@ -193,7 +147,7 @@ data class ChatColors(
     val dim: Color,
 )
 
-/** The pages of the new look, which match the floating tabs. History, Squad and Profile have it. */
+/** The pages of the new look, which match the floating tabs. Trek, Squad, History and Profile have it. */
 @Immutable
 data class PageColors(
     val ground: Color,

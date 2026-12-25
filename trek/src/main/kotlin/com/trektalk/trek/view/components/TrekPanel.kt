@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,13 +11,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,35 +23,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.HeightPoint
-import com.trektalk.design.components.MainButton
-import com.trektalk.design.components.Notice
-import com.trektalk.design.components.SecondButton
-import com.trektalk.design.components.StateLine
-import com.trektalk.design.components.StateLook
-import com.trektalk.design.components.TrekFigures
-import com.trektalk.design.theme.KeyShape
-import com.trektalk.design.theme.Space
+import com.trektalk.design.components.PillButton
+import com.trektalk.design.components.SheetColumn
+import com.trektalk.design.components.SosTouch
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
 import kotlinx.coroutines.delay
 
-/**
- * What the readout and the deck show, and nothing more: it is compared often, and a long trek has thousands of points.
- */
+/** What the sheet shows, and nothing more: it is compared often, and a long trek has thousands of points. */
 @Immutable
 internal sealed interface TrekPhase {
     data class Before(val mode: TrackingMode) : TrekPhase
@@ -68,6 +52,7 @@ internal sealed interface TrekPhase {
         val hasPosition: Boolean,
         val isGpsOn: Boolean,
         val isSosActive: Boolean,
+        val isSquadUnreachable: Boolean,
     ) : TrekPhase
 
     data object Interrupted : TrekPhase
@@ -78,21 +63,20 @@ internal fun TrekState.phase(mode: TrackingMode): TrekPhase {
     if (!isRecording) return TrekPhase.Interrupted
     return TrekPhase.Recording(
         current.trek.mode, current.trek.startedAt, current.stats.distanceMeters, current.stats.elevationGainMeters,
-        hasPosition = current.points.isNotEmpty(), isGpsOn, isSosActive,
+        hasPosition = current.points.isNotEmpty(), isGpsOn, isSosActive, isSquadUnreachable,
     )
 }
 
 /**
- * Fades when another phase begins. The size changes at once, so that the map is resized only once.
- * [content] must draw what it is given, because the old phase stays for a moment after the state has moved on.
+ * Fades when another phase begins. The size changes at once, because the sheet around it glides to its new height.
+ * [content] must draw what it is given, because the old phase stays for a moment after the state has moved on. What is
+ * shown can only be touched while it is the [latest] phase.
  */
 @Composable
-private fun ByPhase(
-    phase: TrekPhase, space: Arrangement.Vertical,
-    content: @Composable PhaseScope.(TrekPhase) -> Unit,
-) {
+private fun ByPhase(phase: TrekPhase, latest: () -> TrekPhase, content: @Composable PhaseScope.(TrekPhase) -> Unit) {
     val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val fadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val now by rememberUpdatedState(latest)
     AnimatedContent(
         phase,
         Modifier.fillMaxWidth(),
@@ -100,13 +84,35 @@ private fun ByPhase(
         contentKey = { it::class },
         label = "phase",
     ) { shown ->
-        val scope = remember(this) { PhaseScope(this) }
-        Column(Modifier.touchedOnlyIf(scope::isCurrent), space) { scope.content(shown) }
+        val scope = remember(this) { PhaseScope(this) { now()::class == shown::class } }
+        val isShown = scope.isShown
+        LaunchedEffect(isShown) {
+            when {
+                !isShown -> scope.isReady = false
+                !scope.isReady -> scope.becomeReady()
+            }
+        }
+        Box(Modifier.touchedOnlyIf(scope::isCurrent), propagateMinConstraints = true) { scope.content(shown) }
     }
 }
 
-private class PhaseScope(private val shown: AnimatedContentScope) {
-    fun isCurrent() = shown.transition.targetState == EnterExitState.Visible
+private class PhaseScope(private val shown: AnimatedContentScope, private val isTrue: () -> Boolean) {
+    val isShown get() = shown.transition.targetState == EnterExitState.Visible
+
+    /** What is there when the page opens can be used at once. */
+    var isReady by mutableStateOf(shown.transition.currentState == EnterExitState.Visible)
+
+    /**
+     * A second tap that was meant for the old phase must not press what now stands at the same place. After Finish trek
+     * of an interrupted trek, it would start a new one.
+     */
+    suspend fun becomeReady() {
+        delay(SECOND_TAP_MILLIS)
+        isReady = true
+    }
+
+    /** While a finger holds SOS, a second one must not do anything that could take the button away from it. */
+    fun isCurrent() = isShown && isReady && isTrue() && !SosTouch.isHeld
 
     /** A phase that is fading out must not start or finish a trek a second time, with a screen reader either. */
     fun ifStill(action: () -> Unit): () -> Unit = {
@@ -124,109 +130,51 @@ private fun Modifier.touchedOnlyIf(isCurrent: () -> Boolean) = pointerInput(isCu
     }
 }
 
-/** What is only read: the state and the figures of a trek, above the map. Before a trek there is nothing to read. */
+/** What scrolls in the sheet. The [climb] has its place while recording, unless it is null. */
 @Composable
-internal fun PhaseReadout(phase: TrekPhase) = Box(Modifier.entersOnce()) {
-    ByPhase(phase, Arrangement.spacedBy(Space.s)) { shown ->
-        when (shown) {
-            is TrekPhase.Before -> Unit
-
-            is TrekPhase.Recording -> {
-                val elapsed = elapsedSince(shown.startedAt)
-                when {
-                    !shown.isGpsOn -> Notice(stringResource(R.string.gps_off), isProblem = true)
-                    !shown.hasPosition -> StateLine(
-                        stringResource(R.string.waiting_for_gps), StateLook.Waiting,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    else -> RecordingLine(shown.mode)
-                }
-                TrekFigures(shown.distanceMeters, shown.elevationGainMeters, { elapsed.value })
-            }
-
-            TrekPhase.Interrupted -> {
-                Text(
-                    stringResource(DesignR.string.interrupted_title), Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(stringResource(R.string.interrupted_text), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-    }
-}
-
-/** The state at the start, and at the end the mode with the same marks as on its key. */
-@Composable
-private fun RecordingLine(mode: TrackingMode) = FlowRow(
-    Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
-) {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    StateLine(stringResource(R.string.recording), StateLook.Good, Modifier.padding(end = Space.l))
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-        ModeTicks(mode, seconds = 24, color, Modifier.width(42.dp))
-        Text(stringResource(mode.label), color = color, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-/** The part of the deck above its main keys. The [climb] is shown while recording, if there is one. */
-@Composable
-internal fun PhasePanel(
-    phase: TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit, climb: List<HeightPoint>,
-) = ByPhase(phase, Arrangement.spacedBy(Space.m)) { shown ->
+internal fun PhaseContent(
+    phase: TrekPhase, latest: () -> TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit,
+    climb: List<HeightPoint>?,
+) = ByPhase(phase, latest) { shown ->
     when (shown) {
-        is TrekPhase.Before -> {
+        // A little more room above the main button.
+        is TrekPhase.Before -> SheetColumn(Modifier.padding(bottom = 10.dp)) {
             // First, so that it is in sight on a small phone with large text too.
             checkButton()
             ModeChoice(shown.mode, onMode)
         }
 
-        is TrekPhase.Recording -> if (climb.isNotEmpty()) ClimbStrip(climb)
+        is TrekPhase.Recording -> SheetColumn {
+            val time = elapsedSince(shown.startedAt)
+            val elapsed = remember(time) { { time.value } }
+            RecordingStatus(shown.mode, shown.isGpsOn, shown.hasPosition, shown.isSquadUnreachable)
+            RecordingFigures(shown.distanceMeters, elapsed)
+            RecordingTiles(shown.distanceMeters, shown.elevationGainMeters, elapsed)
+            if (climb != null) ClimbStrip(climb)
+        }
 
-        TrekPhase.Interrupted -> Unit
+        TrekPhase.Interrupted -> InterruptedText()
     }
 }
 
+/** What always stays in sight below it. */
 @Composable
 internal fun PhaseActions(
-    phase: TrekPhase, onStart: () -> Unit, onFinish: () -> Unit, onFinishInterrupted: () -> Unit,
-) = ByPhase(phase, Arrangement.spacedBy(Space.m)) { shown ->
-    when (shown) {
-        is TrekPhase.Before ->
-            MainButton(stringResource(R.string.start_trek), ifStill(onStart), shape = KeyShape.Go)
+    phase: TrekPhase, latest: () -> TrekPhase, onStart: () -> Unit, onFinish: () -> Unit,
+    onFinishInterrupted: () -> Unit,
+) = ByPhase(phase, latest) { shown ->
+    val main = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (shown) {
+            is TrekPhase.Before -> PillButton(stringResource(R.string.start_trek), ifStill(onStart), main)
 
-        is TrekPhase.Recording -> {
-            if (shown.isSosActive) {
-                Text(stringResource(R.string.finish_after_sos), style = MaterialTheme.typography.bodyMedium)
+            is TrekPhase.Recording -> FinishButton(ifStill(onFinish), shown.isSosActive)
+
+            TrekPhase.Interrupted -> {
+                PillButton(stringResource(R.string.continue_trek), ifStill(onStart), main)
+                FinishButton(ifStill(onFinishInterrupted), isSosActive = false, keepsRoom = false)
             }
-            FinishButton(ifStill(onFinish), enabled = !shown.isSosActive)
         }
-
-        TrekPhase.Interrupted -> {
-            MainButton(stringResource(R.string.continue_trek), ifStill(onStart), shape = KeyShape.Go)
-            FinishButton(ifStill(onFinishInterrupted))
-        }
-    }
-}
-
-@Composable
-private fun FinishButton(onClick: () -> Unit, enabled: Boolean = true) = SecondButton(
-    stringResource(R.string.finish_trek), onClick, icon = DesignR.drawable.ic_stop, enabled = enabled,
-    shape = KeyShape.Stop,
-)
-
-/** Slides in the first time it is shown. Coming back from another tab or turning the phone shows it at once. */
-@Composable
-private fun Modifier.entersOnce(): Modifier {
-    var wasShown by rememberSaveable { mutableStateOf(false) }
-    val entered = remember { Animatable(if (wasShown) 1f else 0f) }
-    val motion = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    LaunchedEffect(Unit) {
-        wasShown = true
-        entered.animateTo(1f, motion)
-    }
-    return graphicsLayer {
-        alpha = entered.value
-        translationY = (entered.value - 1f) * Space.m.toPx()
     }
 }
 
