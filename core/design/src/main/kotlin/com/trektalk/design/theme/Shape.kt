@@ -28,9 +28,6 @@ internal val TrekTalkShapes = Shapes(
 object KeyShape {
     /** Goes ahead: the end has a point. */
     val Go: Shape = pointedShape()
-
-    /** Ends something: nearly square. */
-    val Stop: Shape = RoundedCornerShape(Corner.tight)
 }
 
 private const val POINT_PART = 0.28f

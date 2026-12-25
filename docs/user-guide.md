@@ -24,9 +24,11 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 
 ## Recording
 
-- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Usual recording mode** from **Profile**. You can still choose the other one there for a single trek.
+- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Usual recording mode** from **Profile**. You can choose the other one on the Trek tab for a single trek.
 - Tap **Start trek**. You can lock the screen. Tap **Finish trek** at the end.
-- If the phone switches off, open TrekTalk again and tap **Continue**.
+- **Show my location** is the sign with a small target on the map, at the right just above the sheet. Tap it to bring the map back to where you are. If the phone is on its side, it is at the bottom right of the map.
+- During a trek with a squad, **No connection. Your trek is still being recorded.** means that your squad gets nothing from you at the moment. It appears after about 10 seconds without a connection. The app keeps trying by itself, and the line goes away when the connection is back.
+- If the phone switches off, open TrekTalk again and tap **Continue**, or **Finish trek** to keep what was recorded.
 - Heights come from GPS and can be tens of metres wrong. The map has no contour lines.
 - **History** keeps all treks. In a trek, slide a finger along the climb to see the height at a place and where it is on the map. **Export GPX** makes a file that other map apps can open.
 
@@ -72,7 +74,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 
 - When you start a trek, the app asks **Who are you trekking with?** Only that squad sees your position, hears you and gets your SOS.
 - **Only me** shares nothing. An SOS then goes only to your emergency contact, as a text.
-- While you record, the name is on the map. Tap it to change the squad. During an SOS it cannot be changed.
+- While you record, the name is at the top left of the map. Tap it to change the squad. During an SOS it cannot be changed.
 - If you are removed from the squad of your trek, the app asks again. Until you answer, nobody gets your position, and an SOS goes to all your squads.
 
 ## Talking
@@ -87,6 +89,8 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - With the screen off, you hear live talks only while you record a trek.
 
 ## SOS
+
+The red **SOS** button is at the top right of the **Trek** and **Squad** tabs, and stays there while a sheet is open. If the phone is on its side, it is at the top right of the map.
 
 1. Hold the red **SOS** button until it is full. On a trek this takes 3 seconds. Without a trek it takes 5 seconds, and a card counts them. It is sent at once, and your squad gets a loud alarm and your position. Without a trek, all your squads get it.
 2. Read the status. **NOT SENT, still trying** means that nobody knows yet. **Has seen it** means that a person tapped the button on their phone.

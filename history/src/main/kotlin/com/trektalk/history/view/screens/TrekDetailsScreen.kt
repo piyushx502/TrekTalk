@@ -268,7 +268,7 @@ private fun TrekView.route(way: TrekWay, colors: List<Color>): RouteOnMap {
     return RouteOnMap(
         points.map { MapPoint(it.latitude, it.longitude) },
         // What comes after the last height has its colour too.
-        pieces.dropLast(1) + (pieces.lastOrNull()?.copy(to = 1f) ?: RoutePiece(0f, 1f, MapColors.PastTrail)),
+        pieces.dropLast(1) + (pieces.lastOrNull()?.copy(to = 1f) ?: RoutePiece(0f, 1f, MapColors.Trail)),
         way.walked.takeIf { way.meters > 0 },
         way.highest?.let { RouteTop(way.part(it.meters), formatElevation(it.altitude)) },
     )

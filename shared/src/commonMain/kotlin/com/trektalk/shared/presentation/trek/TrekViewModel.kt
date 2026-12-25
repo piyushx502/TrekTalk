@@ -16,11 +16,23 @@ import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.asState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.launch
+
+/** A shorter gap is usual on a trek, and the phone connects again by itself. */
+private const val UNREACHABLE_SECONDS = 10L
 
 /** Who can come along on a trek. */
 data class Company(
@@ -55,9 +67,12 @@ data class TrekState(
     val focus: Place? = null,
     val whereabouts: Whereabouts,
     val company: Company = Company(),
+    /** The squad of the trek could not be reached for a while. False during an own SOS, which says so by itself. */
+    val isSquadUnreachable: Boolean = false,
 )
 
 /** The map and the trek that is being recorded. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrekViewModel(
     private val treks: TrekRepository,
     recorder: TrekRecorder,
@@ -87,8 +102,21 @@ class TrekViewModel(
         }
     } ?: flowOf(Company())
 
-    val state: StateFlow<TrekState> = combine(recording, around, company) { state, around, company ->
-        state.copy(whereabouts = around, company = company)
+    /**
+     * Measured during the whole recording and not only while a screen shows it. Otherwise somebody who takes out the
+     * phone for a moment would never see that there is no connection.
+     */
+    private val isUnreachable = recorder.isRecording.flatMapLatest { isRecording ->
+        if (isRecording && squads != null) squads.isTrekSquadUnreachable() else flowOf(false)
+    }.asState(this, false, SharingStarted.Eagerly)
+
+    val state: StateFlow<TrekState> = combine(
+        recording, around, company, isUnreachable,
+    ) { state, around, company, isUnreachable ->
+        state.copy(
+            whereabouts = around, company = company,
+            isSquadUnreachable = isUnreachable && state.isRecording && !state.isSosActive,
+        )
     }
         .asState(
             this,
@@ -125,4 +153,24 @@ class TrekViewModel(
     fun followPhone() {
         focus.value = null
     }
+}
+
+/** Begins anew with each choice, because it says nothing about another squad. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun SquadRepository.isTrekSquadUnreachable(): Flow<Boolean> = trekCompany.flatMapLatest { company ->
+    summaries.map { squads -> squads.find { TrekCompany.OneSquad(it.roomId) == company }?.link }
+        .distinctUntilChanged()
+        .scan(false) { isCut, link ->
+            when (link) {
+                LinkState.NoConnection -> true
+                // A new attempt is not a connection yet. The first one is not a loss either.
+                LinkState.Connecting -> isCut
+                else -> false
+            }
+        }
+        .distinctUntilChanged()
+        .mapLatest { isCut ->
+            if (isCut) delay(UNREACHABLE_SECONDS * 1000)
+            isCut
+        }
 }

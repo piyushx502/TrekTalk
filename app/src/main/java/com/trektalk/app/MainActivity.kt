@@ -2,18 +2,16 @@ package com.trektalk.app
 
 import android.content.ComponentCallbacks2
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.app.push.Tap
 import com.trektalk.app.push.tapOf
+import com.trektalk.app.view.components.PhoneBars
 import com.trektalk.app.view.navigation.MainNavGraph
 import com.trektalk.design.components.forgetMapPictures
 import com.trektalk.design.theme.TrekTalkTheme
@@ -23,10 +21,6 @@ import com.trektalk.shared.presentation.squad.SquadViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-
-/** Behind the buttons of old phones, as Android does it by itself. */
-private val LightScrim = Color.argb(0xe6, 0xff, 0xff, 0xff)
-private val DarkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
     private val squadViewModel: SquadViewModel by viewModel()
@@ -53,13 +47,7 @@ class MainActivity : ComponentActivity() {
                 Appearance.Light -> false
                 Appearance.Dark -> true
             }
-            // The signs in the bars of the phone must be seen on the page, whatever the phone itself uses.
-            LaunchedEffect(isDark) {
-                enableEdgeToEdge(
-                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
-                    SystemBarStyle.auto(LightScrim, DarkScrim) { isDark },
-                )
-            }
+            PhoneBars(isDark)
             TrekTalkTheme(isDark) {
                 val tap by taps.collectAsStateWithLifecycle()
                 MainNavGraph(squadViewModel, tap, onTapDone = { taps.value = null })

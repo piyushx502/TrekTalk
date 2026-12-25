@@ -2,6 +2,11 @@ package com.trektalk.design.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import com.trektalk.design.R
 import java.util.Locale
 
@@ -43,3 +48,12 @@ fun agoText(seconds: Long): String = when {
     seconds < 48 * 3600 -> stringResource(R.string.hours_ago, seconds / 3600)
     else -> stringResource(R.string.days_ago, seconds / 86_400)
 }
+
+/** The unit after a number is smaller, so that the number itself is found at once. */
+fun smallUnit(text: String): AnnotatedString = buildAnnotatedString {
+    val number = text.substringBeforeLast(' ', missingDelimiterValue = text)
+    append(number)
+    withStyle(SpanStyle(fontSize = UNIT_SIZE.em)) { append(text.substring(number.length)) }
+}
+
+private const val UNIT_SIZE = 0.5

@@ -1,5 +1,7 @@
 package com.trektalk.design.components
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -160,6 +162,50 @@ class MapPartsTest {
     fun `the nearest place on the climb is found`() {
         val heights = listOf(0.0, 10.0, 30.0, 31.0).map { HeightPoint(it, 0.0) }
         assertEquals(listOf(0, 0, 1, 1, 2, 3, 3), listOf(-5.0, 4.0, 6.0, 19.0, 22.0, 30.9, 99.0).map(heights::nearest))
+    }
+
+    @Test
+    fun `when the sheet changes, the map goes with the phone or to the place it shows`() {
+        assertEquals(RoomMove.WithPhone, roomMove(isFollowing = true, hasPlace = false, isMovedByHand = false))
+        assertEquals(RoomMove.ToPlace, roomMove(isFollowing = false, hasPlace = true, isMovedByHand = false))
+        // Two fingers came closer, but the map still follows.
+        assertEquals(RoomMove.WithPhone, roomMove(isFollowing = true, hasPlace = false, isMovedByHand = true))
+    }
+
+    @Test
+    fun `a map that a finger moved stays where it is`() {
+        for (hasPlace in listOf(false, true)) {
+            assertEquals(RoomMove.Stay, roomMove(isFollowing = false, hasPlace, isMovedByHand = true))
+        }
+        assertEquals("no position yet", RoomMove.Stay, roomMove(isFollowing = false, hasPlace = false, false))
+    }
+
+    @Test
+    fun `only the bottom of the map is kept free`() {
+        assertEquals(listOf(0.0, 0.0, 0.0, 900.0), roomAround(CoveredPixels(bottom = 900)).toList())
+        assertEquals(listOf(114.0, 0.0, 32.0, 0.0), roomAround(CoveredPixels(left = 114, right = 32)).toList())
+    }
+
+    private val window = Size(2000f, 1000f)
+
+    /** The hole of the camera takes 100 at the left, a bar 60 at the right and 40 at the bottom. */
+    private fun signs(map: Rect, covered: Int = 0, isRtl: Boolean = false, start: Int = 0) =
+        signRoom(map, window, left = 100, right = 60, bottom = 40, covered, edge = 24, isRtl, start)
+
+    @Test
+    fun `the source of the map stays above the sheet and beside the phone's own bars`() {
+        val whole = Rect(0f, 0f, 2000f, 1000f)
+        assertEquals(SignRoom(start = 124, bottom = 64), signs(whole))
+        assertEquals("above the sheet, which covers the bar", SignRoom(124, 524), signs(whole, covered = 500))
+        assertEquals("beside the tabs", SignRoom(338, 64), signs(whole, start = 314))
+        assertEquals("a sheet that is lower than the bar", SignRoom(124, 64), signs(whole, covered = 10))
+        assertEquals(SignRoom(84, 64), signs(whole, isRtl = true))
+    }
+
+    @Test
+    fun `beside the tabs the source of the map does not keep room for a bar twice`() {
+        assertEquals(SignRoom(24, 24), signs(Rect(300f, 0f, 1200f, 960f)))
+        assertEquals("partly under the bar", SignRoom(54, 24), signs(Rect(70f, 0f, 1200f, 900f)))
     }
 
     @Test

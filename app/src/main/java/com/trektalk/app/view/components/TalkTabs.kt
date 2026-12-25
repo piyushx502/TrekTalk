@@ -66,6 +66,39 @@ private const val ROOMY_LENGTH = 344f
 /** Standing, the tabs may be a little shorter in units, because each unit is larger. */
 private const val LEAST_UPRIGHT_TAB = 44f
 
+/** In a low window the standing bar gets smaller, but nothing that is touched gets less than its least size. */
+private val UprightUnits = listOf(BarSpace.Upright, 1.dp, 0.95.dp, 0.9.dp)
+
+/** How near a name may come to the round end of the container before the names go. */
+private const val LOW_NAME_END = 9f
+
+/** A standing bar that fits into its window. */
+private class UprightBar(val unit: Dp, val names: TabNames) {
+    /** The same size for a finger, also where the unit is smaller. */
+    val leastTab = LEAST_UPRIGHT_TAB * (BarSpace.Upright / unit)
+
+    /** Without names the container still needs its room, or it would lie on the next tab. */
+    val length = TabPlaces.lengthFor(
+        names.mostRoom().coerceAtLeast(CONTAINER - TAB_ICON - 2 * names.end), names.end, leastTab,
+    )
+    val height = unit * length
+}
+
+/** As large as possible, and with names if they fit in any size. */
+@Composable
+private fun rememberUprightBar(room: Dp): UprightBar {
+    val named = UprightUnits.map { it to rememberTabNames(it, isUpright = true, mostRoom = Float.MAX_VALUE) }
+    return remember(room, named.map { it.second }) {
+        val large = named.map { (unit, names) -> UprightBar(unit, names) }
+        val tight = named.map { (unit, names) ->
+            UprightBar(unit, TabNames(names.texts, names.rooms, minOf(names.end, LOW_NAME_END)))
+        }
+        val bare = named.map { (unit, names) -> UprightBar(unit, names.hidden()) }
+        val withNames = (large + tight).filter { it.names.mostRoom() > 0 }.sortedByDescending { it.unit }
+        (withNames + bare).firstOrNull { it.height <= room } ?: bare.last()
+    }
+}
+
 /**
  * The tabs with Talk in the middle: a pill that floats above the bottom of the page, or stands beside it. The open tab
  * is in a container that glides to the next one. The squad's tab has a dot while [isSomeoneWaiting] to be accepted.
@@ -85,14 +118,13 @@ fun TalkTabs(
             .padding(start = Space.m, end = Space.xs, top = Space.s, bottom = Space.s),
         Alignment.CenterStart,
     ) {
-        val unit = BarSpace.Upright
-        val names = rememberTabNames(unit, isUpright = true, mostRoom = Float.MAX_VALUE)
-        val withNames = TabPlaces.lengthFor(names.mostRoom(), names.end, LEAST_UPRIGHT_TAB)
-        val shown = if (withNames <= maxHeight / unit) names else names.hidden()
-        val length = TabPlaces.lengthFor(shown.mostRoom(), shown.end, LEAST_UPRIGHT_TAB)
-        // Only in a window that is too low for all tabs.
-        Box(Modifier.verticalScroll(rememberScrollState(), enabled = talk.look !is TalkLook.Talking)) {
-            Bar(length, unit, shown, selected, isSomeoneWaiting, talk, onOpen, isUpright = true)
+        val bar = rememberUprightBar(maxHeight)
+        // Always as wide as the largest bar, so that no page changes its size with the bar.
+        Box(Modifier.width(BarSpace.Upright * (BAR_THICK + BUMP))) {
+            // It scrolls only in a window that is too low for all tabs.
+            Box(Modifier.verticalScroll(rememberScrollState(), enabled = talk.look !is TalkLook.Talking)) {
+                Bar(bar.length, bar.unit, bar.names, selected, isSomeoneWaiting, talk, onOpen, bar.leastTab)
+            }
         }
     }
 } else {
@@ -112,18 +144,19 @@ fun TalkTabs(
         val names = rememberTabNames(
             unit, isUpright = false, TabPlaces.mostNameRoom(length, LEAST_NAME_END),
         )
-        Bar(length, unit, names, selected, isSomeoneWaiting, talk, onOpen, isUpright = false)
+        Bar(length, unit, names, selected, isSomeoneWaiting, talk, onOpen)
     }
 }
 
 @Composable
 private fun Bar(
     length: Float, unit: Dp, names: TabNames, selected: BottomNavOptions?,
-    isSomeoneWaiting: Boolean, talk: TalkKey, onOpen: (BottomNavOptions) -> Unit, isUpright: Boolean,
+    isSomeoneWaiting: Boolean, talk: TalkKey, onOpen: (BottomNavOptions) -> Unit, uprightTab: Float? = null,
 ) {
+    val isUpright = uprightTab != null
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val space = remember(length, unit, isUpright, isRtl) { BarSpace(length, isUpright, isRtl, unit) }
-    val leastTab = if (isUpright) LEAST_UPRIGHT_TAB else TabPlaces.LEAST_TAB
+    val leastTab = uprightTab ?: TabPlaces.LEAST_TAB
     val places = remember(length, names, leastTab) { TabPlaces(length, names.rooms, names.end, leastTab) }
     val movement = rememberMovement(places, selected?.ordinal)
     // What is touched is at its new place at once and does not wait for the movement.

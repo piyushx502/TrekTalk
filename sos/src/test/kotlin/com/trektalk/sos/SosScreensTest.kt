@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.TextStatus
@@ -483,5 +484,36 @@ class SosScreensTest {
         assertTrue(isThere("Close"))
         alerts = listOf(ended)
         assertTrue(isThere("Close"))
+    }
+
+    @Test
+    fun `bars wait for the finger on SOS, but the alarm of somebody else does not`() {
+        var state by mutableStateOf(watching)
+        rule.setContent {
+            TrekTalkTheme {
+                SosBars(state.toLines(), {}, {}, {})
+                // As in the overlay of the app.
+                state.shownAlert?.let { AlertScreen(state, it, onSeen = {}, onHide = {}, onShowMap = {}) }
+            }
+        }
+        SosTouch.began()
+        try {
+            state = watching.copy(alerts = listOf(seen))
+            assertFalse("a bar came", isThere("Meera needs help"))
+            state = watching.copy(alerts = listOf(seen, alert.copy(sosId = 2, name = "Ravi")))
+            assertTrue("the alarm waits", isThere("Ravi"))
+            state = watching.copy(alerts = listOf(seen))
+        } finally {
+            SosTouch.ended()
+        }
+        assertTrue("it came at once", isThere("Meera needs help"))
+        SosTouch.began()
+        try {
+            state = watching
+            assertTrue("a bar went", isThere("Meera needs help"))
+        } finally {
+            SosTouch.ended()
+        }
+        assertFalse(isThere("Meera needs help"))
     }
 }

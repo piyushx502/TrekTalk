@@ -1,7 +1,7 @@
 package com.trektalk.app.view.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -11,13 +11,17 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
@@ -32,8 +36,10 @@ import com.trektalk.app.push.Tap
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.HiddenTabs
 import com.trektalk.app.view.components.TalkTabs
+import com.trektalk.app.view.components.edgesAroundSos
 import com.trektalk.design.components.LocalMapStyle
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.SosTouch
+import com.trektalk.design.components.hasPreciseLocation
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.maps.view.components.OfflineMapMessages
@@ -56,8 +62,8 @@ import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.rememberTalkKey
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
-import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -69,12 +75,12 @@ private const val LONG_MESSAGE = 50
 
 /** On a small phone or with large text, a message also leaves the side free where the SOS button is. */
 @Composable
-private fun messageEdges(entry: NavBackStackEntry?): PaddingValues {
+private fun messageEdges(entry: NavBackStackEntry?, mapSos: IntRect?, page: IntRect): PaddingValues {
     val height = LocalWindowInfo.current.containerDpSize.height / LocalDensity.current.fontScale.coerceAtLeast(0.1f)
     val besideSos = if (height < 600.dp) TouchSize.sos else 0.dp
     val screen = entry?.destination
     return when {
-        screen?.hasRoute(TrekHome::class) == true -> PaddingValues(end = besideSos)
+        screen?.hasRoute(TrekHome::class) == true -> edgesAroundSos(mapSos, page)
         screen.isIn(BottomNavOptions.Squad) -> PaddingValues(top = TitleHeight, end = besideSos)
         else -> PaddingValues(top = TitleHeight)
     }
@@ -111,28 +117,39 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
     // Above the frame, so that turning the phone does not close its question.
     val talk = rememberTalkKey(
         squadViewModel, voiceViewModel, { SosButton(sosViewModel, onMessage, it) }, onMessage,
-        onOpenSquad = { navController.open(BottomNavOptions.Squad) },
+        onOpenSquad = { navController.openByHand(BottomNavOptions.Squad) },
     )
+    val scope = rememberCoroutineScope()
+    val openLater: (BottomNavOptions) -> Unit = {
+        scope.launch {
+            SosTouch.awaitEnd()
+            navController.open(it)
+        }
+    }
 
     val currentTalk by rememberUpdatedState(talk)
+    val isAllowed = isLocationAllowed()
+    var mapSos by remember { mutableStateOf<IntRect?>(null) }
     CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl) {
         AppFrame(
             snackbar,
             sosBars = { SosBars(sosViewModel) },
             tabs = { areBeside -> Tabs(entry, navController, squadViewModel, talk, areBeside) },
-            messageEdges = { messageEdges(entry) },
-            ground = ground(entry),
+            messageEdges = { messageEdges(entry, mapSos, it) },
+            // Without the location, the Trek tab explains why it is needed, on the ground of the other pages.
+            isMapOnTop = isAllowed && entry?.destination?.hasRoute(TrekHome::class) == true,
         ) {
             HomeNavGraph(
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
                 pushViewModel, { currentTalk }, usualMode = { usualMode }, onMessage,
+                onMapSos = { mapSos = it },
             )
             OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel)
 
             // After the screens, because opening a tab needs the tabs to exist.
             SquadOverlay(
                 squadViewModel, voiceViewModel, onMessage,
-                onOpenSquad = { navController.open(BottomNavOptions.Squad) },
+                onOpenSquad = { openLater(BottomNavOptions.Squad) },
                 isSquadOpen = { showsVoice(navController.currentBackStackEntry, squadViewModel.state.value) },
                 isSosOpen = isSosOpen,
                 sosButton = { SosButton(sosViewModel, onMessage, it) },
@@ -143,10 +160,11 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
                 sosViewModel,
                 onShowMap = {
                     trekViewModel.show(it)
-                    navController.open(BottomNavOptions.Trek)
+                    openLater(BottomNavOptions.Trek)
                 },
             )
             OfflineMapMessages(offlineMapsViewModel, onMessage)
+            NoWayBackDuringSos()
         }
     }
 }
@@ -163,7 +181,13 @@ private fun Tabs(
     val selected = BottomNavOptions.entries.find { entry?.destination.isIn(it) }
     // Beside the page they are in nobody's way, and the SOS button would move if they went.
     val isHidden = !areBeside && entry?.destination?.hasRoute(SquadChat::class) == true
-    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, navController::open, areBeside) }
+    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, navController::openByHand, areBeside) }
+}
+
+/** Only while it is needed, because the handler that comes last is asked first. */
+@Composable
+internal fun NoWayBackDuringSos() {
+    if (SosTouch.isHeld) BackHandler { }
 }
 
 /** The list, and the chat of the squad that hears this phone, say themselves what became of a talk. */
@@ -176,14 +200,13 @@ private fun showsVoice(entry: NavBackStackEntry?, squads: SquadState): Boolean {
 internal fun NavDestination?.isIn(option: BottomNavOptions): Boolean =
     this != null && option.screens.any { hasRoute(it) }
 
-/** The screens that already have the new look, also behind the bar of the phone. */
-private val NewScreens = BottomNavOptions.History.screens + BottomNavOptions.Profile.screens +
-    BottomNavOptions.Squad.screens + TrekCheck::class
-
+/** Looked at whenever the app comes to the front, as the Trek tab does: a question of Android also leaves the app. */
 @Composable
-private fun ground(entry: NavBackStackEntry?): Color {
-    val isNew = NewScreens.any { entry?.destination?.hasRoute(it) == true }
-    return if (isNew) LocalPageColors.current.ground else MaterialTheme.colorScheme.background
+private fun isLocationAllowed(): Boolean {
+    val context = LocalContext.current
+    var isAllowed by remember { mutableStateOf(context.hasPreciseLocation()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isAllowed = context.hasPreciseLocation() }
+    return isAllowed
 }
 
 /**
@@ -199,6 +222,11 @@ internal fun NavHostController.open(option: BottomNavOptions) {
         launchSingleTop = true
         restoreState = option != BottomNavOptions.Profile
     }
+}
+
+/** After a tap. A second finger must not take the page away from under the one that holds the SOS button. */
+internal fun NavHostController.openByHand(option: BottomNavOptions) {
+    if (!SosTouch.isHeld) open(option)
 }
 
 /** The list of all treks on top of Profile, so that going back leads there again. */
