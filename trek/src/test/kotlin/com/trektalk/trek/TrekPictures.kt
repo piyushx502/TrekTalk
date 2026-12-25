@@ -1,34 +1,44 @@
 package com.trektalk.trek
 
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
-import com.trektalk.design.components.MapAndPanel
-import com.trektalk.design.components.MapButton
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.SosRed
+import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.push.PushState
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
@@ -49,18 +59,20 @@ import com.trektalk.trek.view.components.CompanyQuestion
 import com.trektalk.trek.view.components.ContactContent
 import com.trektalk.trek.view.components.FinishContent
 import com.trektalk.trek.view.components.LocationOffContent
-import com.trektalk.trek.view.components.MarkerCard
-import com.trektalk.trek.view.components.OnTheMap
-import com.trektalk.trek.view.components.PermissionExplanation
 import com.trektalk.trek.view.components.TrekCheckKey
 import com.trektalk.trek.view.components.pushCheck
 import com.trektalk.trek.view.screens.PrivacyScreen
 import com.trektalk.trek.view.screens.TrekCheckScreen
 import com.trektalk.trek.view.screens.TrekScreen
+import java.io.File
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 
+private const val PERSON = "Meera Balasubramanian"
+
+/** Among them is each of the drawings T1 to T22 that the owner approved. */
 class TrekPictures : Pictures() {
     private val nothing = TrekState(whereabouts = Whereabouts(0))
     private val together = company(chosen = TrekCompany.OneSquad("1"))
@@ -79,8 +91,47 @@ class TrekPictures : Pictures() {
         TrackPoint(i.toLong(), 1, i * 12_000L, 32.20 + i * 0.000095, 77.30, 6f, height, null, null)
     }
 
-    private fun screen(name: String, state: TrekState, look: Look, open: Int = 2, isAllowed: Boolean = true) =
-        picture(name, look) { InApp(look) { Trek(state, open, isAllowed) } }
+    private fun screen(
+        name: String, state: TrekState, look: Look, open: Int = 2, isAllowed: Boolean = true,
+        isDenied: Boolean = !isAllowed,
+    ) = picture(name, look) { MapInApp(look) { Trek(state, open, isAllowed, isDenied) } }
+
+    /** In a window that is not among the looks. The [look] says where the tabs are. */
+    private fun window(name: String, qualifiers: String, look: Look, state: TrekState) {
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                TrekTalkTheme { Surface { MapInApp(look) { Trek(state, open = 2) } } }
+            }
+        }
+        rule.waitForIdle()
+        save(name, look)
+    }
+
+    private fun small(name: String, state: TrekState) =
+        window("$name-small", "w360dp-h640dp-notnight-xhdpi", Look.Light, state)
+
+    /** As in the drawings T18 and T19: a usual phone on its side, where the map goes on behind the tabs. */
+    private fun wide(name: String, state: TrekState) =
+        window("$name-wide", "w844dp-h390dp-land-notnight-xhdpi", Look.Sideways, state)
+
+    private fun tablet(name: String, state: TrekState) =
+        window("$name-tablet", "w1000dp-h800dp-land-notnight-xhdpi", Look.Sideways, state)
+
+    /** Also what lies over the page in a window of its own, and in the middle of a movement. */
+    private fun saveWindows(name: String, look: Look) {
+        val folder = File("build/pictures").apply { mkdirs() }
+        val seen = rule.drawWindows()
+        File(folder, "$name-${look.name}.png").outputStream().use { seen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The page with the sheet that a press on [button] opens. */
+    private fun asked(name: String, state: TrekState, look: Look, button: String) {
+        screen(name, state, look)
+        rule.onNodeWithText(button).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        saveWindows(name, look)
+    }
 
     @Test fun beforeLight() = screen("before", nothing, Look.Light)
 
@@ -92,6 +143,26 @@ class TrekPictures : Pictures() {
 
     @Test fun beforeAllReady() = screen("before-ready", nothing, Look.Light, open = 0)
 
+    @Test fun beforeSmall() = small("before", nothing)
+
+    @Test fun beforeWide() = wide("before", nothing)
+
+    @Test fun beforeTablet() = tablet("before", nothing)
+
+    @Test fun choosing() = asked("choosing", nothing.copy(company = company(null)), Look.Light, "Start trek")
+
+    @Test fun choosingDark() = asked("choosing", nothing.copy(company = company(null)), Look.Dark, "Start trek")
+
+    @Test fun startingHalfway() {
+        var state by mutableStateOf(nothing)
+        picture("starting", Look.Light) { InApp(Look.Light) { Trek(state, open = 2) } }
+        rule.mainClock.autoAdvance = false
+        state = recording
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(250)
+        saveWindows("starting", Look.Light)
+    }
+
     @Test fun recordingLight() = screen("recording", recording, Look.Light)
 
     @Test fun recordingDark() = screen("recording", recording, Look.Dark)
@@ -99,6 +170,22 @@ class TrekPictures : Pictures() {
     @Test fun recordingLarge() = screen("recording", recording, Look.LargeText)
 
     @Test fun recordingSideways() = screen("recording", recording, Look.Sideways)
+
+    @Test fun recordingSmall() = small("recording", recording)
+
+    @Test fun recordingWide() = wide("recording", recording)
+
+    @Test fun recordingTablet() = tablet("recording", recording)
+
+    @Test fun recordingRightToLeft() = picture("recording-right-to-left", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            InApp(Look.Light) { Trek(recording, open = 2) }
+        }
+    }
+
+    @Test fun finishing() = asked("finishing", recording, Look.Light, "Finish trek")
+
+    @Test fun finishingDark() = asked("finishing", recording, Look.Dark, "Finish trek")
 
     @Test fun waiting() = screen("waiting", justStarted, Look.Light)
 
@@ -110,7 +197,34 @@ class TrekPictures : Pictures() {
 
     @Test fun gpsOffDark() = screen("gps-off", recording.copy(isGpsOn = false), Look.Dark)
 
-    @Test fun sosActive() = screen("sos-active", recording.copy(isSosActive = true), Look.Light)
+    private val lost = recording.copy(isSquadUnreachable = true)
+
+    @Test fun noConnection() = screen("no-connection", lost, Look.Light)
+
+    @Test fun noConnectionDark() = screen("no-connection", lost, Look.Dark)
+
+    @Test fun noConnectionLarge() = screen("no-connection", lost, Look.LargeText)
+
+    @Test fun noConnectionSideways() = screen("no-connection", lost, Look.Sideways)
+
+    @Test fun noConnectionSmall() = small("no-connection", lost)
+
+    private fun ownSos(look: Look) = picture("sos-active", look) {
+        MapInApp(look) {
+            Column {
+                RedBar()
+                Box(Modifier.weight(1f)) { Trek(recording.copy(isSosActive = true), open = 2) }
+            }
+        }
+    }
+
+    @Test fun sosActive() = ownSos(Look.Light)
+
+    @Test fun sosActiveDark() = ownSos(Look.Dark)
+
+    @Test fun sosActiveLarge() = ownSos(Look.LargeText)
+
+    @Test fun sosActiveSideways() = ownSos(Look.Sideways)
 
     @Test fun interruptedLight() = screen("interrupted", recording.copy(isRecording = false), Look.Light)
 
@@ -200,9 +314,16 @@ class TrekPictures : Pictures() {
 
     @Test fun permissionSideways() = screen("permission", nothing, Look.Sideways, isAllowed = false)
 
-    @Test fun permissionFirst() = picture("permission-first", Look.Light) {
-        PermissionExplanation({ Sos(it) }, denied = false, onAllow = {}, onSettings = {})
-    }
+    private fun permissionFirst(look: Look) =
+        screen("permission-first", nothing, look, isAllowed = false, isDenied = false)
+
+    @Test fun permissionFirstLight() = permissionFirst(Look.Light)
+
+    @Test fun permissionFirstDark() = permissionFirst(Look.Dark)
+
+    @Test fun permissionFirstLarge() = permissionFirst(Look.LargeText)
+
+    @Test fun permissionFirstSideways() = permissionFirst(Look.Sideways)
 
     @Test fun checkLight() = picture("check", Look.Light) { InApp(Look.Light) { Check(open = 2) } }
 
@@ -272,23 +393,42 @@ class TrekPictures : Pictures() {
         InApp(Look.Dark) { Check(open = 2, rememberLazyListState(9)) }
     }
 
-    @Test fun cardLight() = picture("card", Look.Light) { Card() }
+    private fun card(look: Look) {
+        val around = Whereabouts(
+            340, TrackPoint(1, 1, 0, 32.2, 77.3, 5f, null, null, null),
+            listOf(Marker(7, PERSON, 32.21, 77.3, null, 14, 0, MarkerLook.Fading)),
+        )
+        screen("card", recording.copy(whereabouts = around), look)
+        rule.openPerson(PERSON)
+        save("card", look)
+    }
 
-    @Test fun cardDark() = picture("card", Look.Dark) { Card() }
+    @Test fun cardLight() = card(Look.Light)
 
-    @Test fun cardLarge() = picture("card", Look.LargeText) { Card() }
+    @Test fun cardDark() = card(Look.Dark)
 
-    @Test fun cardSideways() = picture("card", Look.Sideways) { Card() }
+    @Test fun cardLarge() = card(Look.LargeText)
+
+    @Test fun cardSideways() = card(Look.Sideways)
 }
 
+/** It grows with the text, as the real one does. */
 @Composable
 private fun Sos(modifier: Modifier = Modifier) = Box(
-    modifier.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape), Alignment.Center,
-) { Text("SOS", color = Color.White) }
+    modifier.sizeIn(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape).padding(horizontal = 26.dp),
+    Alignment.Center,
+) { Text("SOS", color = Color.White, style = MaterialTheme.typography.titleMedium) }
+
+/** Stands in for the bar of the own SOS, which belongs to another part of the app. */
+@Composable
+private fun RedBar() = Text(
+    "Your SOS: Ravi has seen it", Modifier.fillMaxWidth().background(SosRed).padding(Space.l), Color.White,
+    style = MaterialTheme.typography.titleSmall,
+)
 
 @Composable
-private fun Trek(state: TrekState, open: Int, isAllowed: Boolean) = TrekScreen(
-    state, isAllowed, isDenied = !isAllowed, sosButton = { Sos(it) }, checkButton = { TrekCheckKey(open) {} },
+private fun Trek(state: TrekState, open: Int, isAllowed: Boolean = true, isDenied: Boolean = !isAllowed) = TrekScreen(
+    state, isAllowed, isDenied, sosButton = { Sos(it) }, checkButton = { TrekCheckKey(open) {} },
     onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
     onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {}, background = Dispatchers.Unconfined,
 )
@@ -303,24 +443,4 @@ private fun Check(open: Int, list: LazyListState = rememberLazyListState()) = Tr
         Check(R.string.check_battery_level, open < 1, R.string.check_battery_level_advice, null),
     ),
     onSettings = {}, list,
-)
-
-/** The tapped marker is remembered inside the screen, so the card is laid on a map of its own. */
-@Composable
-private fun Card() = MapAndPanel(
-    map = {
-        OnTheMap(
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceDim),
-            keys = {
-                MapButton(com.trektalk.design.R.drawable.ic_my_location, "", {})
-            },
-            card = {
-                MarkerCard(
-                    Marker(1, "Meera Balasubramanian", 32.21, 77.3, null, 14, 0, MarkerLook.Fading),
-                    Whereabouts(340, TrackPoint(1, 1, 0, 32.2, 77.3, 5f, null, null, null)), onClose = {},
-                )
-            },
-        )
-    },
-    panel = {}, actions = {}, corner = { Sos() },
 )

@@ -35,8 +35,11 @@ import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
 import kotlinx.coroutines.delay
 
-/** A second tap on "Finish trek" of the page is over by then, whatever the phone's animation speed is. */
-internal const val FINISH_AFTER_MILLIS = 700L
+/**
+ * A second tap on a button that is gone is over by then, whatever the phone's animation speed is. What stands at its
+ * place now takes no touch before.
+ */
+internal const val SECOND_TAP_MILLIS = 700L
 
 /**
  * Asks before the trek with the id [asked] is finished. The question belongs to this trek alone, and goes away when it
@@ -60,7 +63,7 @@ internal fun FinishSheet(
     PageSheet(stringResource(R.string.finish_question), onClose, sosButton) { close ->
         var isReady by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            delay(FINISH_AFTER_MILLIS)
+            delay(SECOND_TAP_MILLIS)
             isReady = true
         }
         FinishContent(

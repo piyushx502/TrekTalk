@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
@@ -45,7 +44,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -67,19 +65,6 @@ import com.trektalk.design.theme.TouchSize
 
 /** Where the SOS button of the open page is in the window. Null if the page has none at the top. */
 private var placeOnPage: IntRect? by mutableStateOf(null, referentialEqualityPolicy())
-
-/** How many sheets with an SOS button of their own are open. */
-private var sheets by mutableIntStateOf(0)
-
-/**
- * Around an SOS button lower on the page, where no sheet can leave it free. It is out of sight while a sheet shows its
- * own, because two would only confuse. A button that is held stays.
- */
-@Composable
-internal fun SosBelowSheets(content: @Composable () -> Unit) {
-    val isHidden = sheets > 0 && !SosTouch.isHeld
-    Box(if (isHidden) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) { content() }
-}
 
 /** Around the SOS button of a page. The button of every sheet over this page is at exactly the same place. */
 @Composable
@@ -132,10 +117,6 @@ internal fun SosSheet(
     DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
 ) {
     SheetWindow()
-    DisposableEffect(Unit) {
-        sheets++
-        onDispose { sheets-- }
-    }
     val message = remember { SheetMessage() }
     BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         val button = keptDuringSos(placeOnPage ?: usualPlace(maxWidth))

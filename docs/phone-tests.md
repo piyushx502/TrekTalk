@@ -322,6 +322,19 @@ Both phones need the new version.
 - [ ] Try Talk with gloves. It is smaller than the old key.
 - [ ] Leave the squad and tap the middle button. Is it clear what the person with a plus means?
 
+## The new Trek screen (about 10 minutes). Never call 112 as a test
+
+- [ ] Look at the **Trek** tab outside in bright sun, then in dark mode.
+- [ ] Start a trek with a squad. Does the sheet move calmly?
+- [ ] Reach **SOS** at the top right with the hand that holds the phone, before and during the trek. Hold it only for a moment and let go. Nothing is sent.
+- [ ] Switch on airplane mode during the trek. After some seconds, **No connection. Your trek is still being recorded.** appears, and **SOS** does not move. Switch airplane mode off, and the line goes away.
+- [ ] Tap a person on the map. Then change the squad with its name at the top left.
+- [ ] Drag the map away, then tap **Show my location**. The map comes back to you, and you are in the middle of the part of the map that can be seen.
+- [ ] Turn the map with two fingers. A small compass appears at the bottom left, not near **SOS**.
+- [ ] Turn the phone on its side. **SOS** is at the top right of the map.
+- [ ] Is the clock at the top of the phone easy to read over the map, also in dark mode?
+- [ ] Finish the trek and look at it in **History**.
+
 ## The new History (about 10 minutes)
 
 - [ ] Scroll slowly and fast. Do the cards fold smoothly under your thumb, and does the month stay until its last card is gone?

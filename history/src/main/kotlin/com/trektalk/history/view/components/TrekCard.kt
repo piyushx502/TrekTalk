@@ -185,7 +185,7 @@ internal fun CardFace(
                     if (picture != null) drawImage(picture, dstSize = size.roundToIntSize(), alpha = pictured)
                     val unit = size.width * ROUTE_PART
                     drawRoute(summary.route, center, unit, RouteEdge.toPx(), MapColors.Edge, pictured)
-                    val color = lerp(page.route, MapColors.PastTrail, pictured)
+                    val color = lerp(page.route, MapColors.Trail, pictured)
                     drawRoute(summary.route, center, unit, RouteWidth.toPx(), color)
                 }
             }

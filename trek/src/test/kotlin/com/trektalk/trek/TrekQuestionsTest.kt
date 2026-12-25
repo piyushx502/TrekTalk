@@ -47,8 +47,8 @@ import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.TrekState
-import com.trektalk.trek.view.components.FINISH_AFTER_MILLIS
 import com.trektalk.trek.view.components.LocationOffSheet
+import com.trektalk.trek.view.components.SECOND_TAP_MILLIS
 import com.trektalk.trek.view.screens.TrekScreen
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -128,6 +128,8 @@ class TrekQuestionsTest {
 
     private fun ask() {
         rule.waitForIdle()
+        // A button that has just come does not take a touch at once.
+        rule.mainClock.advanceTimeBy(SECOND_TAP_MILLIS)
         finishKeys()[0].performClick()
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
@@ -161,21 +163,27 @@ class TrekQuestionsTest {
         assertEquals(listOf("vibrate", "finish"), done)
     }
 
+    /** The highest window takes every touch, so the button of the page below a sheet cannot be reached. */
     @Test
-    fun `there is only one SOS button, with a sheet and without, and a held one stays`() {
+    fun `only one SOS button can be touched, with a sheet and without, and a held one stays`() {
+        fun buttons() = rule.onAllNodesWithText("SOS").fetchSemanticsNodes()
         rule.setContent { Page() }
         rule.waitForIdle()
-        assertEquals(1, count("SOS"))
+        val page = buttons().single()
         ask()
-        assertEquals(1, count("SOS"))
+        val both = buttons()
+        assertEquals("one in the page and one in the sheet", 2, both.map { it.root }.distinct().size)
+        assertEquals(2, both.size)
+        assertEquals("they are at one place", setOf(page.boundsInWindow), both.map { it.boundsInWindow }.toSet())
         rule.runOnUiThread { SosTouch.began() }
         rule.waitForIdle()
         assertEquals("the one of the page is not taken from under a finger", 2, count("SOS"))
+        assertTrue("it is still the same one", buttons().any { it.id == page.id })
         rule.runOnUiThread { SosTouch.ended() }
         rule.waitForIdle()
         rule.onNodeWithText("Keep recording").performClick()
         checkKept()
-        assertEquals(1, count("SOS"))
+        assertEquals(page.id, buttons().single().id)
     }
 
     @Test
@@ -263,7 +271,7 @@ class TrekQuestionsTest {
                 advance(500)
                 val keys = onAllNodes(hasText(FINISH))
                 keys[0].press()
-                advance(FINISH_AFTER_MILLIS - 200)
+                advance(SECOND_TAP_MILLIS - 200)
                 keys[1].press()
                 advance(100)
                 assertEquals("speed $speed", emptyList<String>(), done)

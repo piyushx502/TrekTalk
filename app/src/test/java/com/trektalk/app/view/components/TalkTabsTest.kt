@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -100,14 +101,14 @@ class TalkTabsTest {
         assertEquals(4, rule.onAllNodes(role).fetchSemanticsNodes().size)
     }
 
-    private fun assertLargeEnough() {
+    private fun assertLargeEnough(leastTalk: Dp = 65.9.dp) {
         val window = rule.onRoot().getBoundsInRoot()
         for (part in listOf("Trek", "Squad", "Hold to talk", "History", "Profile")) {
             val area = bounds(part)
             assertTrue("$part: $area", area.width >= 47.9.dp && area.height >= 47.9.dp)
             assertTrue("$part: $area", area.left >= 0.dp && area.right <= window.right && area.bottom <= window.bottom)
         }
-        assertTrue(bounds("Hold to talk").width >= 65.9.dp)
+        assertTrue(bounds("Hold to talk").width >= leastTalk)
     }
 
     @Test
@@ -136,6 +137,47 @@ class TalkTabsTest {
         assertTrue(bounds("Hold to talk").right > bounds("Trek").right)
         node("Profile").performClick()
         assertEquals(listOf(BottomNavOptions.Profile), opened)
+    }
+
+    private fun assertApart() {
+        val parts = listOf("Trek", "Squad", "Hold to talk", "History", "Profile")
+        for (tab in BottomNavOptions.entries) {
+            open = tab
+            rule.waitForIdle()
+            assertLargeEnough(leastTalk = 58.dp)
+            // Whole pixels can lie one over the other.
+            for ((above, below) in parts.zipWithNext()) {
+                assertTrue("$tab: ${bounds(above)} ${bounds(below)}", bounds(above).bottom <= bounds(below).top + 1.dp)
+            }
+        }
+        open = BottomNavOptions.Trek
+        rule.waitForIdle()
+    }
+
+    /** 360 high, without a clock of 24. */
+    @Test
+    @Config(qualifiers = "w740dp-h336dp-land")
+    fun `in a low window everything has its room, and the open tab its name`() {
+        show()
+        assertApart()
+        assertTrue("${bounds("Trek")}", bounds("Trek").height > 60.dp)
+    }
+
+    /** Also without the line of the phone below. */
+    @Test
+    @Config(qualifiers = "w740dp-h312dp-land")
+    fun `in a very low window the open tab still has its name`() {
+        show()
+        assertApart()
+        assertTrue("${bounds("Trek")}", bounds("Trek").height > 60.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h290dp-land")
+    fun `where no name fits, the container is not on the next tab`() {
+        show()
+        assertApart()
+        assertTrue("${bounds("Trek")}", bounds("Trek").height in 50.dp..56.dp)
     }
 
     @Test

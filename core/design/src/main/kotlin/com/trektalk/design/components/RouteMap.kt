@@ -238,7 +238,7 @@ private fun Style.addRoute() {
     addSource(GeoJsonSource(PALE))
     addLayer(trailLine(EDGE, EDGE, MapColors.Edge, width = 9f))
     addLayer(
-        trailLine(PIECES, PIECES, MapColors.PastTrail, width = 5f)
+        trailLine(PIECES, PIECES, MapColors.Trail, width = 5f)
             .withProperties(lineColor(Expression.toColor(Expression.get(COLOR)))),
     )
     // It ends exactly at the mark, and does not reach over what has its colour.

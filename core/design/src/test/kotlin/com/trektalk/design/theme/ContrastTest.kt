@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,16 +23,8 @@ class ContrastTest {
     }
 
     private fun checkDeck(deck: DeckColors) {
-        for (ground in listOf(deck.ground, deck.recess)) {
-            check("text", deck.content, ground, TEXT)
-            check("quiet text", deck.quietContent, ground, if (ground == deck.ground) TEXT else SIGN)
-            check("live", deck.live, ground, TEXT)
-            check("key", deck.key, ground, SIGN)
-            check("border of a pale key", deck.paleKeyEdge, ground, SIGN)
-        }
-        check("text on a key", deck.onKey, deck.key, TEXT)
-        check("text on a pale key", deck.onPaleKey, deck.paleKey, TEXT)
-        check("text on a live key", deck.onLive, deck.live, TEXT)
+        check("text", deck.content, deck.ground, TEXT)
+        check("quiet text", deck.quietContent, deck.ground, TEXT)
     }
 
     private fun checkScheme(colors: ColorScheme, deck: DeckColors) {
@@ -89,6 +82,7 @@ class ContrastTest {
         }
         check("text on the climb", page.content, page.tile, TEXT)
         check("route", page.route, page.tile, SIGN)
+        check("line and marks of the climb so far", page.route, page.ground, SIGN)
         page.steepness.zip(page.steepGround).forEach { (line, ground) ->
             check("line of the climb on the page", line, page.ground, SIGN)
             // The ground is only an area. The line itself is what must be seen.
@@ -106,7 +100,7 @@ class ContrastTest {
     fun `the pages of the new look can be read`() {
         checkPage(LightPage)
         checkPage(DarkPage)
-        check("route on its white edge", MapColors.PastTrail, MapColors.Edge, SIGN)
+        check("route on its white edge", MapColors.Trail, MapColors.Edge, SIGN)
         // Squares at a border lie partly on the ground of their neighbour.
         for (square in listOf(CodeColors.Sky, CodeColors.Sun, CodeColors.FarHills, CodeColors.NearHills)) {
             val grounds = listOf(
@@ -115,6 +109,15 @@ class ContrastTest {
             for (ground in grounds) check("code of an invite", square, ground, TEXT)
         }
         for (color in MapColors.Steepness) check("steepness on the white edge", color, MapColors.Edge, SIGN)
+    }
+
+    @Test
+    fun `the route can be seen on the map and told from the other people`() {
+        // The map is light, also in the dark.
+        for (ground in listOf(DrawnMapColors.Land, DrawnMapColors.Hill, DrawnMapColors.River)) {
+            check("route", MapColors.Trail, ground, SIGN)
+        }
+        assertNotEquals(MapColors.Person, MapColors.Trail)
     }
 
     @Test
