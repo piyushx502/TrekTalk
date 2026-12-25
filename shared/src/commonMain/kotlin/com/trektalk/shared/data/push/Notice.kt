@@ -29,10 +29,33 @@ sealed interface Notice {
         override val roomId: String, val squad: String?, val count: Int,
         /** Each person once. Null stands for somebody this phone does not know. */
         val names: List<String?>,
-        /** All of them are voice messages. */
-        val isVoice: Boolean,
+        val kind: Kind,
     ) : Notice {
         override val tag get() = MESSAGES + roomId
+
+        /** What all of them are. */
+        enum class Kind {
+            /** Texts, or of different kinds. */
+            Any,
+            Voice,
+            Photo,
+            Place,
+        }
+    }
+
+    /** Photos in the chat that are not saved and are deleted soon. */
+    data class Photos(
+        override val roomId: String, val squad: String?, val count: Int, val until: Until,
+    ) : Notice {
+        override val tag get() = PHOTOS + roomId
+
+        enum class Until {
+            Today,
+
+            /** Some today and the others tomorrow. */
+            ByTomorrow,
+            Tomorrow,
+        }
     }
 
     data class WantsToJoin(
@@ -64,6 +87,7 @@ sealed interface Notice {
         const val SEEN = "seen "
         const val MESSAGES = "messages "
         const val REQUEST = "request "
+        const val PHOTOS = "photos "
     }
 }
 

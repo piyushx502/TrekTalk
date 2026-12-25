@@ -36,12 +36,14 @@ import com.trektalk.profile.view.components.ModeSheet
 import com.trektalk.profile.view.components.NameRow
 import com.trektalk.profile.view.components.NameSheet
 import com.trektalk.profile.view.components.NoTreksCard
+import com.trektalk.profile.view.components.PhotoSheet
 import com.trektalk.profile.view.components.RecordsCard
 import com.trektalk.profile.view.components.SafetyCard
 import com.trektalk.profile.view.components.TotalTiles
 import com.trektalk.profile.view.components.YearCard
 import com.trektalk.profile.view.components.tiles
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.maps.Place
@@ -73,6 +75,7 @@ class ProfileWays(
 class ProfileChanges(
     val onName: (String) -> Unit = {}, val onNumber: (String) -> Unit = {}, val onMode: (TrackingMode) -> Unit = {},
     val onAppearance: (Appearance) -> Unit = {}, val onTexts: () -> Unit = {},
+    val onPhotos: (PhotoLoading) -> Unit = {},
 )
 
 @Composable
@@ -102,6 +105,7 @@ internal fun ProfileRoute(
             onTexts = {
                 if (textAbility == TextAbility.Allowed) context.openAppSettings() else sosViewModel.askToText()
             },
+            onPhotos = viewModel::setPhotoLoading,
         )
     }
     ProfileScreen(
@@ -110,7 +114,7 @@ internal fun ProfileRoute(
     )
 }
 
-private enum class OpenSheet { Name, Contact, Mode, Appearance }
+private enum class OpenSheet { Name, Contact, Mode, Appearance, Photos }
 
 /** Room around a card with rows, which have a little room of their own. */
 private val RowPadding = PaddingValues(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 8.dp)
@@ -158,8 +162,8 @@ fun ProfileScreen(
         }
         card(list, "app", padding = RowPadding) {
             AppCard(
-                state.usualMode, state.appearance, version, onMode = { open = OpenSheet.Mode },
-                onAppearance = { open = OpenSheet.Appearance }, ways.onAbout,
+                state.usualMode, state.appearance, state.photoLoading, version, onMode = { open = OpenSheet.Mode },
+                onAppearance = { open = OpenSheet.Appearance }, onPhotos = { open = OpenSheet.Photos }, ways.onAbout,
             )
         }
     }
@@ -169,6 +173,7 @@ fun ProfileScreen(
         OpenSheet.Contact -> ContactSheet(emergencyNumber, textsItself, changes.onNumber, close)
         OpenSheet.Mode -> ModeSheet(state.usualMode, changes.onMode, close)
         OpenSheet.Appearance -> AppearanceSheet(state.appearance, changes.onAppearance, close)
+        OpenSheet.Photos -> PhotoSheet(state.photoLoading, changes.onPhotos, close)
         null -> Unit
     }
 }

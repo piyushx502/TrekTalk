@@ -90,6 +90,21 @@ class MessageStorageTest {
     }
 
     @Test
+    fun `every type waits in the lane that belongs to it`() {
+        val dao = database().messageDao()
+        for (type in MessageType.entries) {
+            val id = dao.addToOutbox(
+                OutboxMessage(squadId = "a", type = type.code, createdAt = now, message = byteArrayOf(1)),
+            )
+            for (knowsPhotos in listOf(true, false)) {
+                val lanes = Lane.entries.filter { dao.nextInOutbox("a", it, knowsPhotos) != null }
+                assertEquals("$type", listOf(Lane.of(type.code, knowsPhotos)), lanes)
+            }
+            dao.removeFromOutbox(id)
+        }
+    }
+
+    @Test
     fun `updating from any earlier version keeps every trek and point`() {
         val files = checkNotNull(File("schemas/com.trektalk.shared.storage.TrekDatabase").listFiles())
         val versions = files.map { it.nameWithoutExtension.toInt() }.sorted()

@@ -14,6 +14,9 @@ sealed interface Tap {
 
     /** With the button to accept somebody. */
     data class Details(val roomId: String) : Tap
+
+    /** The chat, with the question to save its photos. */
+    data class Photos(val roomId: String) : Tap
     data object Squads : Tap
     data object TestAlarm : Tap
 
@@ -32,6 +35,7 @@ private val Notice.tap: Tap
         is Notice.SosSeen, Notice.General.OwnSosNews -> Tap.OwnSos
         is Notice.Messages -> Tap.Chat(roomId)
         is Notice.WantsToJoin -> Tap.Details(roomId)
+        is Notice.Photos -> Tap.Photos(roomId)
         Notice.General.Message, Notice.General.Request -> Tap.Squads
         Notice.General.Sos, Notice.General.SosNews -> Tap.App
         Notice.Test -> Tap.TestAlarm
@@ -44,6 +48,7 @@ fun Notice.intent(context: Context): Intent {
         Tap.OwnSos -> "own" to null
         is Tap.Chat -> "chat" to tap.roomId
         is Tap.Details -> "details" to tap.roomId
+        is Tap.Photos -> "photos" to tap.roomId
         Tap.Squads -> "squads" to null
         Tap.TestAlarm -> "test" to null
         Tap.App -> "app" to null
@@ -62,6 +67,7 @@ fun tapOf(intent: Intent): Tap? {
         "own" -> Tap.OwnSos
         "chat" -> about?.let(Tap::Chat)
         "details" -> about?.let(Tap::Details)
+        "photos" -> about?.let(Tap::Photos)
         "squads" -> Tap.Squads
         "test" -> Tap.TestAlarm
         else -> null

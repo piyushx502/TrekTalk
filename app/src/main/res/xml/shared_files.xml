@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only exported treks can be shared with other apps. -->
+<!-- Only exported treks can be shared with other apps, and the camera app gets a place for its photo. -->
 <paths>
     <cache-path
         name="gpx"
         path="gpx/" />
+    <cache-path
+        name="camera"
+        path="camera/" />
 </paths>

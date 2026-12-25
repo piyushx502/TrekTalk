@@ -18,6 +18,9 @@ enum class MessageType(val code: Byte) {
     ChatRead(12),
     ChatDelete(13),
     ChatTrek(14),
+    ChatPhoto(15),
+    ChatPlace(16),
+    ChatPhotoData(17),
     ;
 
     companion object {
@@ -108,7 +111,46 @@ sealed interface Content {
     data class ChatTrek(val isStarted: Boolean, val name: String) : Content {
         override val type get() = MessageType.ChatTrek
     }
+
+    /**
+     * Says that there is a photo, and travels like a text. The photo itself is stored before it, so that each phone can
+     * decide when to load it. [text] may be empty.
+     */
+    data class ChatPhoto(
+        val photo: PhotoNote, val text: String, val name: String, val replyTo: MessageId? = null,
+    ) : Content {
+        override val type get() = MessageType.ChatPhoto
+    }
+
+    /** Where the sender was at the time of the message. [accuracy] is in metres, and [text] may be empty. */
+    data class ChatPlace(
+        val latitude: Double,
+        val longitude: Double,
+        val accuracy: Float?,
+        val text: String,
+        val name: String,
+        val replyTo: MessageId? = null,
+    ) : Content {
+        override val type get() = MessageType.ChatPlace
+    }
+
+    /** The picture of a [ChatPhoto], a JPEG. It is only stored and never sent live. */
+    class ChatPhotoData(val jpeg: ByteArray) : Content {
+        override val type get() = MessageType.ChatPhotoData
+        override fun equals(other: Any?) = other is ChatPhotoData && jpeg.contentEquals(other.jpeg)
+        override fun hashCode() = jpeg.contentHashCode()
+    }
 }
+
+/** Where the server keeps a photo, and what a phone must know to show its place before it is loaded. */
+data class PhotoNote(
+    /** The ID, a UUID, under which the message with the [Content.ChatPhotoData] is stored. */
+    val storedId: String,
+    val width: Int,
+    val height: Int,
+    /** The size of the picture, for "Load photo, 68 KB". */
+    val bytes: Int,
+)
 
 /** One Opus audio packet, compared by its bytes. */
 class OpusPacket(val bytes: ByteArray) {

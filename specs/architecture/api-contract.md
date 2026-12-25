@@ -1,6 +1,6 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in eight files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. The last file also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all eight files.
+The server is a Supabase project. Its side is in nine files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all nine files.
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
@@ -9,6 +9,8 @@ The server is a Supabase project. Its side is in eight files, run once each by t
 > `chat.sql` was run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24): kinds of messages, sizes, allowances and older keys. The deletion after 15 days was not seen there yet; the query below shows whether it is set up. The file also passed on a local PostgreSQL 17 (PGlite) with small stand-ins for the sign-in, Realtime and pg_cron. The steps for the owner, and a query that shows whether it is active, are in [phone-tests.md](../../docs/phone-tests.md#the-database-file-for-the-chat). It stops without a change if an earlier file is missing or if it was run before. Without it, messages stay 24 hours, a message can have 100,000 characters, chat shares the 60 an hour with voice, and `squad_state` has no `keys`.
 >
 > `notifications.sql` and the program were **not run on the real project yet**. They passed on the PC (2026-12-24): on PGlite with a stand-in for Google, and with many phones at once on PostgreSQL 17. The steps for the owner, and a query that shows whether everything is active, are in [phone-tests.md](../../docs/phone-tests.md#the-database-file-for-the-notifications). Without them the app works as before, but a closed phone is not woken.
+>
+> `photos.sql` was **not run on the real project yet**. It passed on the PC (2026-12-25), on PGlite and, while 12 phones were storing messages, on PostgreSQL 17. It stops without a change if `notifications.sql` is missing, if it was run before, or if something else holds a table for 3 seconds. While it runs, nothing can be stored or read, which took 0.2 seconds in that test. Without it, photos and places work, but both count as voice, wake no phone, and `squad_state` has no `photos`. What was stored before it stays counted as voice.
 
 ## Signing in
 
@@ -59,11 +61,14 @@ Changes to a squad go only through these functions. Only signed-in users can cal
   "requests": [{ "id": "…", "card": "…" }],
   "key_due": false,
   "look": "locked name and colour, or null",
-  "picture_version": 0
+  "picture_version": 0,
+  "photos": true
 }
 ```
 
 `keys` holds the older squad keys of the caller, the newest first, in the same format as `key`. A phone that was offline while the key changed, even several times, needs them for the messages from before. The list has only keys that were current since this person joined, and each stays for 15 days after it was replaced. Leaving or being removed deletes them, and somebody who comes back starts with an empty list. The list is missing until `chat.sql` was run, and then starts with the key that the next change replaces.
+
+`photos` is always true. It is missing until `photos.sql` was run, so a phone knows by it whether the column `is_photo` exists.
 
 `requests` is always empty for ordinary members. `key_due` is true after somebody left, until the squad has a new key. The first connected phone of the creator or an admin then calls `renew_key`. Versions up to 0.8.0 do not know it.
 
@@ -80,17 +85,17 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
 | `squad_looks` | `squad_id`, `look`, `picture`, `picture_version` | None |
 | `squad_old_keys` | `squad_id`, `user_id`, `key_version`, `key_grant`, `replaced_at` | None. `squad_state` gives each member their own |
-| `stored_sizes` | `squad_id`, `sender_id`, `is_written`, `day`, `bytes` | None. Only the server uses it, for the limits below |
+| `stored_sizes` | `squad_id`, `sender_id`, `is_written`, `is_photo`, `day`, `bytes` | None. Only the server uses it, for the limits below |
 | `push_addresses` | `user_id`, `address`, `muted`, `renewed_at` | None |
 | `push_queue` | `id`, `kind`, `squad_id`, `sender_id`, `is_answer`, `stored_at`, `next_try_at`, `tries`, `done` | None. Signals that still have to be sent |
 | `push_sos` | `squad_id`, `sender_id`, `started_at`, `last_stored_at`, `last_signal_at`, `ended_at`, `ended_clock`, `is_repeated`, `seen_by` | None. When the others were last woken for an SOS |
 | `push_tests` | `user_id`, `tested_at` | None |
 | `push_settings` | `url`, `secret`, `checked_at`, `sent_at`, `problem`, `problem_at` | None. One row |
-| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent`, `is_written` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
+| `squad_messages` | `id`, `squad_id`, `payload`, `created_at`, `sender_id`, `is_urgent`, `is_written`, `is_photo` | Members can read what was stored since they joined, and add `id`, `squad_id` and `payload`. Nobody can change or delete |
 
 The server stores only a hash of the join secret.
 
-**Stored messages.** The app stores whole talks, SOS, answers to an SOS, the end of an SOS, and everything in a chat.
+**Stored messages.** The app stores whole talks, SOS, answers to an SOS, the end of an SOS, and everything in a chat. A photo is two messages: first the picture (type 17), then the note with the words (15), which names the `id` of the picture.
 
 - `id` follows from the content, so sending again after a lost answer cannot store a message twice. The app treats "already there" (error code `23505`) as success.
 - Up to version 0.8.0, reading goes in pages of 50 by position, oldest first, from one minute before the last known time.
@@ -99,11 +104,12 @@ The server stores only a hash of the join secret.
 **Reading up to 15 days.** This can be thousands of messages, and a voice message can have 200,000 characters. From the chat on, the app reads like this:
 
 1. **Continue after the last message, not at a position.** Order by `created_at`, then `id`. The next page has `created_at >= T` and (`created_at > T`, or `created_at = T` and `id > I`), where T and I belong to the last message of the page before. With positions (`offset`), the hourly clean-up can remove messages at the front while a phone reads, and others are then skipped without a sign. T must keep all six decimals of the seconds.
-2. **SOS first, then written, then voice.** Filter by `is_urgent = true`, then `is_written = true`, then both false. Otherwise a new SOS comes after 15 days of voice. Each of the three needs its own last known time. `is_written` exists only after `chat.sql`: if the server does not know the column (error code `42703`), read everything in one go.
+2. **SOS first, then written, then voice.** Filter by `is_urgent = true`, then `is_written = true`, then all false, with `is_photo = false` if `squad_state` has `photos`. Otherwise a new SOS comes after 15 days of voice. Each of the three needs its own last known time. `is_written` exists only after `chat.sql`: if the server does not know the column (error code `42703`), read everything in one go. The same error comes for `is_photo` before `photos.sql`.
 3. **Pages of 50 for SOS and written, at most 5 for voice.** Five long voice messages are up to 1 MB, so a weak signal loses little when a page breaks off. Save the last known time after each page.
 4. Start one minute before the last known time, as before. Copies are ignored.
+5. **Photos are not read in pages.** A phone fetches each one by the `id` in its note, when the setting for loading photos allows it or after a tap. A phone without `is_photo = false` in step 2, such as one with an older version, also loads all photos with the voice messages and then ignores them.
 
-The index on squad and time serves these pages. No other index is needed.
+The index on squad and time serves these pages, and the primary key serves the photos. No other index is needed.
 
 ## Live channel
 
@@ -112,7 +118,7 @@ One private channel for each squad: `squad:<squad id>`. Only members can listen 
 | Event | Content | Meaning |
 |---|---|---|
 | `f` | A locked message, as bytes | A position, a report, voice or SOS |
-| `c` | One byte without meaning | Somebody changed who is in the squad, or stored a voice message in the chat. Ask `squad_state` again, and fetch new voice messages. Voice messages of the chat are never sent live, because they would hold up an SOS |
+| `c` | One byte without meaning | Somebody changed who is in the squad, or stored a voice message in the chat. Ask `squad_state` again, and fetch new voice messages. Voice messages of the chat are never sent live, because they would hold up an SOS. Neither are photos (type 17). The note of a photo and a place are sent live, like a text |
 
 - Opening the channel may take up to 15 seconds; after that it counts as no connection.
 - Live messages reach only phones that are connected at that moment.
@@ -138,11 +144,11 @@ The phone then fetches what is new from the server as always. Google also gets t
 | SOS (type 5) | `sos` | All members, also with the squad muted. See below for the repeats |
 | Answer to an SOS (6) | `sos_news` | Only whoever has an SOS going on in this squad |
 | End of an SOS (7) | `sos_news` | All members, also with the squad muted |
-| Text (9), voice message (10) | `message` | Members who did not mute the squad. Messages that are sent together give one signal for each phone |
+| Text (9), voice message (10), note of a photo (15), place (16) | `message` | Members who did not mute the squad. Messages that are sent together give one signal for each phone |
 | Request to join | `request` | The creator and admins, also with the squad muted, if it is not answered yet |
 | `send_test_alarm` | `test` | The caller |
 
-Everything else gives no signal. Somebody who joined after something was stored gets none for it, because they cannot read it.
+Everything else gives no signal, also the picture of a photo (17). Somebody who joined after something was stored gets none for it, because they cannot read it.
 
 **The repeats of an SOS.** The app stores an SOS again every 30 seconds or more. The server turns this into one signal at once, one every 5 minutes in the first half hour, and then one every half hour. They come with the next stored SOS after that time, so up to 2 minutes later, or longer if the sender has no signal.
 
@@ -159,7 +165,7 @@ Everything else gives no signal. Somebody who joined after something was stored 
 
 **The secret.** The database makes it, and the program reads it with `push_secret`. Nobody copies it. `connect_notifications` saves the address of the program, makes a new secret and starts a check of Google's key. Only the owner can call it, in the SQL Editor.
 
-**Tests.** `cd supabase/tests`, `bun install`, `bun test` takes about 35 seconds. `several-at-once.ts` needs an empty PostgreSQL 17 on the PC.
+**Tests.** `cd supabase/tests`, `bun install`, `bun test` takes about 2 minutes. `several-at-once.ts` needs an empty PostgreSQL 17 on the PC.
 
 ## Errors
 
@@ -196,22 +202,24 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 | Picture | 24,000 characters, which is 15 KB before it is locked | Table rules |
 | Length of a stored message | 200,000 characters | `chat.sql` |
 | SOS from one person: types 5 to 7 | 300 an hour | `chat.sql` |
-| Written messages from one person: types 9, 11, 12, 13 and 14 | 200 an hour | `chat.sql` |
+| Written messages from one person: types 9 and 11 to 16 | 200 an hour | `photos.sql`, before it `chat.sql` without 15 and 16 |
+| Photos from one person: type 17 | 40 an hour | `photos.sql` |
 | Voice from one person: types 4 and 10, and every other type | 60 an hour | `chat.sql` |
 | Squads one person is creator of | 20 | `storage-limits.sql` |
 | Test alarms from one person | 5 in 10 minutes | `notifications.sql` |
 | Address for notifications | 1,000 bytes, one for each user | `notifications.sql` |
 
-The three allowances are apart, so chat and voice can never use up or hold up what an SOS needs. The server reads the type from the start of the message, and a changed app could lie about it. An SOS therefore has at most 400 characters and a written message at most 6,000, which is enough for 1,000 characters in any script with a reply. Anything larger counts as voice.
+The four allowances are apart, so chat, photos and voice can never use up or hold up what an SOS needs. The server reads the type from the start of the message, and a changed app could lie about it. An SOS therefore has at most 400 characters and a written message at most 6,000, which is enough for 1,000 characters in any script with a reply and the note of a photo. A photo has at most 125,000. The largest that the app sends, 90,000 bytes, takes 120,068. Anything larger counts as voice.
 
 **Storage.** What is stored at one time has a limit too, in million bytes. SOS is not counted and is never refused by these limits.
 
 | | One person | One squad | Everybody |
 |---|---|---|---|
-| Voice | 16 | 45 | 300 |
-| Written | 4 | 15 | 350, together with voice |
+| Voice | 16 | 45 | 300, together with photos and written |
+| Photos | 12 | 30 | 300, together with voice and written |
+| Written | 4 | 15 | 350, together with voice and photos |
 
-- Voice and written messages are apart for a person and a squad, so voice cannot use up the space for text. For one person it is enough for about 90 voice messages of 1 minute, or 360 talks of 15 seconds, and about 6,500 short written messages in 15 days.
+- Voice, photos and written messages are apart for a person and a squad, so none can use up the space of another. For everybody together they share one total, so photos can fill the space of voice there. For one person it is enough for about 90 voice messages of 1 minute, or 360 talks of 15 seconds, about 120 photos of 70 KB, and about 6,500 short written messages in 15 days. The largest photos count about 126,000 bytes, so 94 of them fit.
 - The answer is `too many messages`, as for the hourly allowance. Here it can take days until there is space again.
 - The server adds up the sizes by day in `stored_sizes`, together with each message. A day counts until its messages are deleted, which is up to 16 days. Messages of a deleted squad count as long, so nobody can start again from zero by deleting a squad.
 - Each message counts with its length, 5% and 400 bytes. In a local test the table was never more than 4% larger than that. Deleted messages leave gaps that new ones fill, and the file makes the database clear them early.

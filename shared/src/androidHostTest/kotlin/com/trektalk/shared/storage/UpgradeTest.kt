@@ -46,7 +46,7 @@ class UpgradeTest {
 
     @Test
     fun `treks and squads of every older version stay`() = runBlocking {
-        for (version in 1..7) {
+        for (version in 1..8) {
             val name = "old$version.db"
             old(version, name).use {
                 it.execSQL("INSERT INTO treks (id, startedAt, endedAt, mode) VALUES (3, 1000, 2000, 'Endurance')")
@@ -60,6 +60,41 @@ class UpgradeTest {
             assertEquals(true, cards.observeAll().first().single().isPinned)
             database.close()
         }
+    }
+
+    @Test
+    fun `the update to photos keeps the chat`() = runBlocking {
+        old(8, "photos.db").use {
+            it.execSQL(
+                "INSERT INTO chat_messages (roomId, senderId, session, seq, kind, time, deleteAt, isMine, state, " +
+                    "text, lengthMillis, heard, isRead, isDeleted) " +
+                    "VALUES ('room', 7, 1, 2, 'Text', 100, 200, 0, 'Here', " +
+                    "'Hello', 0, 'New', 0, 0)",
+            )
+            it.execSQL(
+                "INSERT INTO chat_words (roomId, senderId, session, seq, words) VALUES ('room', 7, 1, 2, 'hello')",
+            )
+            it.execSQL(
+                "INSERT INTO chat_rooms (roomId, draft, isReadDue, isOnTrek, knowsMembers) " +
+                    "VALUES ('room', 'Half', 0, 0, 1)",
+            )
+            it.execSQL(
+                "INSERT INTO outbox (id, squadId, type, createdAt, message, tried) " +
+                    "VALUES (4, 'room', 9, 100, x'01', 0)",
+            )
+        }
+        val database = Room.databaseBuilder(context, TrekDatabase::class.java, "photos.db")
+            .allowMainThreadQueries().build()
+        val dao = database.chatDao()
+        val line = dao.search("hell", "", "", now = 150, most = 5).single()
+        assertEquals(listOf("Hello", null, null), listOf(line.row.text, line.photo, line.place))
+        assertEquals(ChatRoom("room", "Half", knowsMembers = true), dao.room("room"))
+        assertEquals(4L, database.messageDao().nextInOutbox("room", Lane.Written)?.id)
+        dao.add(ChatPhotoRow("room", line.row.id, 10, 20, 3, "id", jpeg = byteArrayOf(1, 2, 3)))
+        assertEquals(PhotoLine(10, 20, 3, "id", isGone = false, isHere = true), dao.lines("room", 150).single().photo)
+        dao.delete("room", line.row.id)
+        assertEquals("it goes away with its message", null, dao.photo("room", line.row.id))
+        database.close()
     }
 
     @Test

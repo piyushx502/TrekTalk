@@ -27,9 +27,11 @@ import com.trektalk.profile.view.components.LicenceTexts
 import com.trektalk.profile.view.components.ModeForm
 import com.trektalk.profile.view.components.NameForm
 import com.trektalk.profile.view.components.NameProblem
+import com.trektalk.profile.view.components.PhotoForm
 import com.trektalk.profile.view.screens.AboutScreen
 import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
@@ -209,6 +211,22 @@ class ProfilePictures : Pictures() {
 
     @Test
     fun appearanceDark() = appearanceSheet(Look.Dark)
+
+    private fun photoSheet(look: Look) = sheet("sheet-photos", look, "Loading photos") {
+        PhotoForm(PhotoLoading.Always, onChoose = {}, onDone = {})
+    }
+
+    @Test
+    fun photosLight() = photoSheet(Look.Light)
+
+    @Test
+    fun photosDark() = photoSheet(Look.Dark)
+
+    @Test
+    fun photosLargeText() = photoSheet(Look.LargeText)
+
+    @Test
+    fun photosSideways() = photoSheet(Look.Sideways)
 
     @Test
     fun licences() = sheet("sheet-licences", Look.Light, "Licences") {

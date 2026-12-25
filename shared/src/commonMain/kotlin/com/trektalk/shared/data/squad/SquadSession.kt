@@ -106,11 +106,20 @@ class SquadSession(
         roomId, store, io, urgency, now,
         isQuiet = { pace().check >= QUIET_SECONDS },
         knowsChat = { knowsChat == true },
+        knowsPhotos = ::knowsPhotos,
         open = ::openStored,
         onCaughtUp = {
             isCaughtUp = true
+            mayLoadPhotos.value = true
             withContext(io) { rememberConnected() }
         },
+        // One squad in trouble must not keep the photos of all others away.
+        onStuck = { mayLoadPhotos.value = true },
+    )
+    private val looks = LookKeeper(roomId, server, lock, database, io, now)
+    val photos = StoredPhotos(
+        transport.stored(roomId), io, urgency, refresh = ::refresh,
+        unlock = { message -> keys.firstNotNullOfOrNull { it.crypto.open(message) } },
     )
     private val refreshLock = Mutex()
 
@@ -123,10 +132,20 @@ class SquadSession(
     /** False until everything that the server stored during the absence was read. */
     @Volatile
     private var isCaughtUp = false
+    private val mayLoadPhotos = MutableStateFlow<Boolean?>(null)
+
+    /** False while something more urgent is being read. Null without a connection. */
+    val isReadyForPhotos: StateFlow<Boolean?> = mayLoadPhotos.asStateFlow()
+
+    private val turns = SendingTurns(now)
 
     /** Null until the server has answered. */
     @Volatile
     private var knowsChat: Boolean? = null
+
+    @Volatile
+    private var seenPhotos: Boolean? = null
+    private val knowsPhotos: Boolean get() = seenPhotos ?: store.sawPhotoServer(roomId)
 
     /** Newest first. Empty until the phone has received the squad key. */
     @Volatile
@@ -159,6 +178,7 @@ class SquadSession(
     val state: StateFlow<LinkState> = mutableState.asStateFlow()
     val role: StateFlow<Role> = mutableRole.asStateFlow()
     val requests: StateFlow<List<JoinRequest>> = mutableRequests.asStateFlow()
+
     val knownRequests: StateFlow<List<JoinRequest>?> = mutableKnownRequests.asStateFlow()
 
     /** Something of the server could not be opened with any key of this phone. */
@@ -174,12 +194,16 @@ class SquadSession(
                 refresh()
                 val connection = transport.connect(roomId)
                 this.connection = connection
+                val since = now()
                 try {
-                    pause = 1
-                    stayConnected(connection)
+                    // Not earlier, or a squad whose SOS messages cannot be read would connect each second.
+                    stayConnected(connection, onSosRead = { pause = 1 })
                 } finally {
                     this.connection = null
+                    isCaughtUp = false
+                    mayLoadPhotos.value = null
                     withContext(NonCancellable) { connection.close() }
+                    if (now() - since !in 0 until LONGEST_PAUSE) pause = 1
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -194,7 +218,7 @@ class SquadSession(
             }
             mutableState.value = LinkState.NoConnection
             delay(pause * 1000)
-            pause = (pause * 2).coerceAtMost(16)
+            pause = (pause * 2).coerceAtMost(LONGEST_PAUSE)
         }
     }
 
@@ -207,30 +231,44 @@ class SquadSession(
         val sawChat = store.sawChatServer(roomId)
         // Without a key nothing can be opened, and an unknown server may not know the lanes.
         val isServerUnknown = knowsChat == null && !sawChat
-        if (asksForRequests || !hadKey || isServerUnknown) refresh()
+        // Photos among the voice messages would all be loaded.
+        val mayGetPhotos = Lane.Voice in lanes && seenPhotos == null && !knowsPhotos
+        val isUnknown = isServerUnknown || mayGetPhotos
+        if (asksForRequests || !hadKey || isUnknown) refresh()
         hasUnreadable = false
         val stored = transport.stored(roomId)
         val hasLanes = knowsChat ?: sawChat
-        for (lane in if (hasLanes) lanes else listOf(null).filter { lanes.isNotEmpty() }) {
+        for (lane in if (hasLanes) lanes - Lane.Photo else listOf(null).filter { lanes.isNotEmpty() }) {
             catchUp.fetchMissed(stored, lane, isRoutine = true)
         }
         return !hasUnreadable
     }
 
     /** Returns when the connection is lost. */
-    private suspend fun stayConnected(connection: Connection) = coroutineScope {
+    private suspend fun stayConnected(connection: Connection, onSosRead: () -> Unit) = coroutineScope {
+        suspend fun sosRead() {
+            onSosRead()
+            withContext(io) { accepted.forgetOld(now()) }
+            mutableState.value = LinkState.Connected
+            mayLoadPhotos.value = false
+        }
         val reporting = launch {
             if (hasNewsForOthers) {
                 connection.announceChange()
                 hasNewsForOthers = false
             }
-            isCaughtUp = false
             withContext(io) { noticeGap() }
             // An SOS must not wait for days of chat, nor should this phone count as offline for as long.
-            catchUp.fetchMissed(connection, if (knowsChat == true) Lane.Urgent else null)
-            withContext(io) { accepted.forgetOld(now()) }
-            mutableState.value = LinkState.Connected
-            launch { catchUp.run(connection) }
+            val isRead = catchUp.isSosRead(connection)
+            // This phone is heard and hears the others, but does not count as up to date until that was read.
+            if (isRead) sosRead() else mutableState.value = LinkState.NoConnection
+            launch {
+                if (!isRead) {
+                    catchUp.repeatSos(connection)
+                    sosRead()
+                }
+                catchUp.run(connection)
+            }
             var lastReport: Long? = null
             while (true) {
                 val time = now()
@@ -283,7 +321,7 @@ class SquadSession(
 
     /** Returns false if another phone was faster, or if it cannot be done now. It is tried again with each refresh. */
     private suspend fun renewKey(state: SquadInfo): Boolean {
-        val lockedKeys = lockNewKey(state.keyVersion + 1, state.members) ?: return false
+        val lockedKeys = lock.lockNewKey(state.keyVersion + 1, state.members) ?: return false
         return try {
             server.renewKey(roomId, state.keyVersion, lockedKeys)
             true
@@ -291,20 +329,6 @@ class SquadSession(
             false
         } catch (_: AppError.Forbidden.NotAllowed) {
             false
-        }
-    }
-
-    /** A new squad key, locked for each of the [members]. Null if one of their cards cannot be opened or is invalid. */
-    private fun lockNewKey(version: Int, members: List<SquadMember>): Map<String, ByteArray>? {
-        val key = createSquadKey()
-        return members.associate { member ->
-            val card = lock.openCard(member.card) ?: return null
-            val sealed = try {
-                lock.sealSquadKey(key, version, card.publicKey)
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
-            member.userId to sealed
         }
     }
 
@@ -322,10 +346,20 @@ class SquadSession(
                 lock.openSquadKey(locked, version, squad.phoneKeys)?.let { Keyed(version, it) }
             }
         if (older.isNotEmpty()) keyLock.withLock { withContext(io) { saveKeys(keys + older) } }
+        val isLaneNew = seenPhotos != state.knowsPhotos || knowsChat != (state.olderKeys != null)
         knowsChat = state.olderKeys != null
-        listener.serverSeen(state.olderKeys != null)
+        seenPhotos = state.knowsPhotos
+        if (store.sawPhotoServer(roomId) != state.knowsPhotos) {
+            withContext(io) { store.setSawPhotoServer(roomId, state.knowsPhotos) }
+        }
+        // Notes of photos and places have changed their lane, and there are other allowances.
+        if (isLaneNew) {
+            tryNow()
+            waiting.values.forEach { it.trySend(Unit) }
+        }
+        listener.serverSeen(state.olderKeys != null, state.knowsPhotos)
         withContext(io) { saveMembers(state) }
-        updateLook(state)
+        looks.update(state)
         mutableRole.value = state.members.find { it.userId == state.ownUserId }?.role ?: Role.Member
         val opened = state.requests.map { (id, card) -> id to lock.openCard(card) }
         withContext(io) { notice(opened.filter { it.second != null }.map { it.first }.toSet()) }
@@ -334,7 +368,7 @@ class SquadSession(
         }
         mutableKnownRequests.value = mutableRequests.value
         // Nobody can tell who sent an unreadable request, and it would use up one of the waiting places.
-        for ((id, card) in opened) if (card == null) declineUnreadable(id)
+        for ((id, card) in opened) if (card == null) server.declineUnreadable(roomId, id)
     }
 
     /** Only a new request moves the squad up in the list, not one that was there before the app was closed. */
@@ -349,44 +383,6 @@ class SquadSession(
         val cards = database.squadCardDao()
         cards.add(SquadCard(roomId, time))
         cards.happened(roomId, time)
-    }
-
-    private suspend fun updateLook(state: SquadInfo) {
-        val cards = database.squadCardDao()
-        val card = withContext(io) {
-            cards.add(SquadCard(roomId, now()))
-            state.look?.let(lock::openLook)?.let { cards.setLook(roomId, it.name, it.color) }
-            cards.find(roomId)
-        }
-        if (card == null || card.pictureVersion == state.pictureVersion) return
-        val locked = try {
-            if (state.pictureVersion == 0) null else server.picture(roomId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return // The squad works without its picture. The next check tries again.
-        }
-        withContext(io) { cards.setPicture(roomId, locked?.version ?: 0, locked?.let { lock.openPicture(it.picture) }) }
-    }
-
-    private suspend fun declineUnreadable(requestId: String) {
-        try {
-            server.decline(roomId, requestId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: AppError.Conflict.AlreadyAnswered) {
-            // Another phone was faster.
-        } catch (_: AppError.Forbidden.NotAllowed) {
-            // This phone is no longer an admin.
-        } catch (_: AppError.Offline) {
-            // Transient failure; keep the live connection and retry on the next refresh.
-        } catch (_: AppError.Server) {
-            // Transient failure; keep the live connection and retry on the next refresh.
-        } catch (_: AppError.RateLimited) {
-            // Transient failure; keep the live connection and retry on the next refresh.
-        } catch (_: AppError.Unknown) {
-            // Do not tear down a healthy connection for one unreadable request.
-        }
     }
 
     private fun useKey(version: Int, key: ByteArray) {
@@ -471,7 +467,7 @@ class SquadSession(
             val again = withContext(io) { locked.map(::open) }
             if (ReceiveResult.NotGenuine in again) hasUnreadable = true
         }
-        return page.lastOrNull { results[it] != ReceiveResult.TooOld || !isClockWrong(it) }
+        return page.lastOrNull { results[it] != ReceiveResult.TooOld || !isClockWrong(it, now()) }
     }
 
     /** Only members can store messages, so older keys are fine here. */
@@ -479,14 +475,12 @@ class SquadSession(
         open(it, keys, live = false, Instant.parseOrNull(stored.storedAt)?.epochSeconds).result
     } ?: ReceiveResult.Malformed
 
-    /** The server would have deleted this message long ago if this phone's time were right. */
-    private fun isClockWrong(stored: StoredMessage): Boolean {
-        val storedAt = Instant.parseOrNull(stored.storedAt)?.epochSeconds ?: return false
-        return now() - storedAt > KEEP_CHAT_SECONDS + OLD_SERVER_KEEPS_SECONDS
-    }
+    /** See [SendingTurns.tryNow]. */
+    fun tryNow() = turns.tryNow()
 
     private suspend fun sendWaiting(connection: Connection, lane: Lane) {
         val messages = database.messageDao()
+        turns.added(lane)
         if (lane == Lane.Voice) {
             withContext(io) {
                 // Old talk confuses people.
@@ -498,19 +492,26 @@ class SquadSession(
         }
         var pause = 1L
         while (true) {
-            val waiting = withContext(io) { messages.takeFromOutbox(roomId, lane) } ?: return
+            turns.untilDue(lane)
+            val waiting = withContext(io) { messages.takeFromOutbox(roomId, lane, knowsPhotos) }
+            turns.looked(lane, isFound = waiting != null)
+            if (waiting == null) return
+            val storedId = storedMessageId(waiting.message)
             try {
                 val send = suspend {
                     // The ID follows from the content, so sending again after a lost reply cannot store it twice.
-                    connection.store(storedMessageId(waiting.message), waiting.message)
-                    if (waiting.type == MessageType.ChatVoice.code) {
+                    connection.store(storedId, waiting.message)
+                    when (waiting.type) {
                         // Live it would hold up an SOS behind it, here and on the way to the others. They fetch it.
-                        connection.announceChange()
-                    } else {
-                        connection.send(waiting.message)
+                        MessageType.ChatVoice.code -> connection.announceChange()
+
+                        // The note that follows it tells the others.
+                        MessageType.ChatPhotoData.code -> Unit
+
+                        else -> connection.send(waiting.message)
                     }
                 }
-                if (lane == Lane.Urgent) urgency.now(send) else urgency.afterwards(send)
+                urgency.send(lane, send)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: AppError.Validation) {
@@ -520,7 +521,7 @@ class SquadSession(
                 // Keep the connection, because positions, live voice and SOS still work.
                 withContext(io) { messages.setTried(waiting.id, false) }
                 listener.allowance(roomId, lane, isUsedUp = true)
-                delay(if (lane == Lane.Urgent) 10_000 else 60_000)
+                turns.refused(lane)
                 continue
             } catch (e: Exception) {
                 if (lane == Lane.Urgent || endsConnection(e)) throw e
@@ -530,7 +531,12 @@ class SquadSession(
                 continue
             }
             pause = 1
-            finish(waiting, listener::sent)
+            turns.stored(lane)
+            if (waiting.type == MessageType.ChatPhotoData.code) {
+                photoStored(waiting, storedId)
+            } else {
+                finish(waiting, listener::sent)
+            }
             listener.allowance(roomId, lane, isUsedUp = false)
         }
     }
@@ -543,10 +549,42 @@ class SquadSession(
         }
     }
 
+    /**
+     * The note of the photo is locked and put into the outbox in the same step in which the photo leaves it. [storedId]
+     * belongs to the bytes that were really stored, also if the photo was locked anew for a new squad key meanwhile.
+     */
+    private suspend fun photoStored(photo: OutboxMessage, storedId: String) {
+        keyLock.withLock {
+            val key = keys.firstOrNull() ?: return
+            withContext(io) {
+                database.inTransaction {
+                    database.messageDao().removeFromOutbox(photo.id)
+                    listener.sent(photo)
+                    val next = listener.followUp(photo, storedId) ?: return@inTransaction
+                    addToOutbox(key.sender.sealAgain(next.id, next.content, next.capturedAt), next.content, now())
+                        .also { listener.queued(roomId, ReceivedMessage(next.id, next.capturedAt, next.content), it) }
+                }
+            }
+        }
+        wake(MessageType.ChatPhoto)
+    }
+
+    private fun addToOutbox(message: ByteArray, content: Content, createdAt: Long): Long =
+        database.messageDao().addToOutbox(
+            OutboxMessage(squadId = roomId, type = content.type.code, message = message, createdAt = createdAt),
+        )
+
+    private fun wake(type: MessageType) {
+        val lane = Lane.of(type.code, knowsPhotos)
+        turns.added(lane)
+        waiting.getValue(lane).trySend(Unit)
+    }
+
     /** Reaches the phones that are connected now. Returns false if this phone is not. */
     suspend fun sendLive(content: Content): Boolean {
         val connection = connection ?: return false
         val key = keys.firstOrNull() ?: return false
+        if (content is Content.VoiceChunk) urgency.talk()
         return try {
             connection.send(key.sender.seal(content, now()))
             true
@@ -559,9 +597,11 @@ class SquadSession(
 
     /**
      * Keeps the message until it is stored on the server. One that already has an [id] keeps it. Returns null if this
-     * phone has no squad key yet.
+     * phone has no squad key yet. [onQueued] gets its place in the outbox, inside the same transaction.
      */
-    suspend fun queue(content: Content, capturedAt: Long, id: MessageId? = null): Queued? = keyLock.withLock {
+    suspend fun queue(
+        content: Content, capturedAt: Long, id: MessageId? = null, onQueued: (Long) -> Unit = {},
+    ): Queued? = keyLock.withLock {
         val key = keys.firstOrNull() ?: return null
         val queued = withContext(io) {
             val message = if (id == null) {
@@ -571,18 +611,14 @@ class SquadSession(
             }
             val messageId = checkNotNull(Header.read(message)).id
             database.inTransaction {
-                val outboxId = database.messageDao().addToOutbox(
-                    OutboxMessage(
-                        squadId = roomId, type = content.type.code, message = message,
-                        createdAt = if (id == null) capturedAt else now(),
-                    ),
-                )
+                val outboxId = addToOutbox(message, content, createdAt = if (id == null) capturedAt else now())
                 listener.queued(roomId, ReceivedMessage(messageId, capturedAt, content), outboxId)
-                if (content.type in SHOWN) happened(capturedAt)
+                onQueued(outboxId)
+                if (content.type in SHOWN || content is Content.ChatPhotoData) happened(capturedAt)
                 Queued(outboxId, messageId)
             }
         }
-        waiting.getValue(Lane.of(content.type.code)).trySend(Unit)
+        wake(content.type)
         queued
     }
 
@@ -641,6 +677,7 @@ class SquadSession(
     private fun handle(message: ReceivedMessage, live: Boolean): Long? {
         val presence = message.content as? Content.Presence
         if (presence == null) {
+            if (live && message.content is Content.VoiceChunk) urgency.talk()
             listener.received(roomId, message, live)
             if (message.content.type in SHOWN) happened(message.time)
             return null
@@ -690,7 +727,7 @@ class SquadSession(
     /** Everyone else gets a new squad key, so the removed person cannot read what is sent from now on. */
     suspend fun remove(userId: String) = change {
         val state = server.state(roomId)
-        val lockedKeys = lockNewKey(state.keyVersion + 1, state.members.filter { it.userId != userId })
+        val lockedKeys = lock.lockNewKey(state.keyVersion + 1, state.members.filter { it.userId != userId })
             ?: throw AppError.Unknown("Could not open a card")
         server.remove(roomId, userId, state.keyVersion, lockedKeys)
     }
@@ -730,6 +767,47 @@ class SquadSession(
         /** These move the squad up in the list. */
         val SHOWN = setOf(
             MessageType.VoiceClip, MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatTrek,
+            MessageType.ChatPhoto, MessageType.ChatPlace,
         )
     }
+}
+
+private suspend fun SquadServer.declineUnreadable(roomId: String, requestId: String) {
+    try {
+        decline(roomId, requestId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: AppError.Conflict.AlreadyAnswered) {
+        // Another phone was faster.
+    } catch (_: AppError.Forbidden.NotAllowed) {
+        // This phone is no longer an admin.
+    } catch (_: AppError.Offline) {
+        // Transient failure; keep the live connection and retry on the next refresh.
+    } catch (_: AppError.Server) {
+        // Transient failure; keep the live connection and retry on the next refresh.
+    } catch (_: AppError.RateLimited) {
+        // Transient failure; keep the live connection and retry on the next refresh.
+    } catch (_: AppError.Unknown) {
+        // Do not tear down a healthy connection for one unreadable request.
+    }
+}
+
+/** A new squad key, locked for each of the [members]. Null if one of their cards cannot be opened or is invalid. */
+private fun InviteLock.lockNewKey(version: Int, members: List<SquadMember>): Map<String, ByteArray>? {
+    val key = createSquadKey()
+    return members.associate { member ->
+        val card = openCard(member.card) ?: return null
+        val sealed = try {
+            sealSquadKey(key, version, card.publicKey)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        member.userId to sealed
+    }
+}
+
+/** The server would have deleted this message long ago if this phone's time were right. */
+private fun isClockWrong(stored: StoredMessage, now: Long): Boolean {
+    val storedAt = Instant.parseOrNull(stored.storedAt)?.epochSeconds ?: return false
+    return now - storedAt > KEEP_CHAT_SECONDS + OLD_SERVER_KEEPS_SECONDS
 }

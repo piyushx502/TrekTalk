@@ -1,14 +1,18 @@
 package com.trektalk.shared.domain.message
 
 import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
+import com.trektalk.shared.domain.chat.MAX_PHOTO_BYTES
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.crypto.MAX_CHAT_VOICE_BYTES
 import com.trektalk.shared.domain.crypto.MAX_MESSAGE_BYTES
+import com.trektalk.shared.domain.crypto.MAX_PHOTO_MESSAGE_BYTES
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+
+private const val STORED_ID = "01234567-89ab-4def-8123-456789abcdef"
 
 class ContentCodecTest {
     private val location = Content.Location(-28.6139391, 77.2090212, 4.5f, 1.25f, 359.5f, 87)
@@ -41,6 +45,11 @@ class ContentCodecTest {
         Content.ChatRead(MessageId(1, 2, 3), 4_000_000_000),
         Content.ChatDelete(-2, 3),
         Content.ChatTrek(true, "Asha"),
+        Content.ChatPhoto(PhotoNote(STORED_ID, 1_280, 1, 90_000), "Camp 🏔️\nआशा", "Asha आशा", MessageId(-5, 6, 7)),
+        Content.ChatPhoto(PhotoNote(STORED_ID, 1, 1_280, 1), "", ""),
+        Content.ChatPlace(-28.6139391, 77.2090212, 4.5f, "Left path", "Ravi", MessageId(1, 2, 3)),
+        Content.ChatPlace(90.0, -180.0, null, "", ""),
+        Content.ChatPhotoData(ByteArray(500) { it.toByte() }),
     )
 
     @Test
@@ -100,6 +109,60 @@ class ContentCodecTest {
         assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatReaction, ByteArray(16) + 7) }
         assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatDelete, ByteArray(9)) }
         assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatTrek, byteArrayOf(1, 49)) }
+    }
+
+    @Test
+    fun `the largest photo and its note fit into what the server takes for them`() {
+        val name = "x".repeat(MAX_NAME_BYTES)
+        val words = "आ".repeat(MAX_CHAT_TEXT)
+        val id = MessageId(1, 2, 3)
+        val note = Content.ChatPhoto(PhotoNote(STORED_ID, 1_280, 1_280, MAX_PHOTO_BYTES), words, name, id)
+        for (content in listOf(note, Content.ChatPlace(1.0, 2.0, 3f, words, name, id))) {
+            val bytes = encodeContent(content).size + MessageLayout.OVERHEAD_BYTES
+            assertTrue((bytes + 2) / 3 * 4 <= 6_000, "${content.type} must count as written")
+        }
+        val photo = encodeContent(Content.ChatPhotoData(ByteArray(MAX_PHOTO_BYTES))).size + MessageLayout.OVERHEAD_BYTES
+        assertTrue(photo <= MAX_PHOTO_MESSAGE_BYTES && (photo + 2) / 3 * 4 <= 125_000)
+    }
+
+    @Test
+    fun `photos and places outside the limits are neither made nor accepted`() {
+        val note = PhotoNote(STORED_ID, 10, 10, 10)
+        val place = Content.ChatPlace(1.0, 2.0, 3f, "", "")
+        val long = "x".repeat(MAX_CHAT_TEXT + 1)
+        val wrong = listOf(
+            Content.ChatPhoto(note.copy(width = 0), "", ""), Content.ChatPhoto(note.copy(height = 1_281), "", ""),
+            Content.ChatPhoto(note.copy(bytes = 0), "", ""), Content.ChatPhoto(note.copy(bytes = 90_001), "", ""),
+            Content.ChatPhoto(note.copy(storedId = "not an ID"), "", ""),
+            Content.ChatPhoto(note, long, ""), Content.ChatPhoto(note, " \n", ""), Content.ChatPhoto(note, "", long),
+            place.copy(latitude = 90.1), place.copy(longitude = Double.NaN), place.copy(text = long),
+            Content.ChatPhotoData(ByteArray(0)), Content.ChatPhotoData(ByteArray(MAX_PHOTO_BYTES + 1)),
+        )
+        for (content in wrong) assertFailsWith<IllegalArgumentException> { encodeContent(content) }
+
+        val good = encodeContent(Content.ChatPhoto(note, "", ""))
+        fun assertRefused(type: MessageType, bytes: ByteArray) {
+            assertFailsWith<MalformedContentException> { decodeContent(type, bytes) }
+        }
+        // Width, height and size are the last three numbers.
+        for (field in 0..2) {
+            for (value in listOf(0, -1, 127)) {
+                val start = good.size - 12 + field * 4
+                val bad = good.copyOf()
+                bad[start] = value.toByte()
+                if (value == 0) bad[start + 3] = 0
+                assertRefused(MessageType.ChatPhoto, bad)
+            }
+        }
+        for (size in 0 until good.size) assertRefused(MessageType.ChatPhoto, good.copyOf(size))
+        assertRefused(MessageType.ChatPhoto, good + long.encodeToByteArray())
+        assertRefused(MessageType.ChatPhoto, good + 32)
+        assertRefused(MessageType.ChatPhoto, good + -1)
+        val goodPlace = encodeContent(place)
+        for (size in 0 until goodPlace.size) assertRefused(MessageType.ChatPlace, goodPlace.copyOf(size))
+        assertRefused(MessageType.ChatPlace, goodPlace.copyOf().also { it[2] = 127 })
+        assertRefused(MessageType.ChatPhotoData, ByteArray(0))
+        assertRefused(MessageType.ChatPhotoData, ByteArray(MAX_PHOTO_BYTES + 1))
     }
 
     @Test

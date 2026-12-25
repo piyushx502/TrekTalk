@@ -18,6 +18,7 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
 import com.trektalk.shared.data.settings.Appearance
+import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
 
@@ -77,8 +78,8 @@ internal fun SafetyCard(
 
 @Composable
 internal fun AppCard(
-    usualMode: TrackingMode, appearance: Appearance, version: String, onMode: () -> Unit, onAppearance: () -> Unit,
-    onAbout: () -> Unit,
+    usualMode: TrackingMode, appearance: Appearance, photoLoading: PhotoLoading, version: String, onMode: () -> Unit,
+    onAppearance: () -> Unit, onPhotos: () -> Unit, onAbout: () -> Unit,
 ) = Column {
     CardHead(stringResource(R.string.profile_the_app), Modifier.padding(bottom = Space.xs))
     PageRow(
@@ -88,6 +89,10 @@ internal fun AppCard(
     PageRow(
         R.drawable.ic_profile_moon, stringResource(R.string.profile_light_or_dark), stringResource(appearance.title),
         onAppearance,
+    )
+    PageRow(
+        R.drawable.ic_profile_photo, stringResource(R.string.profile_photos), stringResource(photoLoading.title),
+        onPhotos,
     )
     PageRow(
         R.drawable.ic_profile_about, stringResource(R.string.profile_about_title),

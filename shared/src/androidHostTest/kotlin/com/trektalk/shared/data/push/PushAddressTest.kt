@@ -4,6 +4,7 @@ import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.push.TestAlarm
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,7 +89,9 @@ class PushAddressTest : PhonesTest() {
     }
 
     @Test
-    fun `it is renewed when the app is opened, each week, and when mute, squads or the user change`() = runTest {
+    fun `it is renewed when the app is opened, each week, and when mute, squads or the user change`() = runTest(
+        timeout = 5.minutes, // A week of simulated time takes longer than the usual minute on a slow PC.
+    ) {
         val server = server()
         val asha = creator(server)
         val post = Post(this, asha).also { it.open() }

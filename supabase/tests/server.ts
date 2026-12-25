@@ -8,7 +8,7 @@ import { join } from "node:path";
 const folder = join(import.meta.dir, "..");
 export const FILES = [
   "setup.sql", "join-approval.sql", "storage-limits.sql", "leaving-and-new-members.sql", "indexes-and-checks.sql",
-  "squad-looks.sql", "chat.sql", "notifications.sql",
+  "squad-looks.sql", "chat.sql", "notifications.sql", "photos.sql",
 ];
 export const PROGRAM = "https://testproject.supabase.co/functions/v1/send-notifications";
 

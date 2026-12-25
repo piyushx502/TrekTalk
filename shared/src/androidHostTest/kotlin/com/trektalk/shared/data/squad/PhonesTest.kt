@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.ContextWrapper
 import androidx.room.Room
 import com.trektalk.shared.data.chat.ChatCenter
+import com.trektalk.shared.data.chat.loadsPhotos
 import com.trektalk.shared.data.phone.FakeTextSender
+import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.voice.Loudness
@@ -36,6 +38,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -118,6 +121,7 @@ abstract class PhonesTest {
         var clockError = 0L
         val now = { start + scope.currentTime / 1000 + clockError }
         val active = MutableStateFlow(true)
+        val isVisible = MutableStateFlow(true)
         val isRecording = MutableStateFlow(false)
         val server = server.Phone("user-$userName")
 
@@ -128,6 +132,12 @@ abstract class PhonesTest {
         }
         val settings = SharedPreferencesSettings(context)
         val store = SquadStore(settings, PlainBox)
+        val appSettings = AppSettings(settings)
+
+        var zone: TimeZone = TimeZone.UTC
+
+        /** On Wi-Fi. */
+        val isFree = MutableStateFlow(true)
         val textSender = FakeTextSender()
         val database = Room.inMemoryDatabaseBuilder(context, TrekDatabase::class.java)
             .allowMainThreadQueries().setQueryExecutor(Runnable::run).setTransactionExecutor(Runnable::run).build()
@@ -167,11 +177,12 @@ abstract class PhonesTest {
                 isRecording, now, texts,
             )
             chat = ChatCenter(
-                database, { squads }, store, app, EmptyCoroutineContext, isRecording, FakeLoudness, now,
+                database, { squads }, store, app, EmptyCoroutineContext, isRecording, FakeLoudness,
+                loadsPhotos(appSettings.photoLoading, isFree), now, { zone },
             )
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos, chat), isRecording, now,
+                SquadListeners(voice, map, sos, chat), isRecording, now, isVisible,
             )
         }
 

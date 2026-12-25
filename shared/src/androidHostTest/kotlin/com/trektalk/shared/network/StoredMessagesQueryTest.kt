@@ -15,7 +15,7 @@ import org.junit.Test
 
 /** What the server is asked, as described in api-contract.md. */
 class StoredMessagesQueryTest {
-    private suspend fun question(after: StoredPlace?, lane: Lane?): Parameters {
+    private suspend fun question(after: StoredPlace?, lane: Lane?, skipsPhotos: Boolean = false): Parameters {
         var asked: Parameters? = null
         val client = createSupabaseClient("https://example.supabase.co", "key") {
             httpEngine = MockEngine { request ->
@@ -24,7 +24,7 @@ class StoredMessagesQueryTest {
             }
             install(Postgrest)
         }
-        client.from("squad_messages").select { filter { stored("room", after, lane) } }
+        client.from("squad_messages").select { filter { stored("room", after, lane, skipsPhotos) } }
         client.close()
         return checkNotNull(asked)
     }
@@ -36,6 +36,14 @@ class StoredMessagesQueryTest {
         assertEquals("eq.false" to "eq.true", asked["is_urgent"] to asked["is_written"])
         assertEquals("gte.2026-12-24T10:00:00.123456Z", asked["created_at"])
         assertEquals("(created_at.gt.\"2026-12-24T10:00:00.123456Z\",id.gt.b)", asked["or"])
+    }
+
+    @Test
+    fun `photos are left out of the voice messages only if the server can tell them apart`() = runTest {
+        val asked = question(null, Lane.Voice, skipsPhotos = true)
+        assertEquals("eq.false", asked["is_photo"])
+        assertEquals("eq.false" to "eq.false", asked["is_urgent"] to asked["is_written"])
+        assertNull("the column does not exist yet", question(null, Lane.Voice)["is_photo"])
     }
 
     @Test

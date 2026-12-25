@@ -44,7 +44,9 @@ You are responsible for the answers, so read each one.
 | Is it shared? | Google and Supabase work for the app as service providers, so this should not count as sharing. Check it against Google's page |
 | Is it encrypted on the way? | Yes |
 | Can users ask for deletion? | Yes, through the contact address in the privacy policy |
-| Location, voice, name | Google's page says that end-to-end encrypted data need not be listed if nobody in between can read it. This applies to what goes to the squad. Listing it anyway is the more cautious choice |
+| Photos, precise and approximate location, voice, messages, name | Google's page says that end-to-end encrypted data need not be listed if nobody in between can read it. This applies to what goes to the squad, also to photos and places in the chat. Our server sees only the size and the time of a photo. Listing it anyway is the more cautious choice |
+
+If you list them: **Photos**, **Precise location** and **Approximate location**, each for app functionality and optional, because the user chooses each photo and each place. **Videos** and **Files**: no.
 
 The map server sees which parts of the map are loaded. That can hint at a rough area. If you are unsure whether to list **Approximate location**, list it.
 
@@ -58,7 +60,13 @@ Google may ask for a short video of this.
 
 > Another member of the user's group has started an SOS. The service plays the alarm for at most 3 minutes and ends when the user confirms it. A notification is visible the whole time.
 
-**Location permission:** only while in use. The app does not ask for background location.
+**Location permission:** only while in use. The app does not ask for background location. For the chat, the app looks up the location only while the page for sending your place is open, or the page of a place that you sent or received. That second page shows the distance and direction, and nothing of it leaves the phone.
+
+**Photos permission:** none. The app uses Android's own photo chooser, which hands over only the photos the user picks, and it can add photos to the gallery without a permission. So Google's form about access to photos and videos should not appear.
+
+**Camera permission:** the app itself uses the camera only to scan an invite. A photo for the chat is taken by the phone's own camera app, but Android then also asks for this permission, because the app has it for the invites.
+
+**Start when the phone starts** (`RECEIVE_BOOT_COMPLETED`): Android gives it without a question, and it needs no form. The app uses it to warn about photos that are deleted soon.
 
 **SMS permission.** Google restricts `SEND_SMS`, and an app that is not the phone's message app needs an exception ([Google](https://support.google.com/googleplay/android-developer/answer/10208820), checked on 24 December 2026). The one that fits is listed as apps that send **SMS alerts in emergency situations**. It is temporary, Google reviews it, and **Google can refuse it**. When you upload the app, the Play Console shows a **Permissions Declaration Form**. Choose the emergency exception and explain:
 
@@ -91,7 +99,7 @@ The free plan is enough for tests and a few squads ([limits](https://supabase.co
 - **Messages:** six people use about 15,000 an hour while recording, plus about 120 for every 10 seconds of talk. The 2 million a month last for about 130 hours of a six-person trek.
 - **Speed:** six people cause about 4 messages a second. The limit is 100.
 - **Pause:** a free project pauses after a week without use. For a public app, that alone is a reason for the paid plan.
-- **Misuse:** `supabase/storage-limits.sql` and `supabase/chat.sql` limit what one person, one squad and everybody together can store. Somebody who creates many anonymous users could still use up the shared space for voice and chat, or fill the free 500 MB with false SOS. Watch the database size in the dashboard. Before a large release, also switch on Supabase's CAPTCHA protection, which needs a change in the app.
+- **Misuse:** `supabase/storage-limits.sql`, `supabase/chat.sql` and `supabase/photos.sql` limit what one person, one squad and everybody together can store. Somebody who creates many anonymous users could still use up the shared space for voice, photos and chat, or fill the free 500 MB with false SOS. Watch the database size in the dashboard. Before a large release, also switch on Supabase's CAPTCHA protection, which needs a change in the app.
 
 - **Notifications:** Firebase charges nothing for them. Supabase includes 500,000 starts of the sending program each month, about 16,000 a day.
 

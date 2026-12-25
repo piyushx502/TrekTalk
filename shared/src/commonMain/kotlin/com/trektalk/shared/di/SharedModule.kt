@@ -3,8 +3,12 @@ package com.trektalk.shared.di
 import com.trektalk.shared.data.chat.ChatCenter
 import com.trektalk.shared.data.chat.ChatVoice
 import com.trektalk.shared.data.chat.Chats
+import com.trektalk.shared.data.chat.NoAlbums
 import com.trektalk.shared.data.chat.OpenChat
+import com.trektalk.shared.data.chat.PhoneNetwork
+import com.trektalk.shared.data.chat.PhotoSaver
 import com.trektalk.shared.data.chat.RealChatVoice
+import com.trektalk.shared.data.chat.loadsPhotos
 import com.trektalk.shared.data.chat.starts
 import com.trektalk.shared.data.phone.AppVisibility
 import com.trektalk.shared.data.phone.PhoneStatus
@@ -42,6 +46,7 @@ import com.trektalk.shared.storage.TrekDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.flowOf
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -97,8 +102,11 @@ fun sharedModule(config: SharedConfig): Module = module {
     single {
         ChatCenter(
             get(), { getOrNull() }, get(), get(), get(IO), get<TrekRecorder>().isRecording, get(),
+            // Without knowing the connection, every one may cost something.
+            loadsPhotos(get<AppSettings>().photoLoading, getOrNull<PhoneNetwork>()?.isFree ?: flowOf(false)),
         )
     } bind Chats::class
+    single { PhotoSaver(get(), getOrNull() ?: NoAlbums) }
     single<ChatVoice> {
         // The chats are asked for only when something is sent or played.
         RealChatVoice(
@@ -129,6 +137,7 @@ fun sharedModule(config: SharedConfig): Module = module {
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
                 listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>()),
                 isRecording = get<TrekRecorder>().isRecording,
+                isVisible = get<AppVisibility>().isVisible,
             )
         }
     }

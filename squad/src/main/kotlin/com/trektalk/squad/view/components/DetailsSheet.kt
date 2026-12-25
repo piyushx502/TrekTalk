@@ -38,7 +38,8 @@ private enum class DetailsPart { Invite, Look, Leave }
 @Composable
 internal fun DetailsSheet(
     roomId: String, state: SquadState, ownBattery: Int?, news: SquadNews, actions: SquadActions,
-    now: () -> Long, sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit,
+    now: () -> Long, sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit, saving: SaveWays = SaveWays(),
+    onMessage: (String) -> Unit = {},
 ) {
     var part by rememberSaveable { mutableStateOf<DetailsPart?>(null) }
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -83,7 +84,7 @@ internal fun DetailsSheet(
     when (part) {
         DetailsPart.Invite -> if (!isGone) InviteSheet(current, news, actions, sosButton, closePart)
         DetailsPart.Look -> if (!isGone) LookSheet(current, state.isBusy, news, actions, sosButton, closePart)
-        DetailsPart.Leave -> LeaveSheet(current, state, news, actions, sosButton, closePart)
+        DetailsPart.Leave -> LeaveSheet(current, state, news, actions, saving, onMessage, sosButton, closePart)
         null -> Unit
     }
     // Somebody may be gone, or this phone may have lost its role, while the sheet is open.
@@ -149,16 +150,33 @@ private fun LookSheet(
 
 @Composable
 private fun LeaveSheet(
-    squad: SquadSummary, state: SquadState, news: SquadNews, actions: SquadActions,
-    sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit,
-) = SquadSheet(
-    news, onClose, sosButton,
-    head = { SheetHead(stringResource(R.string.squad_leave_question, squad.name())) },
-) { close ->
-    SureContent(
-        leaveTexts(squad, state), stringResource(R.string.squad_leave), onCancel = { close {} },
-        onConfirm = { close { actions.onLeave(squad.roomId) } },
-    )
+    squad: SquadSummary, state: SquadState, news: SquadNews, actions: SquadActions, saving: SaveWays,
+    onMessage: (String) -> Unit, sosButton: @Composable (Modifier) -> Unit, onClose: () -> Unit,
+) {
+    // Nobody may leave before the app knows what would be lost.
+    val photos = saving.photosOf(squad.roomId) ?: return
+    val name = squad.name()
+    SquadSheet(
+        news,
+        {
+            saving.close()
+            onClose()
+        },
+        sosButton, head = { SheetHead(stringResource(R.string.squad_leave_question, name)) },
+    ) { close ->
+        val leave = { close { actions.onLeave(squad.roomId) } }
+        if (photos.isEmpty() && saving.state.result == null) {
+            SureContent(
+                leaveTexts(squad, state), stringResource(R.string.squad_leave), onCancel = { close {} },
+                onConfirm = leave,
+            )
+        } else {
+            LeavePhotosContent(
+                leaveTexts(squad, state), photos, saving.state, name, { saving.photo(squad.roomId, it) },
+                { saving.saveAll(name) }, leave, { close {} }, onMessage,
+            )
+        }
+    }
 }
 
 /** Only what is true for this squad. */

@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class Appearance { LikePhone, Light, Dark }
 
+/** When photos in the chats are loaded. The names are saved. */
+enum class PhotoLoading { Always, OnlyWifi, AfterTap }
+
 /** What the user has chosen for the whole app. It stays on this phone. */
 class AppSettings(private val settings: LocalSettings) {
     private val mutableUsualMode = MutableStateFlow(
@@ -22,6 +25,16 @@ class AppSettings(private val settings: LocalSettings) {
     )
     val appearance: StateFlow<Appearance> = mutableAppearance.asStateFlow()
 
+    private val mutablePhotoLoading = MutableStateFlow(
+        PhotoLoading.entries.find { it.name == settings.text(PHOTO_LOADING) } ?: PhotoLoading.Always,
+    )
+    val photoLoading: StateFlow<PhotoLoading> = mutablePhotoLoading.asStateFlow()
+
+    fun setPhotoLoading(loading: PhotoLoading) {
+        settings.setText(PHOTO_LOADING, loading.name)
+        mutablePhotoLoading.value = loading
+    }
+
     fun setUsualMode(mode: TrackingMode) {
         settings.setText(USUAL_MODE, mode.name)
         mutableUsualMode.value = mode
@@ -35,5 +48,6 @@ class AppSettings(private val settings: LocalSettings) {
     private companion object {
         const val USUAL_MODE = "usualMode"
         const val APPEARANCE = "appearance"
+        const val PHOTO_LOADING = "photoLoading"
     }
 }

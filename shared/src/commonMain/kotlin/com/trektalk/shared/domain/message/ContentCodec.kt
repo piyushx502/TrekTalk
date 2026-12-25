@@ -1,9 +1,12 @@
 package com.trektalk.shared.domain.message
 
 import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
+import com.trektalk.shared.domain.chat.MAX_PHOTO_BYTES
+import com.trektalk.shared.domain.chat.MAX_PHOTO_SIDE
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.crypto.MAX_CHAT_VOICE_BYTES
 import kotlin.math.roundToInt
+import kotlin.uuid.Uuid
 import kotlinx.io.Buffer
 import kotlinx.io.EOFException
 import kotlinx.io.readByteArray
@@ -105,6 +108,32 @@ internal fun encodeContent(content: Content): ByteArray {
             out.writeBoolean(content.isStarted)
             out.writeName(content.name)
         }
+
+        is Content.ChatPhoto -> {
+            require(isCaption(content.text)) { "The words are too long" }
+            require(isPhoto(content.photo)) { "Not a photo for the chat" }
+            out.writeReply(content.replyTo)
+            out.writeName(content.name)
+            out.write(Uuid.parse(content.photo.storedId).toByteArray())
+            out.writeInt(content.photo.width)
+            out.writeInt(content.photo.height)
+            out.writeInt(content.photo.bytes)
+            out.writeText(content.text, MAX_CHAT_TEXT * 3)
+        }
+
+        is Content.ChatPlace -> {
+            require(isCaption(content.text)) { "The words are too long" }
+            out.writeReply(content.replyTo)
+            out.writeName(content.name)
+            // Speed, direction and battery are nobody's business here, and stay unknown.
+            out.writeLocation(Content.Location(content.latitude, content.longitude, content.accuracy, null, null, null))
+            out.writeText(content.text, MAX_CHAT_TEXT * 3)
+        }
+
+        is Content.ChatPhotoData -> {
+            require(content.jpeg.size in 1..MAX_PHOTO_BYTES) { "The photo is too large" }
+            out.write(content.jpeg)
+        }
     }
     return out.readByteArray()
 }
@@ -151,7 +180,8 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
             MessageType.Text -> Content.Text(input.readText(MAX_TEXT_BYTES))
 
             MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatReaction, MessageType.ChatRead,
-            MessageType.ChatDelete, MessageType.ChatTrek,
+            MessageType.ChatDelete, MessageType.ChatTrek, MessageType.ChatPhoto, MessageType.ChatPlace,
+            MessageType.ChatPhotoData,
             -> input.readChat(type)
         }
     } catch (_: EOFException) {
@@ -194,11 +224,41 @@ private fun Buffer.readChat(type: MessageType): Content = when (type) {
 
     MessageType.ChatTrek -> Content.ChatTrek(readBoolean(), readName())
 
+    MessageType.ChatPhoto -> {
+        val replyTo = readReply()
+        val name = readName()
+        val storedId = Uuid.fromByteArray(readByteArray(Uuid.SIZE_BYTES)).toString()
+        val photo = PhotoNote(storedId, readInt(), readInt(), readInt())
+        if (!isPhoto(photo)) throw MalformedContentException("Not a photo for the chat")
+        Content.ChatPhoto(photo, readCaption(), name, replyTo)
+    }
+
+    MessageType.ChatPlace -> {
+        val replyTo = readReply()
+        val name = readName()
+        val place = readLocation()
+        Content.ChatPlace(place.latitude, place.longitude, place.accuracy, readCaption(), name, replyTo)
+    }
+
+    MessageType.ChatPhotoData -> {
+        if (size !in 1..MAX_PHOTO_BYTES) throw MalformedContentException("Photo size out of range")
+        Content.ChatPhotoData(readByteArray())
+    }
+
     else -> throw MalformedContentException("Not for the chat")
 }
 
 /** Any other text would look empty, or was not made by this app. */
 private fun isChatText(text: String) = text.length <= MAX_CHAT_TEXT && text.isNotBlank()
+
+/** The words with a photo or a place. There may be none. */
+private fun isCaption(text: String) = text.isEmpty() || isChatText(text)
+
+private fun Buffer.readCaption(): String =
+    readText(MAX_CHAT_TEXT * 3).also { if (!isCaption(it)) throw MalformedContentException("Not words for the chat") }
+
+private fun isPhoto(photo: PhotoNote) =
+    photo.width in 1..MAX_PHOTO_SIDE && photo.height in 1..MAX_PHOTO_SIDE && photo.bytes in 1..MAX_PHOTO_BYTES
 
 private fun Buffer.writeId(id: MessageId) {
     writeLong(id.senderId)
