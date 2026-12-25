@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.keptDuringSos
 import com.trektalk.design.components.scrollsVisibly
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.SosEdge
@@ -81,14 +82,18 @@ fun SosBars(viewModel: SosViewModel) {
     SosBars(lines, onOpenOwn = viewModel::openOwn, onOpen = viewModel::open, onClose = viewModel::close)
 }
 
-/** Without an SOS there is nothing at all, so that the screens below keep the place under the clock. */
+/**
+ * Without an SOS there is nothing at all, so that the screens below keep the place under the clock. While a finger
+ * holds an SOS button nothing changes: a bar that comes, grows or goes would move the button away from the finger.
+ */
 @Composable
 internal fun SosBars(
-    lines: SosLines,
+    newest: SosLines,
     onOpenOwn: () -> Unit,
     onOpen: (SosAlert) -> Unit,
     onClose: (SosAlert) -> Unit,
 ) {
+    val lines = keptDuringSos(newest)
     if (lines.own == null && lines.others.isEmpty()) return
     WhiteStatusIcons()
     // Many of them must not push the screen below out of sight.

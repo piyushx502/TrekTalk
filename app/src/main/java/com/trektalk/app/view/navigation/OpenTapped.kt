@@ -9,10 +9,12 @@ import com.trektalk.shared.data.push.Notice
 import com.trektalk.shared.data.push.NoticeBoard
 import com.trektalk.shared.data.push.PushSignals
 import com.trektalk.shared.presentation.sos.SosViewModel
+import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekCheck
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
@@ -69,9 +71,14 @@ internal fun Tap.chat(): SquadChat? = when (this) {
 }
 
 /** The squad may be gone by the time somebody taps. */
-private suspend fun NavHostController.openChat(squads: SquadViewModel, chat: SquadChat) {
-    withTimeoutOrNull(READ_MILLIS) { squads.state.first { it.isKnown && it.squad(chat.roomId) != null } }
+private suspend fun NavHostController.openChat(squads: SquadViewModel, chat: SquadChat) =
+    openChat(squads.state, chat)
+
+internal suspend fun NavHostController.openChat(squads: StateFlow<SquadState>, chat: SquadChat) {
+    withTimeoutOrNull(READ_MILLIS) { squads.first { it.isKnown && it.squad(chat.roomId) != null } }
+    // Meanwhile a finger may have come down on the SOS button.
+    SosTouch.awaitEnd()
     open(BottomNavOptions.Squad)
     popBackStack(SquadHome, inclusive = false)
-    if (squads.state.value.squad(chat.roomId) != null) navigate(chat) { launchSingleTop = true }
+    if (squads.value.squad(chat.roomId) != null) navigate(chat) { launchSingleTop = true }
 }

@@ -1,16 +1,24 @@
 package com.trektalk.app.view.navigation
 
 import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import com.trektalk.app.BuildConfig
+import com.trektalk.app.view.components.behindClock
 import com.trektalk.design.components.OpenCard
+import com.trektalk.design.components.SosTouch
 import com.trektalk.history.view.navigation.ProfileTrek
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.history.view.navigation.historyScreens
@@ -36,9 +44,11 @@ import com.trektalk.trek.view.components.rememberChecks
 import com.trektalk.trek.view.navigation.Privacy
 import com.trektalk.trek.view.navigation.ProfileCheck
 import com.trektalk.trek.view.navigation.TrekCheck
+import com.trektalk.trek.view.navigation.TrekHome
 import com.trektalk.trek.view.navigation.trekScreens
+import com.trektalk.trek.view.screens.TrekRoute
 
-/** The screens of every tab, and the ways between them. */
+/** The screens of every tab, and the ways between them. [onMapSos] is told where SOS is in the window on the map. */
 @Composable
 fun HomeNavGraph(
     navController: NavHostController,
@@ -51,6 +61,7 @@ fun HomeNavGraph(
     talk: () -> TalkKey,
     usualMode: () -> TrackingMode,
     onMessage: (String) -> Unit,
+    onMapSos: (IntRect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sosButton: @Composable (Modifier) -> Unit = { SosButton(sosViewModel, onMessage, it) }
@@ -69,10 +80,23 @@ fun HomeNavGraph(
         predictivePopEnterTransition = { EnterTransition.None },
         predictivePopExitTransition = { transitions.swipeExit(this) },
     ) {
-        trekScreens(
-            trekViewModel, sosViewModel, pushViewModel, usualMode, sosButton,
-            onCheck = { navController.navigate(TrekCheck) { launchSingleTop = true } },
-        )
+        // Another page would take SOS away from the finger that holds it, and nobody would get it.
+        val onCheck = { if (!SosTouch.isHeld) navController.navigate(TrekCheck) { launchSingleTop = true } }
+        trekScreens(pushViewModel)
+        // Here and not in its module, because only the frame knows what is behind the clock.
+        composable<TrekHome> {
+            Box(Modifier.behindClock(), propagateMinConstraints = true) {
+                TrekRoute(
+                    trekViewModel, sosViewModel, pushViewModel, usualMode(),
+                    sosButton = { button ->
+                        sosButton(
+                            button.onGloballyPositioned { onMapSos(IntRect(it.positionInWindow().round(), it.size)) },
+                        )
+                    },
+                    onCheck,
+                )
+            }
+        }
         profileScreens(
             squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
             openPoints = {
@@ -96,8 +120,10 @@ fun HomeNavGraph(
             squadViewModel, voiceViewModel, chatCard, talk, sosButton, onMessage,
             onOpen = { navController.navigate(it) { launchSingleTop = true } },
             onSwitch = {
-                navController.popBackStack(SquadHome, inclusive = false)
-                navController.navigate(SquadChat(it)) { launchSingleTop = true }
+                if (!SosTouch.isHeld) {
+                    navController.popBackStack(SquadHome, inclusive = false)
+                    navController.navigate(SquadChat(it)) { launchSingleTop = true }
+                }
             },
             onLeft = { navController.popBackStack(SquadHome, inclusive = false) },
             isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.Squad) },

@@ -1,8 +1,6 @@
 package com.trektalk.design.components
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,24 +34,21 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.glide
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-private const val RISE_MILLIS = 460
-private val Even = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)
-
-/** Slow and even, and never past the end. */
+/** Everything in a sheet moves as the sheet itself does. */
 private object CalmMotion : MotionScheme {
-    private fun <T> calm(): FiniteAnimationSpec<T> = tween(RISE_MILLIS, easing = Even)
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = calm()
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = calm()
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = calm()
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = calm()
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = calm()
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = calm()
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = glide()
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = glide()
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = glide()
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = glide()
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = glide()
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = glide()
 }
 
 /** So long an answer may need until it takes the sheet away. */

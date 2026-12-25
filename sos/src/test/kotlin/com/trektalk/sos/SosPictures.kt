@@ -1,5 +1,6 @@
 package com.trektalk.sos
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
 import com.trektalk.design.components.ContactForm
-import com.trektalk.design.components.Deck
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
@@ -339,10 +339,11 @@ class SosPictures : Pictures() {
                 EmergencyContactRow("", onSave = {})
                 EmergencyContactRow("+91 98765 43210", onSave = {})
             }
-            Deck {
-                Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) {
-                    for (held in listOf(0f, 0.5f, 0.99f)) SosFace(held)
-                }
+            Row(
+                Modifier.fillMaxWidth().background(LocalPageColors.current.ground).padding(12.dp),
+                Arrangement.SpaceBetween,
+            ) {
+                for (held in listOf(0f, 0.5f, 0.99f)) SosFace(held)
             }
             Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) {
                 for (held in listOf(0f, 0.2f, 0.7f)) SosFace(held)

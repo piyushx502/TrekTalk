@@ -48,7 +48,6 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.ShapePoint
 import kotlin.math.roundToInt
 
 /** So much of the map lies under the sheet. */
@@ -229,7 +228,7 @@ internal fun TrekPage(
                         if (picture != null) {
                             drawRoute(route, middle, unit, now.routeWidth * 2, MapColors.Edge, alpha)
                         }
-                        val color = if (picture == null) page.route else MapColors.PastTrail
+                        val color = if (picture == null) page.route else MapColors.Trail
                         drawRoute(route, middle, unit, now.routeWidth, color, alpha)
                     }
                 },

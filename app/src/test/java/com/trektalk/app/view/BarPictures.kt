@@ -1,5 +1,6 @@
 package com.trektalk.app.view
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +14,23 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.BarSpace
 import com.trektalk.app.view.components.TALK_SIZE
@@ -29,6 +38,8 @@ import com.trektalk.app.view.components.TALK_TOP
 import com.trektalk.app.view.components.TabGlide
 import com.trektalk.app.view.components.TabPlaces
 import com.trektalk.app.view.components.TalkTabs
+import com.trektalk.app.view.components.behindClock
+import com.trektalk.app.view.components.edgesAroundSos
 import com.trektalk.app.view.components.rememberBarLook
 import com.trektalk.app.view.components.rememberTabNames
 import com.trektalk.app.view.navigation.BottomNavOptions
@@ -37,12 +48,20 @@ import com.trektalk.design.Pictures
 import com.trektalk.design.theme.LocalDeckColors
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.shared.data.push.PushState
 import com.trektalk.shared.data.squad.Whereabouts
+import com.trektalk.shared.domain.trek.TrackPoint
+import com.trektalk.shared.domain.trek.TrackStats
+import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.Trek
+import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.squad.R as SquadR
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.TalkLook
+import com.trektalk.trek.view.components.TrekCheckButton
 import com.trektalk.trek.view.screens.TrekScreen
+import kotlin.math.sin
 import org.junit.Test
 
 class BarPictures : Pictures() {
@@ -50,18 +69,64 @@ class BarPictures : Pictures() {
     private fun App(
         open: BottomNavOptions, talk: TalkLook, isSomeoneWaiting: Boolean = true,
         messages: SnackbarHostState = remember { SnackbarHostState() },
-    ) = AppFrame(
-        messages, sosBars = {},
-        tabs = { TalkTabs(open, isSomeoneWaiting, TalkKey(talk, "", null, {}, {}, {}), {}, it) },
+        state: TrekState = TrekState(whereabouts = Whereabouts(0)), isAllowed: Boolean = true,
     ) {
-        TrekScreen(
-            TrekState(whereabouts = Whereabouts(0)), isAllowed = true, isDenied = false,
-            sosButton = { Box(it.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)) },
-            checkButton = {},
-            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
-            onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
-        )
+        val activity = LocalActivity.current
+        val clock = with(LocalDensity.current) { 24.dp.roundToPx() }
+        LaunchedEffect(Unit) { activity?.showClock(clock) }
+        var sos by remember { mutableStateOf<IntRect?>(null) }
+        AppFrame(
+            messages, sosBars = {},
+            tabs = { TalkTabs(open, isSomeoneWaiting, TalkKey(talk, "", null, {}, {}, {}), {}, it) },
+            messageEdges = { edgesAroundSos(sos, it) }, isMapOnTop = isAllowed,
+        ) {
+            Box(Modifier.behindClock(), propagateMinConstraints = true) {
+                TrekScreen(
+                    state, isAllowed, isDenied = false,
+                    sosButton = { button ->
+                        Box(
+                            button.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)
+                                .onGloballyPositioned { sos = IntRect(it.positionInWindow().round(), it.size) },
+                        )
+                    },
+                    checkButton = { TrekCheckButton(PushState.NotAsked) {} },
+                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
+                    onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
+                )
+            }
+        }
     }
+
+    private fun page(name: String, look: Look, state: TrekState, isAllowed: Boolean = true) =
+        picture("app-$name", look) { App(BottomNavOptions.Trek, TalkLook.Ready, state = state, isAllowed = isAllowed) }
+
+    private val recording = TrekState(
+        TrekView(
+            Trek(1, System.currentTimeMillis() - 10_030_000, null, TrackingMode.Endurance),
+            List(400) {
+                val height = 3_000 + 80 * sin(it / 40.0) + it
+                TrackPoint(it + 1L, 1, it * 12_000L, 32 + it * 0.0002, 77.0, 5f, height, null, null)
+            },
+            TrackStats(8_440.0, 665.0),
+        ),
+        whereabouts = Whereabouts(0), isRecording = true,
+    )
+
+    @Test fun recording() = page("recording", Look.Light, recording)
+
+    @Test fun recordingDark() = page("recording", Look.Dark, recording)
+
+    @Test fun recordingLarge() = page("recording", Look.LargeText, recording)
+
+    @Test fun recordingSideways() = page("recording", Look.Sideways, recording)
+
+    @Test fun permission() = page("permission", Look.Light, TrekState(whereabouts = Whereabouts(0)), isAllowed = false)
+
+    @Test fun permissionDark() =
+        page("permission", Look.Dark, TrekState(whereabouts = Whereabouts(0)), isAllowed = false)
+
+    @Test fun permissionSideways() =
+        page("permission", Look.Sideways, TrekState(whereabouts = Whereabouts(0)), isAllowed = false)
 
     private fun app(
         name: String, look: Look, open: BottomNavOptions = BottomNavOptions.Trek, talk: TalkLook = TalkLook.Ready,

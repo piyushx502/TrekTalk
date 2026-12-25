@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.theme.MapColors
+import com.trektalk.design.theme.Space
 import org.maplibre.android.maps.MapLibreMap
 
 private val FRAME_INSET = 24.dp
@@ -58,7 +59,8 @@ fun FramedMap(start: MapPoint?, onBounds: (FrameBounds?) -> Unit, modifier: Modi
     Box(modifier.onSizeChanged { size = it }) {
         TrackMap(
             points = emptyList(), followPosition = false, focus = firstPlace, focusZoom = 11.0, onReady = { map = it },
-            modifier = Modifier.fillMaxSize(),
+            // Inside the frame, or its line would run through the sign that names the source.
+            modifier = Modifier.fillMaxSize(), creditEdge = FRAME_INSET + Space.m,
         )
         // The white line around the green one keeps the frame visible on woods. It is drawn first, or it would hide it.
         Box(Modifier.fillMaxSize().padding(FRAME_INSET - 2.dp).border(7.dp, MapColors.Edge))

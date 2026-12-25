@@ -8,7 +8,8 @@
     <string name="distance">Distance</string>
     <string name="time">Time</string>
     <string name="pace">Average pace</string>
-    <string name="elevation_gain">Elevation gain</string>
+    <!-- How many metres somebody went up in all -->
+    <string name="elevation_gain">Up</string>
     <string name="battery">Battery %1$d%%</string>
     <string name="close">Close</string>
     <string name="ok">OK</string>
@@ -22,7 +23,6 @@
     <string name="offline_maps">Offline maps</string>
     <string name="back">Back</string>
     <string name="loading">Loading…</string>
-    <string name="battery_low">Low, %1$d%%</string>
     <string name="percent">%1$d%%</string>
     <string name="map">Map</string>
     <string name="contact_sheet_title">Emergency contact</string>

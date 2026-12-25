@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.PageSheet
+import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.hasPermission
 import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.theme.Space
@@ -58,7 +59,12 @@ internal fun rememberMicrophone(sosButton: @Composable (Modifier) -> Unit, onRef
         }
     }
     return remember(context) {
-        Microphone { context.hasPermission(Manifest.permission.RECORD_AUDIO).also { if (!it) isAsking = true } }
+        Microphone {
+            context.hasPermission(Manifest.permission.RECORD_AUDIO).also {
+                // A sheet that opens over a held SOS button could take the finger away from it.
+                if (!it && !SosTouch.isHeld) isAsking = true
+            }
+        }
     }
 }
 

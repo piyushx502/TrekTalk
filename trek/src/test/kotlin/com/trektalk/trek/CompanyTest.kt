@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
@@ -127,7 +128,8 @@ class CompanyTest {
         rule.waitForIdle()
         val button = rule.onAllNodesWithText("SOS").onLast().getBoundsInRoot()
         assertEquals(16.dp, button.top)
-        assertEquals(411.dp - 16.dp - TouchSize.sos, button.left)
+        // The one of this test is narrower than the real one.
+        assertEquals(411.dp - 16.dp, button.right)
         val title = rule.onNodeWithText("Who are you trekking with?").getBoundsInRoot()
         assertTrue(title.top >= button.top + TouchSize.sosHeight)
     }
@@ -231,6 +233,37 @@ class CompanyTest {
         press()
         rule.waitForIdle()
         state = state.copy(company = Company())
+        rule.waitForIdle()
+        rule.onNodeWithText("Who are you trekking with?").assertDoesNotExist()
+        assertTrue(done.isEmpty())
+    }
+
+    @Test
+    fun `no interrupted trek goes on by itself when the last squad is gone while the question is open`() {
+        state = recording(null).copy(isRecording = false)
+        show()
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Who are you trekking with?").assertExists()
+        state = state.copy(company = Company())
+        rule.waitForIdle()
+        rule.onNodeWithText("Who are you trekking with?").assertDoesNotExist()
+        assertTrue(done.isEmpty())
+    }
+
+    @Test
+    fun `the question stays while SOS is held, also when the last squad is gone`() {
+        show()
+        press()
+        rule.waitForIdle()
+        SosTouch.began()
+        try {
+            state = state.copy(company = Company())
+            rule.waitForIdle()
+            rule.onNodeWithText("Who are you trekking with?").assertExists()
+        } finally {
+            SosTouch.ended()
+        }
         rule.waitForIdle()
         rule.onNodeWithText("Who are you trekking with?").assertDoesNotExist()
         assertTrue(done.isEmpty())
