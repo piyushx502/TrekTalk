@@ -56,6 +56,7 @@ import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReactionCount
 import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.presentation.chat.ChatState
 import com.trektalk.shared.presentation.voice.VoiceState
@@ -106,6 +107,7 @@ class ChatTest {
         onDeleteForMe = { done += "delete ${it.seq}" },
         onDeleteForAll = { done += "delete all ${it.seq}" },
         onPlayOrStop = { done += "play ${it.seq}" },
+        onLookAt = { done += "look at ${it?.seq}" },
         onOnScreen = { done += "on screen $it" },
         onVisible = { done += "visible ${it?.seq}" },
         onRecord = { done += "record free $it" },
@@ -286,6 +288,32 @@ class ChatTest {
         hold("Yes, five minutes")
         rule.onNodeWithText("Reply").assertIsDisplayed()
         rule.onNodeWithText("Read by", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `in a squad that was deleted, a message can only be copied and deleted`() {
+        state = asha.copy(squads = listOf(trek.copy(link = LinkState.SquadGone)))
+        show()
+        hold("Yes, five minutes")
+        rule.onNodeWithText("Reply").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Heart").assertDoesNotExist()
+        for (text in listOf("Copy", "Read by 2 of 3", "Delete for me", "Delete for everyone")) {
+            rule.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `who has read a message is asked for only while it is held or its sheet is open`() {
+        show()
+        val lastLook = { done.last { it.startsWith("look at") } }
+        hold("Yes, five minutes")
+        assertEquals("look at 2", lastLook())
+        rule.onNodeWithContentDescription("Heart").performClick()
+        rule.waitForIdle()
+        assertEquals("look at null", lastLook())
+        hold("Yes, five minutes")
+        tap("Read by 2 of 3")
+        assertEquals("look at 2", lastLook())
     }
 
     @Test

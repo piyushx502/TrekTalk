@@ -44,7 +44,10 @@ internal data class TextRecord(
     val number: String = "",
     val steps: Map<TextKind, TextStep> = emptyMap(),
     val endedAt: Long? = null,
+    /** Numbers that the same SOS had before. */
+    val earlierIds: Set<Long> = emptySet(),
 ) {
+    fun isAbout(id: Long) = id == sosId || id in earlierIds
     operator fun get(kind: TextKind): TextStep? = steps[kind]
     fun with(kind: TextKind, step: TextStep) = copy(steps = steps + (kind to step))
 }

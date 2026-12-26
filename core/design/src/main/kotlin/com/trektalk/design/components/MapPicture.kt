@@ -1,6 +1,8 @@
 package com.trektalk.design.components
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +19,7 @@ import kotlin.coroutines.resume
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.log2
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,10 +68,24 @@ private val kept = object : LruCache<PictureKey, ImageBitmap>(MOST_BYTES) {
 }
 
 /** For a phone that needs the memory for something else. What is on the screen stays there. */
-fun forgetMapPictures() = kept.evictAll()
+fun forgetMapPictures() {
+    kept.evictAll()
+    if (!oneByOne.isLocked) drawer = null
+}
 
-/** One after the other, because each one is a whole map for a moment. */
+/** One after the other, because each one needs a whole map. */
 private val oneByOne = Mutex()
+
+/** If it [isUpset], its last picture was stopped or did not come, so it must begin anew. */
+private class Drawer(
+    val snapshotter: MapSnapshotter, val style: String, val density: Float, var isUpset: Boolean = false,
+)
+
+/**
+ * Used again for each picture. Making one holds up the screen and takes several megabytes, which Android frees only
+ * much later, so that History without signal would fill the memory. Only for the main thread.
+ */
+private var drawer: Drawer? = null
 
 /**
  * A still picture of the map, or null until it is there. Without signal and without a downloaded area there is none.
@@ -92,21 +109,52 @@ fun mapPicture(square: MapSquare?): ImageBitmap? {
     return picture
 }
 
-private suspend fun Context.draw(square: MapSquare, style: String): ImageBitmap? =
-    suspendCancellableCoroutine { result ->
-        val camera = CameraPosition.Builder().target(LatLng(square.latitude, square.longitude))
-            .zoom(square.zoom()).build()
-        val options = MapSnapshotter.Options(square.side.coerceIn(1, 2048), square.high.coerceIn(1, 2048))
-            .withLogo(false)
-            .withPixelRatio(resources.displayMetrics.density)
-            .withStyleBuilder(Style.Builder().fromUri(style)).withCameraPosition(camera)
-        val drawing = MapSnapshotter(this, options)
-        result.invokeOnCancellation { drawing.cancel() }
-        try {
-            drawing.start({ if (result.isActive) result.resume(it.bitmap.asImageBitmap()) }) {
+private suspend fun Context.draw(square: MapSquare, style: String): ImageBitmap? {
+    val drawer = drawerFor(square, style)
+    var picture: ImageBitmap? = null
+    try {
+        picture = suspendCancellableCoroutine { result ->
+            try {
+                drawer.snapshotter.start({ if (result.isActive) result.resume(it.bitmap.asImageBitmap()) }) {
+                    if (result.isActive) result.resume(null)
+                }
+            } catch (_: RuntimeException) {
                 if (result.isActive) result.resume(null)
             }
-        } catch (_: RuntimeException) {
-            if (result.isActive) result.resume(null)
         }
+    } catch (e: CancellationException) {
+        // Here and not in invokeOnCancellation, because the time limit runs out on another thread, and MapLibre closes
+        // the app if it is called from there.
+        drawer.snapshotter.cancel()
+        throw e
+    } finally {
+        drawer.isUpset = picture == null
     }
+    return picture
+}
+
+private suspend fun Context.drawerFor(square: MapSquare, style: String): Drawer {
+    val width = square.side.coerceIn(1, 2048)
+    val height = square.high.coerceIn(1, 2048)
+    val camera = CameraPosition.Builder().target(LatLng(square.latitude, square.longitude)).zoom(square.zoom()).build()
+    val density = resources.displayMetrics.density
+    drawer?.takeIf { it.style == style && it.density == density }?.let {
+        if (it.isUpset) {
+            // What it still had to say about the last picture must not be taken for this one.
+            awaitMainQueue()
+            it.snapshotter.setStyleUrl(style)
+        }
+        it.snapshotter.setSize(width, height)
+        it.snapshotter.setCameraPosition(camera)
+        return it
+    }
+    val options = MapSnapshotter.Options(width, height).withLogo(false).withPixelRatio(density)
+        .withStyleBuilder(Style.Builder().fromUri(style)).withCameraPosition(camera)
+    // It outlives the screen that asks first.
+    return Drawer(MapSnapshotter(applicationContext, options), style, density).also { drawer = it }
+}
+
+/** Returns after everything that is waiting for the main thread now. */
+private suspend fun awaitMainQueue() = suspendCancellableCoroutine { waiting ->
+    Handler(Looper.getMainLooper()).post { if (waiting.isActive) waiting.resume(Unit) }
+}

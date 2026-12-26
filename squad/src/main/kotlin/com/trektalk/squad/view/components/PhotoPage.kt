@@ -39,6 +39,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -314,7 +315,9 @@ internal fun ZoomPicture(picture: ImageBitmap, modifier: Modifier = Modifier) {
     }
     val scope = rememberCoroutineScope()
     val description = stringResource(R.string.chat_photo_full)
-    val label = stringResource(if (zoom.scale > 1f) R.string.chat_photo_smaller else R.string.chat_photo_larger)
+    // The scale itself changes with every picture of a pinch.
+    val isLarge by remember(zoom) { derivedStateOf { zoom.scale > 1f } }
+    val label = stringResource(if (isLarge) R.string.chat_photo_smaller else R.string.chat_photo_larger)
     Image(
         picture, null,
         modifier.fillMaxSize().onSizeChanged {

@@ -130,6 +130,11 @@ class SquadRepository(
         }
     }
 
+    /** The connection to one squad. Null as long as this phone is not in it. */
+    fun link(roomId: String): Flow<LinkState?> = joined.flatMapLatest { all ->
+        all.find { it.squad.roomId == roomId }?.session?.state ?: flowOf<LinkState?>(null)
+    }.distinctUntilChanged()
+
     /** The squads whose people are on the map: the one of the trek, or without a trek all of them. */
     private val roomsOnMap: Flow<(String) -> Boolean> = combine(isRecording, trek.company) { recording, company ->
         if (recording && company != null) ({ TrekCompany.OneSquad(it) == company }) else ({ true })

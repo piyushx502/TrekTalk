@@ -1,7 +1,14 @@
 package com.trektalk.sos
 
+import android.Manifest
 import android.app.Application
+import android.provider.Settings
 import androidx.activity.ComponentDialog
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.domain.sos.SosAlert
@@ -29,13 +37,17 @@ import com.trektalk.sos.view.screens.AlertPage
 import com.trektalk.sos.view.screens.AlertScreen
 import com.trektalk.sos.view.screens.OwnActions
 import com.trektalk.sos.view.screens.OwnSosPage
+import com.trektalk.sos.view.screens.rememberLocationQuestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
@@ -93,6 +105,45 @@ class SosScreensTest {
     private val alertStates = listOf(
         alert, seen, old, ended, withoutPlace, withoutPlace.copy(seen = true), alert.copy(name = LONG_NAME),
     )
+
+    @Test
+    fun `Allow opens the settings when Android asks no more, but not right after a refusal`() {
+        val app = RuntimeEnvironment.getApplication()
+        val asked = mutableListOf<Int>()
+        // Stands for Android's own question.
+        val android = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?,
+                ) {
+                    asked += requestCode
+                }
+            }
+        }
+        var ask = {}
+        var answers = 0
+        rule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides android) {
+                ask = rememberLocationQuestion { answers++ }
+            }
+        }
+        fun refuse(mayAskAgain: Boolean) {
+            rule.runOnIdle { ask() }
+            shadowOf(app.packageManager)
+                .setShouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION, mayAskAgain)
+            rule.runOnIdle {
+                android.activityResultRegistry.dispatchResult(asked.last(), emptyMap<String, Boolean>())
+            }
+            rule.waitForIdle()
+        }
+        refuse(mayAskAgain = true)
+        assertNull("the first refusal", shadowOf(app).nextStartedActivity)
+        refuse(mayAskAgain = false)
+        assertNull("the last refusal", shadowOf(app).nextStartedActivity)
+        refuse(mayAskAgain = false)
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(app).nextStartedActivity?.action)
+        assertEquals(3, answers)
+    }
 
     @Test
     fun `call 112 keeps its lower edge during the own SOS`() {

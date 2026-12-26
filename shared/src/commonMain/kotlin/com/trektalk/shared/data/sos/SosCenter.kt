@@ -25,9 +25,11 @@ import com.trektalk.shared.storage.TrekDatabase
 import com.trektalk.shared.storage.inTransaction
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -58,11 +60,19 @@ private const val SECONDS_FOR_EACH_SQUAD = 15L
 /** How long leaving a squad waits for "I am safe" to be sent. */
 private const val LEAVE_MILLIS = 8_000L
 
+/** How soon to save again what could not be saved, mostly because the storage is full. */
+private const val SAVE_AGAIN_MILLIS = 1_000L
+
+private const val TEXTS_MILLIS = 1_000L
+
+/** How long a squad may still be there after the user has left it. Then something went wrong, and it stays. */
+private const val GONE_MILLIS = 60_000L
+
 /** A place older than this says nothing about where the person is now. */
 internal const val MAX_POSITION_AGE_SECONDS = 24 * 60 * 60L
 
 /**
- * Sends this phone's SOS until it is ended, and keeps the SOS of others. Everything is saved before anything is sent,
+ * Sends this phone's SOS until it is ended, and keeps the SOS of others. Everything is saved before a squad gets it,
  * so an SOS continues after the app was closed or the phone restarted. Every squad has its own copy and its own state,
  * so that trouble in one never delays the SOS for another.
  */
@@ -78,7 +88,7 @@ class SosCenter(
     private val batteryPercent: () -> Int?,
     private val isRecording: StateFlow<Boolean>,
     private val now: () -> Long = ::secondsNow,
-    /** The text to the emergency contact. It works on its own, and only after the SOS is saved. */
+    /** The text to the emergency contact. It works on its own, and does not wait for full storage. */
     private val texts: EmergencyTexts? = null,
 ) : SquadListener {
     private class LastSent(val time: Long, val positionAge: Long?)
@@ -89,11 +99,35 @@ class SosCenter(
     private val queued = MutableStateFlow(emptySet<Long>())
     private val stored = MutableStateFlow(emptySet<Long>())
 
+    /** The user's last press of SOS or "I am safe". Only it counts, also if an earlier one could not be saved yet. */
+    private var lastPress: Job? = null
+
+    private class Pressed(val sos: OwnSosEntity, val rooms: List<String>)
+
+    /**
+     * The SOS as it was pressed, until "I am safe". Only it is known if nothing can be saved. Pressing again goes on
+     * with it, so that the contact gets one text.
+     */
+    private val pressed = MutableStateFlow<Pressed?>(null)
+
+    /** The user is just leaving these squads. */
+    private val leavingRooms = MutableStateFlow(emptySet<String>())
+
     /** Like [own], but its first value is already what is saved. */
     val savedOwn: Flow<OwnSos?> = dao.observeOwn().distinctUntilChanged()
-        .flatMapLatest { if (it == null) flowOf(null) else withSquads(it) }
+        .flatMapLatest { if (it == null) flowOf(null) else withSquads(it, dao.observeSquads(it.sosId)) }
 
-    val own: StateFlow<OwnSos?> = savedOwn.stateIn(scope, SharingStarted.Eagerly, null)
+    private val pressedOwn: Flow<OwnSos?> = pressed.flatMapLatest { pressed ->
+        if (pressed == null) {
+            flowOf(null)
+        } else {
+            withSquads(pressed.sos, flowOf(pressed.rooms.map { OwnSosSquadEntity(pressed.sos.sosId, it) }))
+        }
+    }
+
+    /** Also one that could not be saved, because the user must see it and be able to end it. */
+    val own: StateFlow<OwnSos?> = combine(savedOwn, pressedOwn) { saved, pressed -> saved ?: pressed }
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Who would get an SOS that is started now. */
     val audience: Flow<SosAudience> = flow {
@@ -126,8 +160,12 @@ class SosCenter(
         scope.launch {
             val rooms = squads()?.roomIds.orEmpty()
             withContext(io) {
-                dao.deleteAlertsBefore(now() - MAX_AGE_SECONDS)
-                takeOverOldEnds(rooms)
+                try {
+                    dao.deleteAlertsBefore(now() - MAX_AGE_SECONDS)
+                    takeOverOldEnds(rooms)
+                } catch (_: Exception) {
+                    // With full storage the next start does it. An SOS that goes on must not wait for it.
+                }
             }
             dao.observeOwn().map { it?.sosId }.distinctUntilChanged()
                 .collectLatest { sosId ->
@@ -141,11 +179,11 @@ class SosCenter(
         }
         tellEach(dao.observeUntoldEnds(), { it.sosId to it.roomId }) { end ->
             tell(end.roomId, Content.SosClear(end.sosId))
-            withContext(io) { dao.setEndTold(end.sosId, end.roomId) }
+            untilSaved { dao.setEndTold(end.sosId, end.roomId) }
         }
         tellEach(dao.observeUnanswered(), { Triple(it.roomId, it.senderId, it.sosId) }) { alert ->
             tell(alert.roomId, Content.SosAck(alert.senderId, alert.sosId))
-            withContext(io) { dao.setAnswered(alert.roomId, alert.senderId, alert.sosId) }
+            untilSaved { dao.setAnswered(alert.roomId, alert.senderId, alert.sosId) }
         }
     }
 
@@ -179,8 +217,8 @@ class SosCenter(
         for (sos in dao.endsWithoutSquads()) dao.addSquads(rooms.map { OwnSosSquadEntity(sos.sosId, it) })
     }
 
-    private fun withSquads(sos: OwnSosEntity): Flow<OwnSos?> = combine(
-        dao.observeSquads(sos.sosId), dao.observeAnswers(sos.sosId), database.memberDao().observeAll(),
+    private fun withSquads(sos: OwnSosEntity, squads: Flow<List<OwnSosSquadEntity>>): Flow<OwnSos?> = combine(
+        squads, dao.observeAnswers(sos.sosId), database.memberDao().observeAll(),
         database.squadCardDao().observeAll(),
     ) { squads, answers, members, cards ->
         OwnSos(
@@ -216,6 +254,31 @@ class SosCenter(
         }
     }
 
+    /** Full storage must not close the app during an SOS, and some of it may be free again in the next moment. */
+    private suspend fun untilSaved(onFailure: () -> Unit = {}, save: suspend () -> Unit) {
+        while (true) {
+            try {
+                return withContext(io) { save() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onFailure()
+                delay(SAVE_AGAIN_MILLIS)
+            }
+        }
+    }
+
+    /** Call from the main thread, so that the order of the presses is known. */
+    private fun press(onFailure: () -> Unit = {}, save: suspend () -> Unit) {
+        val before = lastPress
+        before?.cancel()
+        lastPress = scope.launch(io) {
+            // It may be in the middle of saving, and what it saves must not come after this.
+            withContext(NonCancellable) { before?.join() }
+            untilSaved(onFailure, save)
+        }
+    }
+
     /** Who gets it is fixed here, and stays so until the user is safe. */
     fun start() {
         val audience = audienceNow()
@@ -225,11 +288,12 @@ class SosCenter(
             SosAudience.Nobody, SosAudience.EmergencyContact -> emptyList()
         }
         val sos = OwnSosEntity(
-            Random.nextLong(), now(),
+            pressed.value?.sos?.sosId ?: Random.nextLong(), now(),
             onlyContact = audience == SosAudience.EmergencyContact,
         )
+        pressed.value = Pressed(sos, rooms)
         texts?.starting(sos.sosId)
-        scope.launch(io) {
+        press(onFailure = { texts?.startedUnsaved(sos.sosId) }) {
             texts?.aboutToSave(sos.sosId)
             // Pressing the button again during an SOS starts nothing, and must not text again.
             if (dao.startOwn(sos, rooms)) texts?.started(sos.sosId)
@@ -238,13 +302,37 @@ class SosCenter(
 
     /** For an SOS that no squad gets: only the emergency contact, or a squad the user has left since. */
     fun tellSquads() {
-        val rooms = squads()?.livingRoomIds.orEmpty()
-        if (rooms.isNotEmpty()) scope.launch(io) { dao.addSquadsToOwn(rooms) }
+        // A squad that the user is leaving could never be told the end.
+        val rooms = squads()?.livingRoomIds.orEmpty() - leavingRooms.value
+        if (rooms.isEmpty()) return
+        val sosId = own.value?.sosId ?: return
+        val newId = Random.nextLong()
+        scope.launch {
+            untilSaved {
+                val saved = dao.own()?.sosId
+                when {
+                    // It is tried again until the SOS is saved.
+                    saved == null && pressed.value?.sos?.sosId == sosId -> error("Not saved yet")
+
+                    // Only for the SOS that the user sees now, also if it takes long to save.
+                    saved != sosId -> Unit
+
+                    !dao.needsNewId(sosId, rooms) -> dao.addSquadsToOwn(rooms)
+
+                    texts == null -> dao.tellAnew(sosId, newId, rooms)
+
+                    else -> texts.renumber(sosId, newId) { dao.tellAnew(sosId, newId, rooms) }
+                }
+            }
+        }
     }
 
     /** "I am safe". */
     fun end() {
-        scope.launch(io) {
+        pressed.value = null
+        press {
+            // Otherwise the texts could take this for the end of an SOS that was never saved. They must not hold it up.
+            withTimeoutOrNull(TEXTS_MILLIS) { texts?.endedUnsaved()?.join() }
             database.inTransaction {
                 dao.endOwn(now())
                 database.messageDao().dropFromOutbox(MessageType.Sos.code)
@@ -271,7 +359,7 @@ class SosCenter(
         while (withContext(io) { dao.own()?.onlyContact == false && dao.countSquads(sosId) == 0 }) {
             val rooms = squads()?.livingRoomIds.orEmpty()
             if (rooms.isNotEmpty()) {
-                withContext(io) {
+                untilSaved {
                     val sos = dao.own()
                     val squads = rooms.map { room ->
                         OwnSosSquadEntity(sosId, room, if (room == sos?.sentRoomId) sos.sentAt else null)
@@ -286,16 +374,22 @@ class SosCenter(
     private suspend fun keepSending(sosId: Long, roomId: String, countSquads: () -> Int) {
         var last: LastSent? = null
         while (true) {
-            val time = now()
-            val point = withContext(io) { lastPosition() }
-                ?.takeIf { time - it.time / 1000 <= MAX_POSITION_AGE_SECONDS }
-            val age = point?.let { (time - it.time / 1000).coerceAtLeast(0) }
-            val isAnswered = withContext(io) { dao.countAnswers(sosId, roomId) } > 0
-            val shortest = maxOf(SOS_SECONDS, SECONDS_FOR_EACH_SQUAD * countSquads())
-            val pause = if (isAnswered) maxOf(ANSWERED_SOS_SECONDS, shortest) else shortest
-            val isDue = last == null || time - last.time !in 0 until pause ||
-                (age != null && isMuchBetter(age, last.positionAge))
-            if (isDue && queue(sosId, roomId, point, age, time)) last = LastSent(time, age)
+            try {
+                val time = now()
+                val point = withContext(io) { lastPosition() }
+                    ?.takeIf { time - it.time / 1000 <= MAX_POSITION_AGE_SECONDS }
+                val age = point?.let { (time - it.time / 1000).coerceAtLeast(0) }
+                val isAnswered = withContext(io) { dao.countAnswers(sosId, roomId) } > 0
+                val shortest = maxOf(SOS_SECONDS, SECONDS_FOR_EACH_SQUAD * countSquads())
+                val pause = if (isAnswered) maxOf(ANSWERED_SOS_SECONDS, shortest) else shortest
+                val isDue = last == null || time - last.time !in 0 until pause ||
+                    (age != null && isMuchBetter(age, last.positionAge))
+                if (isDue && queue(sosId, roomId, point, age, time)) last = LastSent(time, age)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Mostly full storage. The next look tries again.
+            }
             delay(1_000)
         }
     }
@@ -322,13 +416,32 @@ class SosCenter(
     private suspend fun tell(roomId: String, content: Content) {
         while (true) {
             val squads = squads() ?: return
-            if (roomId !in squads.roomIds || squads.queue(roomId, content, now()) != null) return
+            try {
+                if (roomId !in squads.roomIds || squads.queue(roomId, content, now()) != null) return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Mostly full storage. It waits like a phone without a key.
+            }
             delay(2_000)
         }
     }
 
     /** Whoever leaves a squad during an SOS can never end it there later, so "I am safe" goes first. */
     override suspend fun leaving(roomId: String): Boolean {
+        leavingRooms.update { it + roomId }
+        try {
+            return endIn(roomId)
+        } finally {
+            scope.launch {
+                // Leaving may still wait for the server.
+                withTimeoutOrNull(GONE_MILLIS) { while (roomId in squads()?.roomIds.orEmpty()) delay(200) }
+                leavingRooms.update { it - roomId }
+            }
+        }
+    }
+
+    private suspend fun endIn(roomId: String): Boolean {
         val active = withContext(io) {
             dao.activeIn(roomId)?.also {
                 dao.setLeft(roomId)
@@ -336,7 +449,11 @@ class SosCenter(
             }
         }
         val isTold = withTimeoutOrNull(LEAVE_MILLIS) {
-            if (active != null) tell(roomId, Content.SosClear(active.sosId))
+            if (active != null) {
+                tell(roomId, Content.SosClear(active.sosId))
+                // Whoever comes back needs a new SOS there, because the others ignore what they know as over.
+                withContext(io) { dao.setEndTold(active.sosId, roomId) }
+            }
             // Also one that was ended a moment ago.
             while (withContext(io) { database.messageDao().countInOutbox(MessageType.SosClear.code, roomId) } > 0) {
                 delay(200)
@@ -423,11 +540,15 @@ class SosCenter(
 
     /** Stops the alarm and tells the person. */
     fun seen(alert: SosAlert) {
-        scope.launch(io) { for (copy in copies(alert)) dao.setSeen(copy.roomId, copy.senderId, copy.sosId) }
+        scope.launch {
+            untilSaved { for (copy in copies(alert)) dao.setSeen(copy.roomId, copy.senderId, copy.sosId) }
+        }
     }
 
     fun close(alert: SosAlert) {
-        scope.launch(io) { for (copy in copies(alert)) dao.close(copy.roomId, copy.senderId, copy.sosId) }
+        scope.launch {
+            untilSaved { for (copy in copies(alert)) dao.close(copy.roomId, copy.senderId, copy.sosId) }
+        }
     }
 
     private fun copies(alert: SosAlert): List<SosAlertEntity> =

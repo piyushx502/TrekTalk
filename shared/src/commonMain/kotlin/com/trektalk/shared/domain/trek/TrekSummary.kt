@@ -25,7 +25,7 @@ data class FinishedTrek(val trek: Trek, val summary: TrekSummary? = null)
 
 fun trekSummary(points: List<TrackPoint>): TrekSummary {
     val usable = usablePoints(points)
-    return summaryOf(usable, trackStats(points))
+    return summaryOf(usable, statsOf(usable))
 }
 
 /** The same, if the points worth showing are already known. */

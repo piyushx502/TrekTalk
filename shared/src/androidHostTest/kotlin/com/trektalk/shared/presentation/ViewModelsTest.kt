@@ -491,4 +491,22 @@ class ViewModelsTest : PhonesTest() {
         runCurrent()
         assertEquals(listOf(OfflineMapsEffect.DownloadFailed), effects)
     }
+
+    @Test
+    fun `a map for a new area begins where the phone is, and does not change with every step`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val model = OfflineMapsViewModel(FakeMaps(), asha.whereabouts()).used()
+        val seen = show(model.state)
+        seconds(5)
+        assertNull(model.state.value.position)
+        status.places = KnownPlaces(asha.at(31.0), null)
+        seconds(5)
+        assertEquals(Place(31.0, 77.0), model.state.value.position)
+        val before = seen.size
+        repeat(3) {
+            status.places = KnownPlaces(asha.at(31.1 + it), null)
+            seconds(5)
+        }
+        assertEquals(before, seen.size)
+    }
 }

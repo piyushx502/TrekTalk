@@ -428,6 +428,68 @@ class SeveralSquadsTest : PhonesTest() {
     }
 
     @Test
+    fun `whoever is taken back into a squad during an SOS can tell it again`() = runTest {
+        val server = server()
+        val (ravi) = phones(server, "Ravi")
+        val asha = ashaAsGuest(server, ravi)
+        val room = asha.squads.roomIds.single()
+        asha.sos.start()
+        seconds(2)
+        assertEquals(listOf(room), asha.sentIn())
+        assertNull(ravi.squads.remove(ravi.members().getValue("Asha")))
+        seconds(60)
+        assertTrue(asha.squads.roomIds.isEmpty())
+        letIn(asha, ravi, ravi.invite())
+        assertEquals(emptyList<String>(), asha.sentIn())
+        val before = ravi.sos.alerts.value.maxOf { it.time }
+        asha.sos.tellSquads()
+        seconds(5)
+        assertEquals(listOf(room), asha.sentIn())
+        assertTrue(ravi.sos.alerts.value.maxOf { it.time } > before)
+    }
+
+    @Test
+    fun `whoever leaves a squad during an SOS and comes back can tell it again`() = runTest {
+        val server = server()
+        val (ravi) = phones(server, "Ravi")
+        val asha = ashaAsGuest(server, ravi)
+        asha.sos.start()
+        seconds(2)
+        asha.leave()
+        seconds(5)
+        assertNotNull(ravi.sos.alerts.value.single().endedAt)
+        val started = asha.sos.own.value!!.startedAt
+        letIn(asha, ravi, ravi.invite())
+        assertEquals("only when the user says so", emptyList<String>(), asha.sentIn())
+        asha.sos.tellSquads()
+        seconds(5)
+        assertEquals(asha.squads.roomIds, asha.sentIn())
+        assertEquals(1, ravi.sos.alerts.value.count { it.endedAt == null })
+        assertEquals(started, asha.sos.own.value!!.startedAt)
+        asha.sos.end()
+        seconds(5)
+        assertEquals("the end arrives too", 0, ravi.sos.alerts.value.count { it.endedAt == null })
+    }
+
+    @Test
+    fun `telling the squad works also while the SOS cannot be saved`() = runTest {
+        val server = server()
+        val (ravi) = phones(server, "Ravi")
+        val asha = ashaAsGuest(server, ravi)
+        asha.squads.chooseCompany(TrekCompany.OnlyMe)
+        asha.isRecording.value = true
+        asha.fillStorage("INSERT ON own_sos")
+        asha.sos.start()
+        seconds(3)
+        asha.sos.tellSquads()
+        seconds(3)
+        asha.freeStorage()
+        seconds(5)
+        assertEquals(asha.squads.roomIds, asha.sentIn())
+        assertNull(ravi.sos.alerts.value.single().endedAt)
+    }
+
+    @Test
     fun `an SOS that only the emergency contact gets is not passed on`() = runTest {
         val server = server()
         val others = phones(server, "Ravi", "Meena")

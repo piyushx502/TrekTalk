@@ -1,5 +1,8 @@
 package com.trektalk.sos.view.components
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -86,6 +89,7 @@ internal fun HeldButton(
     next: SosHold, onSend: () -> Unit, onMessage: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(0f) }
     var held by remember { mutableStateOf<SosHold?>(null) }
@@ -136,12 +140,15 @@ internal fun HeldButton(
                     }
                     SosTouch.began()
                     try {
+                        // Turning would build the screen anew, and that ends the hold.
+                        activity?.keepOrientation(true)
                         // A finger that slides off in a panic must not stop it. Only lifting it does.
                         do {
                             val event = awaitPointerEvent()
                             event.changes.forEach { it.consume() }
                         } while (event.changes.any { it.pressed })
                     } finally {
+                        activity?.keepOrientation(false)
                         SosTouch.ended()
                         held = null
                         if (!sent && scope.isActive) message(tooShort)
@@ -168,6 +175,14 @@ internal fun HeldButton(
             },
             onClose = { confirming = false },
         )
+    }
+}
+
+private fun Activity.keepOrientation(isKept: Boolean) {
+    requestedOrientation = if (isKept) {
+        ActivityInfo.SCREEN_ORIENTATION_LOCKED
+    } else {
+        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 }
 

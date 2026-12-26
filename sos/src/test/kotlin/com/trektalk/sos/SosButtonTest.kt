@@ -1,6 +1,9 @@
 package com.trektalk.sos
 
+import android.app.Activity
 import android.app.Application
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -51,6 +54,8 @@ private const val TITLE = "You are not on a trek"
 class SosButtonTest {
     private var next by mutableStateOf(SosHold(SosAudience.AllSquads, squadCount = 5))
     private var place by mutableStateOf(Alignment.BottomEnd)
+    private var isShown by mutableStateOf(true)
+    private var activity: Activity? = null
     private var sent = 0
     private val messages = mutableListOf<String>()
 
@@ -63,10 +68,11 @@ class SosButtonTest {
         runComposeUiTest(effectContext = speed) {
             mainClock.autoAdvance = false
             setContent {
+                activity = LocalActivity.current
                 TrekTalkTheme {
                     Box(Modifier.fillMaxSize(), place) {
                         CompositionLocalProvider(LocalSheetMessage provides sheetMessage) {
-                            HeldButton(next, onSend = { sent++ }, onMessage = { messages += it })
+                            if (isShown) HeldButton(next, onSend = { sent++ }, onMessage = { messages += it })
                         }
                     }
                 }
@@ -180,6 +186,26 @@ class SosButtonTest {
         press(4_000)
         letGo()
         assertFalse(SosTouch.isHeld)
+    }
+
+    @Test
+    fun `the screen does not turn while it is held, and turns again after it`() = check {
+        fun orientation() = checkNotNull(activity).requestedOrientation
+        press(1_000)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, orientation())
+        letGo()
+        assertEquals("let go too early", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
+        press(5_100)
+        assertEquals("sent, but still held", ActivityInfo.SCREEN_ORIENTATION_LOCKED, orientation())
+        letGo()
+        assertEquals(1, sent)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
+        press(1_000)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, orientation())
+        isShown = false
+        Snapshot.sendApplyNotifications()
+        mainClock.advanceTimeBy(100)
+        assertEquals("the page is gone", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, orientation())
     }
 
     @Test

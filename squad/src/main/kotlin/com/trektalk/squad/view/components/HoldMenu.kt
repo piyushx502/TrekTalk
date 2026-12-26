@@ -96,6 +96,8 @@ internal class HoldWays(
     val onDeleteForAll: () -> Unit = {},
     /** This phone is no longer in the squad, so the message can only be read and kept. */
     val isReadOnly: Boolean = false,
+    /** False if the squad no longer exists. Then nobody would get an answer or a reaction. */
+    val canSend: Boolean = true,
 )
 
 /** Whether a message in a chat that can only be read has anything to offer. */
@@ -177,7 +179,7 @@ internal fun HoldMenu(
             val fades = Modifier.graphicsLayer { alpha = shown.value }
             if (ways.isReadOnly) {
                 Spacer(Modifier.height(PillHeight))
-            } else if (message.isOut && message.body != ChatBody.Deleted) {
+            } else if (message.isOut && ways.canSend && message.body != ChatBody.Deleted) {
                 val mine = message.reactions.find { count -> count.people.any { it.isMe } }?.reaction
                 ReactionPill(mine, fades) { close { ways.onReact(it.takeIf { it != mine }) }() }
             } else if (message.isOut) {
@@ -232,7 +234,7 @@ private fun HoldActions(
     val isComplete = message.isOut && !isDeleted
     // Zero for a message of somebody else, and while nobody else is in the squad.
     val readers = readBy?.run { read.size + notYet.size }.takeIf { message.person.isMe && isComplete } ?: 0
-    if (isComplete && !ways.isReadOnly) {
+    if (isComplete && ways.canSend && !ways.isReadOnly) {
         HoldRow(R.drawable.ic_chat_reply, stringResource(R.string.chat_reply), close(ways.onReply))
     }
     if (message.body.words != null) {

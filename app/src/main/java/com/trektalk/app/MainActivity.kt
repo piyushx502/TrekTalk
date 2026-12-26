@@ -6,10 +6,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trektalk.app.push.Tap
+import com.trektalk.app.push.PendingTap
 import com.trektalk.app.push.tapOf
 import com.trektalk.app.view.components.PhoneBars
 import com.trektalk.app.view.navigation.MainNavGraph
@@ -18,16 +19,13 @@ import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.presentation.squad.SquadViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : ComponentActivity() {
     private val squadViewModel: SquadViewModel by viewModel()
     private val settings: AppSettings by inject()
-
-    /** The notification that was tapped, until its page is open. */
-    private val taps = MutableStateFlow<Tap?>(null)
+    private val pendingTap: PendingTap by viewModels()
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -49,8 +47,8 @@ class MainActivity : ComponentActivity() {
             }
             PhoneBars(isDark)
             TrekTalkTheme(isDark) {
-                val tap by taps.collectAsStateWithLifecycle()
-                MainNavGraph(squadViewModel, tap, onTapDone = { taps.value = null })
+                val tap by pendingTap.tap.collectAsStateWithLifecycle()
+                MainNavGraph(squadViewModel, tap, onTapDone = pendingTap::done)
             }
         }
     }
@@ -61,7 +59,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent) {
-        tapOf(intent)?.let { taps.value = it }
+        tapOf(intent)?.let(pendingTap::open)
         openInvite(intent)
     }
 

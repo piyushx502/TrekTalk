@@ -52,6 +52,12 @@ private const val THIS = "roomId = :roomId AND senderId = :senderId AND session 
 private const val UP_TO =
     "(time < :time OR (time = :time AND (session < :session OR (session = :session AND seq <= :seq))))"
 
+/** What became of a live talk, as the chat calls it. */
+private const val TALK_HEARD =
+    "CASE (SELECT v.state FROM voice_messages v WHERE v.roomId = chat_messages.roomId " +
+        "AND v.senderId = chat_messages.senderId AND v.talkId = chat_messages.talkId) " +
+        "WHEN 'Heard' THEN 'Heard' WHEN 'Played' THEN 'Heard' WHEN 'Arriving' THEN 'Playing' ELSE 'New' END"
+
 /** Functions that do not return a Flow block. */
 @Dao
 interface ChatDao {
@@ -295,12 +301,13 @@ interface ChatDao {
     fun setHeard(roomId: String, senderId: Long, session: Int, seq: Int)
     fun setHeard(roomId: String, id: MessageId) = setHeard(roomId, id.senderId, id.session, id.seq)
 
-    /** Takes over what became of the live talks, before [VoiceMessage] is deleted after 24 hours. */
+    /**
+     * Takes over what became of the live talks, before [VoiceMessage] is deleted after 24 hours. Leaves out those that
+     * stay the same, because every row that is written makes the open chat read all its messages again.
+     */
     @Query(
-        "UPDATE chat_messages SET heard = CASE (SELECT v.state FROM voice_messages v WHERE v.roomId = " +
-            "chat_messages.roomId AND v.senderId = chat_messages.senderId AND v.talkId = chat_messages.talkId) " +
-            "WHEN 'Heard' THEN 'Heard' WHEN 'Played' THEN 'Heard' WHEN 'Arriving' THEN 'Playing' ELSE 'New' END " +
-            "WHERE kind = 'LiveTalk' AND isMine = 0 AND heard != 'Heard'",
+        "UPDATE chat_messages SET heard = $TALK_HEARD " +
+            "WHERE kind = 'LiveTalk' AND isMine = 0 AND heard != 'Heard' AND heard != $TALK_HEARD",
     )
     fun takeOverHeard()
 

@@ -12,6 +12,7 @@ import androidx.room.Transaction
 import com.trektalk.shared.domain.message.AcceptedMessages
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.MessageType
+import kotlinx.coroutines.flow.Flow
 
 /** A locked message waiting to be sent. [createdAt] is in Unix seconds. */
 @Entity(tableName = "outbox", indices = [Index("squadId")])
@@ -124,6 +125,10 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM outbox WHERE type = :type AND squadId = :squadId")
     fun countInOutbox(type: Byte, squadId: String): Int
+
+    /** The ID of the newest waiting message about an SOS, which is [Lane.Urgent]. Null if there is none. */
+    @Query("SELECT MAX(id) FROM outbox WHERE type BETWEEN 5 AND 7")
+    fun newestUrgent(): Flow<Long?>
 
     /** Returns how many were deleted. */
     @Query("DELETE FROM outbox WHERE type = :type AND createdAt < :time")

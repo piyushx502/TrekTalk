@@ -313,7 +313,7 @@ There should be 5 lines, and each should say **yes**. If one says **NO**, send C
 - [ ] While a message plays, hold to talk live. The message stops at once. The other phone hears your first word and nothing of the message.
 - [ ] Call one phone from the other while it records, and answer. The recording is kept. During the call, neither recording nor playing works. Afterwards both work.
 - [ ] While recording, press the home button, and once more lock the screen. The recording is kept and was not sent.
-- [ ] Turn the phone on its side while recording. Note what happens.
+- [ ] Turn the phone on its side while recording. The recording goes on.
 - [ ] Play a long message and switch the screen off. Note whether it goes on to its end.
 - [ ] In a test squad, lock a recording and send an SOS. It is sent as fast as without a recording, and the recording waits. Tap **I am safe**.
 - [ ] Send an SOS from the other phone while this one plays a message, and while it records. The alarm is loud at once.
@@ -426,6 +426,16 @@ Both phones need the new version.
 - [ ] Ask to join the test squad again. The creator is told, and a tap opens the squad's details with **Accept** and **Decline**.
 - [ ] Start an SOS on A, close TrekTalk there, and tap **I have seen this** on B. A says that B has seen it.
 - [ ] Take the permission away in Android's settings and look at **Trek check**. It says that you will not notice an SOS, and its button leads back to the settings.
+
+## After the bug fixes (about 10 minutes). Never call 112 as a test
+
+- [ ] Open a finished trek, wait 10 seconds and go back. Do this three times. The app stays open.
+- [ ] Open a finished trek and turn the phone on its side and back. The app stays open.
+- [ ] Tap through the four tabs, also quickly. The mark moves evenly and does not jump. Note where it still gets stuck.
+- [ ] In a test squad, hold **SOS** and turn the phone while you hold it. The screen does not turn, and the SOS is sent. Tap **I am safe**.
+- [ ] In a test squad, send an SOS, switch on airplane mode, tap **I am safe** and leave the app. Switch airplane mode off within ten minutes. The other phone hears that you are safe, without you opening the app.
+- [ ] Record a short trek in a squad. The other phone sees you moving, and the trek has the right length and time.
+- [ ] Switch on airplane mode and open History ten times. Switch it off and open History again. The app stays open, and the small maps come back.
 
 ## Outdoors
 
