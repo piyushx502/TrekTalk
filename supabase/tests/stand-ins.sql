@@ -28,6 +28,15 @@ create function cron.schedule(p_name text, p_schedule text, p_command text) retu
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid
 $$;
 
+create function cron.unschedule(p_name text) returns boolean language plpgsql as $$
+begin
+  delete from cron.job where jobname = p_name;
+  if not found then
+    raise exception 'could not find valid entry for job %', p_name;
+  end if;
+  return true;
+end $$;
+
 -- Notes the calls instead of making them. They are gone if the storing is undone, as with the real one.
 create table net.calls (id bigint generated always as identity, url text, body jsonb, headers jsonb);
 create function net.http_post(
