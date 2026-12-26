@@ -1,6 +1,6 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in nine files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all nine files.
+The server is a Supabase project. Its side is in ten files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`, `supabase/clean-up.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all nine files.
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
@@ -10,7 +10,9 @@ The server is a Supabase project. Its side is in nine files, run once each by th
 >
 > `notifications.sql` and the program were **not run on the real project yet**. They passed on the PC (2026-12-24): on PGlite with a stand-in for Google, and with many phones at once on PostgreSQL 17. The steps for the owner, and a query that shows whether everything is active, are in [phone-tests.md](../../docs/phone-tests.md#the-database-file-for-the-notifications). Without them the app works as before, but a closed phone is not woken.
 >
-> `photos.sql` was **not run on the real project yet**. It passed on the PC (2026-12-25), on PGlite and, while 12 phones were storing messages, on PostgreSQL 17. It stops without a change if `notifications.sql` is missing, if it was run before, or if something else holds a table for 3 seconds. While it runs, nothing can be stored or read, which took 0.2 seconds in that test. Without it, photos and places work, but both count as voice, wake no phone, and `squad_state` has no `photos`. What was stored before it stays counted as voice.
+> `photos.sql` is on the real project, where its 4 checks say yes (2026-12-26). It passed on the PC (2026-12-25), on PGlite and, while 12 phones were storing messages, on PostgreSQL 17. It stops without a change if `notifications.sql` is missing, if it was run before, or if something else holds a table for 3 seconds. While it runs, nothing can be stored or read, which took 0.2 seconds in that test. Without it, photos and places work, but both count as voice, wake no phone, and `squad_state` has no `photos`. What was stored before it stays counted as voice.
+
+> `clean-up.sql` was run on the real project on 2026-12-26. Its 5 checks say yes, and `squad_state` answered the same for all members before and after. It passed on the PC on PGlite. It stops without a change if `photos.sql` is missing or if it was run before. The app works the same with and without it: `squad_state` answers the same, and one hourly job, `clean_up`, does what four did.
 
 ## Signing in
 

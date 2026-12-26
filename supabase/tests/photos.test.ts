@@ -367,8 +367,8 @@ describe("notifications", () => {
 });
 
 describe("after 15 days", () => {
-  const job = async (part: string) => {
-    const jobs = await rows(db, "select command from cron.job where command like $1", [`%${part}%`]);
+  const cleanUp = async () => {
+    const jobs = await rows(db, "select command from cron.job where jobname = 'clean up squads'");
     expect(jobs.length).toBe(1);
     await db.exec(jobs[0].command);
   };
@@ -376,10 +376,10 @@ describe("after 15 days", () => {
   test("photos, notes and places are deleted, and not before", async () => {
     for (const type of [PHOTO, NOTE, PLACE]) await store(db, ravi, squad, type);
     await pass(db, "14 days 23 hours");
-    await job("public.squad_messages");
+    await cleanUp();
     expect((await lanes()).length).toBe(3);
     await pass(db, "2 hours");
-    await job("public.squad_messages");
+    await cleanUp();
     expect(await lanes()).toEqual([]);
   });
 
@@ -387,11 +387,11 @@ describe("after 15 days", () => {
     await fill(ravi, squad, "photo", 12_000_000);
     const age = (days: number) => db.exec(`update public.stored_sizes set day = (now() at time zone 'utc')::date - ${days}`);
     await age(15);
-    await job("public.stored_sizes");
+    await cleanUp();
     expect(await refused(store(db, ravi, squad, PHOTO))).toBe("too many messages");
     await age(16);
     await store(db, ravi, squad, PHOTO);
-    await job("public.stored_sizes");
+    await cleanUp();
     expect(await sizes()).toEqual([{ is_written: false, is_photo: true, bytes: 484 }]);
   });
 });

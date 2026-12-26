@@ -86,7 +86,7 @@ This is needed only once, and only for squads.
 
 1. Create a project in Supabase. The free plan is enough for tests and a few squads.
 2. Allow anonymous sign-ins, and turn off public access to Realtime.
-3. Open **SQL Editor** and run these files, each once and in this order. The last two have steps of their own in the [phone tests](docs/phone-tests.md):
+3. Open **SQL Editor** and run these files, each once and in this order. The last three have steps of their own in the [phone tests](docs/phone-tests.md):
    1. [`supabase/setup.sql`](supabase/setup.sql)
    2. [`supabase/join-approval.sql`](supabase/join-approval.sql), which deletes any squads made before it
    3. [`supabase/storage-limits.sql`](supabase/storage-limits.sql), which limits how much one person can store
@@ -96,6 +96,7 @@ This is needed only once, and only for squads.
    7. [`supabase/chat.sql`](supabase/chat.sql), which makes room for the chat and keeps messages 15 days
    8. [`supabase/notifications.sql`](supabase/notifications.sql), which wakes closed phones. It also needs a small program and a key from Google
    9. [`supabase/photos.sql`](supabase/photos.sql), which gives photos their own space. Run it when nobody is on a trek
+   10. [`supabase/clean-up.sql`](supabase/clean-up.sql), which makes one clean-up an hour out of four
 4. Put the two values into `local.properties` and build the app again.
 
 A free project pauses after a week without use, so open the app the day before a trek.
