@@ -26,15 +26,21 @@ Do this once, when Claude says that the chat is ready. It takes about 5 minutes.
 7. Now check it. Choose **New query** again, paste the text below, and choose **Run**. It only reads.
 
 ```sql
+with jobs as (
+  -- Since clean-up.sql, one job does what four did before, and its function says what it deletes.
+  select active, command || coalesce(' ' || (
+    select prosrc from pg_proc where oid = to_regprocedure('public.clean_up()') and command like '%public.clean_up()%'
+  ), '') as what from cron.job
+)
 select checked, case when ok then 'yes' else 'NO' end as active
 from (values
   ('Messages stay 15 days', (
-    select count(*) = 1 and bool_and(active and command like '%15 days%')
-    from cron.job where command like '%public.squad_messages%'
+    select count(*) = 1 and bool_and(active and what like '%public.squad_messages where created_at < now() - interval ''15 days''%')
+    from jobs where what like '%public.squad_messages%'
   )),
   ('Older keys are deleted after 15 days', (
-    select count(*) = 1 and bool_and(active and command like '%15 days%')
-    from cron.job where command like '%public.squad_old_keys%'
+    select count(*) = 1 and bool_and(active and what like '%public.squad_old_keys where replaced_at < now() - interval ''15 days''%')
+    from jobs where what like '%public.squad_old_keys%'
   )),
   ('Voice messages of 1 minute fit', (
     select count(*) = 1 and bool_and(pg_get_constraintdef(oid) like '%200000%')
@@ -52,7 +58,7 @@ from (values
       and to_regclass('public.stored_sizes') is not null
   )),
   ('Old sizes are deleted', (
-    select count(*) = 1 and bool_and(active) from cron.job where command like '%public.stored_sizes%'
+    select count(*) = 1 and bool_and(active) from jobs where what like '%public.stored_sizes%'
   )),
   ('Nobody can reach the sizes directly', (
     select count(*) = 1 and bool_and(relrowsecurity
@@ -235,6 +241,45 @@ from (values
 ```
 
 There should be 4 lines, and each should say **yes**. If one says **NO**, or if there is an error, send Claude a picture of it.
+
+## The database file for the clean-up
+
+Do this once, after [the file for photos and places](#the-database-file-for-photos-and-places). It takes about 3 minutes. It makes the server do less, and nothing in the app changes. It deletes nothing by itself.
+
+1. In Supabase, choose **SQL Editor**, then **New query**.
+2. Open the file `supabase/clean-up.sql` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C.
+3. Click into the empty query in Supabase, press Ctrl+V and choose **Run**. If Supabase asks whether to run it, confirm.
+4. It should say **Success**. If there is a red text instead, nothing was changed:
+   - **This file was run before:** that is fine. Go on with step 5.
+   - **Run photos.sql first:** do [the file for photos and places](#the-database-file-for-photos-and-places), then start again here.
+   - Anything else: copy the text and send it to Claude.
+5. Choose **New query** again, paste the text below, and choose **Run**. It only reads.
+
+```sql
+select checked, case when ok then 'yes' else 'NO' end as active
+from (values
+  ('One clean-up runs every hour', (
+    select count(*) = 1 and bool_and(active and schedule = '7 * * * *') from cron.job where command like '%public.clean_up()%'
+  )),
+  ('The four old ones are gone', not exists (
+    select 1 from cron.job where jobname in (
+      'delete old squad messages', 'delete old join requests', 'delete old squad keys', 'delete old stored sizes'
+    )
+  )),
+  ('Notifications are still tried again each minute', (
+    select count(*) = 1 and bool_and(active and schedule = '* * * * *') from cron.job where command like '%public.start_waiting_push%'
+  )),
+  ('Phones cannot start the clean-up', (
+    select count(*) = 1 and not bool_or(has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute'))
+    from pg_proc where oid = to_regprocedure('public.clean_up()')
+  )),
+  ('Phones ask with less reading', (
+    select count(*) = 1 from pg_proc where oid = to_regprocedure('public.squad_state(uuid)') and prosrc like '%v_squad.key_version%'
+  ))
+) as checks (checked, ok);
+```
+
+There should be 5 lines, and each should say **yes**. If one says **NO**, send Claude a picture of it.
 
 ## At home (about 30 minutes)
 
