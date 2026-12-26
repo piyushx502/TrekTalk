@@ -151,9 +151,9 @@ fun TrekDetailsScreen(
         value = state.preview ?: view?.let { withContext(background) { FinishedTrek(it.trek, it.summary()) } }
     }
     val trek = state.preview ?: computedTrek
-    val way = rememberWay(view, background)
-    val steepness = MapColors.Steepness
-    val route = remember(view, way) { if (view != null && way != null) view.route(way, steepness) else null }
+    val known = rememberWay(view, background)
+    val way = known?.way
+    val route = known?.route?.takeIf { view != null }
     val scope = rememberCoroutineScope()
     val hasAnimations = areAnimationsOn()
     val folding = remember(list, hasAnimations) { Folding(list, hasAnimations) }
@@ -250,13 +250,21 @@ fun TrekDetailsScreen(
 
 private val MarkedSaver = listSaver<Marked, Int?>({ listOf(it.place, it.kilometer) }, { Marked(it[0], it[1]) })
 
+/** Both come together, so that the map and the climb belong to the same points. */
+private class KnownWay(val way: TrekWay, val route: RouteOnMap)
+
 /** Null until it is known. A long trek has thousands of points, so it is worked out in the [background]. */
 @Composable
-private fun rememberWay(view: TrekView?, background: CoroutineContext): TrekWay? {
-    val way by produceState<TrekWay?>(null, view) {
-        if (view != null) value = withContext(background) { view.way() }
+private fun rememberWay(view: TrekView?, background: CoroutineContext): KnownWay? {
+    val known by produceState<KnownWay?>(null, view) {
+        if (view != null) {
+            value = withContext(background) {
+                val way = view.way()
+                KnownWay(way, view.route(way, MapColors.Steepness))
+            }
+        }
     }
-    return way
+    return known
 }
 
 /** How much of the way so many [meters] are, from 0 to 1. */

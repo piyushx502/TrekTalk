@@ -7,6 +7,7 @@ import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.sos.SosAlert
+import com.trektalk.shared.domain.sos.TextReadiness
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.MarkerLook
 import com.trektalk.shared.domain.squad.markers
@@ -74,6 +75,83 @@ class SosTest : PhonesTest() {
         ravi.sos.close(ravi.alert())
         seconds(200)
         assertEquals(emptyList<SosAlert>(), ravi.sos.alerts.value)
+    }
+
+    // Full storage
+
+    private fun Phone.addContact() {
+        store.emergencyNumber = "+919876543210"
+        textSender.readiness = TextReadiness.Ready
+    }
+
+    @Test
+    fun `an SOS that cannot be saved starts as soon as it can, and only once`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        asha.addContact()
+        asha.fillStorage("INSERT ON own_sos")
+        asha.sos.start()
+        seconds(5)
+        val sosId = checkNotNull(asha.sos.own.value) { "the user must see it and be able to end it" }.sosId
+        assertEquals(asha.squads.roomIds, asha.sos.own.value!!.squads.map { it.roomId })
+        asha.sos.start()
+        seconds(5)
+        asha.freeStorage()
+        seconds(3)
+        assertEquals(sosId, asha.sos.own.value!!.sosId)
+        assertTrue(ravi.rings())
+        seconds(200)
+        assertEquals(sosId, asha.sos.own.value!!.sosId)
+        assertEquals(sosId, ravi.alert().sosId)
+        assertEquals("one text", 1, asha.textSender.given.size)
+    }
+
+    @Test
+    fun `I am safe wins over an SOS that could not be saved yet`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        asha.addContact()
+        asha.fillStorage("INSERT ON own_sos")
+        asha.sos.start()
+        seconds(3)
+        asha.sos.end()
+        runCurrent()
+        assertNull(asha.sos.own.value)
+        asha.freeStorage()
+        seconds(60)
+        assertNull(asha.sos.own.value)
+        assertEquals(emptyList<SosAlert>(), ravi.sos.alerts.value)
+        assertEquals("the contact did not wait for the storage", 1, asha.textSender.given.size)
+    }
+
+    @Test
+    fun `storage that fills up during an SOS does not stop it, its answer or its end`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        asha.sos.start()
+        seconds(2)
+        val before = ravi.alert().time
+        asha.fillStorage("INSERT ON outbox")
+        seconds(100)
+        assertEquals(before, ravi.alert().time)
+        asha.freeStorage()
+        seconds(3)
+        assertTrue(ravi.alert().time > before)
+
+        ravi.fillStorage("INSERT ON outbox")
+        ravi.sos.seen(ravi.alert())
+        seconds(5)
+        assertFalse(ravi.rings())
+        assertEquals(emptyList<String>(), asha.answers())
+        ravi.freeStorage()
+        seconds(5)
+        assertEquals(listOf("Ravi"), asha.answers())
+
+        asha.fillStorage("UPDATE ON own_sos")
+        asha.sos.end()
+        seconds(5)
+        assertNotNull(asha.sos.own.value)
+        asha.freeStorage()
+        seconds(3)
+        assertNull(asha.sos.own.value)
+        assertNotNull(ravi.alert().endedAt)
     }
 
     // The server does not give the missed SOS messages

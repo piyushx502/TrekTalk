@@ -1,7 +1,6 @@
 package com.trektalk.app.view.components
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.indication
@@ -32,9 +31,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,6 +55,7 @@ import com.trektalk.squad.view.components.MAX_TALK_SECONDS
 import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.TalkLook
 import com.trektalk.squad.view.components.heldToTalk
+import kotlinx.coroutines.currentCoroutineContext
 
 private val tabs = BottomNavOptions.entries
 
@@ -230,6 +232,13 @@ private fun TalkButton(talk: TalkKey, look: BarLook, modifier: Modifier) {
     )
 }
 
+/**
+ * The most that one picture moves the container on, in milliseconds. Opening a page can hold up the next picture. Then
+ * the container goes on from where it stands, a little later, instead of jumping over the time that was lost.
+ */
+private const val MOST_STEP = 34f
+private const val NANOS_IN_MILLI = 1_000_000f
+
 /** The container on its way. Its place is read only while drawing. */
 internal class Movement(places: TabPlaces, tab: Int) {
     var glide by mutableStateOf(TabGlide.at(places, tab))
@@ -243,8 +252,15 @@ internal class Movement(places: TabPlaces, tab: Int) {
         if (tab == glide.tab) return
         glide = glide.turnTo(tab, now)
         now = 0f
-        val time = tween<Float>((glide.millis * SLOWNESS).toInt(), easing = LinearEasing)
-        animate(0f, glide.millis, animationSpec = time) { value, _ -> now = value }
+        var last: Long? = null
+        while (now < glide.millis) {
+            val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+            withFrameNanos { time ->
+                val step = ((time - (last ?: time)) / NANOS_IN_MILLI).coerceAtMost(MOST_STEP)
+                last = time
+                now = if (scale == 0f) glide.millis else minOf(now + step / (SLOWNESS * scale), glide.millis)
+            }
+        }
     }
 
     fun putAt(places: TabPlaces, tab: Int) {

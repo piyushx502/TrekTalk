@@ -26,4 +26,20 @@ class VisibleActivitiesTest {
         assertEquals(1, left)
         assertEquals(false, visible.isVisible.first())
     }
+
+    @Test
+    fun `turning the phone is not the same as leaving`() {
+        val rebuilt = mutableListOf<Boolean>()
+        val visible = VisibleActivities(onLeave = { rebuilt += it })
+        val turned = object : Activity() {
+            override fun isChangingConfigurations() = true
+        }
+        visible.onActivityStarted(turned)
+        visible.onActivityStopped(turned)
+        assertEquals(listOf(true), rebuilt)
+        val next = Activity()
+        visible.onActivityStarted(next)
+        visible.onActivityStopped(next)
+        assertEquals(listOf(true, false), rebuilt)
+    }
 }

@@ -37,6 +37,7 @@ Today an SOS opens your message app with a finished text, and you must still pre
 |---|---|
 | You refuse the permission | Everything works as today: the button opens the message app. Profile says **You must press send yourself**, with a way to allow it |
 | No contact is saved | No text. The button opens the message app without a number, as today |
+| The storage is full | The text goes out anyway, once, and the SOS page is there. If Android closes the app before there is room, the SOS is lost |
 | No signal, flight mode, no SIM, no credit | **Text not sent, still trying**, with the button |
 | The phone company refuses it for good | **Text not sent**, with the button |
 | Two SIM cards | The one that Android uses for texts. If none is chosen, the button is offered |

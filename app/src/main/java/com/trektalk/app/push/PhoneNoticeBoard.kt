@@ -91,8 +91,10 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
         attempt { manager.cancel(tag, NOTICE_ID) }
         if (tag != borrowed?.tag) return
         // The service still needs one: the name in place of the general text.
-        val next = known.values.firstOrNull { it.isAlarm } ?: return
+        val next = known.values.firstOrNull { it.isAlarm }
+        // Without one, a later alarm must not get the name of this person.
         borrowed = next
+        if (next == null) return
         attempt { manager.notify(SERVICE_ID, build(next, Manner.Quiet)) }
         attempt { manager.cancel(next.tag, NOTICE_ID) }
     }

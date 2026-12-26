@@ -9,7 +9,13 @@ class FakeBoard : NoticeBoard {
     /** Everything that was ever shown, in order. */
     val log = mutableListOf<Pair<Notice, Manner>>()
 
-    override fun shown() = all.keys.toSet()
+    /** How often the notifications were worked out anew. */
+    var looks = 0
+
+    override fun shown(): Set<String> {
+        looks++
+        return all.keys.toSet()
+    }
 
     override fun show(notice: Notice, manner: Manner) {
         all[notice.tag] = notice

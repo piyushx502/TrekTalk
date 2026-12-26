@@ -44,6 +44,8 @@ fun usablePoints(points: List<TrackPoint>): List<TrackPoint> {
         if (doubtful.isNotEmpty() && !isReachable(doubtful.last(), point)) doubtful.clear()
         doubtful += point
         if (doubtful.size == CONVINCING_POINTS) {
+            // Nothing speaks for a single first point, so it is the wrong one.
+            if (usable.size == 1) usable.clear()
             usable += doubtful
             doubtful.clear()
         }
@@ -58,8 +60,10 @@ private fun isReachable(from: TrackPoint, to: TrackPoint): Boolean {
     return seconds < 0 || metersBetween(from, to) <= seconds * MAX_METERS_PER_SECOND + inexact
 }
 
-fun trackStats(points: List<TrackPoint>): TrackStats {
-    val usable = usablePoints(points)
+fun trackStats(points: List<TrackPoint>): TrackStats = statsOf(usablePoints(points))
+
+/** The same, if the [usable] points are already known. */
+internal fun statsOf(usable: List<TrackPoint>): TrackStats {
     val altitudes = usable.mapNotNull { it.altitude }
     // Going down is going up on the way back.
     return TrackStats(distance(usable), elevationGain(altitudes), elevationGain(altitudes.map { -it }))

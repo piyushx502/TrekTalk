@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.BatteryManager
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -45,6 +47,7 @@ import com.trektalk.squad.view.screens.ChatScreen
 import com.trektalk.squad.view.screens.ChatSounds
 import com.trektalk.squad.view.screens.SquadActions
 import com.trektalk.squad.view.screens.SquadScreen
+import com.trektalk.squad.view.screens.rememberBattery
 import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,6 +58,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -189,6 +193,27 @@ class SquadSheetsTest {
         rule.waitForIdle()
         assertEquals("details null", done.last())
         rule.onNodeWithText("Leave squad").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the own battery is read again each time the details open`() {
+        var detailsOf by mutableStateOf<String?>(null)
+        var shown: Int? = null
+        var battery: BatteryManager? = null
+        rule.setContent {
+            battery = LocalContext.current.getSystemService(BatteryManager::class.java)
+            shown = rememberBattery(detailsOf)
+        }
+        for (percent in listOf(90, 15)) {
+            rule.runOnIdle {
+                shadowOf(battery).setIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY, percent)
+                detailsOf = "trek"
+            }
+            rule.runOnIdle {
+                assertEquals(percent, shown)
+                detailsOf = null
+            }
+        }
     }
 
     // Creating

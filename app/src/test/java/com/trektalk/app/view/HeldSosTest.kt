@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.trektalk.app.StartedByTest
+import com.trektalk.app.stopApp
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.app.view.components.behindClock
@@ -53,7 +54,6 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
-import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -70,7 +70,7 @@ class HeldSosTest {
     /** The activity still needs it while it is closed. */
     @get:Rule(order = 0)
     val koin = object : ExternalResource() {
-        override fun after() = stopKoin()
+        override fun after() = stopApp()
     }
 
     private fun showClock() {
@@ -169,7 +169,7 @@ class LowWindowSosTest {
 
     @get:Rule(order = 0)
     val koin = object : ExternalResource() {
-        override fun after() = stopKoin()
+        override fun after() = stopApp()
     }
 
     /** [head] is what the page of the Squad tab has around its SOS button, or null for the map. */

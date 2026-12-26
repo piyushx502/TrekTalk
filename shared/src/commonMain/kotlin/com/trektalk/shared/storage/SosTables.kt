@@ -34,7 +34,10 @@ data class OwnSosSquadEntity(
     val roomId: String,
     /** When it was last stored on the server. */
     val sentAt: Long? = null,
-    /** The squad has been told that it is over, or the message for that is waiting to be sent. */
+    /**
+     * The squad has been told that it is over, or the message for that is waiting to be sent. Also true for a squad
+     * that the user left during the SOS.
+     */
     val endTold: Boolean = false,
     /** This phone is not in the squad any more. Kept, so that the SOS does not look for new squads. */
     val left: Boolean = false,
@@ -143,7 +146,32 @@ interface SosDao {
     fun addSquadsToOwn(roomIds: List<String>) {
         val sos = own() ?: return
         addSquads(roomIds.map { OwnSosSquadEntity(sos.sosId, it) })
+        comeBack(sos.sosId, roomIds)
         setForSquads(sos.sosId)
+    }
+
+    @Query(
+        "SELECT COUNT(*) FROM own_sos_squads " +
+            "WHERE sosId = :sosId AND roomId IN (:roomIds) AND `left` = 1 AND endTold = 1",
+    )
+    fun countTold(sosId: Long, roomIds: List<String>): Int
+
+    /** The user left one of these squads during the SOS and is in it again. For the others there, this SOS is over. */
+    @Transaction
+    fun needsNewId(sosId: Long, roomIds: List<String>): Boolean =
+        countActiveSquads(sosId) == 0 && countTold(sosId, roomIds) > 0
+
+    @Query("UPDATE own_sos SET sosId = :newId WHERE sosId = :sosId")
+    fun renumber(sosId: Long, newId: Long)
+
+    /** Like [addSquadsToOwn], but as an SOS that nobody knows yet. */
+    @Transaction
+    fun tellAnew(sosId: Long, newId: Long, roomIds: List<String>) {
+        if (own()?.sosId != sosId) return
+        renumber(sosId, newId)
+        deleteOldAnswers()
+        deleteOldSquads()
+        addSquadsToOwn(roomIds)
     }
 
     /** If no squad is left that gets the active SOS, these do. */
@@ -152,8 +180,16 @@ interface SosDao {
         val sos = own() ?: return
         if (!sos.onlyContact && countActiveSquads(sos.sosId) == 0) {
             addSquads(roomIds.map { OwnSosSquadEntity(sos.sosId, it) })
+            comeBack(sos.sosId, roomIds)
         }
     }
+
+    /** This phone was removed from these squads during the SOS and is in them again. */
+    @Query(
+        "UPDATE own_sos_squads SET `left` = 0, sentAt = NULL " +
+            "WHERE sosId = :sosId AND roomId IN (:roomIds) AND `left` = 1 AND endTold = 0",
+    )
+    fun comeBack(sosId: Long, roomIds: List<String>)
 
     @Query("SELECT COUNT(*) FROM own_sos_squads WHERE sosId = :sosId AND `left` = 0")
     fun countActiveSquads(sosId: Long): Int

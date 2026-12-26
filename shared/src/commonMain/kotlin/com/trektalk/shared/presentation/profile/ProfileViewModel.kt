@@ -10,8 +10,11 @@ import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekTotals
 import com.trektalk.shared.domain.trek.trekTotals
 import com.trektalk.shared.presentation.asState
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 
@@ -24,10 +27,11 @@ data class ProfileState(
 )
 
 class ProfileViewModel(
-    treks: TrekRepository, private val settings: AppSettings, private val nowMillis: () -> Long = ::millisNow,
+    treks: TrekRepository, private val settings: AppSettings, background: CoroutineContext = Dispatchers.Default,
+    private val nowMillis: () -> Long = ::millisNow,
 ) : ViewModel() {
     val state: StateFlow<ProfileState> = combine(
-        treks.finished.map { trekTotals(it, nowMillis(), TimeZone.currentSystemDefault()) },
+        treks.finished.map { trekTotals(it, nowMillis(), TimeZone.currentSystemDefault()) }.flowOn(background),
         settings.usualMode, settings.appearance, settings.photoLoading, ::ProfileState,
     ).asState(
         this, ProfileState(null, settings.usualMode.value, settings.appearance.value, settings.photoLoading.value),

@@ -9,8 +9,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Calls [onLeave] at once when the app is no longer on screen. */
-class VisibleActivities(private val onLeave: () -> Unit) : AppVisibility, Application.ActivityLifecycleCallbacks {
+/**
+ * Calls [onLeave] at once when the app is no longer on screen. That is also so for a moment when Android builds the
+ * screen again, for example because the phone is turned. Then it gets true, because nobody has left.
+ */
+class VisibleActivities(
+    private val onLeave: (isRebuilt: Boolean) -> Unit,
+) : AppVisibility, Application.ActivityLifecycleCallbacks {
     private val count = MutableStateFlow(0)
     override val isVisible: Flow<Boolean> = count.map { it > 0 }.distinctUntilChanged()
 
@@ -19,7 +24,7 @@ class VisibleActivities(private val onLeave: () -> Unit) : AppVisibility, Applic
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if (--count.value == 0) onLeave()
+        if (--count.value == 0) onLeave(activity.isChangingConfigurations)
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
