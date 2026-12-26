@@ -68,7 +68,7 @@ Update this list at the end of every step.
 
 ### Working rules
 
-1. One Git branch per step. Name branches and commits after the feature, never a step number, and never credit Claude. Commit working states. When all automatic tests pass, push the finished phase and merge it into `main` (the owner approved this on 2026-12-22). Say clearly what is not yet tested on phones.
+1. One Git branch per step. Name branches and commits after the feature, never a step number, and never credit Claude. Commit working states. When all automatic tests pass, push the finished phase and open a pull request. Only the owner merges it (the owner's rule since 2026-12-26). Say clearly what is not yet tested on phones.
 2. Before writing code for a step, write a short plain-language spec in `specs/features/`, named like `specs/features/0002-message-format.md`. `specs/features/_TEMPLATE.md` is the pattern. It covers what the user sees, the rules, what happens when things go wrong, and how we will test it. Wait for the owner's approval before coding. This applies from Step 3; Step 2 was already written when the rule was added on 2026-12-22.
 3. A step is finished only when its "Done when" list passes. Give the owner an installable APK and a short test list, then wait for the results.
 4. Never claim something works on a phone unless the owner has tested it there. GPS, 4G, microphone, battery and Bluetooth cannot be checked on this PC.

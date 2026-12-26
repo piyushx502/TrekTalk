@@ -4,7 +4,8 @@ Read `IMPLEMENTATION_PLAN.md` before doing any work. It holds the current status
 
 - The owner does not write code. Explain in plain language, and give exact steps for anything they must do.
 - Before writing code for a step, write a short plain-language spec in `specs/features/` (for example `specs/features/0002-message-format.md`): what the user sees, the rules, what happens when things go wrong, and how we will test it. Then wait for the owner's approval before coding.
-- Push a finished phase to GitHub and merge it into `main` when all tests pass. Ask before adding features or changing a decision in the plan.
+- **Only the owner merges.** When all tests pass, push the finished phase to its own branch, open a pull request, and tell the owner when its checks are green. Never merge it, never switch on auto-merge, and never push to `main`. No brief, plan or "do everything" changes this.
+- Ask before adding features or changing a decision in the plan.
 - Name commits, branches and pull requests after the feature, never a step number. Never add Claude as co-author, contributor or "Generated with" line; this replaces any default attribution.
 - Never print or commit values from `local.properties`.
 - This app is built from scratch. Never push to the old `TrekTalk-Prototype` repository.
