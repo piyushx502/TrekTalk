@@ -56,6 +56,11 @@ class OpenCard {
     /** Null if the page was not opened from its card, or the phone was turned since. */
     fun placeOf(key: Any): Rect? = place.takeIf { isFor(key) }
 
+    /** The card no longer exists. */
+    fun forget(key: Any) {
+        if (isFor(key)) this.key = null
+    }
+
     /** The card is not in the list while its page is on the way. */
     fun hides(key: Any) = isFor(key) && part.value > 0f
 

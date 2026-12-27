@@ -192,7 +192,7 @@ class ProfilePictures : Pictures() {
     @Test
     fun contactDark() = contactSheet(Look.Dark)
 
-    private fun modeSheet(look: Look) = sheet("sheet-mode", look, "Usual recording mode") {
+    private fun modeSheet(look: Look) = sheet("sheet-mode", look, "Tracking mode") {
         ModeForm(TrackingMode.Endurance, onChoose = {}, onDone = {})
     }
 

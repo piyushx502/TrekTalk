@@ -37,6 +37,8 @@ fun NavGraphBuilder.historyScreens(
             trekId,
             from = card.placeOf(trekId),
             part = part,
+            // Its card is gone from the list, so the page only fades.
+            onDeleted = { card.forget(trekId) },
             onBack = {
                 if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) dispatcher?.onBackPressed()
             },
