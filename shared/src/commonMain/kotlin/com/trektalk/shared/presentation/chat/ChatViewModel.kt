@@ -20,6 +20,7 @@ import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReadBy
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.presentation.asState
+import com.trektalk.shared.presentation.collectFailures
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -132,22 +133,12 @@ class ChatViewModel(
 
     init {
         if (voice != null) {
-            viewModelScope.launch {
-                voice.microphoneFailed.collect { failed ->
-                    if (failed) {
-                        hasFailed = true
-                        mutableEffects.send(ChatEffect.MicrophoneFailed)
-                        voice.microphoneFailureSeen()
-                    }
-                }
+            collectFailures(voice.microphoneFailed, voice::microphoneFailureSeen) {
+                hasFailed = true
+                mutableEffects.send(ChatEffect.MicrophoneFailed)
             }
-            viewModelScope.launch {
-                voice.playingFailed.collect { failed ->
-                    if (failed) {
-                        mutableEffects.send(ChatEffect.PlayingFailed)
-                        voice.playingFailureSeen()
-                    }
-                }
+            collectFailures(voice.playingFailed, voice::playingFailureSeen) {
+                mutableEffects.send(ChatEffect.PlayingFailed)
             }
         }
     }
