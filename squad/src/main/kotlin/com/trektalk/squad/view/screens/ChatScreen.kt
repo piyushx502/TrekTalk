@@ -248,7 +248,8 @@ internal fun ChatRoute(
     ChatScreen(
         roomId, state, chat, sounds, readBy, squadActions, actions, sosButton,
         { message(it) }, talk = if (isTrekSquad) talk() else null, at = at, growth = growth,
-        news = squadNews, ownBattery = rememberBattery(), first = first, photos = photosOf(roomId, viewModel),
+        news = squadNews, ownBattery = rememberBattery(detailsOf), first = first,
+        photos = photosOf(roomId, viewModel),
     )
 }
 
@@ -431,7 +432,7 @@ internal fun ChatScreen(
             over = {
                 ChatPages(
                     over, drafts, squadName, photos.actions, now::longValue, sources.onGallery, savePhoto,
-                    onReply = if (isReadOnly || opened?.isOut != true) {
+                    onReply = if (!canSend || opened?.isOut != true) {
                         null
                     } else {
                         {
@@ -469,9 +470,13 @@ internal fun ChatScreen(
                             onReadBy = { open(ChatPart.ReadBy, id) },
                             onDeleteForMe = { open(ChatPart.DeleteForMe, id) },
                             onDeleteForAll = { open(ChatPart.DeleteForAll, id) },
-                            isReadOnly = isReadOnly,
+                            isReadOnly = isReadOnly, canSend = canSend,
                         ),
                     ) { held = null }
+                    // However the menu goes away. The sheet that says who has read it still needs the answer.
+                    DisposableEffect(actions) {
+                        onDispose { if (part != ChatPart.ReadBy) actions.onLookAt(null) }
+                    }
                 }
             },
         ) {

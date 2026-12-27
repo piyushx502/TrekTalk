@@ -48,6 +48,9 @@ class FakeServer(private val clock: () -> Long) {
     val attempts = mutableListOf<Long>()
     var failStoreReplies = 0
 
+    /** How many of the next questions about a squad get no useful answer. Everything else goes on. */
+    var failStates = 0
+
     /** One kind of message that the server cannot give in one squad. */
     var brokenLane: Pair<String, Lane>? = null
     var brokenBy: () -> AppError = { AppError.Server(500) }
@@ -80,6 +83,9 @@ class FakeServer(private val clock: () -> Long) {
     /** Like a server on which squad-looks.sql was not run yet. */
     var knowsLooks = true
     var picturesRead = 0
+
+    /** How long a picture is on its way. */
+    var pictureDelayMillis = 0L
 
     /** Squads for which the server answers nothing but errors. */
     val broken = mutableSetOf<String>()
@@ -280,6 +286,10 @@ class FakeServer(private val clock: () -> Long) {
 
         override suspend fun state(roomId: String): SquadInfo {
             attempts += clock()
+            if (failStates > 0) {
+                failStates--
+                throw AppError.Server(500)
+            }
             val room = roomAs(roomId)
             val own = room.members.getValue(userId)
             return SquadInfo(
@@ -388,6 +398,7 @@ class FakeServer(private val clock: () -> Long) {
         }
 
         override suspend fun picture(roomId: String): LockedPicture? {
+            delay(pictureDelayMillis)
             val room = roomAs(roomId)
             picturesRead++
             return room.picture?.let { LockedPicture(room.pictureVersion, it) }

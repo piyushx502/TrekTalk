@@ -1,16 +1,19 @@
 package com.trektalk.shared.data.squad
 
 import com.trektalk.shared.domain.crypto.InviteLock
+import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.MAX_PICTURE_BYTES
 import com.trektalk.shared.domain.squad.MAX_SQUAD_NAME
 import com.trektalk.shared.domain.squad.PictureChange
 import com.trektalk.shared.domain.squad.SquadProblem
 import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.storage.Lane
 import kotlin.random.Random
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -56,6 +59,31 @@ class SquadLooksTest : PhonesTest() {
         assertNull(ravi.summary()?.look?.picture)
         assertNull(asha.squads.setLook(room, "A", 4, PictureChange.New(byteArrayOf(1))))
         seconds(31)
+        assertEquals(1, ravi.summary()?.look?.picture?.bytes?.size)
+    }
+
+    @Test
+    fun `an SOS does not wait for a new picture`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        val room = asha.squads.roomIds.single()
+        ravi.active.value = false
+        runCurrent()
+        assertNull(asha.squads.setLook(room, "A", 4, PictureChange.New(byteArrayOf(1))))
+        asha.sos.start()
+        seconds(2)
+        server.pictureDelayMillis = 10_000
+
+        val before = currentTime
+        assertEquals(Fetched.Everything, ravi.squads.fetchOnce(listOf(Lane.Urgent), asksForRequests = true))
+        assertEquals("woken for a moment", before, currentTime)
+        assertTrue(ravi.sos.alarm.first())
+
+        ravi.active.value = true
+        seconds(1)
+        assertEquals(LinkState.Connected, ravi.link())
+        assertEquals("A", ravi.summary()?.title)
+        seconds(60)
         assertEquals(1, ravi.summary()?.look?.picture?.bytes?.size)
     }
 

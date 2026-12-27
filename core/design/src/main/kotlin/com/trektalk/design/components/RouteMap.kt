@@ -175,7 +175,8 @@ fun RouteMap(
                 }
             }
         } finally {
-            signs.remove()
+            // When the page is left, the map is already gone by now, and its style with everything on it.
+            if (style.isFullyLoaded) signs.remove()
         }
     }
 

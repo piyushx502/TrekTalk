@@ -5,15 +5,20 @@ import com.trektalk.shared.data.phone.KnownPlaces
 import com.trektalk.shared.data.squad.PhonesTest
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.domain.trek.summary
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrekRepositoryTest : PhonesTest() {
     private val phone = FakePhone()
 
@@ -89,5 +94,27 @@ class TrekRepositoryTest : PhonesTest() {
         assertEquals(page.summary(), listed.summary)
         assertEquals(listed, treks.known(trek.id))
         assertEquals("known at once", listed, treks.finished.first().single())
+    }
+
+    @Test
+    fun `an open finished trek is not worked out again while the next one is recorded`() = runTest {
+        val asha = asha()
+        val treks = asha.treks()
+        val recorder = TrekRecorder(asha.database.trekDao(), asha.map) { asha.now() * 1000 }
+        val first = checkNotNull(recorder.begin(TrackingMode.Performance))
+        recorder.add(asha.at(29.0).copy(trekId = first.id))
+        recorder.finish()
+
+        val seen = mutableListOf<TrekView?>()
+        backgroundScope.launch { treks.trek(first.id).collect { seen += it } }
+        runCurrent()
+        assertEquals(listOf(1), seen.map { it?.points?.size })
+        val second = checkNotNull(recorder.begin(TrackingMode.Performance))
+        repeat(3) {
+            recorder.add(asha.at(29.0 + it * 0.0001, 2L - it).copy(trekId = second.id))
+            runCurrent()
+        }
+        assertEquals(1, seen.size)
+        assertEquals(3, treks.unfinished.first()?.points?.size)
     }
 }

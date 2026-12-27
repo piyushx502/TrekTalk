@@ -33,7 +33,7 @@ See where the others are, and call the squad for help in an emergency.
 
 1. **Your position is shared only while you are in a squad and recording a trek**, or during your SOS. The app says so on the Squad tab. Finishing the trek stops it.
 2. Positions are sent as often as they are recorded: about every 12 seconds in Endurance, 3 in Performance.
-3. An SOS is saved on the phone before anything is sent. It continues after the app is closed or the phone restarts and TrekTalk is opened.
+3. An SOS is saved on the phone before anything is sent. Only with full storage the text to the emergency contact goes out before. It continues after the app is closed or the phone restarts and TrekTalk is opened.
 4. **An SOS also starts recording a trek** if none is running, so the phone keeps its position and connection with the screen locked.
 5. It is sent every 30 seconds with the newest position until you end it, and every 2 minutes after the first answer.
 6. An SOS is also stored on Supabase for 24 hours, so phones that were offline get it. One older than 10 minutes is shown as **old SOS** and does not sound the alarm.

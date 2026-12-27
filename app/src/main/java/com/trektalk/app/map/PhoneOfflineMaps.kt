@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.os.StatFs
 import android.util.Log
+import com.trektalk.design.components.formatMegabytes
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.AreaState
@@ -233,9 +234,7 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
         )
     }
 
-    private fun put(area: Area) = mutableAreas.update { areas ->
-        (areas.orEmpty().filter { it.id != area.id } + area).sortedBy { it.id }
-    }
+    private fun put(area: Area) = mutableAreas.update { it.orEmpty().with(area) }
 
     private fun change(id: Long, change: (Area) -> Area) = mutableAreas.update { areas ->
         areas?.map { if (it.id == id) change(it) else it }
@@ -246,3 +245,15 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
         const val MAX_SAMPLE_TILE_BYTES = 10 * 1024 * 1024
     }
 }
+
+/**
+ * The list with this [area] in its place. A download reports each small step. As long as nobody could see it, this is
+ * the same list, so that nothing is drawn again.
+ */
+internal fun List<Area>.with(area: Area): List<Area> {
+    if (any { it.looksLike(area) }) return this
+    return (filter { it.id != area.id } + area).sortedBy { it.id }
+}
+
+private fun Area.looksLike(other: Area) =
+    copy(bytes = other.bytes) == other && formatMegabytes(bytes) == formatMegabytes(other.bytes)

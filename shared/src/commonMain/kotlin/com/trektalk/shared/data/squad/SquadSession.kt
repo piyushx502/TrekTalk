@@ -73,6 +73,9 @@ private const val OLD_SERVER_KEEPS_SECONDS = 24 * 60 * 60L
 
 private const val REMEMBER_SECONDS = 10 * 60L
 
+/** After so many failed checks in a row, a new connection is worth a try. */
+private const val MOST_FAILED_CHECKS = 5
+
 /** A message on its way: where it waits, and its ID in the squad. */
 class Queued(val outboxId: Long, val id: MessageId)
 
@@ -116,7 +119,7 @@ class SquadSession(
         // One squad in trouble must not keep the photos of all others away.
         onStuck = { mayLoadPhotos.value = true },
     )
-    private val looks = LookKeeper(roomId, server, lock, database, io, now)
+    private val looks = LookKeeper(roomId, server, lock, database, io, urgency, now)
     val photos = StoredPhotos(
         transport.stored(roomId), io, urgency, refresh = ::refresh,
         unlock = { message -> keys.firstNotNullOfOrNull { it.crypto.open(message) } },
@@ -158,6 +161,10 @@ class SquadSession(
 
     @Volatile
     private var lastRefresh = 0L
+
+    /** In a row, while connected. */
+    @Volatile
+    private var failedChecks = 0
 
     @Volatile
     private var connection: Connection? = null
@@ -262,6 +269,7 @@ class SquadSession(
             val isRead = catchUp.isSosRead(connection)
             // This phone is heard and hears the others, but does not count as up to date until that was read.
             if (isRead) sosRead() else mutableState.value = LinkState.NoConnection
+            launch { looks.loadPictures() }
             launch {
                 if (!isRead) {
                     catchUp.repeatSos(connection)
@@ -290,18 +298,21 @@ class SquadSession(
             }
         }
         val checking = launch {
-            fun nextCheck() = lastRefresh +
-                pace().check.coerceAtLeast(if (role.value.isInCharge) WATCHING_SECONDS else REPORT_SECONDS)
+            fun nextCheck(): Long {
+                val usual = pace().check.coerceAtLeast(if (role.value.isInCharge) WATCHING_SECONDS else REPORT_SECONDS)
+                // What was missed can be a new squad key, so a quiet squad does not wait for minutes.
+                return lastRefresh + if (failedChecks > 0) usual.coerceAtMost(REPORT_SECONDS) else usual
+            }
             while (true) {
                 // Short waits, to notice when the Squad tab is opened.
                 delay((nextCheck() - now()).coerceIn(1, WATCHING_SECONDS) * 1000)
                 // Also true if the phone's clock was set back.
-                if (now() !in lastRefresh until nextCheck()) refresh()
+                if (now() !in lastRefresh until nextCheck()) refreshConnected()
             }
         }
         val listening = launch {
             connection.changes.collect {
-                refresh()
+                refreshConnected()
                 catchUp.voiceStored()
             }
         }
@@ -313,9 +324,26 @@ class SquadSession(
     private suspend fun refresh() = refreshLock.withLock {
         val state = server.state(roomId)
         update(state)
+        failedChecks = 0
         if (state.isKeyDue && mutableRole.value.isInCharge && renewKey(state)) {
             update(server.state(roomId))
             connection?.announceChange() ?: run { hasNewsForOthers = true }
+        }
+    }
+
+    /**
+     * Like [refresh], for a live connection. That one goes on if the server does not answer, because positions, live
+     * talk and an SOS may still get through. If it is dead, the [Transport] notices by itself.
+     */
+    private suspend fun refreshConnected() {
+        try {
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AppError) {
+            // Otherwise the server would be asked again each second.
+            lastRefresh = now()
+            if (endsConnection(e) || ++failedChecks >= MOST_FAILED_CHECKS) throw e
         }
     }
 
@@ -414,7 +442,9 @@ class SquadSession(
             val others = state.members.filter { it.userId != state.ownUserId }.mapNotNull { member ->
                 known[member.userId]?.copy(role = member.role) ?: newMember(member, consumed)
             }
-            members.save(others)
+            // Saving the same again would make everything that shows people read them again.
+            val changed = others.filter { it != known[it.userId] }
+            if (changed.isNotEmpty()) members.save(changed)
             members.deleteOthers(roomId, others.map { it.userId })
             listener.membersSaved(roomId, known.values.toList(), others)
         }
@@ -638,17 +668,7 @@ class SquadSession(
         // Somebody joined, or uses a key this phone does not have yet.
         val isBehind = received.result == ReceiveResult.NotGenuine && now() - lastRefresh >= WATCHING_SECONDS
         if (received.isUnknown || isBehind) {
-            try {
-                refresh()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: AppError.NotFound) {
-                throw e
-            } catch (e: AppError.Forbidden.NotAMember) {
-                throw e
-            } catch (_: AppError) {
-                // Periodic checking retries; do not drop a live connection on a transient refresh error.
-            }
+            refreshConnected()
             // Otherwise the first message with a new key would be lost.
             if (received.result == ReceiveResult.NotGenuine) received = open()
         }

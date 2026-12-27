@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -200,13 +201,16 @@ private fun Thumbs(draft: PhotoDraft, onAdd: () -> Unit) = Row(
     draft.ready.forEachIndexed { i, photo ->
         val isShown = i == draft.shown
         val label = stringResource(R.string.chat_photo_number, i + 1)
-        Box(
-            Modifier.size(ThumbSize).clip(ThumbShape).background(page.chat.photo)
-                .selectable(isShown, null, indication = null, role = Role.Tab) { draft.shown = i }
-                .semantics { contentDescription = label },
-        ) {
-            Picture(pictureOf(photo.file, ThumbSize))
-            if (isShown) Box(Modifier.fillMaxSize().border(3.dp, page.content, ThumbShape))
+        // Or the next one would show the picture of one that was taken out, until its own is read.
+        key(photo.file) {
+            Box(
+                Modifier.size(ThumbSize).clip(ThumbShape).background(page.chat.photo)
+                    .selectable(isShown, null, indication = null, role = Role.Tab) { draft.shown = i }
+                    .semantics { contentDescription = label },
+            ) {
+                Picture(pictureOf(photo.file, ThumbSize))
+                if (isShown) Box(Modifier.fillMaxSize().border(3.dp, page.content, ThumbShape))
+            }
         }
     }
     for (photo in draft.chosen) Box(Modifier.size(ThumbSize).background(page.chat.photo, ThumbShape))

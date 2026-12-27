@@ -17,7 +17,11 @@ import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.domain.voice.RecordingState
+import com.trektalk.shared.storage.ChatKind
+import com.trektalk.shared.storage.ChatRow
 import com.trektalk.shared.storage.Lane
+import com.trektalk.shared.storage.VoiceMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -549,6 +553,26 @@ class ChatTest : PhonesTest() {
         pass(2 * DAY, asha, ravi, meera)
         assertFalse((ravi.messages().single().body as ChatBody.Voice).isNew)
         assertNotNull(ravi.chat.sound(ravi.room(), ravi.messages().single().id))
+    }
+
+    @Test
+    fun `a chat is written only when something became of a live talk`() = runTest {
+        val asha = creator(server())
+        val database = asha.database
+        val id = MessageId(5, 1, 1)
+        database.chatDao().add(ChatRow(asha.room(), id, ChatKind.LiveTalk, asha.now(), asha.now() + DAY, talkId = 7))
+        var changes = 0
+        backgroundScope.launch { database.invalidationTracker.createFlow("chat_messages").collect { changes++ } }
+        seconds(1)
+        fun talk(state: RecordingState) = VoiceMessage(asha.room(), 5, 7, "Ravi", asha.now(), 100, byteArrayOf(), state)
+        val before = changes
+        database.voiceDao().replace(talk(RecordingState.New))
+        seconds(1)
+        assertEquals("it was new before", before, changes)
+        database.voiceDao().replace(talk(RecordingState.Heard))
+        seconds(1)
+        assertTrue(changes > before)
+        assertFalse((asha.messages().single().body as ChatBody.Voice).isNew)
     }
 
     @Test

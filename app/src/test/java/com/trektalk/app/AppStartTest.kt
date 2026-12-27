@@ -1,13 +1,21 @@
 package com.trektalk.app
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.os.Looper
 import android.telephony.SmsManager
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModelProvider
 import com.trektalk.app.di.appModule
 import com.trektalk.app.map.PhoneOfflineMaps
+import com.trektalk.app.push.PendingTap
+import com.trektalk.app.push.Tap
+import com.trektalk.app.push.intent
 import com.trektalk.app.sos.TextResultReceiver
 import com.trektalk.shared.data.maps.OfflineMaps
+import com.trektalk.shared.data.push.Notice
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
@@ -33,7 +41,9 @@ import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.shared.storage.LocalSettings
 import java.util.concurrent.CompletableFuture
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +58,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -61,6 +72,22 @@ class StartedByTest : TrekTalkApplication() {
             .invoke(helper.getDeclaredConstructor().newInstance(), this)
         super.onCreate()
     }
+}
+
+/**
+ * Ends the app after a test, also what it still does in the background. That would otherwise fail without Android, in
+ * the middle of another test.
+ */
+fun stopApp() {
+    val work = GlobalContext.get().get<CoroutineScope>().coroutineContext.job
+    work.cancel()
+    val end = System.nanoTime() + 10_000_000_000
+    while (!work.isCompleted) {
+        check(System.nanoTime() < end) { "The app still works in the background" }
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(5)
+    }
+    stopKoin()
 }
 
 /** The real map needs code that runs only on a phone. */
@@ -79,7 +106,7 @@ private object NoOfflineMaps : OfflineMaps {
 @Config(sdk = [29, 34], application = StartedByTest::class)
 class AppStartTest {
     @After
-    fun stop() = stopKoin()
+    fun stop() = stopApp()
 
     @Test
     fun `the app starts and its parts are connected`() {
@@ -116,6 +143,28 @@ class AppStartTest {
         assertFalse(state(), "handed" in state())
     }
 
+    private val MainActivity.waitingTap get() = ViewModelProvider(this)[PendingTap::class.java]
+
+    /** The next activity, as Android makes it after the phone was turned. It is not shown, because of the real map. */
+    private fun MainActivity.turned(): MainActivity {
+        val kept = Activity::class.java.getDeclaredMethod("retainNonConfigurationInstances")
+            .apply { isAccessible = true }.invoke(this)
+        val next = Robolectric.buildActivity(MainActivity::class.java, intent)
+        Activity::class.java.getDeclaredField("mLastNonConfigurationInstances")
+            .apply { isAccessible = true }.set(next.get(), kept)
+        return next.create(Bundle()).get()
+    }
+
+    @Test
+    fun `a tapped notification is still opened if the phone is turned meanwhile, but only once`() {
+        val tapped = Notice.Test.intent(RuntimeEnvironment.getApplication())
+        val first = Robolectric.buildActivity(MainActivity::class.java, tapped).create().get()
+        val second = first.turned()
+        assertEquals(Tap.TestAlarm, second.waitingTap.tap.value)
+        second.waitingTap.done()
+        assertNull(second.turned().waitingTap.tap.value)
+    }
+
     @Test
     fun `every part can be created in a build with a server`() {
         assertTrue(SquadRepository::class in createEverything(SharedConfig("https://example.supabase.co", "key")))
@@ -128,7 +177,7 @@ class AppStartTest {
 
     @OptIn(KoinInternalApi::class)
     private fun createEverything(config: SharedConfig): Set<KClass<*>> {
-        stopKoin() // The one that the application has started.
+        stopApp() // The one that the application has started.
         val koin = startKoin {
             androidContext(RuntimeEnvironment.getApplication())
             modules(sharedModule(config), androidSharedModule, appModule)

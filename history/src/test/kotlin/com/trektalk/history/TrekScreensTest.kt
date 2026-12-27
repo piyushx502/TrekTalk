@@ -181,6 +181,25 @@ class TrekScreensTest {
     }
 
     @Test
+    fun `a sheet that is caught on its way stays under the finger`() {
+        val place = SheetState()
+        showSheet(place)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("Details").performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(200)
+        head.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop + 5f))
+        }
+        rule.mainClock.advanceTimeBy(100)
+        assertTrue("${place.position}", place.position in 0.1f..0.9f)
+        head.performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(place.stop.ordinal.toFloat(), place.position)
+    }
+
+    @Test
     fun `a sheet that begins at its lowest stop shows the day and the distance`() {
         showSheet(SheetState(SheetStop.Low))
         head.assertIsDisplayed()

@@ -93,7 +93,7 @@ What the phone itself must do is described in `:shared` by interfaces and writte
 
 If the connection is lost, it tries again after 1, 2, 4, 8 and then every 16 seconds.
 
-The phone is connected while the app is on screen, while a trek is being recorded, or during its own SOS.
+The phone is connected while the app is on screen, while a trek is being recorded, or during its own SOS. While "I am safe" or an answer to an SOS still waits to be sent, it stays connected for up to 15 minutes more.
 
 **Receiving.** `MessageReceiver` checks a message, then hands it on exactly once. Remembering its number and saving its content happen in one database step, so closing the app in between loses nothing. `Voice`, `SquadMap` and `SosCenter` each take what concerns them.
 

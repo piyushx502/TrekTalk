@@ -98,12 +98,9 @@ class SheetState(start: SheetStop = SheetStop.Middle) {
             position = goal.ordinal.toFloat()
             return
         }
-        try {
-            animate(position, goal.ordinal.toFloat(), animationSpec = tween(SHEET_MILLIS, easing = Soft)) { now, _ ->
-                position = now
-            }
-        } finally {
-            position = stop.ordinal.toFloat()
+        // A finger may catch the sheet on its way. Then it stays under the finger.
+        animate(position, goal.ordinal.toFloat(), animationSpec = tween(SHEET_MILLIS, easing = Soft)) { now, _ ->
+            position = now
         }
     }
 

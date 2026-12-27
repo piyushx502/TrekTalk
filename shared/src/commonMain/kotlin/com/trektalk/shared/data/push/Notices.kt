@@ -8,7 +8,6 @@ import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.storage.ChatDao
 import com.trektalk.shared.storage.ChatKind
 import com.trektalk.shared.storage.LocalSettings
@@ -22,6 +21,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -48,8 +48,11 @@ class Notices(
 ) {
     private class Place(val isVisible: Boolean, val openRoomId: String?)
 
+    /** What a notification says about a squad. */
+    private data class Titled(val title: String?, val isMuted: Boolean)
+
     private class Found(
-        val alerts: List<SosAlert>, val own: OwnSos?, val squads: Map<String, SquadSummary>,
+        val alerts: List<SosAlert>, val own: OwnSos?, val squads: Map<String, Titled>,
         val unread: List<UnreadMessage>, val requests: Map<String, List<JoinRequest>>,
     )
 
@@ -65,13 +68,18 @@ class Notices(
     private var reminded = emptySet<String>()
     private var isReminding = false
 
+    /** Only what a notification says. The rest of a squad changes with every report of a member. */
+    private val titles: Flow<Map<String, Titled>> = squads?.summaries
+        ?.map { all -> all.associate { it.roomId to Titled(it.title, it.isMuted) } }?.distinctUntilChanged()
+        ?: flowOf(emptyMap())
+
     private val state: Flow<Now> = combine(
         combine(
-            sos.shownAlerts(), sos.savedOwn, squads?.summaries ?: flowOf(emptyList()), chat.observeUnread(),
-            squads?.knownRequests ?: flowOf(emptyMap()),
-        ) { alerts, own, all, unread, requests ->
-            Found(alerts, own, all.associateBy { it.roomId }, unread, requests)
-        },
+            sos.shownAlerts(), sos.savedOwn, titles,
+            // It is read again with every such report, because it has the names.
+            chat.observeUnread().distinctUntilChanged(),
+            squads?.knownRequests ?: flowOf(emptyMap()), ::Found,
+        ),
         combine(isVisible.distinctUntilChanged(), openChat.roomId, ::Place), general, alarm.calls,
     ) { found, place, _, call -> Now(found, place, call) }
 

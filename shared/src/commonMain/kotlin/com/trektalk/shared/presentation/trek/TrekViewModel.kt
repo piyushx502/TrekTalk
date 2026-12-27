@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.launch
@@ -158,16 +157,15 @@ class TrekViewModel(
 /** Begins anew with each choice, because it says nothing about another squad. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun SquadRepository.isTrekSquadUnreachable(): Flow<Boolean> = trekCompany.flatMapLatest { company ->
-    summaries.map { squads -> squads.find { TrekCompany.OneSquad(it.roomId) == company }?.link }
-        .distinctUntilChanged()
-        .scan(false) { isCut, link ->
-            when (link) {
-                LinkState.NoConnection -> true
-                // A new attempt is not a connection yet. The first one is not a loss either.
-                LinkState.Connecting -> isCut
-                else -> false
-            }
+    val links: Flow<LinkState?> = if (company is TrekCompany.OneSquad) link(company.roomId) else flowOf(null)
+    links.scan(false) { isCut, link ->
+        when (link) {
+            LinkState.NoConnection -> true
+            // A new attempt is not a connection yet. The first one is not a loss either.
+            LinkState.Connecting -> isCut
+            else -> false
         }
+    }
         .distinctUntilChanged()
         .mapLatest { isCut ->
             if (isCut) delay(UNREACHABLE_SECONDS * 1000)
