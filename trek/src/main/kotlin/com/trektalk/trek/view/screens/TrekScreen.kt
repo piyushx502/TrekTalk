@@ -58,6 +58,7 @@ import com.trektalk.trek.view.components.CompanyStep
 import com.trektalk.trek.view.components.FinishSheet
 import com.trektalk.trek.view.components.LocationOffSheet
 import com.trektalk.trek.view.components.MarkerCard
+import com.trektalk.trek.view.components.ModeSheet
 import com.trektalk.trek.view.components.PermissionExplanation
 import com.trektalk.trek.view.components.PhaseActions
 import com.trektalk.trek.view.components.PhaseContent
@@ -177,6 +178,7 @@ fun TrekScreen(
     val isRecording = phase is TrekPhase.Recording
     LaunchedEffect(isRecording) { if (isRecording) chosen = null }
     // Pushed down, so that the map is free.
+    var isChangingMode by rememberSaveable { mutableStateOf(false) }
     var isSmall by rememberSaveable(seen.current?.trek?.id) { mutableStateOf(false) }
     val points = seen.current?.points
     val trail = remember(points) { points.orEmpty().map { MapPoint(it.latitude, it.longitude) } }
@@ -202,7 +204,8 @@ fun TrekScreen(
         },
         sheet = {
             PhaseContent(
-                phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb }, onChangeMode,
+                phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb },
+                onChangeMode = { isChangingMode = true },
             )
         },
         actions = {
@@ -245,6 +248,7 @@ fun TrekScreen(
         step, { step = it }, state, isContinuing = state.current != null, hasContact, sosButton,
         onStart = { onStart(mode, it) }, onCompany, onContact, textsItself,
     )
+    ModeSheet(isChangingMode, state, sosButton, onChangeMode, onClose = { isChangingMode = false })
     FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
 }
 

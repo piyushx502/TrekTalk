@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.trektalk.design.R
 import com.trektalk.design.theme.DrawnMapColors
+import com.trektalk.design.theme.Space
 import kotlin.math.ceil
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -82,6 +85,7 @@ fun PlaceMap(latitude: Double, longitude: Double, modifier: Modifier = Modifier)
         val isDrawing = LocalInspectionMode.current
         // The real map cannot be drawn in a preview.
         if (!isDrawing) RealMap(latitude, longitude) { map, style -> ready = map to style }
+        MapCredit(ready != null, Modifier.align(Alignment.BottomStart).padding(Space.s))
         if (ready == null) {
             Box(Modifier.fillMaxSize().drawBehind { placeMark(Offset(size.width / 2, size.height / 2)) })
         }
@@ -102,6 +106,7 @@ private fun RealMap(latitude: Double, longitude: Double, onReady: (MapLibreMap, 
         map.uiSettings.isRotateGesturesEnabled = false
         map.uiSettings.isTiltGesturesEnabled = false
         map.uiSettings.isLogoEnabled = false
+        map.uiSettings.isAttributionEnabled = false
         style.addImage(PLACE, markImage(density))
         style.addSource(GeoJsonSource(PLACE, Point.fromLngLat(longitude, latitude)))
         style.addLayer(

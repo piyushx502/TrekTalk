@@ -73,8 +73,12 @@ private val BesideMap = RoundedCornerShape(topStart = Corner, bottomStart = Corn
 /** A finger that moves faster than this, in dp a second, decides by its direction alone. */
 private const val FLING = 400f
 
-/** The part at the top of the sheet that a finger can take. */
+/** A slower finger only has to move so far, wherever it began. */
+private val Pull = 32.dp
+
+/** The part at the top of the sheet that a finger can take. The small sheet can be taken a little above it too. */
 private val HandleHeight = 48.dp
+private val HandleAbove = 20.dp
 
 /** For a sheet that can be pushed down to the [strip], so that the map is free. Beside the map it stays whole. */
 class SheetSlide(val isSmall: Boolean, val onSmall: (Boolean) -> Unit, val strip: @Composable () -> Unit)
@@ -167,15 +171,20 @@ private class SheetGlide {
         if (isDragged && !SosTouch.isHeld) shown = (shown - by).coerceIn(0f, maxOf(whole, goal.height).toFloat())
     }
 
-    /** Whether the finger left the sheet small, or null if it did not move it. */
-    fun letGo(speed: Float, fling: Float): Boolean? {
+    /**
+     * Whether the sheet is small after the finger. It moved the sheet [down] in all, and the sheet [wasSmall] before.
+     * Null if it did not move it.
+     */
+    fun letGo(speed: Float, fling: Float, down: Float, pull: Float, wasSmall: Boolean): Boolean? {
         if (!isDragged) return null
         isDragged = false
         return when {
             SosTouch.isHeld -> null
             speed > fling -> true
             speed < -fling -> false
-            else -> shown < whole * 0.6f
+            down > pull -> true
+            down < -pull -> false
+            else -> wasSmall
         }
     }
 
@@ -269,8 +278,10 @@ private fun SubcomposeMeasureScope.arrange(
         glide.aim(Kept(window, edges, sheet), if (kept == null && !canSlide) least else 0, areOn, isWhole = !isSmall)
     }
     val handleHeight = if (canSlide) minOf(HandleHeight.roundToPx(), sheet) else 0
+    val above = if (isSmall) HandleAbove.roundToPx() else 0
     val handle = part(
-        Slot.Handle, Constraints.fixed(sheetWidth, if (isSmall) (sheet - bottom).coerceAtLeast(0) else handleHeight),
+        Slot.Handle,
+        Constraints.fixed(sheetWidth, if (isSmall) (sheet - bottom).coerceAtLeast(0) + above else handleHeight),
         parts.handle,
     )
 
@@ -310,7 +321,7 @@ private fun SubcomposeMeasureScope.arrange(
         // A sheet that is pushed down takes them with it.
         val actionsTop = height - bottom - actions.height
         actions.placeRelative(sheetStart, if (canSlide) maxOf(actionsTop, top + padTop) else actionsTop)
-        if (canSlide) handle.placeRelative(sheetStart, top)
+        if (canSlide) handle.placeRelative(sheetStart, top - above)
         val signNow = if (isBeside) signTop else top - gap - sign.height
         sign.placeRelative(signStart.coerceAtLeast(0), if (isSignBelow) signNow else sos.top)
         // Nothing can ever lie over it or take its touches.
@@ -344,17 +355,21 @@ private class HandlePlace {
 }
 
 private suspend fun PointerInputScope.slides(
-    glide: SheetGlide, fling: Float, place: HandlePlace, onSmall: (Boolean) -> Unit,
+    glide: SheetGlide, place: HandlePlace, slide: () -> SheetSlide,
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
-    var last = place.height(down.position) ?: return@awaitEachGesture
+    val from = place.height(down.position) ?: return@awaitEachGesture
+    var last = from
+    val speed = VelocityTracker()
+    // A quick swipe has only a few points, so the first one counts too.
+    speed.addPosition(down.uptimeMillis, Offset(0f, from))
+    val wasSmall = slide().isSmall
     val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
     if (start == null || SosTouch.isHeld) return@awaitEachGesture
-    val speed = VelocityTracker()
     glide.take()
     try {
         // What comes into sight has to be there already.
-        onSmall(false)
+        slide().onSmall(false)
         var change = start
         while (change != null) {
             val height = place.height(change.position) ?: last
@@ -364,10 +379,11 @@ private suspend fun PointerInputScope.slides(
             change.consume()
             change = if (change.pressed) awaitPointerEvent().changes.find { it.id == down.id } else null
         }
-        glide.letGo(speed.calculateVelocity().y, fling)?.let(onSmall)
+        glide.letGo(speed.calculateVelocity().y, FLING.dp.toPx(), last - from, Pull.toPx(), wasSmall)
+            ?.let { slide().onSmall(it) }
     } finally {
         // Also if the trek ends below the finger.
-        glide.letGo(0f, fling)
+        glide.letGo(0f, 0f, 0f, 0f, wasSmall)
     }
 }
 
@@ -376,13 +392,13 @@ private suspend fun PointerInputScope.slides(
 private fun Handle(glide: SheetGlide, slide: SheetSlide) {
     val now by rememberUpdatedState(slide)
     val words = stringResource(if (slide.isSmall) R.string.sheet_up else R.string.sheet_down)
-    val fling = with(LocalDensity.current) { FLING.dp.toPx() }
     val place = remember { HandlePlace() }
     Box(
         Modifier.semantics { contentDescription = words }
             .clickable(null, null, role = Role.Button) { if (!SosTouch.isHeld) now.onSmall(!now.isSmall) }
             .onPlaced { place.at = it }
-            .pointerInput(glide, fling) { slides(glide, fling, place) { now.onSmall(it) } },
+            .pointerInput(glide) { slides(glide, place) { now } }
+            .padding(top = if (slide.isSmall) HandleAbove else 0.dp),
         Alignment.TopCenter,
     ) {
         Box(Modifier.padding(top = 6.dp).size(36.dp, 4.dp).background(LocalPageColors.current.quiet, CircleShape))

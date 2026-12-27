@@ -186,7 +186,7 @@ class TrekScreenTest {
         state = recording(mode = TrackingMode.Endurance)
         show()
         rule.onNodeWithText("Change tracking mode").performScrollTo().performClick()
-        rule.onNode(hasText("Performance") and isSelectable()).performScrollTo().performClick()
+        rule.onNode(hasText("Performance") and isSelectable()).performClick()
         rule.waitForIdle()
         assertEquals(listOf(TrackingMode.Performance), changed)
         assertTrue(isShown("Change tracking mode"))

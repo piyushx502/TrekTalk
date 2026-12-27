@@ -22,7 +22,7 @@ Use the map without signal, and take a recorded trek to other apps.
 4. Areas stay until you delete them. Deleting asks first.
 5. A GPX file contains the route with times and heights, and the trek's date as its name. It contains no names, squad or device details.
 6. The file is made on the phone. Nothing is uploaded unless you choose an app that does so.
-7. The map credits OpenFreeMap and OpenStreetMap, as their terms require.
+7. The map credits OpenMapTiles and OpenStreetMap, as their terms require. Since 2026-12-28, at the owner's wish, there is no **i** on the map: the text shows for 6 seconds when a map opens, and is always in **Profile** under TrekTalk. OpenStreetMap allows this after 5 seconds.
 
 ## When things go wrong
 

@@ -22,9 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,29 +87,12 @@ fun ModeChoice(mode: TrackingMode, onMode: (TrackingMode) -> Unit, modifier: Mod
     }
 }
 
-/** For the trek that is running: a quiet button that opens the same two cards. */
+/** For the trek that is running: a quiet button. It keeps its room while it is off, so that the sheet does not move. */
 @Composable
-internal fun ModeChange(mode: TrackingMode, enabled: Boolean, onChange: (TrackingMode) -> Unit) = Column(
-    Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.s), Alignment.CenterHorizontally,
-) {
-    var isOpen by rememberSaveable { mutableStateOf(false) }
-    val words = if (isOpen) {
-        stringResource(R.string.change_mode_close, stringResource(mode.label))
-    } else {
-        stringResource(R.string.change_mode)
-    }
-    // It keeps its room while it is off, so that the sheet does not move.
-    PillButton(
-        words, { isOpen = !isOpen }, Modifier.widthIn(max = MaxWidth.action).fillMaxWidth(), isQuiet = true,
-        enabled = enabled,
-    )
-    if (isOpen && enabled) {
-        ModeChoice(mode, {
-            isOpen = false
-            onChange(it)
-        })
-    }
-}
+internal fun ModeKey(enabled: Boolean, onClick: () -> Unit) = PillButton(
+    stringResource(R.string.change_mode), onClick, Modifier.widthIn(max = MaxWidth.action).fillMaxWidth(),
+    isQuiet = true, enabled = enabled,
+)
 
 @Composable
 private fun Choice(mode: TrackingMode, isChosen: Boolean, onChoose: () -> Unit) {
