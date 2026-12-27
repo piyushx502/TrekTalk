@@ -27,6 +27,7 @@ class PhotoSaverTest {
         val here: MutableMap<MessageId, ByteArray>, val onServer: Map<MessageId, ByteArray>,
     ) : Chats {
         val saved = mutableMapOf<MessageId, String>()
+        var reads = 0
         override val previews = MutableStateFlow(emptyMap<String, ChatPreview>())
         override fun content(roomId: String) = emptyFlow<ChatContent>()
         override fun readBy(roomId: String, id: MessageId) = emptyFlow<ReadBy>()
@@ -41,7 +42,11 @@ class PhotoSaverTest {
         override suspend fun search(words: String) = emptyList<ChatHit>()
         override suspend fun sound(roomId: String, id: MessageId): List<OpusPacket>? = null
         override suspend fun played(roomId: String, id: MessageId) = Unit
-        override suspend fun photo(roomId: String, id: MessageId) = here[id]
+        override suspend fun photo(roomId: String, id: MessageId): ByteArray? {
+            reads++
+            return here[id]
+        }
+
         override suspend fun loadPhoto(roomId: String, id: MessageId) {
             onServer[id]?.let { here[id] = it }
         }
@@ -101,6 +106,12 @@ class PhotoSaverTest {
         assertTrue(saver.save("room", "A", id(1), 1))
         assertEquals(2, albums.all.size)
         assertFalse(PhotoSaver(chats, NoAlbums).save("room", "A", id(2), 1))
+    }
+
+    @Test
+    fun `a photo that is on the phone is read only once`() = runTest {
+        assertTrue(PhotoSaver(chats, FakeAlbums()).save("room", "A", id(1), 1))
+        assertEquals(1, chats.reads)
     }
 
     @Test

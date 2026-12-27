@@ -6,7 +6,7 @@ What must stay true in TrekTalk, whatever changes. A change that breaks one of t
 
 1. **It does not replace emergency services.** The app says so where it matters, and never calls 112 by itself.
 2. **It never claims more than it knows.** "Sent" means stored on the server, not heard. Only a name means that a person has seen an SOS. A position always shows its age.
-3. **An SOS comes first.** It is saved before anything is sent, keeps trying as long as it takes, and is never held up by voice.
+3. **An SOS comes first.** It is saved before anything is sent (only with full storage the text to the emergency contact goes first), keeps trying as long as it takes, and is never held up by voice.
 4. **A recorded trek is never lost.** Each position is saved when it arrives. An update of the app never deletes treks to get past a problem.
 5. **It works without signal.** Recording, history, downloaded maps and starting an SOS need no connection. What needs one says so.
 

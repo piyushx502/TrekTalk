@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.trektalk.app.StartedByTest
+import com.trektalk.app.stopApp
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.view.components.SosButton
@@ -17,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
-import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = StartedByTest::class)
 class SosHoldTest {
     @After
-    fun stop() = stopKoin()
+    fun stop() = stopApp()
 
     @Test
     fun `holding for 3 seconds is needed with ordinary animations`() = checkHold(animationSpeed = 1f)

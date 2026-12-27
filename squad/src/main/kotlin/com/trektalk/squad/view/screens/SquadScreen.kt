@@ -143,11 +143,14 @@ private fun ChatCard.open(
     }
 }
 
-/** How full this phone's battery is, as the others see it. Null if it does not say. */
+/**
+ * How full this phone's battery is, as the others see it. Null if it does not say. It is read again when [detailsOf]
+ * changes, because a chat can stay open for hours.
+ */
 @Composable
-internal fun rememberBattery(): Int? {
+internal fun rememberBattery(detailsOf: String?): Int? {
     val context = LocalContext.current
-    return remember(context) {
+    return remember(context, detailsOf) {
         context.getSystemService(BatteryManager::class.java)
             ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 1..100 }
     }

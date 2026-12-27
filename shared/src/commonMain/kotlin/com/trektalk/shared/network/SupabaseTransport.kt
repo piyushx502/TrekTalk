@@ -34,6 +34,7 @@ import io.github.jan.supabase.realtime.broadcast.BroadcastPayload
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.engine.HttpClientEngine
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
@@ -83,6 +84,7 @@ private const val MESSAGE_EVENT = "f"
 private const val CHANGE_EVENT = "c"
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val UNIQUE_VIOLATION = "23505"
+private const val UNAUTHORIZED = 401
 
 /**
  * The stored messages of a squad that follow [after]. Only a server with chat.sql knows the [lane], and only one with
@@ -119,6 +121,13 @@ class SupabaseTransport(
     private val signInLock = Mutex()
     private val mutableNewUsers = MutableStateFlow(0)
     override val newUsers: StateFlow<Int> = mutableNewUsers.asStateFlow()
+
+    /**
+     * The last access token that the server did not take. After the phone's clock was set back, a token looks valid for
+     * long after the server has dropped it.
+     */
+    @Volatile
+    private var refusedToken: String? = null
 
     // Refreshing the sign-in is done in signIn(), so nothing keeps running while the squad is not in use.
     private val client = createSupabaseClient(url, key) {
@@ -302,8 +311,7 @@ class SupabaseTransport(
         ByteArray(0)
     }
 
-    private suspend fun call(function: String, parameters: JsonObjectBuilder.() -> Unit): JsonElement = answering {
-        signIn()
+    private suspend fun call(function: String, parameters: JsonObjectBuilder.() -> Unit): JsonElement = signedIn {
         val answer = client.postgrest.rpc(function, buildJsonObject(parameters)).data
         if (answer.isBlank()) JsonNull else Json.parseToJsonElement(answer)
     }
@@ -317,19 +325,35 @@ class SupabaseTransport(
         throw e.toAppError()
     }
 
+    /** Like [answering]. If the server refuses the sign-in, the next [signIn] renews it. */
+    private suspend fun <T> signedIn(action: suspend () -> T): T = answering {
+        signIn()
+        val token = client.auth.currentAccessTokenOrNull()
+        try {
+            action()
+        } catch (e: RestException) {
+            if (e.statusCode == UNAUTHORIZED) refusedToken = token
+            throw e
+        }
+    }
+
     private suspend fun signIn() = signInLock.withLock {
         val auth = client.auth
         auth.awaitInitialization()
         val session = auth.currentSessionOrNull()
+        // Once for each token: the new one is another.
+        val isRefused = session != null && session.accessToken == refusedToken
         if (session == null) {
             auth.signInAnonymously()
             mutableNewUsers.update { it + 1 }
-        } else if (session.expiresAt - Clock.System.now() < 5.minutes) {
+        } else if (isRefused || session.expiresAt - Clock.System.now() < 5.minutes) {
             try {
                 auth.refreshCurrentSession()
             } catch (e: RestException) {
                 // Only a clear refusal means that the anonymous user is gone.
                 if (e.statusCode !in setOf(400, 401, 403)) throw e
+                // A server that refuses everybody for a while must not cost all phones their squads.
+                if (isRefused && e.statusCode == UNAUTHORIZED) throw e
                 auth.clearSession()
                 auth.signInAnonymously()
                 mutableNewUsers.update { it + 1 }
@@ -342,8 +366,7 @@ class SupabaseTransport(
     private inner class SupabaseMessages(private val roomId: String) : StoredMessages {
         override suspend fun fetchStored(
             after: StoredPlace?, lane: Lane?, limit: Int, skipsPhotos: Boolean,
-        ): List<StoredMessage> = answering {
-            signIn()
+        ): List<StoredMessage> = signedIn {
             // Missed SOS messages are small too, and the connection waits for them.
             val reader = if (lane == Lane.Urgent) client else patientClient
             reader.postgrest.from("squad_messages").select(columns) {
@@ -354,8 +377,7 @@ class SupabaseTransport(
             }.decodeList<JsonObject>().map(::read)
         }
 
-        override suspend fun fetchOne(id: String): StoredMessage? = answering {
-            signIn()
+        override suspend fun fetchOne(id: String): StoredMessage? = signedIn {
             patientClient.postgrest.from("squad_messages").select(columns) {
                 filter {
                     eq("squad_id", roomId)
@@ -425,8 +447,7 @@ class SupabaseTransport(
             channel.broadcast(event, BroadcastPayload.Binary(bytes))
         }
 
-        override suspend fun store(id: String, message: ByteArray): Unit = answering {
-            signIn()
+        override suspend fun store(id: String, message: ByteArray): Unit = signedIn {
             // An SOS is small, and must be tried again soon.
             val sender = if (message.size > LARGE_BYTES) patientClient else client
             try {

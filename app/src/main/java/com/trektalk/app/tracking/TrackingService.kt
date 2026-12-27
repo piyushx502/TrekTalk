@@ -23,6 +23,7 @@ import com.trektalk.app.R
 import com.trektalk.design.R as DesignR
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.Trek
 import org.koin.android.ext.android.inject
 
 /** Gives the phone's positions to [TrekRecorder], including while the screen is locked. */
@@ -35,6 +36,7 @@ class TrackingService : Service(), LocationListener {
 
     // Used only on the tracking thread.
     private var trekId: Long? = null
+    private var lastStartId = 0
 
     @Volatile
     private var destroyed = false
@@ -80,19 +82,24 @@ class TrackingService : Service(), LocationListener {
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java).cancel(INTERRUPTED_NOTIFICATION_ID)
-        handler.post { startRecording(mode) }
+        handler.post { startRecording(mode, startId) }
         return START_STICKY
     }
 
-    private fun startRecording(mode: TrackingMode?) {
-        if (destroyed || trekId != null) return
+    private fun startRecording(mode: TrackingMode?, startId: Int) {
+        lastStartId = startId
+        if (destroyed) return
+        var trek: Trek? = null
         try {
-            val trek = recorder.begin(mode)
+            if (trekId?.let(recorder::isUnfinished) == true) return
+            trekId = null
+            trek = recorder.begin(mode)
             if (trek == null ||
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
                 LocationManager.GPS_PROVIDER !in locationManager.allProviders
             ) {
-                stopSelf()
+                if (trek != null) notifyInterrupted()
+                stopSelf(startId) // Does nothing if a newer start is on its way.
                 return
             }
             if (destroyed) {
@@ -115,15 +122,22 @@ class TrackingService : Service(), LocationListener {
             )
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not begin GPS updates: ${e::class.simpleName}")
+            val wasRecorded = trekId != null || trek != null
             trekId = null
             if (wakeLock.isHeld) wakeLock.release()
             recorder.setRecording(false)
-            stopSelf()
+            if (wasRecorded) notifyInterrupted()
+            stopSelf(startId)
         }
     }
 
     override fun onLocationChanged(location: Location) {
-        recorder.add(location.toPoint(trekId ?: return))
+        if (recorder.add(location.toPoint(trekId ?: return))) return
+        // The trek was finished as an interrupted one while its recording was starting.
+        locationManager.removeUpdates(this)
+        trekId = null
+        recorder.setRecording(false)
+        stopSelf(lastStartId) // Does nothing if a new trek was started meanwhile.
     }
 
     // Android 10 crashes if these three are missing.

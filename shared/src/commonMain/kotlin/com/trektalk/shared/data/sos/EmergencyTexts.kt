@@ -16,6 +16,7 @@ import com.trektalk.shared.storage.SosDao
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,9 +55,9 @@ private const val LOOK_SECONDS = 5L
 private const val NOT_READY_SECONDS = 30L
 
 /**
- * Texts the emergency contact during this phone's own SOS. It is told of an SOS only after that is saved, runs on its
- * own, and lets no error out, so the SOS to the squads never waits for it. Whatever is given to the phone is saved
- * before, so that a text never goes out twice.
+ * Texts the emergency contact during this phone's own SOS. It is told of an SOS after that is saved, or as soon as
+ * saving has failed. It runs on its own and lets no error out, so the SOS to the squads never waits for it. Whatever is
+ * given to the phone is saved before, so that a text never goes out twice.
  */
 class EmergencyTexts(
     settings: LocalSettings,
@@ -69,7 +70,7 @@ class EmergencyTexts(
     private val io: CoroutineContext,
     private val now: () -> Long = ::secondsNow,
 ) {
-    private class Shown(val sosId: Long, val number: String, val status: TextStatus)
+    private class Shown(val record: TextRecord, val number: String, val status: TextStatus)
 
     private val records = TextRecords(settings)
     private val lock = Mutex()
@@ -77,6 +78,9 @@ class EmergencyTexts(
 
     /** The try whose result this run of the app is waiting for. */
     private var inFlight: TextTicket? = null
+
+    /** The SOS that goes on, but cannot be saved, mostly because the storage is full. */
+    private var unsaved: Long? = null
 
     private val shown = MutableStateFlow<Shown?>(null)
     private val starting = MutableStateFlow<Long?>(null)
@@ -137,7 +141,8 @@ class EmergencyTexts(
     fun status(sosId: Long): Flow<TextStatus> =
         combine(shown, starting, number, ability) { shown, starting, number, ability ->
             when {
-                shown?.sosId == sosId -> shown.status.takeIf { isAbout(shown, number) } ?: TextStatus.ByHand
+                shown?.record?.isAbout(sosId) == true ->
+                    if (isAbout(shown, number)) shown.status else TextStatus.ByHand
                 starting == sosId && number.isNotEmpty() && ability == TextAbility.Allowed -> TextStatus.Sending()
                 else -> TextStatus.ByHand
             }
@@ -146,7 +151,7 @@ class EmergencyTexts(
     /** Whoever changes the contact during an SOS must not read that the new one was told. */
     private fun isAbout(shown: Shown, number: String) = shown.number.isEmpty() || shown.number == number
 
-    /** The button was held. Until [started], the SOS is not saved yet. */
+    /** The button was held. The SOS is not saved yet. */
     fun starting(sosId: Long) {
         starting.value = sosId
     }
@@ -178,11 +183,57 @@ class EmergencyTexts(
 
     /** Needs the lock. What is already noted about this SOS stays, or a text could go out twice. */
     private fun begin(sosId: Long) {
-        if (records.load()?.sosId != sosId) {
+        if (records.load()?.isAbout(sosId) != true) {
             records.save(TextRecord(sosId))
             inFlight = null
         }
         records.beginning = null
+        unsaved = null
+    }
+
+    /** The SOS could not be saved yet. The contact must not wait for that. More than one call changes nothing. */
+    fun startedUnsaved(sosId: Long) = change {
+        if (unsaved != sosId && dao.own() == null) {
+            if (records.load()?.isAbout(sosId) != true) {
+                records.save(TextRecord(sosId))
+                inFlight = null
+            }
+            unsaved = sosId
+        }
+    }
+
+    /** "I am safe" was pressed, also if the SOS was never saved. */
+    fun endedUnsaved() = change {
+        unsaved = null
+        val left = records.beginning
+        if (left != null && records.load()?.isAbout(left) == true) records.beginning = null
+    }
+
+    private fun change(action: () -> Unit): Job =
+        scope.launch {
+            try {
+                lock.withLock { withContext(io) { action() } }
+                wakeUps.trySend(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The SOS comes first, and the user has the button.
+            }
+        }
+
+    /** The same SOS goes on as [newId] after [save], and its texts with it. */
+    suspend fun renumber(sosId: Long, newId: Long, save: () -> Unit) {
+        lock.withLock {
+            withContext(io) {
+                // The record knows both numbers, so it does not matter if the app is closed between the two.
+                records.load()?.takeIf { it.isAbout(sosId) }?.let { record ->
+                    records.save(record.copy(sosId = newId, earlierIds = record.earlierIds + record.sosId))
+                    inFlight = inFlight?.let { if (record.isAbout(it.sosId)) it.copy(sosId = newId) else it }
+                }
+                save()
+            }
+        }
+        wakeUps.trySend(Unit)
     }
 
     /** Only for an SOS that the user has just started, and only after it is saved. */
@@ -205,11 +256,12 @@ class EmergencyTexts(
     suspend fun report(ticket: TextTicket, parts: Int, outcome: TextOutcome) {
         lock.withLock {
             withContext(io) {
-                val record = records.load()?.takeIf { it.sosId == ticket.sosId }
+                val record = records.load()?.takeIf { it.isAbout(ticket.sosId) }
                 val step = record?.get(ticket.kind)
                 if (step?.state == TextState.Handed && step.attempt == ticket.attempt) {
                     val after = step.after(outcome, parts)
-                    if (after.goodParts + after.badParts >= parts && inFlight == ticket) inFlight = null
+                    val isKnown = inFlight == ticket.copy(sosId = record.sosId)
+                    if (after.goodParts + after.badParts >= parts && isKnown) inFlight = null
                     records.save(record.with(ticket.kind, after))
                 }
             }
@@ -242,11 +294,13 @@ class EmergencyTexts(
 
     private fun next(): Long? {
         val record = records.load() ?: return null
-        val active = dao.own()?.sosId
+        val active = dao.own()?.sosId ?: unsaved
         return when {
-            active == record.sosId -> during(record)
+            active != null && record.isAbout(active) -> during(record)
             // "I am safe" from an earlier SOS must never arrive during a new one.
             active != null -> forget()
+            // The app was closed before this SOS could be saved, so nobody has pressed "I am safe".
+            record.endedAt == null && records.beginning == record.sosId -> forget()
             record.endedAt == null -> after(record.copy(endedAt = now()).also(records::save), 0)
             else -> after(record, now() - record.endedAt)
         }
@@ -372,7 +426,7 @@ class EmergencyTexts(
     private fun show() {
         val record = records.load()?.takeIf { it.endedAt == null }
         number.value = dialable(savedNumber())
-        shown.value = record?.let { Shown(it.sosId, it.number, statusOf(it)) }
+        shown.value = record?.let { Shown(it, it.number, statusOf(it)) }
     }
 
     private fun statusOf(record: TextRecord): TextStatus {

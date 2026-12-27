@@ -162,6 +162,17 @@ class PhoneNoticeBoardTest {
     }
 
     @Test
+    fun `a later alarm never gets the name of an earlier one`() {
+        board.show(help, Manner.Normal)
+        board.lend(Notice.General.Sos)
+        board.lent()
+        board.remove(help.tag)
+        assertEquals(emptySet<String>(), board.shown())
+        board.show(Notice.NeedsHelp("m", "r", "Meera", "Family"), Manner.Normal)
+        assertEquals("Meera needs help", texts(board.lend(Notice.General.Sos)).first())
+    }
+
+    @Test
     fun `a tap opens the right page, but not again from the list of recent apps`() {
         val expected = mapOf(
             help to Tap.Alert("k"),

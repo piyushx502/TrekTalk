@@ -21,8 +21,10 @@ class PhotoSaver(private val chats: Chats, private val albums: PhotoAlbums) {
     /** False if it could not be saved. A photo that is still in the gallery is not saved again. */
     suspend fun save(roomId: String, squad: String, id: MessageId, time: Long): Boolean = lock.withLock {
         if (chats.savedPhoto(roomId, id)?.let { albums.has(it) } == true) return true
-        if (chats.photo(roomId, id) == null) chats.loadPhoto(roomId, id)
-        val jpeg = chats.photo(roomId, id) ?: return false
+        val jpeg = chats.photo(roomId, id) ?: run {
+            chats.loadPhoto(roomId, id)
+            chats.photo(roomId, id)
+        } ?: return false
         val saved = albums.save(albumOf(squad), jpeg, time) ?: return false
         chats.photoSaved(roomId, id, saved)
         true

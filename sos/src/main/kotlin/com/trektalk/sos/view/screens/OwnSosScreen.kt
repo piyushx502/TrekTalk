@@ -1,6 +1,7 @@
 package com.trektalk.sos.view.screens
 
 import android.Manifest
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.agoText
 import com.trektalk.design.components.hasPreciseLocation
+import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
@@ -92,7 +94,7 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
     val context = LocalContext.current
     var mayLocate by remember { mutableStateOf(context.hasPreciseLocation()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mayLocate = context.hasPreciseLocation() }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    val askForLocation = rememberLocationQuestion {
         mayLocate = context.hasPreciseLocation()
         if (mayLocate) viewModel.record()
     }
@@ -100,15 +102,32 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
         onCall = context::openDialler,
         onText = { context.openMessage(state.emergencyNumber, state.whereabouts.position, state.whereabouts.now) },
         onTellSquads = { viewModel.tellSquads() },
-        onAllowLocation = {
-            request.launch(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-            )
-        },
+        onAllowLocation = askForLocation,
         onHide = viewModel::hideOwn,
         onEnd = viewModel::end,
     )
     OwnSosScreen(state, sos, mayLocate, actions)
+}
+
+/** Lets Android ask for the location, or opens its settings if it asks no more. [onAnswer] looks at what is allowed. */
+@Composable
+internal fun rememberLocationQuestion(onAnswer: () -> Unit): () -> Unit {
+    val activity = LocalActivity.current
+    val context = LocalContext.current
+    fun mayExplain() =
+        activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) == true
+    var isBlocked by rememberSaveable { mutableStateOf(false) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        onAnswer()
+        // Whoever has refused just now, in Android's own question, does not want the settings.
+        if (!context.hasPreciseLocation() && isBlocked && !mayExplain()) context.openAppSettings()
+    }
+    return {
+        isBlocked = !mayExplain()
+        request.launch(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+        )
+    }
 }
 
 @Composable

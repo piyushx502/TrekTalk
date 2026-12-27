@@ -291,6 +291,70 @@ class EmergencyTextsTest : PhonesTest() {
     }
 
     @Test
+    fun `full storage does not keep the text back, and it goes out only once`() = runTest {
+        val asha = phone()
+        asha.fillStorage("INSERT ON own_sos")
+        asha.sos.start()
+        seconds(5)
+        assertEquals(listOf(TextKind.Help), asha.kinds())
+        asha.sos.start()
+        seconds(5)
+        asha.result(TextOutcome.Sent)
+        asha.freeStorage()
+        seconds(5)
+        assertEquals(TextStatus.Sent(asha.now() - 5, hasPosition = true), asha.status())
+        assertEquals("still one", 1, asha.given.size)
+        asha.sos.end()
+        seconds(1)
+        assertEquals(listOf(TextKind.Help, TextKind.Safe), asha.kinds())
+    }
+
+    @Test
+    fun `I am safe is texted also if the SOS was never saved, but not because the app was closed`() = runTest {
+        for (isSafe in listOf(true, false)) {
+            val asha = phone()
+            asha.fillStorage("INSERT ON own_sos")
+            asha.sos.start()
+            seconds(2)
+            asha.result(TextOutcome.Sent)
+            if (isSafe) asha.sos.end()
+            seconds(2)
+            asha.restart()
+            seconds(60)
+            assertEquals(if (isSafe) listOf(TextKind.Help, TextKind.Safe) else listOf(TextKind.Help), asha.kinds())
+        }
+    }
+
+    @Test
+    fun `the texts go on if the SOS gets a new number`() = runTest {
+        val asha = startedPhone()
+        val before = checkNotNull(asha.sos.own.value).sosId
+        asha.texts.renumber(before, before + 1) { asha.database.sosDao().renumber(before, before + 1) }
+        asha.restart()
+        runCurrent()
+        asha.result(TextOutcome.Sent)
+        seconds(60)
+        assertEquals("no second text", listOf(TextKind.Help), asha.kinds())
+        asha.sos.end()
+        seconds(1)
+        assertEquals(listOf(TextKind.Help, TextKind.Safe), asha.kinds())
+    }
+
+    @Test
+    fun `a new number that could not be saved does not lose the texts`() = runTest {
+        val asha = startedPhone()
+        asha.result(TextOutcome.Sent)
+        val before = checkNotNull(asha.sos.own.value).sosId
+        assertTrue(runCatching { asha.texts.renumber(before, before + 1) { error("full") } }.isFailure)
+        assertEquals(TextStatus.Sent(asha.now(), hasPosition = true), asha.status())
+        asha.texts.renumber(before, before + 2) { asha.database.sosDao().renumber(before, before + 2) }
+        seconds(60)
+        asha.sos.end()
+        seconds(1)
+        assertEquals(listOf(TextKind.Help, TextKind.Safe), asha.kinds())
+    }
+
+    @Test
     fun `the button pressed twice is one text`() = runTest {
         val asha = phone()
         asha.sos.start()

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -167,6 +169,22 @@ class SquadUnreachableTest : PhonesTest() {
         phone.squads.chooseCompany(TrekCompany.OnlyMe)
         seconds(0)
         assertFalse(isUnreachable)
+    }
+
+    @Test
+    fun `it is not said about a squad that the phone is not in`() = trek {
+        val room = squad.roomId
+        record(TrekCompany.OneSquad("another"))
+        server.loseSignal()
+        seconds(60)
+        assertFalse(isUnreachable)
+        phone.squads.chooseCompany(squad)
+        seconds(10)
+        assertTrue(isUnreachable)
+        phone.leave()
+        seconds(0)
+        assertFalse(isUnreachable)
+        assertNull(phone.squads.link(room).first())
     }
 
     @Test

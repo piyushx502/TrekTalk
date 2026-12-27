@@ -248,4 +248,11 @@ abstract class PhonesTest {
             Phone(this, server, name).also { letIn(it, asha, asha.invite()) }
         }
     }
+
+    /** From now on [what] cannot be saved, as with full storage. */
+    protected fun Phone.fillStorage(what: String) = database.openHelper.writableDatabase.execSQL(
+        "CREATE TRIGGER full_storage BEFORE $what BEGIN SELECT RAISE(ABORT, 'full'); END",
+    )
+
+    protected fun Phone.freeStorage() = database.openHelper.writableDatabase.execSQL("DROP TRIGGER full_storage")
 }

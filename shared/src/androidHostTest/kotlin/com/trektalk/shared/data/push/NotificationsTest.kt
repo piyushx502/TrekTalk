@@ -612,6 +612,39 @@ class NotificationsTest : PhonesTest() {
     }
 
     @Test
+    fun `a report of a member changes no notification, so none is worked out anew`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        val bell = Bell(this, ravi).also { it.open() }
+        asha.write("One")
+        seconds(5)
+        val heard = checkNotNull(ravi.members().getValue("Asha").lastSeen)
+        val looks = bell.board.looks
+        seconds(65)
+        assertTrue("a report came", checkNotNull(ravi.members().getValue("Asha").lastSeen) > heard)
+        assertEquals(looks, bell.board.looks)
+    }
+
+    @Test
+    fun `a new name of the sender or the squad shows at once, and muting takes the text away`() = runTest {
+        val (asha, ravi) = pair()
+        asha.write("One")
+        seconds(2)
+        ravi.signal(PushKind.Message)
+        seconds(2)
+        val room = ravi.phone.room()
+        val members = ravi.phone.database.memberDao()
+        members.save(members.all(room).map { it.copy(name = "Asha K") })
+        seconds(1)
+        assertEquals(listOf("Asha K"), (ravi.texts().single() as Notice.Messages).names)
+        ravi.phone.database.squadCardDao().setLook(room, "Hampta", 1)
+        seconds(1)
+        assertEquals("Hampta", (ravi.texts().single() as Notice.Messages).squad)
+        ravi.phone.squads.setMuted(room, true)
+        seconds(1)
+        assertEquals(emptyList<Notice>(), ravi.texts())
+    }
+
+    @Test
     fun `live talks, reactions and read notes give none`() = runTest {
         val (asha, ravi) = squadOf(server(), "Ravi")
         val bell = Bell(this, ravi).also { it.open() }

@@ -19,8 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 
 /** Letters, symbols and the shaded relief, which every download also needs. Measured on 2026-12-23. */
@@ -44,7 +46,9 @@ class OfflineMapsViewModel(
 ) : ViewModel() {
     private var checking: Job? = null
     private val check = MutableStateFlow<SizeCheck?>(null)
-    private val position = whereabouts.position.asState(this, null)
+
+    /** Only where a map begins, so the first known place is enough. */
+    private val position = whereabouts.position.filterNotNull().take(1).asState(this, null)
     private val mutableEffects = Channel<OfflineMapsEffect>(Channel.BUFFERED)
     val effects: Flow<OfflineMapsEffect> = mutableEffects.receiveAsFlow()
 
@@ -54,7 +58,7 @@ class OfflineMapsViewModel(
     private fun seen(areas: List<Area>?) =
         areas?.map { it.copy(bytes = 0) } to areas?.sumOf { it.bytes }?.let { (it / 1e6).roundToInt() }
 
-    /** Looks once for where this phone is. The [state] keeps looking. */
+    /** Looks once for where this phone is. The [state] looks until it is known. */
     suspend fun place(): Place? = whereabouts.position.first()?.let { Place(it.latitude, it.longitude) }
 
     val state: StateFlow<OfflineMapsState> = combine(maps.areas, check, position) {

@@ -86,7 +86,7 @@ They have the look of the tabs. The reasons are in the specs of [the list of tre
 
 ## Movement and vibration
 
-- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, a card of History grows into its page in 0.85 seconds, the map of a trek then follows its route for about 4 seconds, which a tap ends, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
+- Movement answers a touch or explains a change, and takes less than half a second. Only a climb is drawn a little longer, once, a card of History grows into its page in 0.85 seconds, the map of a trek then follows its route for about 4 seconds, which a tap ends, and the container of the open tab takes up to 0.75 seconds, or 1.2 seconds past Talk, and longer by the time the phone was held up, because it never jumps. Colour and opacity never overshoot. Nothing moves all the time, except a bar while the app is busy.
 - A pressed button only changes its colour a little. Its touch area never moves. The keys on red also go down in 60 ms and come up a little softer (`keyTravel`).
 - Running numbers and everything about an SOS do not move or fade, apart from the keys on red. The map is never drawn in a new size step by step.
 - With the phone's animations off, everything still works. A time that is a rule, such as the 3 or 5 seconds of the SOS button, uses `RealTime`, so that the phone's animation speed cannot change it.

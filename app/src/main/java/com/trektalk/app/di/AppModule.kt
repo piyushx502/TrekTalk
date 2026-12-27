@@ -70,9 +70,10 @@ val appModule: Module = module {
     // The microphone is used only while the app is on screen.
     single {
         VisibleActivities(
-            onLeave = {
+            onLeave = { isRebuilt ->
                 get<Voice>().stopTalking()
-                get<ChatVoice>().stop()
+                // Turning the phone does not end a voice message that is being recorded.
+                if (!isRebuilt) get<ChatVoice>().stop()
             },
         )
     } bind AppVisibility::class

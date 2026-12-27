@@ -5,16 +5,19 @@ import com.trektalk.shared.domain.millisNow
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.trackStats
+import com.trektalk.shared.domain.trek.statsOf
 import com.trektalk.shared.domain.trek.trekSummary
 import com.trektalk.shared.domain.trek.usablePoints
+import com.trektalk.shared.storage.TrackPointEntity
 import com.trektalk.shared.storage.TrekDao
 import com.trektalk.shared.storage.TrekEntity
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -34,6 +37,8 @@ class TrekRepository(
     private val io: CoroutineContext,
     private val background: CoroutineContext,
     private val onTrekOver: () -> Unit = {},
+    /** Saves the points that the recorder still keeps in memory, or fails. */
+    private val saveWaiting: () -> Unit = {},
     private val nowMillis: () -> Long = ::millisNow,
 ) {
     /** The trek being recorded, or one that was interrupted. */
@@ -61,20 +66,34 @@ class TrekRepository(
     fun trek(trekId: Long): Flow<TrekView?> = dao.observeTrek(trekId).withPoints()
 
     suspend fun finishInterrupted() {
-        withContext(io) { dao.finish(nowMillis(), interrupted = true) }
+        try {
+            withContext(io) {
+                saveWaiting()
+                dao.finish(nowMillis(), interrupted = true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            return // The storage is full. The trek stays interrupted, and can be finished later.
+        }
         onTrekOver()
     }
 
-    private fun Flow<TrekEntity?>.withPoints(): Flow<TrekView?> = flatMapLatest { trek ->
-        if (trek == null) {
-            flowOf(null)
-        } else {
-            dao.observePoints(trek.id).conflate().map { saved ->
-                val points = saved.map { it.toPoint() }
-                TrekView(trek.toTrek(), usablePoints(points), trackStats(points))
-            }
+    private fun Flow<TrekEntity?>.withPoints(): Flow<TrekView?> = distinctUntilChanged().flatMapLatest { trek ->
+        when {
+            trek == null -> flowOf(null)
+
+            // Nothing is added to it any more, but each point of the next trek would make a Flow read it again.
+            trek.endedAt != null -> flowOf(view(trek, withContext(io) { dao.points(trek.id) }))
+
+            else -> dao.observePoints(trek.id).conflate().map { view(trek, it) }
         }
     }.flowOn(background)
+
+    private fun view(trek: TrekEntity, saved: List<TrackPointEntity>): TrekView {
+        val usable = usablePoints(saved.map { it.toPoint() })
+        return TrekView(trek.toTrek(), usable, statsOf(usable))
+    }
 
     /** The newest place this phone knows. Blocks. */
     fun lastPosition(): TrackPoint? {

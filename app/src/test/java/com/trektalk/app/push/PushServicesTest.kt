@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.RemoteMessage
 import com.trektalk.app.StartedByTest
+import com.trektalk.app.stopApp
 import com.trektalk.shared.data.push.Manner
 import com.trektalk.shared.data.push.Notice
 import com.trektalk.shared.data.push.NoticeBoard
@@ -25,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
-import org.koin.core.context.stopKoin
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -41,7 +41,7 @@ class PushServicesTest {
     private val board get() = GlobalContext.get().get<NoticeBoard>()
 
     @After
-    fun stop() = stopKoin()
+    fun stop() = stopApp()
 
     @Test
     fun `the service keeps the app running with one notification, and gives it back`() {

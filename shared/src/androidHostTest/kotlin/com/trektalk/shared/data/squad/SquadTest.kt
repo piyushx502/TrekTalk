@@ -15,6 +15,7 @@ import com.trektalk.shared.storage.OutboxMessage
 import java.util.Base64
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -380,6 +381,77 @@ class SquadTest : PhonesTest() {
         assertTrue(asha.silence("Ravi") <= REPORT_SECONDS)
         assertEquals(1, ravi.members().size)
         assertEquals("one connection per phone", 2, server.live.size)
+    }
+
+    @Test
+    fun `one check without an answer does not end a connection that works`() = runTest {
+        val server = server()
+        val (asha, _) = squadOf(server, "Ravi")
+        val lines = server.live.toList()
+        server.failStates = 1
+        advanceTimeBy(65_000)
+        assertEquals("it was asked", 0, server.failStates)
+        assertEquals(lines, server.live)
+        assertEquals(LinkState.Connected, asha.link())
+
+        server.failStates = 1
+        lines.first { it.userId() == asha.server.userId }.announceChange()
+        runCurrent()
+        assertEquals("the other phone asked at once", 0, server.failStates)
+        assertEquals(lines, server.live)
+    }
+
+    @Test
+    fun `after many checks without an answer the phone connects anew`() = runTest {
+        val server = server()
+        val asha = creator(server)
+        val line = server.live.single()
+        server.failStates = Int.MAX_VALUE
+        server.attempts.clear()
+        advanceTimeBy(100_000)
+        assertEquals(listOf(line), server.live)
+        assertTrue("not each second", server.attempts.size in 2..4)
+        advanceTimeBy(100_000)
+        assertEquals(LinkState.NoConnection, asha.link())
+        server.failStates = 0
+        advanceTimeBy(17_000)
+        assertEquals(LinkState.Connected, asha.link())
+    }
+
+    @Test
+    fun `an answer to an SOS still leaves a phone that is put away`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        backgroundScope.launch {
+            shouldConnect(ravi.isVisible, ravi.isRecording, ravi.sos.own, ravi.database.messageDao().newestUrgent())
+                .collect { ravi.active.value = it }
+        }
+        asha.sos.start()
+        advanceTimeBy(2_000)
+        ravi.server.goOffline()
+        ravi.sos.seen(ravi.sos.alerts.value.single())
+        ravi.isVisible.value = false
+        advanceTimeBy(60_000)
+        ravi.server.goOnline()
+        advanceTimeBy(17_000)
+        assertEquals(listOf("Ravi"), asha.sos.own.value?.squads.orEmpty().flatMap { it.answers }.map { it.name })
+        assertFalse("nothing else needs a connection", ravi.active.value)
+    }
+
+    @Test
+    fun `a check that finds nothing new writes nothing`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        // Its reports would change when it was last heard.
+        ravi.active.value = false
+        runCurrent()
+        var changes = 0
+        backgroundScope.launch { asha.database.memberDao().observeAll().collect { changes++ } }
+        backgroundScope.launch { asha.database.squadCardDao().observeAll().collect { changes++ } }
+        runCurrent()
+        server.attempts.clear()
+        advanceTimeBy(300_000)
+        assertTrue(server.attempts.size > 5)
+        assertEquals("only what was there at the start", 2, changes)
     }
 
     @Test

@@ -116,9 +116,12 @@ fun sharedModule(config: SharedConfig): Module = module {
     }
     single { TrekRecorder(get(), get(), { getOrNull<SquadRepository>()?.chooseCompany(null) }) }
     single {
-        TrekRepository(get(), get(), get(IO), get(BACKGROUND), { getOrNull<SquadRepository>()?.chooseCompany(null) })
+        TrekRepository(
+            get(), get(), get(IO), get(BACKGROUND), { getOrNull<SquadRepository>()?.chooseCompany(null) },
+            saveWaiting = { get<TrekRecorder>().saveWaiting() },
+        )
     }
-    single { WhereaboutsSource(getOrNull(), get(), get(), get(IO)) }
+    single { WhereaboutsSource(getOrNull(), get(), get(), get(IO), scope = get<CoroutineScope>()) }
 
     notifications()
 
@@ -132,6 +135,7 @@ fun sharedModule(config: SharedConfig): Module = module {
                     get<AppVisibility>().isVisible,
                     get<TrekRecorder>().isRecording,
                     get<SosCenter>().own,
+                    get<TrekDatabase>().messageDao().newestUrgent(),
                 ),
                 io = get(IO),
                 batteryPercent = get<PhoneStatus>()::batteryPercent,

@@ -58,7 +58,7 @@ class TrackStatsTest {
     fun `a wrong start does not spoil the trek`() {
         val points = listOf(point(39.2).copy(time = 0)) + walk(1, 100)
         assertEquals(1101.0, trackStats(points).distanceMeters, 1.0)
-        assertEquals(101, usablePoints(points).size)
+        assertEquals(points.drop(1), usablePoints(points))
     }
 
     @Test
