@@ -22,9 +22,14 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - You can silence messages, requests, SOS and the notice about photos separately in Android's settings. SOS has two entries there. Leave both on.
 - A phone without Google services gets nothing while TrekTalk is closed. Keep it open or record a trek.
 
+## Widget
+
+Press long on the home screen, choose **Widgets**, then **TrekTalk**. Without a trek it has **Start trek** and **SOS**. During a trek it shows distance, time and **SOS**. It only opens TrekTalk: **SOS** there still has to be held. It shows no position and no names. The distance is renewed about once a minute.
+
 ## Recording
 
-- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Tracking mode** from **Profile**. You can choose the other one on the Trek tab for a single trek.
+- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. With **Ask every time** in **Profile**, you choose on the Trek tab before each trek. Otherwise the trek starts with your **Tracking mode** from **Profile**. During a trek, **Change tracking mode** switches for that trek only, without a gap. During an SOS it cannot be changed.
+- Before the start, the Trek tab shows how exact your position is: **Looking for GPS**, **GPS inexact** or **GPS ready**, with metres. You can start at any time. If the compass is off, move the phone in a figure of eight.
 - Tap **Start trek**. You can lock the screen. Tap **Finish trek** at the end.
 - **Show my location** is the sign with a small target on the map, at the right just above the sheet. Tap it to bring the map back to where you are. If the phone is on its side, it is at the bottom right of the map.
 - During a trek with a squad, **No connection. Your trek is still being recorded.** means that your squad gets nothing from you at the moment. It appears after about 10 seconds without a connection. The app keeps trying by itself, and the line goes away when the connection is back.
@@ -37,7 +42,8 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - At the top are your name and the distance of all your treks. Below are your totals, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek, or **Treks** to see them all in History.
 - Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
-- **Tracking mode** is what the Trek tab starts with. An SOS always records in Endurance.
+- **Tracking mode** is **Ask every time**, **Endurance** or **Performance**. A recording that an SOS starts is in Endurance.
+- **Does this phone ring?** under **Safety** opens **Trek check**, where you can send the test alarm.
 - **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
 - **Loading photos** says when photos in your chats are loaded: **Wi-Fi and mobile data**, **Only on Wi-Fi**, or **Only after a tap**. A photo has about 70 KB. Texts, voice messages, places and SOS always load.
 - **Emergency contact**, **Trek check**, **Privacy** and **About TrekTalk** are here too.

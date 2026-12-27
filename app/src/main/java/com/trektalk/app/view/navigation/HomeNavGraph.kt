@@ -59,7 +59,7 @@ fun HomeNavGraph(
     offlineMapsViewModel: OfflineMapsViewModel,
     pushViewModel: PushViewModel,
     talk: () -> TalkKey,
-    usualMode: () -> TrackingMode,
+    usualMode: () -> TrackingMode?,
     onMessage: (String) -> Unit,
     onMapSos: (IntRect) -> Unit,
     modifier: Modifier = Modifier,

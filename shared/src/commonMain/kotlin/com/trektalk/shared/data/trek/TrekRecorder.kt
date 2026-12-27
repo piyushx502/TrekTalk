@@ -54,6 +54,12 @@ class TrekRecorder(
         return trek
     }
 
+    /** Saves another [mode] in the unfinished trek and gives that trek, or null if there is none. Blocks. */
+    fun changeMode(mode: TrackingMode): Trek? {
+        dao.setMode(mode)
+        return dao.findUnfinished()?.toTrek()
+    }
+
     /** A trek that is recorded, or was interrupted. */
     suspend fun hasUnfinished(): Boolean = dao.hasUnfinished()
 

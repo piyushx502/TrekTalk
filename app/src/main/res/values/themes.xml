@@ -3,9 +3,12 @@
     <style name="Theme.TrekTalk" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <!-- The same ground as the first screen. It follows the phone, also if the user chose light or dark. -->
-        <item name="android:windowBackground">@color/ground</item>
+        <!-- The logo on the ground of the first screen, until the app has drawn. -->
+        <item name="android:windowBackground">@drawable/splash_window</item>
     </style>
     <color name="ground">#EDEEE9</color>
     <color name="ic_launcher_background">#CBCA86</color>
+    <color name="widget_ground">#F5EFDD</color>
+    <color name="widget_content">#18382A</color>
+    <color name="sos_red">#B3261E</color>
 </resources>

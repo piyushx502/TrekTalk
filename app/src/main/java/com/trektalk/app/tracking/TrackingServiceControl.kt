@@ -13,9 +13,19 @@ class TrackingServiceControl(private val context: Context) : TrackingControl {
         )
     }
 
-    override fun finish() {
+    override fun changeMode(mode: TrackingMode) = tell(
+        Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_MODE)
+            .putExtra(TrackingService.EXTRA_MODE, mode.name),
+    )
+
+    override fun finish() = tell(
+        Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_FINISH),
+    )
+
+    /** To the service that is running. */
+    private fun tell(intent: Intent) {
         try {
-            context.startService(Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_FINISH))
+            context.startService(intent)
         } catch (_: IllegalStateException) {
             // Android forbids starting a service from the background when it is not running anyway.
         }

@@ -24,5 +24,8 @@ interface AppVisibility {
 interface TrackingControl {
     /** Starts a trek, or continues the unfinished one. Call only while the app is on screen. */
     fun start(mode: TrackingMode)
+
+    /** For the trek that is being recorded. It counts from the next position. */
+    fun changeMode(mode: TrackingMode)
     fun finish()
 }

@@ -22,7 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.pressedGround
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.LocalPageColors
@@ -82,6 +86,30 @@ fun ModeChoice(mode: TrackingMode, onMode: (TrackingMode) -> Unit, modifier: Mod
                 second.placeRelative(0, size.maxHeight + gap)
             }
         }
+    }
+}
+
+/** For the trek that is running: a quiet button that opens the same two cards. */
+@Composable
+internal fun ModeChange(mode: TrackingMode, enabled: Boolean, onChange: (TrackingMode) -> Unit) = Column(
+    Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.s), Alignment.CenterHorizontally,
+) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val words = if (isOpen) {
+        stringResource(R.string.change_mode_close, stringResource(mode.label))
+    } else {
+        stringResource(R.string.change_mode)
+    }
+    // It keeps its room while it is off, so that the sheet does not move.
+    PillButton(
+        words, { isOpen = !isOpen }, Modifier.widthIn(max = MaxWidth.action).fillMaxWidth(), isQuiet = true,
+        enabled = enabled,
+    )
+    if (isOpen && enabled) {
+        ModeChoice(mode, {
+            isOpen = false
+            onChange(it)
+        })
     }
 }
 

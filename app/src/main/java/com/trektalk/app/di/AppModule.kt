@@ -15,6 +15,7 @@ import com.trektalk.app.tracking.TrackingServiceControl
 import com.trektalk.app.voice.PhoneLoudness
 import com.trektalk.app.voice.PhoneLoudspeaker
 import com.trektalk.app.voice.PhoneMicrophone
+import com.trektalk.app.widget.TrekWidgets
 import com.trektalk.shared.data.chat.ChatVoice
 import com.trektalk.shared.data.chat.Chats
 import com.trektalk.shared.data.chat.PhoneNetwork
@@ -52,6 +53,7 @@ val appModule: Module = module {
     single<PhoneStatus> { AndroidPhoneStatus(androidContext()) }
     single<TextSender> { PhoneTextSender(androidContext()) }
     single<TrackingControl> { TrackingServiceControl(androidContext()) }
+    single { TrekWidgets(androidContext(), get(), get()) }
     single { PhoneNoticeBoard(androidContext()) } bind NoticeBoard::class
     single { PhoneSiren(androidContext(), get()) } bind Siren::class
     single<PushPhone> { GooglePushPhone(androidContext(), get()) }

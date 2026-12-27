@@ -75,7 +75,11 @@
     <string name="profile_endurance_text">A position about every 12 seconds. Saves battery on long treks.</string>
     <string name="profile_performance">Performance</string>
     <string name="profile_performance_text">A position every 3 seconds. A finer route, but uses more battery.</string>
-    <string name="profile_usual_mode_text">New treks start with this. You can still change it on the Trek tab.</string>
+    <string name="profile_usual_mode_text">New treks start with this. You can change it during a trek, for that trek only.</string>
+    <string name="profile_ask">Ask every time</string>
+    <string name="profile_ask_text">You choose on the Trek tab before each trek.</string>
+    <string name="profile_ring">Does this phone ring?</string>
+    <string name="profile_ring_text">Send a test alarm from Trek check</string>
     <string name="profile_like_phone">Like the phone</string>
     <string name="profile_like_phone_text">Changes together with your phone.</string>
     <string name="profile_always_light">Always light</string>

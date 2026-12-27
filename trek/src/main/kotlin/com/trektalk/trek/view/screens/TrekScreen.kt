@@ -71,7 +71,7 @@ import kotlinx.coroutines.Dispatchers
 
 @Composable
 fun TrekRoute(
-    viewModel: TrekViewModel, sosViewModel: SosViewModel, pushViewModel: PushViewModel, usualMode: TrackingMode,
+    viewModel: TrekViewModel, sosViewModel: SosViewModel, pushViewModel: PushViewModel, usualMode: TrackingMode?,
     sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
 ) {
     val push by pushViewModel.state.collectAsStateWithLifecycle()
@@ -124,6 +124,7 @@ fun TrekRoute(
         onFinish = viewModel::finish,
         onFinishInterrupted = viewModel::finishInterrupted,
         usualMode = usualMode,
+        onChangeMode = viewModel::changeMode,
     )
     LocationOffSheet(allowed && locationOff, state.isSosActive, sosButton, onClose = { locationOff = false })
 }
@@ -145,13 +146,15 @@ fun TrekScreen(
     hasContact: Boolean,
     onContact: (String) -> Unit,
     mayStart: () -> Boolean = { true },
-    usualMode: TrackingMode = TrackingMode.Endurance,
+    usualMode: TrackingMode? = null,
     background: CoroutineContext = Dispatchers.Default,
     textsItself: Boolean = false,
+    onChangeMode: (TrackingMode) -> Unit = {},
 ) {
-    // Null until another mode than the usual one is chosen, which counts for one trek only.
+    // Null until a mode is chosen here, which is asked without a usual one and counts for one trek only.
     var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
-    val mode = chosen ?: usualMode
+    val mode = usualMode ?: chosen ?: TrackingMode.Endurance
+    val asked = mode.takeIf { usualMode == null }
     // The trek that the question about finishing is for.
     var finishing by rememberSaveable { mutableStateOf<Long?>(null) }
     var recenter by remember { mutableIntStateOf(0) }
@@ -166,9 +169,9 @@ fun TrekScreen(
         return
     }
 
-    val phase = seen.phase(mode)
+    val phase = seen.phase(asked)
     // Another finger could press a button that no longer fits.
-    val latest by rememberUpdatedState(state.phase(mode))
+    val latest by rememberUpdatedState(state.phase(asked))
     val isRecording = phase is TrekPhase.Recording
     LaunchedEffect(isRecording) { if (isRecording) chosen = null }
     val points = seen.current?.points
@@ -194,7 +197,9 @@ fun TrekScreen(
             )
         },
         sheet = {
-            PhaseContent(phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb })
+            PhaseContent(
+                phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb }, onChangeMode,
+            )
         },
         actions = {
             PhaseActions(

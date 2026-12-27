@@ -4,6 +4,7 @@ import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.storage.LocalSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class AppSettingsTest {
     private class Kept : LocalSettings {
@@ -23,9 +24,9 @@ class AppSettingsTest {
     private val kept = Kept()
 
     @Test
-    fun `without a choice it is Endurance and like the phone`() {
+    fun `without a choice the mode is asked every time, and it looks like the phone`() {
         val settings = AppSettings(kept)
-        assertEquals(TrackingMode.Endurance, settings.usualMode.value)
+        assertNull(settings.usualMode.value)
         assertEquals(Appearance.LikePhone, settings.appearance.value)
     }
 
@@ -41,10 +42,19 @@ class AppSettingsTest {
     }
 
     @Test
+    fun `Ask every time takes a chosen mode away again`() {
+        val settings = AppSettings(kept)
+        settings.setUsualMode(TrackingMode.Endurance)
+        settings.setUsualMode(null)
+        assertNull(settings.usualMode.value)
+        assertNull(AppSettings(kept).usualMode.value)
+    }
+
+    @Test
     fun `a choice that this version does not know is left out`() {
         kept.values += mapOf("usualMode" to "Turbo", "appearance" to "Pink")
         val settings = AppSettings(kept)
-        assertEquals(TrackingMode.Endurance, settings.usualMode.value)
+        assertNull(settings.usualMode.value)
         assertEquals(Appearance.LikePhone, settings.appearance.value)
     }
 }
