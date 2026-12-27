@@ -3,7 +3,7 @@ package com.trektalk.shared.domain.trek
 import kotlin.math.abs
 
 /** So long without a movement, and the phone counts as still. Every step of a slow climb is one. */
-private const val STILL_MILLIS = 10_000L
+private const val STILL_MILLIS = 5_000L
 
 /** Without news from the sensor for this long, nothing is known. */
 private const val SILENT_MILLIS = 2_000L
@@ -45,8 +45,14 @@ val TrackPoint.isAtRest: Boolean get() = speed == AT_REST
 /** For others, who only know real speeds. */
 fun TrackPoint.measured(): TrackPoint = if (isAtRest) copy(speed = 0f) else this
 
+/** In m/s. Whoever GPS measures at this speed is not still. */
+private const val LEAST_SPEED = 1f
+
+/** In a cable car the phone can seem still ([isStill]), but GPS notices the speed. */
+fun TrackPoint.isStillAt(isStill: Boolean): Boolean = isStill && (speed ?: 0f) < LEAST_SPEED
+
 /** Farther away than this is believed, even if the phone seems still. */
-private const val HOLD_METERS = 30.0
+private const val HOLD_METERS = 75.0
 
 /** Whether [point] is only another measurement of the same [place]. */
 internal fun isWobble(place: TrackPoint, point: TrackPoint): Boolean =

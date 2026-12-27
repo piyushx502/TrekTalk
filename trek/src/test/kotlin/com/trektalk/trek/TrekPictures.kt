@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.LayoutDirection
@@ -132,6 +133,20 @@ class TrekPictures : Pictures() {
         rule.waitForIdle()
         saveWindows(name, look)
     }
+
+    /** Pushed down, so that the map is free. */
+    private fun pushedDown(name: String, state: TrekState, look: Look) {
+        screen(name, state, look)
+        rule.onNodeWithContentDescription("Show only the map").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        save(name, look)
+    }
+
+    @Test fun pushedDownLight() = pushedDown("pushed-down", recording, Look.Light)
+
+    @Test fun pushedDownLarge() = pushedDown("pushed-down", recording, Look.LargeText)
+
+    @Test fun pushedDownProblem() = pushedDown("pushed-down-problem", recording.copy(isGpsOn = false), Look.Dark)
 
     @Test fun beforeLight() = screen("before", nothing, Look.Light)
 

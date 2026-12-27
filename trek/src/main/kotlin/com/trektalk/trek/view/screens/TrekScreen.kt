@@ -32,6 +32,7 @@ import com.trektalk.design.components.MapMarkerLook
 import com.trektalk.design.components.MapPoint
 import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ScreenPreviews
+import com.trektalk.design.components.SheetSlide
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.TrackMap
 import com.trektalk.design.components.hasPreciseLocation
@@ -60,6 +61,7 @@ import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.PermissionExplanation
 import com.trektalk.trek.view.components.PhaseActions
 import com.trektalk.trek.view.components.PhaseContent
+import com.trektalk.trek.view.components.RecordingStrip
 import com.trektalk.trek.view.components.TrekCheckButton
 import com.trektalk.trek.view.components.TrekCheckKey
 import com.trektalk.trek.view.components.TrekPhase
@@ -174,6 +176,8 @@ fun TrekScreen(
     val latest by rememberUpdatedState(state.phase(asked))
     val isRecording = phase is TrekPhase.Recording
     LaunchedEffect(isRecording) { if (isRecording) chosen = null }
+    // Pushed down, so that the map is free.
+    var isSmall by rememberSaveable(seen.current?.trek?.id) { mutableStateOf(false) }
     val points = seen.current?.points
     val trail = remember(points) { points.orEmpty().map { MapPoint(it.latitude, it.longitude) } }
     val members = seen.whereabouts.markers
@@ -215,6 +219,7 @@ fun TrekScreen(
             )
         },
         sosButton = sosButton,
+        slide = (phase as? TrekPhase.Recording)?.let { SheetSlide(isSmall, { isSmall = it }) { RecordingStrip(it) } },
         start = {
             PersonOr(whereabouts, selected, onClose = unlessSosHeld { selected = null }) {
                 if (isRecording && seen.company.isKnown) {

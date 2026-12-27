@@ -8,7 +8,7 @@ GPS is off by some metres, and by more indoors. Each new position is a little el
 
 ## What the user sees
 
-- After about 10 seconds without movement, the own dot stays where it is, the route does not scribble, and no distance is added.
+- After about 5 seconds without movement, the own dot stays where it is, the route does not scribble, and no distance is added.
 - When the user walks on, all goes on as before.
 
 ## Rules
@@ -16,8 +16,9 @@ GPS is off by some metres, and by more indoors. Each new position is a little el
 - The phone's motion sensor says whether the phone is still. It needs no permission. It is read only during a recording, or while a page shows the own position.
 - Every position is saved where GPS measured it. Only what is shown and counted is held, also in an exported file.
 - The squad and an SOS always get the newest measured position, never a held one.
+- The map library reads GPS by itself, and also Wi-Fi and phone masts. Its dot goes through the same hold, and while GPS is fresh the other sources are not used.
 - If it is not sure, it counts as moving: no sensor, no news from it for 2 seconds, or GPS measures 1 m/s or more.
-- A position more than 30 m away, or twice its own inexactness, is believed even if the phone seems still.
+- A position more than 75 m away, or twice its own inexactness, is believed even if the phone seems still.
 - A position that is twice as exact takes the place of the held one, without adding distance.
 - While walking, a position worse than 20 m is left out if one at least twice as exact is not older than 30 seconds. If GPS stays poor for longer, its positions count again, so that no way is missing.
 - Older treks are shown with the walking rule too, so their route and distance can change a little. What is saved does not change. Holding only works for treks recorded from now on.

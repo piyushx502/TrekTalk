@@ -18,8 +18,8 @@ class StillnessTest {
     fun `without a sensor nothing is still`() = assertFalse(stillness.isStill(1_000_000))
 
     @Test
-    fun `sitting counts as still after ten seconds`() {
-        feel(9) { 9.8f + it % 2 * 0.3f }
+    fun `sitting counts as still after five seconds`() {
+        feel(4) { 9.8f + it % 2 * 0.3f }
         assertFalse(stillness.isStill(now))
         feel(2) { 9.8f + it % 2 * 0.3f }
         assertTrue(stillness.isStill(now))
