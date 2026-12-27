@@ -38,7 +38,9 @@ import com.trektalk.app.view.components.HiddenTabs
 import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.app.view.components.edgesAroundSos
 import com.trektalk.design.components.LocalMapStyle
+import com.trektalk.design.components.LocalSteadyPlace
 import com.trektalk.design.components.SosTouch
+import com.trektalk.design.components.SteadyPlace
 import com.trektalk.design.components.hasPreciseLocation
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.history.view.navigation.HistoryHome
@@ -91,6 +93,7 @@ private fun messageEdges(entry: NavBackStackEntry?, mapSos: IntRect?, page: IntR
 fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: () -> Unit = {}) {
     // Sets up the map library, so it comes before the first map.
     val offlineMaps: PhoneOfflineMaps = koinInject()
+    val steadyPlace: SteadyPlace = koinInject()
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val trekViewModel: TrekViewModel = koinViewModel()
@@ -130,7 +133,7 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
     val currentTalk by rememberUpdatedState(talk)
     val isAllowed = isLocationAllowed()
     var mapSos by remember { mutableStateOf<IntRect?>(null) }
-    CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl) {
+    CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl, LocalSteadyPlace provides steadyPlace) {
         AppFrame(
             snackbar,
             sosBars = { SosBars(sosViewModel) },

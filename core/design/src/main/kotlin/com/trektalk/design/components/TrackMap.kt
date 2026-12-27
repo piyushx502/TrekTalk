@@ -65,6 +65,7 @@ import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.OnCameraTrackingChangedListener
 import org.maplibre.android.location.OnLocationCameraTransitionListener
+import org.maplibre.android.location.engine.LocationEngineDefault
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
@@ -201,6 +202,7 @@ internal fun TrackMap(
 
     MapSigns(map, bounds, covered, creditEdge)
 
+    val steady = LocalSteadyPlace.current
     LaunchedEffect(map, style, followPosition, recenter, focus, focusZoom) {
         val readyMap = map ?: return@LaunchedEffect
         val readyStyle = style ?: return@LaunchedEffect
@@ -209,7 +211,7 @@ internal fun TrackMap(
         if (followPosition) {
             readyMap.followPhone(
                 context, readyStyle, moveCamera = focus == null, moveMillis = if (hasAnimations) 750L else 0L,
-                covered = { coveredPixels.also { shown = it } },
+                steady, covered = { coveredPixels.also { shown = it } },
             )
         } else if (readyMap.locationComponent.isLocationComponentActivated) {
             readyMap.locationComponent.isLocationComponentEnabled = false
@@ -340,7 +342,7 @@ private fun MapLibreMap.makeRoom(covered: CoveredPixels) {
 @SuppressLint("MissingPermission")
 internal suspend fun MapLibreMap.followPhone(
     context: Context, style: Style, moveCamera: Boolean, moveMillis: Long,
-    covered: () -> CoveredPixels = { CoveredPixels() },
+    steady: SteadyPlace? = null, covered: () -> CoveredPixels = { CoveredPixels() },
 ) {
     val hasLocation = context.hasPreciseLocation() || context.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
     if (!hasLocation) return
@@ -351,7 +353,11 @@ internal suspend fun MapLibreMap.followPhone(
                 LocationComponentOptions.builder(context).foregroundTintColor(MapColors.Trail.toArgb())
                     .bearingTintColor(MapColors.Trail.toArgb()).accuracyColor(MapColors.Trail.toArgb())
                     .elevation(0f).build(),
-            ).build(),
+            ).apply {
+                if (steady != null) {
+                    locationEngine(SteadyEngine(LocationEngineDefault.getDefaultLocationEngine(context), steady))
+                }
+            }.build(),
         )
         locationComponent.stopRoomByHand()
     }

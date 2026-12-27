@@ -2,6 +2,10 @@ package com.trektalk.design.components
 
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +27,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -34,11 +40,17 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.SubcomposeMeasureScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.R
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.Space
@@ -53,6 +65,15 @@ private val Corner = 32.dp
 private val BelowMap = RoundedCornerShape(topStart = Corner, topEnd = Corner)
 private val BesideMap = RoundedCornerShape(topStart = Corner, bottomStart = Corner)
 
+/** A finger that moves faster than this, in dp a second, decides by its direction alone. */
+private const val FLING = 400f
+
+/** The part at the top of the sheet that a finger can take. */
+private val HandleHeight = 48.dp
+
+/** For a sheet that can be pushed down to the [strip], so that the map is free. Beside the map it stays whole. */
+class SheetSlide(val isSmall: Boolean, val onSmall: (Boolean) -> Unit, val strip: @Composable () -> Unit)
+
 /**
  * A map with a sheet over its lower end, or beside it in a wide window. The [map] goes on behind the sheet and is told
  * how much of it is covered, so a sheet that changes its height never resizes it. What is too long in the [sheet]
@@ -60,7 +81,7 @@ private val BesideMap = RoundedCornerShape(topStart = Corner, bottomStart = Corn
  *
  * The [sosButton] has one place at the top of the map. It depends on nothing else in here, never glides, and lies over
  * everything. While a finger holds it, nothing moves. Beside it is room for [start]. The [sign] stands just above the
- * sheet and goes with it.
+ * sheet and goes with it. With a [slide], a finger can push the sheet down and pull it up.
  *
  * There is only one place for each part in here, so turning or folding the phone never makes a second map or a second
  * SOS button.
@@ -74,6 +95,7 @@ fun MapAndSheet(
     modifier: Modifier = Modifier,
     start: @Composable () -> Unit = {},
     sign: @Composable () -> Unit = {},
+    slide: SheetSlide? = null,
 ) {
     val glide = remember { SheetGlide() }
     LaunchedEffect(glide) { glide.follow() }
@@ -81,8 +103,10 @@ fun MapAndSheet(
     val parts = SheetParts(
         map = { covered -> Box(propagateMinConstraints = true) { map(covered) } },
         start = { InPageColors { Box { start() } } },
-        panel = { Panel(glide, sheet) },
-        actions = { Actions(actions) },
+        panel = { isSmall -> Panel(glide, if (isSmall && slide != null) slide.strip else sheet) },
+        actions = { isSmall -> Actions { if (!isSmall) actions() } },
+        slide = slide,
+        handle = { if (slide != null) Handle(glide, slide) },
         sign = { Box { sign() } },
         sosButton = sosButton,
     )
@@ -92,13 +116,15 @@ fun MapAndSheet(
 private class SheetParts(
     val map: @Composable (Covered) -> Unit,
     val start: @Composable () -> Unit,
-    val panel: @Composable () -> Unit,
-    val actions: @Composable () -> Unit,
+    val panel: @Composable (Boolean) -> Unit,
+    val actions: @Composable (Boolean) -> Unit,
+    val slide: SheetSlide?,
+    val handle: @Composable () -> Unit,
     val sign: @Composable () -> Unit,
     val sosButton: @Composable (Modifier) -> Unit,
 )
 
-private enum class Slot { Edges, Map, Start, Ground, Panel, Actions, Sign, Sos }
+private enum class Slot { Edges, Map, Start, Ground, Panel, Actions, Handle, Sign, Sos }
 
 private data class Window(
     val limits: Constraints, val density: Float, val fontScale: Float, val direction: LayoutDirection,
@@ -124,23 +150,52 @@ private class SheetGlide {
     var kept: Kept? = null
         private set
 
-    /** Never lower than its actions ([least]), which are at their place at once. In a new window everything is. */
-    fun aim(next: Kept, least: Int, areOn: Boolean) {
+    /** While a finger moves the sheet, it goes nowhere by itself. */
+    private var isDragged by mutableStateOf(false)
+    private var whole = 0
+
+    fun take() {
+        if (!SosTouch.isHeld) isDragged = true
+    }
+
+    fun move(by: Float) {
+        if (isDragged && !SosTouch.isHeld) shown = (shown - by).coerceIn(0f, maxOf(whole, goal.height).toFloat())
+    }
+
+    /** Whether the finger left the sheet small, or null if it did not move it. */
+    fun letGo(speed: Float, fling: Float): Boolean? {
+        if (!isDragged) return null
+        isDragged = false
+        return when {
+            SosTouch.isHeld -> null
+            speed > fling -> true
+            speed < -fling -> false
+            else -> shown < whole * 0.6f
+        }
+    }
+
+    /**
+     * Never lower than its actions ([least]), which are at their place at once, unless the sheet can slide. In a new
+     * window everything is at its place at once.
+     */
+    fun aim(next: Kept, least: Int, areOn: Boolean, isWhole: Boolean) {
+        if (isWhole) whole = next.sheet
         val last = kept
         kept = next
         if (last != next) goal = Goal(next.sheet)
-        if (!areOn || last == null || last.copy(sheet = next.sheet) != next) {
+        val isAtOnce = !areOn && !isDragged
+        if (isAtOnce || last == null || last.copy(sheet = next.sheet) != next) {
             shown = next.sheet.toFloat()
         } else if (shown < least) {
             shown = least.toFloat()
         }
     }
 
-    suspend fun follow() = snapshotFlow { goal to SosTouch.isHeld }.collectLatest { (aim, isHeld) ->
-        if (isHeld || shown == aim.height.toFloat()) return@collectLatest
+    suspend fun follow() = snapshotFlow { goal to (SosTouch.isHeld || isDragged) }.collectLatest { (aim, isStopped) ->
+        if (isStopped || shown == aim.height.toFloat()) return@collectLatest
         animate(shown, aim.height.toFloat(), animationSpec = glide()) { height, _ ->
             // A finger or a new goal can come in the same frame.
-            if (goal === aim && !SosTouch.isHeld) shown = height
+            if (goal === aim && !SosTouch.isHeld && !isDragged) shown = height
         }
     }
 }
@@ -166,6 +221,8 @@ private fun SubcomposeMeasureScope.arrange(
     val isBeside = sos.isBeside
     val side = sos.side
     val mapEnd = sos.mapEnd
+    val canSlide = parts.slide != null && !isBeside
+    val isSmall = canSlide && parts.slide?.isSmall == true
     val bottom = if (isBeside) maxOf(edges.bottom, edges.tabs + edge) else edges.bottom
     val sign = part(Slot.Sign, Constraints(maxWidth = mapEnd, maxHeight = height), parts.sign)
 
@@ -182,8 +239,8 @@ private fun SubcomposeMeasureScope.arrange(
         minOf(kept.sheet, Snapshot.withoutReadObservation { glide.shown.toInt() })
     }
     val actions = part(
-        Slot.Actions, Constraints(sheetWidth, sheetWidth, 0, (actionsMost - around).coerceAtLeast(0)), parts.actions,
-    )
+        Slot.Actions, Constraints(sheetWidth, sheetWidth, 0, (actionsMost - around).coerceAtLeast(0)),
+    ) { parts.actions(isSmall) }
     val least = around + actions.height
     val most = when {
         isBeside -> height
@@ -196,14 +253,21 @@ private fun SubcomposeMeasureScope.arrange(
     val between = if (actions.height > 0) gap else 0
     val panelMost = (most - least - between).coerceAtLeast(0)
     val panel = part(
-        Slot.Panel, Constraints(sheetWidth, sheetWidth, if (isBeside) panelMost else 0, panelMost), parts.panel,
-    )
+        Slot.Panel, Constraints(sheetWidth, sheetWidth, if (isBeside) panelMost else 0, panelMost),
+    ) { parts.panel(isSmall) }
     val sheet = when {
         isBeside -> height
         kept != null -> kept.sheet
         else -> least + if (panel.height > 0) panel.height + between else 0
     }
-    Snapshot.withoutReadObservation { glide.aim(Kept(window, edges, sheet), if (kept == null) least else 0, areOn) }
+    Snapshot.withoutReadObservation {
+        glide.aim(Kept(window, edges, sheet), if (kept == null && !canSlide) least else 0, areOn, isWhole = !isSmall)
+    }
+    val handleHeight = if (canSlide) minOf(HandleHeight.roundToPx(), sheet) else 0
+    val handle = part(
+        Slot.Handle, Constraints.fixed(sheetWidth, if (isSmall) (sheet - bottom).coerceAtLeast(0) else handleHeight),
+        parts.handle,
+    )
 
     // Beside the sheet, the map goes on behind its round corners.
     val mapHeight = if (isBeside) height - edges.tabs else height
@@ -238,7 +302,10 @@ private fun SubcomposeMeasureScope.arrange(
         start.placeRelative(startStart, sos.top)
         ground.placeRelative(width - groundWidth, top)
         panel.placeRelative(sheetStart, top + padTop)
-        actions.placeRelative(sheetStart, height - bottom - actions.height)
+        // A sheet that is pushed down takes them with it.
+        val actionsTop = height - bottom - actions.height
+        actions.placeRelative(sheetStart, if (canSlide) maxOf(actionsTop, top + padTop) else actionsTop)
+        if (canSlide) handle.placeRelative(sheetStart, top)
         val signNow = if (isBeside) signTop else top - gap - sign.height
         sign.placeRelative(signStart.coerceAtLeast(0), if (isSignBelow) signNow else sos.top)
         // Nothing can ever lie over it or take its touches.
@@ -262,6 +329,30 @@ private fun Panel(glide: SheetGlide, content: @Composable () -> Unit) = InPageCo
             .padding(horizontal = Space.l),
         propagateMinConstraints = true,
     ) { content() }
+}
+
+/** A finger moves the sheet with it, and a tap or a screen reader changes its size. */
+@Composable
+private fun Handle(glide: SheetGlide, slide: SheetSlide) {
+    val now by rememberUpdatedState(slide)
+    val words = stringResource(if (slide.isSmall) R.string.sheet_up else R.string.sheet_down)
+    val fling = with(LocalDensity.current) { FLING.dp.toPx() }
+    Box(
+        Modifier.semantics { contentDescription = words }
+            .clickable(null, null, role = Role.Button) { if (!SosTouch.isHeld) now.onSmall(!now.isSmall) }
+            .draggable(
+                rememberDraggableState(glide::move), Orientation.Vertical,
+                onDragStarted = {
+                    glide.take()
+                    // What comes into sight has to be there already.
+                    if (!SosTouch.isHeld) now.onSmall(false)
+                },
+                onDragStopped = { speed -> glide.letGo(speed, fling)?.let { now.onSmall(it) } },
+            ),
+        Alignment.TopCenter,
+    ) {
+        Box(Modifier.padding(top = 6.dp).size(36.dp, 4.dp).background(LocalPageColors.current.quiet, CircleShape))
+    }
 }
 
 /** The parts of a sheet below each other. Beside the map, they share the height that is left over. */

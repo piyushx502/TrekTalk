@@ -34,6 +34,7 @@ import com.trektalk.design.components.HeightPoint
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.SheetColumn
 import com.trektalk.design.components.SosTouch
+import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
@@ -161,7 +162,17 @@ internal fun PhaseContent(
     }
 }
 
-/** What always stays in sight below it. */
+/** What is left of the sheet when it is pushed down: the numbers, and a problem if there is one. */
+@Composable
+internal fun RecordingStrip(phase: TrekPhase.Recording) = Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    val time = elapsedSince(phase.startedAt)
+    if (!phase.isGpsOn || !phase.hasPosition || phase.isSquadUnreachable) {
+        RecordingStatus(phase.mode, phase.isGpsOn, phase.hasPosition, phase.isSquadUnreachable)
+    }
+    StripFigures(phase.distanceMeters, { time.value })
+}
+
+/** What always stays in sight below it, unless the sheet is pushed down. */
 @Composable
 internal fun PhaseActions(
     phase: TrekPhase, latest: () -> TrekPhase, onStart: () -> Unit, onFinish: () -> Unit,

@@ -57,7 +57,7 @@ The app works, but parts of it feel crowded, plain or jerky, and some things are
 
 ## Round 4: Trek screen
 
-**16. Bigger map.** The map fills the screen. The lower part shrinks to a small strip with the most important numbers, and is pulled up for the rest. SOS, **Show my location** and the map's source line always stay free.
+**16. Bigger map.** The map fills the screen. The lower part shrinks to a small strip with the most important numbers, and is pulled up for the rest. SOS, **Show my location** and the map's source line always stay free. Built on 2026-12-28 for a running trek, at the owner's wish in pull request 24: a handle pushes the panel down to a strip with distance and time, and pulls it up again. A problem such as **Location is off** shows in the strip too. **Finish trek** is in the whole panel.
 
 **18 + 24. Tracking mode.** **Usual recording mode** is now called **Tracking mode**. **Endurance** and **Performance** keep their names. The setting offers **Endurance**, **Performance** and **Ask every time**.
 

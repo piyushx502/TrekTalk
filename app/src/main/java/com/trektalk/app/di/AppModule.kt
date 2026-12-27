@@ -6,6 +6,7 @@ import com.trektalk.app.phone.AndroidPhoneStatus
 import com.trektalk.app.phone.PhoneMotion
 import com.trektalk.app.phone.PhonePhotoAlbums
 import com.trektalk.app.phone.PhonePlaceFinder
+import com.trektalk.app.phone.PhoneSteadyPlace
 import com.trektalk.app.phone.VisibleActivities
 import com.trektalk.app.push.GooglePushPhone
 import com.trektalk.app.push.PhoneNoticeBoard
@@ -17,6 +18,7 @@ import com.trektalk.app.voice.PhoneLoudness
 import com.trektalk.app.voice.PhoneLoudspeaker
 import com.trektalk.app.voice.PhoneMicrophone
 import com.trektalk.app.widget.TrekWidgets
+import com.trektalk.design.components.SteadyPlace
 import com.trektalk.shared.data.chat.ChatVoice
 import com.trektalk.shared.data.chat.Chats
 import com.trektalk.shared.data.chat.PhoneNetwork
@@ -54,6 +56,7 @@ val appModule: Module = module {
     single<Loudness> { PhoneLoudness() }
     single<PhoneStatus> { AndroidPhoneStatus(androidContext()) }
     single<Motion> { PhoneMotion(androidContext()) }
+    single<SteadyPlace> { PhoneSteadyPlace(get()) }
     single<TextSender> { PhoneTextSender(androidContext()) }
     single<TrackingControl> { TrackingServiceControl(androidContext()) }
     single { TrekWidgets(androidContext(), get(), get()) }

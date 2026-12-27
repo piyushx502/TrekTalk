@@ -207,6 +207,16 @@ internal fun RecordingFigures(distanceMeters: Double, elapsed: () -> Long, modif
     }
 }
 
+/** Only distance and time, in one line. */
+@Composable
+internal fun StripFigures(distanceMeters: Double, elapsed: () -> Long) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = Space.xs), Arrangement.SpaceBetween,
+) {
+    val style = MaterialTheme.typography.titleLarge
+    Text(formatDistance(distanceMeters), style = style, maxLines = 1)
+    Text(formatDuration(elapsed()), style = style, maxLines = 1)
+}
+
 /** The smaller numbers. The pace is drawn again only when it changes, and not every second. */
 @Composable
 internal fun RecordingTiles(
