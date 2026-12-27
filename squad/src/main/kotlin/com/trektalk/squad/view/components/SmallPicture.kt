@@ -10,11 +10,9 @@ import androidx.core.graphics.scale
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 
 /** Pixels of the square, and what is tried if the file is still too large. */
 private val Sides = listOf(256, 192, 128, 96)
@@ -32,16 +30,8 @@ private const val MOST_PIXELS = 300_000_000L
  */
 internal suspend fun smallPicture(
     photo: ImageDecoder.Source, work: CoroutineDispatcher = Dispatchers.IO,
-): ByteArray? = withContext(work) {
-    try {
-        shrink(ImageDecoder.decodeBitmap(photo) { decoder, info, _ -> decoder.takeSquare(info.size) })
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    } catch (_: OutOfMemoryError) {
-        null
-    }
+): ByteArray? = pictureOrNull(work) {
+    shrink(ImageDecoder.decodeBitmap(photo) { decoder, info, _ -> decoder.takeSquare(info.size) })
 }
 
 /** The decoder has already turned the photo as it was held. It keeps only as much as the small square needs. */

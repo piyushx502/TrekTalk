@@ -294,7 +294,7 @@ There should be 5 lines, and each should say **yes**. If one says **NO**, send C
 - [ ] End the trek on both phones. Hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
 - [ ] In **Profile**, open **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
-- [ ] Open a trek in **History**, tap **Export GPX**, and open the file in another map app.
+- [ ] Open a trek in **History**, tap **⋯** at the top, then **Export GPX**, and open the file in another map app.
 - [ ] In a trek in **History**, slide a finger along the climb. The height changes and a mark moves along the route on the map.
 - [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
 - [ ] Remove the second phone from the squad. It says that it was removed.
@@ -400,7 +400,7 @@ Both phones need the new version.
 - [ ] Go through all tabs. Is **Profile** where your thumb expects it?
 - [ ] Compare the totals in **Profile** with **History**.
 - [ ] Change your name while both phones are in a squad. The other phone shows it within a minute.
-- [ ] Choose **Performance** as the **Usual recording mode**, close the app and open it again. The **Trek** tab starts with Performance.
+- [ ] Choose **Performance** as the **Tracking mode**, close the app and open it again. The **Trek** tab starts with Performance.
 - [ ] Try **Always light** and **Always dark** under **Light or dark**. The whole app changes at once, but the map stays light.
 - [ ] Download an area in **Offline maps**, go back to **Profile**, and watch the progress.
 - [ ] Open **Offline maps**, then tap the **Profile** tab. It shows Profile again.

@@ -70,7 +70,7 @@
     <string name="check_ready">Ready</string>
     <string name="check_open">To fix</string>
     <string name="check_battery_setting">Battery setting</string>
-    <string name="check_battery_setting_advice">Open Battery and choose Unrestricted, or No restrictions on Xiaomi. Otherwise the phone may stop the recording and you do not get an SOS. Some phones still show this line after that.</string>
+    <string name="check_battery_setting_advice">Open Battery and choose Unrestricted or No restrictions. Otherwise the phone may stop the recording and you do not get an SOS. Some phones still show this line after that.</string>
     <string name="check_location">Precise location</string>
     <string name="check_location_advice">Open Permissions, Location, and allow it with Precise location switched on.</string>
     <string name="check_location_on">Phone location</string>

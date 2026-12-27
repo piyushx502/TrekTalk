@@ -24,20 +24,20 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 
 ## Recording
 
-- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Usual recording mode** from **Profile**. You can choose the other one on the Trek tab for a single trek.
+- **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. The Trek tab starts with your **Tracking mode** from **Profile**. You can choose the other one on the Trek tab for a single trek.
 - Tap **Start trek**. You can lock the screen. Tap **Finish trek** at the end.
 - **Show my location** is the sign with a small target on the map, at the right just above the sheet. Tap it to bring the map back to where you are. If the phone is on its side, it is at the bottom right of the map.
 - During a trek with a squad, **No connection. Your trek is still being recorded.** means that your squad gets nothing from you at the moment. It appears after about 10 seconds without a connection. The app keeps trying by itself, and the line goes away when the connection is back.
 - If the phone switches off, open TrekTalk again and tap **Continue**, or **Finish trek** to keep what was recorded.
 - Heights come from GPS and can be tens of metres wrong. The map has no contour lines.
-- **History** keeps all treks. In a trek, slide a finger along the climb to see the height at a place and where it is on the map. **Export GPX** makes a file that other map apps can open.
+- **History** keeps all treks. In a trek, slide a finger along the climb to see the height at a place and where it is on the map. The **⋯** button at the top of a trek has **Export GPX**, which makes a file that other map apps can open, and **Delete trek**, which removes it for good after a question. The button at the top of **History** shows only the treks of this week, this month, this year or dates you choose; the cross ends it.
 
 ## Profile
 
 - At the top are your name and the distance of all your treks. Below are your totals, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek, or **Treks** to see them all in History.
 - Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
-- **Usual recording mode** is what the Trek tab starts with. An SOS always records in Endurance.
+- **Tracking mode** is what the Trek tab starts with. An SOS always records in Endurance.
 - **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
 - **Loading photos** says when photos in your chats are loaded: **Wi-Fi and mobile data**, **Only on Wi-Fi**, or **Only after a tap**. A photo has about 70 KB. Texts, voice messages, places and SOS always load.
 - **Emergency contact**, **Trek check**, **Privacy** and **About TrekTalk** are here too.
@@ -60,7 +60,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - Photos are made small before they are sent, and hidden facts such as the place where they were taken are removed. Your original does not change.
 - Tap a photo to see it in full, and **Save** to put it into your gallery, in an album with the squad's name. What you save stays, also after the chat is deleted.
 - **My place** sends where you are at that moment. It does not move along, so look at the time beside it. It needs no trek. A tap on a place opens the map, with the distance and direction from you.
-- Hold a message to react, reply, copy, see who has read it, or delete it. **Delete for everyone** works for 24 hours, and only for your own messages.
+- Hold a message to react, reply, copy, see who has read it, or delete it. You can also pull a message to the right to reply to it. **Delete for everyone** works for 24 hours, and only for your own messages.
 - One tick means sent. Two mean that at least one person has read it.
 - Without signal, a message says **Waiting for signal** and goes out by itself later, also after you closed the app.
 - **Every message is deleted after 15 days, for the whole squad.** If your phone was offline for longer, the chat says that older messages are gone.
