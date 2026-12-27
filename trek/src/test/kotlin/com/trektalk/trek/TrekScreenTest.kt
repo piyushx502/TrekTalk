@@ -161,7 +161,11 @@ class TrekScreenTest {
         }
         // Without a squad there is nothing to change.
         assertEquals(
-            setOf("Trekking with: Only me", "Show my location", "Change tracking mode", "Finish trek"), touched.toSet(),
+            setOf(
+                "Trekking with: Only me", "Show my location", "Show only the map", "Change tracking mode",
+                "Finish trek",
+            ),
+            touched.toSet(),
         )
         rule.onNodeWithContentDescription("Trekking with: Only me").assertIsNotEnabled()
     }
