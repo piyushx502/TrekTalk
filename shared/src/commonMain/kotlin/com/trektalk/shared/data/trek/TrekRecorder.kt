@@ -2,6 +2,7 @@ package com.trektalk.shared.data.trek
 
 import com.trektalk.shared.data.squad.SquadMap
 import com.trektalk.shared.domain.millisNow
+import com.trektalk.shared.domain.trek.AT_REST
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
@@ -15,6 +16,9 @@ import kotlinx.coroutines.flow.update
 
 /** Twelve hours in the most exact mode. More would only fill the memory. */
 private const val MAX_WAITING_POINTS = 14_400
+
+/** In m/s. Whoever GPS measures at this speed is not still. */
+private const val LEAST_SPEED = 1f
 
 /** So many are saved in one go. If the storage fills up again, those before them are safe. */
 private const val POINTS_AT_ONCE = 100
@@ -70,9 +74,12 @@ class TrekRecorder(
      * Shows the point to the squad and saves it. If that fails, for example because the storage is full, the point is
      * kept and saved before the next one. False if its trek is already over. Blocks.
      */
-    fun add(point: TrackPoint): Boolean {
+    fun add(point: TrackPoint, isStill: Boolean = false): Boolean {
         squadMap.share(point)
-        waiting.update { (it + point).takeLast(MAX_WAITING_POINTS) }
+        // In a cable car the phone can seem still, but GPS notices the speed.
+        val isAtRest = isStill && (point.speed ?: 0f) < LEAST_SPEED
+        val saved = if (isAtRest) point.copy(speed = AT_REST) else point
+        waiting.update { (it + saved).takeLast(MAX_WAITING_POINTS) }
         return try {
             saveWaiting()
         } catch (_: RuntimeException) {

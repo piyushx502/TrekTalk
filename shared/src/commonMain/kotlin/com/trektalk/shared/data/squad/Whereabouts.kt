@@ -1,5 +1,6 @@
 package com.trektalk.shared.data.squad
 
+import com.trektalk.shared.data.phone.Motion
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.secondsNow
@@ -7,6 +8,7 @@ import com.trektalk.shared.domain.squad.Marker
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.Position
 import com.trektalk.shared.domain.squad.markers
+import com.trektalk.shared.domain.trek.Hold
 import com.trektalk.shared.domain.trek.TrackPoint
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,7 @@ class WhereaboutsSource(
     io: CoroutineContext,
     private val now: () -> Long = ::secondsNow,
     private val scope: CoroutineScope? = null,
+    private val motion: Motion? = null,
 ) {
     private val time: Flow<Long> = flow {
         while (true) {
@@ -44,11 +47,17 @@ class WhereaboutsSource(
         }
     }
 
-    /** Where this phone is. */
+    /** Where this phone is, held while it is still. Only for showing: an SOS reads what was measured. */
     val position: Flow<TrackPoint?> = flow {
-        while (true) {
-            emit(treks.lastPosition())
-            delay(POSITION_MILLIS)
+        val hold = Hold()
+        motion?.listen(hold)
+        try {
+            while (true) {
+                emit(treks.lastPosition()?.let { hold.next(it, motion?.isStill() == true) })
+                delay(POSITION_MILLIS)
+            }
+        } finally {
+            motion?.stop(hold)
         }
     }.flowOn(io).shared()
 

@@ -461,3 +461,5 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 - [ ] Add the TrekTalk widget. **Start trek** opens the Trek tab and starts nothing. **SOS** opens the page with the button and sends nothing.
 - [ ] Record a trek for 3 minutes: the widget shows the time running and the distance. Finish: it shows **Start trek** again. Also after restarting the phone during a trek.
 - [ ] Look at the widget in dark mode and with very large text.
+- [ ] During a trek, put the phone down for 5 minutes outside, then indoors. After about 10 seconds the dot stays, the route does not scribble and the distance does not grow. Walk on: it follows at once.
+- [ ] Walk slowly uphill for 5 minutes with the phone in the backpack and the screen locked. The whole way is in the route.
