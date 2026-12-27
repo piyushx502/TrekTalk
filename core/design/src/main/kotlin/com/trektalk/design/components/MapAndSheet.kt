@@ -3,9 +3,9 @@ package com.trektalk.design.components
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +34,17 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.SubcomposeMeasureScope
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -106,7 +111,7 @@ fun MapAndSheet(
         panel = { isSmall -> Panel(glide, if (isSmall && slide != null) slide.strip else sheet) },
         actions = { isSmall -> Actions { if (!isSmall) actions() } },
         slide = slide,
-        handle = { if (slide != null) Handle(glide, slide) },
+        handle = { Box(propagateMinConstraints = true) { if (slide != null) Handle(glide, slide) } },
         sign = { Box { sign() } },
         sosButton = sosButton,
     )
@@ -331,24 +336,53 @@ private fun Panel(glide: SheetGlide, content: @Composable () -> Unit) = InPageCo
     ) { content() }
 }
 
+private class HandlePlace {
+    var at: LayoutCoordinates? = null
+
+    /** In the window, because the handle itself moves below the finger. */
+    fun height(position: Offset): Float? = at?.takeIf { it.isAttached }?.localToRoot(position)?.y
+}
+
+private suspend fun PointerInputScope.slides(
+    glide: SheetGlide, fling: Float, place: HandlePlace, onSmall: (Boolean) -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    var last = place.height(down.position) ?: return@awaitEachGesture
+    val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+    if (start == null || SosTouch.isHeld) return@awaitEachGesture
+    val speed = VelocityTracker()
+    glide.take()
+    try {
+        // What comes into sight has to be there already.
+        onSmall(false)
+        var change = start
+        while (change != null) {
+            val height = place.height(change.position) ?: last
+            glide.move(height - last)
+            last = height
+            speed.addPosition(change.uptimeMillis, Offset(0f, height))
+            change.consume()
+            change = if (change.pressed) awaitPointerEvent().changes.find { it.id == down.id } else null
+        }
+        glide.letGo(speed.calculateVelocity().y, fling)?.let(onSmall)
+    } finally {
+        // Also if the trek ends below the finger.
+        glide.letGo(0f, fling)
+    }
+}
+
 /** A finger moves the sheet with it, and a tap or a screen reader changes its size. */
 @Composable
 private fun Handle(glide: SheetGlide, slide: SheetSlide) {
     val now by rememberUpdatedState(slide)
     val words = stringResource(if (slide.isSmall) R.string.sheet_up else R.string.sheet_down)
     val fling = with(LocalDensity.current) { FLING.dp.toPx() }
+    val place = remember { HandlePlace() }
     Box(
         Modifier.semantics { contentDescription = words }
             .clickable(null, null, role = Role.Button) { if (!SosTouch.isHeld) now.onSmall(!now.isSmall) }
-            .draggable(
-                rememberDraggableState(glide::move), Orientation.Vertical,
-                onDragStarted = {
-                    glide.take()
-                    // What comes into sight has to be there already.
-                    if (!SosTouch.isHeld) now.onSmall(false)
-                },
-                onDragStopped = { speed -> glide.letGo(speed, fling)?.let { now.onSmall(it) } },
-            ),
+            .onPlaced { place.at = it }
+            .pointerInput(glide, fling) { slides(glide, fling, place) { now.onSmall(it) } },
         Alignment.TopCenter,
     ) {
         Box(Modifier.padding(top = 6.dp).size(36.dp, 4.dp).background(LocalPageColors.current.quiet, CircleShape))

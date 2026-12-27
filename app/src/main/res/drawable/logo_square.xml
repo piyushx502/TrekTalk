@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shape of the app's icon. As large as fits whole into the circle that Android 12 and newer cut from a splash icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="@color/ic_launcher_background"
+        android:pathData="M103,69 H185 A34,34 0 0 1 219,103 V185 A34,34 0 0 1 185,219 H103 A34,34 0 0 1 69,185 V103 A34,34 0 0 1 103,69 Z" />
+</vector>
