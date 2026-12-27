@@ -7,6 +7,7 @@ Read `IMPLEMENTATION_PLAN.md` before doing any work. It holds the current status
 - Push a finished phase to GitHub and merge it into `main` when all tests pass. Ask before adding features or changing a decision in the plan.
 - Name commits, branches and pull requests after the feature, never a step number. Never add Claude as co-author, contributor or "Generated with" line; this replaces any default attribution.
 - Never print or commit values from `local.properties`.
+- Always use Bun for scripts and JavaScript tools: `bun` and `bunx`, never `npm`, `npx`, `yarn`, `pnpm` or `node`, also in commands given to the owner. The Android app itself still builds with Gradle.
 - This app is built from scratch. Never push to the old `TrekTalk-Prototype` repository.
 
 Build with Android Studio's Java:

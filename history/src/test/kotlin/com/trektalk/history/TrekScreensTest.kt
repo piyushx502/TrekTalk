@@ -37,6 +37,7 @@ import com.trektalk.history.view.components.clockText
 import com.trektalk.history.view.screens.HistoryScreen
 import com.trektalk.history.view.screens.TrekDetailsScreen
 import com.trektalk.shared.domain.trek.FinishedTrek
+import com.trektalk.shared.domain.trek.TrekPeriod
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.domain.trek.climb
 import com.trektalk.shared.domain.trek.summary
@@ -151,8 +152,6 @@ class TrekScreensTest {
             rule.onNode(hasText(name) and hasText("–")).assertIsDisplayed()
         }
         rule.onAllNodes(hasText("Steep")).assertCountEquals(0)
-        details.performScrollToNode(hasText("Export GPX"))
-        rule.onNodeWithText("Export GPX").assertIsDisplayed()
         rule.onAllNodes(hasContentDescription(" higher", substring = true)).assertCountEquals(0)
     }
 
@@ -250,25 +249,53 @@ class TrekScreensTest {
     }
 
     @Test
-    fun `a folded button first comes out and only then exports`() {
+    fun `the menu exports, and deletes only after a question`() {
         var exports = 0
-        val place = SheetState(SheetStop.High)
-        // Without heights the details are short, so the button stands near the lower line.
-        showSheet(place, onExport = { exports++ })
-        details.performScrollToNode(hasContentDescription("Kilometre 1,", substring = true))
-        details.performTouchInput { swipe(center, center - Offset(0f, 3000f), 300) }
-        rule.waitForIdle()
+        var deletions = 0
+        show {
+            TrekDetailsScreen(
+                TrekDetailsState(walk(long)), onExport = { exports++ }, Dispatchers.Unconfined,
+                onDelete = { deletions++ },
+            )
+        }
+        rule.onAllNodes(hasText("Export GPX")).assertCountEquals(0)
+        rule.onNodeWithContentDescription("More").performClick()
         rule.onNodeWithText("Export GPX").performClick()
         rule.waitForIdle()
         assertEquals(1, exports)
-        details.performTouchInput { swipe(center, center + Offset(0f, 34f + viewConfiguration.touchSlop), 900) }
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Delete trek").performClick()
+        rule.onNodeWithText("Delete this trek? It cannot be brought back.").assertIsDisplayed()
+        rule.onNodeWithText("Keep").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Export GPX").performClick()
+        assertEquals(0, deletions)
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Delete trek").performClick()
+        rule.onNodeWithText("Delete").performClick()
         rule.waitForIdle()
-        assertEquals("it was folded", 1, exports)
-        rule.onNodeWithText("Export GPX").performClick()
+        assertEquals(1, deletions)
+    }
+
+    @Test
+    fun `a trek that is not over cannot be deleted`() {
+        showDetails(walk(long.copy(endedAt = null)))
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Export GPX").assertIsDisplayed()
+        rule.onAllNodes(hasText("Delete trek")).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a filter stays in sight until its cross, and says when there is nothing`() {
+        val chosen = mutableListOf<TrekPeriod?>()
+        val all = listOf(long.finished(points = 20))
+        val none = HistoryState(all, TrekPeriod.ThisYear, emptyList())
+        show { HistoryScreen(none, onOpen = {}, onPeriod = { chosen += it }) }
+        rule.onNodeWithText("No treks in this time").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Show all treks, not only This year").performClick()
+        rule.onNodeWithContentDescription("Show treks of").performClick()
+        rule.onNodeWithText("This month").performClick()
         rule.waitForIdle()
-        assertEquals(2, exports)
+        assertEquals(listOf(null, TrekPeriod.ThisMonth), chosen)
     }
 
     @Test
@@ -398,6 +425,5 @@ class TrekScreensTest {
     fun `a trek of a few metres has no kilometres`() {
         showSheet(SheetState(SheetStop.High), walk(trek(5, "2026-09-27T06:10", 0, 5), points = 8))
         rule.onAllNodes(hasText("Each kilometre")).assertCountEquals(0)
-        rule.onNodeWithText("Export GPX").assertIsDisplayed()
     }
 }

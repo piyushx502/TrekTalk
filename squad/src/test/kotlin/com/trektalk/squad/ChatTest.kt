@@ -45,6 +45,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.SosTouch
@@ -62,6 +63,7 @@ import com.trektalk.shared.presentation.chat.ChatState
 import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.ChatPlace
 import com.trektalk.squad.view.components.RecordWays
+import com.trektalk.squad.view.components.ReplyPull
 import com.trektalk.squad.view.components.fitting
 import com.trektalk.squad.view.components.markWords
 import com.trektalk.squad.view.components.rememberChatPlace
@@ -279,6 +281,34 @@ class ChatTest {
         assertTrue("reply 4" in done)
         hold("Live talk")
         rule.onNodeWithText("Copy").assertDoesNotExist()
+    }
+
+    /** Pulls the message by so much, past the slop that only begins the movement. */
+    private fun pull(words: String, far: Dp) {
+        bubble(words).performTouchInput {
+            down(center)
+            moveBy(Offset(viewConfiguration.touchSlop + 1f, 0f))
+            moveBy(Offset(far.toPx(), 0f))
+            up()
+        }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun `a message is answered when it is pulled far enough, and not before`() {
+        show()
+        pull("Yes, five minutes", ReplyPull / 2)
+        assertEquals(emptyList<String>(), done.filter { it.startsWith("reply") })
+        pull("Yes, five minutes", ReplyPull + 8.dp)
+        assertEquals(1, done.count { it.startsWith("reply") })
+    }
+
+    @Test
+    fun `in a squad that was deleted, a pulled message is not answered`() {
+        state = asha.copy(squads = listOf(trek.copy(link = LinkState.SquadGone)))
+        show()
+        pull("Yes, five minutes", ReplyPull + 8.dp)
+        assertEquals(emptyList<String>(), done.filter { it.startsWith("reply") })
     }
 
     @Test

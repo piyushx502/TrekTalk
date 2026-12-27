@@ -130,7 +130,7 @@ internal fun TrekPage(
     trek: FinishedTrek?, from: Rect?, part: () -> Float, loaded: () -> Float,
     place: SheetState, map: @Composable (isBeside: Boolean) -> Unit,
     head: @Composable (isBeside: Boolean) -> Unit, body: @Composable () -> Unit,
-    back: @Composable () -> Unit,
+    back: @Composable () -> Unit, more: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val page = LocalPageColors.current
@@ -246,6 +246,11 @@ internal fun TrekPage(
                     ) { back() }
                 },
                 {
+                    Box(
+                        Modifier.graphicsLayer { alpha = growth()?.backAlpha ?: 0f }.padding(Space.m),
+                    ) { more() }
+                },
+                {
                     if (trek != null && from != null) {
                         val showWords by remember(part) { derivedStateOf { part() < WORDS_GONE } }
                         Box(
@@ -261,7 +266,7 @@ internal fun TrekPage(
             ),
         ) { parts, limits ->
             val (tiles, maps, routes, grounds, heads) = parts
-            val (bodies, backs, words) = parts.drop(HEAD + 1)
+            val (bodies, backs, mores, words) = parts.drop(HEAD + 1)
             val width = limits.maxWidth
             val height = limits.maxHeight
             val whole = Constraints.fixed(width, height)
@@ -302,6 +307,7 @@ internal fun TrekPage(
             val placedMap = maps.first().measure(mapSize)
             val placedRoute = routes.first().measure(whole)
             val placedBack = backs.first().measure(Constraints())
+            val placedMore = mores.first().measure(Constraints())
             val placedWords = words.firstOrNull()?.measure(
                 Constraints.fixed(
                     (from?.width?.toInt() ?: 0).coerceAtLeast(0),
@@ -316,6 +322,8 @@ internal fun TrekPage(
                 placedBody.place(sheetX, bodyTop)
                 placedHead.place(sheetX, sheetTop)
                 placedBack.placeRelative(0, 0)
+                // At the other end of the map, not on a sheet that stands beside it.
+                placedMore.placeRelative(width - (if (isBeside) placedSheet.width else 0) - placedMore.width, 0)
                 placedWords?.place(0, 0)
             }
         }

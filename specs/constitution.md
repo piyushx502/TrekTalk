@@ -27,3 +27,4 @@ What must stay true in TrekTalk, whatever changes. A change that breaks one of t
 4. **Plain language.** The owner does not write code.
 5. **Secrets stay on the PC.** They are never printed, committed or asked for.
 6. **Simple first.** No part, library or option that nothing needs yet.
+7. **Always Bun.** Scripts and JavaScript tools run with `bun` and `bunx`, never with npm, npx, yarn, pnpm or node. Only the Android app itself builds with Gradle.

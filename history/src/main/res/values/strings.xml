@@ -14,7 +14,23 @@
     <!-- The number of treks and the distance, such as 3 treks, 14.23 km -->
     <string name="month_total">%1$s, %2$s</string>
     <string name="export_gpx">Export GPX</string>
+    <string name="more">More</string>
+    <string name="delete_trek">Delete trek</string>
+    <string name="delete_trek_question">Delete this trek? It cannot be brought back.</string>
+    <string name="delete">Delete</string>
+    <string name="keep">Keep</string>
     <string name="history_title">History</string>
+    <string name="filter_title">Show treks of</string>
+    <string name="this_week">This week</string>
+    <string name="this_month">This month</string>
+    <string name="this_year">This year</string>
+    <string name="choose_dates">Choose dates</string>
+    <string name="show_treks">Show</string>
+    <!-- The first and the last day, such as Sep 10, 2026 – Sep 12, 2026 -->
+    <string name="from_to">%1$s – %2$s</string>
+    <!-- What a screen reader says for the chosen filter, which ends it -->
+    <string name="end_filter">Show all treks, not only %1$s</string>
+    <string name="no_treks_in_time">No treks in this time</string>
     <string name="duration_spoken">Duration %1$s</string>
     <string name="endurance">Endurance</string>
     <string name="performance">Performance</string>

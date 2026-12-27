@@ -47,6 +47,31 @@ class TrekDaoTest {
     }
 
     @Test
+    fun `a finished trek is deleted with its points, and no other`() = runBlocking {
+        val first = dao.resumeOrStart(1_000, TrackingMode.Endurance)
+        addPoint(first.id, 5_000)
+        dao.finish(6_000, interrupted = false)
+        val second = dao.resumeOrStart(7_000, TrackingMode.Endurance)
+        addPoint(second.id, 8_000)
+        dao.finish(9_000, interrupted = false)
+
+        assertEquals(1, dao.deleteFinishedTrek(first.id))
+        assertEquals(emptyList<TrackPointEntity>(), dao.points(first.id))
+        assertEquals(listOf(second.id), dao.observeFinished().first().map { it.id })
+        assertEquals(1, dao.points(second.id).size)
+    }
+
+    @Test
+    fun `a trek that is not over cannot be deleted`() = runBlocking {
+        val trek = dao.resumeOrStart(1_000, TrackingMode.Endurance)
+        addPoint(trek.id, 5_000)
+
+        assertEquals(0, dao.deleteFinishedTrek(trek.id))
+        assertEquals(trek, dao.findUnfinished())
+        assertEquals(1, dao.points(trek.id).size)
+    }
+
+    @Test
     fun `an interrupted trek ends at its last point`() = runBlocking {
         val trek = dao.resumeOrStart(1_000, TrackingMode.Endurance)
         addPoint(trek.id, 5_000)

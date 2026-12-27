@@ -13,36 +13,27 @@ enum class PhotoLoading { Always, OnlyWifi, AfterTap }
 
 /** What the user has chosen for the whole app. It stays on this phone. */
 class AppSettings(private val settings: LocalSettings) {
-    private val mutableUsualMode = MutableStateFlow(
-        TrackingMode.entries.find { it.name == settings.text(USUAL_MODE) } ?: TrackingMode.Endurance,
-    )
+    private val mutableUsualMode = saved(USUAL_MODE, TrackingMode.Endurance)
 
     /** What a new trek starts with. An SOS does not ask for it. */
     val usualMode: StateFlow<TrackingMode> = mutableUsualMode.asStateFlow()
 
-    private val mutableAppearance = MutableStateFlow(
-        Appearance.entries.find { it.name == settings.text(APPEARANCE) } ?: Appearance.LikePhone,
-    )
+    private val mutableAppearance = saved(APPEARANCE, Appearance.LikePhone)
     val appearance: StateFlow<Appearance> = mutableAppearance.asStateFlow()
 
-    private val mutablePhotoLoading = MutableStateFlow(
-        PhotoLoading.entries.find { it.name == settings.text(PHOTO_LOADING) } ?: PhotoLoading.Always,
-    )
+    private val mutablePhotoLoading = saved(PHOTO_LOADING, PhotoLoading.Always)
     val photoLoading: StateFlow<PhotoLoading> = mutablePhotoLoading.asStateFlow()
 
-    fun setPhotoLoading(loading: PhotoLoading) {
-        settings.setText(PHOTO_LOADING, loading.name)
-        mutablePhotoLoading.value = loading
-    }
+    fun setPhotoLoading(loading: PhotoLoading) = mutablePhotoLoading.save(PHOTO_LOADING, loading)
+    fun setUsualMode(mode: TrackingMode) = mutableUsualMode.save(USUAL_MODE, mode)
+    fun setAppearance(appearance: Appearance) = mutableAppearance.save(APPEARANCE, appearance)
 
-    fun setUsualMode(mode: TrackingMode) {
-        settings.setText(USUAL_MODE, mode.name)
-        mutableUsualMode.value = mode
-    }
+    private inline fun <reified E : Enum<E>> saved(key: String, usual: E) =
+        MutableStateFlow(enumValues<E>().find { it.name == settings.text(key) } ?: usual)
 
-    fun setAppearance(appearance: Appearance) {
-        settings.setText(APPEARANCE, appearance.name)
-        mutableAppearance.value = appearance
+    private fun <E : Enum<E>> MutableStateFlow<E>.save(key: String, chosen: E) {
+        settings.setText(key, chosen.name)
+        value = chosen
     }
 
     private companion object {

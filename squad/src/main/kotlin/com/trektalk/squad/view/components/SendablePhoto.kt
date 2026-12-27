@@ -13,11 +13,9 @@ import com.trektalk.shared.domain.chat.MAX_PHOTO_SIDE
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 
 /** The longer side, and what is tried if the file is still too large. */
 private val LongerSides = listOf(MAX_PHOTO_SIDE, 1_024, 800, 640, 480, 320)
@@ -37,19 +35,11 @@ internal class SmallPhoto(val jpeg: ByteArray, val width: Int, val height: Int)
  */
 internal suspend fun sendablePhoto(
     photo: ImageDecoder.Source, work: CoroutineDispatcher = Dispatchers.IO,
-): SmallPhoto? = withContext(work) {
-    try {
-        val read = ImageDecoder.decodeBitmap(photo) { decoder, info, _ -> decoder.takeSmall(info.size) }
-        val whole = read.onWhite()
-        read.recycle()
-        shrink(whole) { ensureActive() }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    } catch (_: OutOfMemoryError) {
-        null
-    }
+): SmallPhoto? = pictureOrNull(work) {
+    val read = ImageDecoder.decodeBitmap(photo) { decoder, info, _ -> decoder.takeSmall(info.size) }
+    val whole = read.onWhite()
+    read.recycle()
+    shrink(whole) { ensureActive() }
 }
 
 /** The decoder has already turned the photo as it was held. It never holds more of it than what is sent. */

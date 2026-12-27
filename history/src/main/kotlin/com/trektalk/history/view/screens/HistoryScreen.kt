@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.components.LoadingState
 import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.PillButton
+import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.aboveTabs
 import com.trektalk.design.components.find
@@ -58,9 +61,12 @@ import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.design.theme.areAnimationsOn
 import com.trektalk.history.R
 import com.trektalk.history.view.components.CardGap
+import com.trektalk.history.view.components.ChosenPeriod
+import com.trektalk.history.view.components.DatesDialog
 import com.trektalk.history.view.components.Hills
 import com.trektalk.history.view.components.MONTH
 import com.trektalk.history.view.components.MonthPlace
+import com.trektalk.history.view.components.PeriodSheet
 import com.trektalk.history.view.components.TrekCard
 import com.trektalk.history.view.components.TrekMonth
 import com.trektalk.history.view.components.UNFOLD_MILLIS
@@ -73,6 +79,7 @@ import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.ShapePoint
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
+import com.trektalk.shared.domain.trek.TrekPeriod
 import com.trektalk.shared.domain.trek.TrekSummary
 import com.trektalk.shared.presentation.history.HistoryState
 import com.trektalk.shared.presentation.history.HistoryViewModel
@@ -86,36 +93,69 @@ fun HistoryRoute(
     card: OpenCard, onOpen: (Long) -> Unit, onStart: () -> Unit, viewModel: HistoryViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HistoryScreen(state, onOpen, onStart, card)
+    HistoryScreen(state, onOpen, onStart, card, onPeriod = viewModel::choose)
 }
 
 /** [onStart] leads to the place where a trek is started. */
 @Composable
 fun HistoryScreen(
     state: HistoryState, onOpen: (Long) -> Unit, onStart: () -> Unit = {}, card: OpenCard = remember { OpenCard() },
-    list: LazyListState = rememberLazyListState(),
+    list: LazyListState = rememberLazyListState(), onPeriod: (TrekPeriod?) -> Unit = {},
 ) {
     val page = LocalPageColors.current
     val treks = state.treks
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    var isPicking by rememberSaveable { mutableStateOf(false) }
+    fun choose(period: TrekPeriod?) {
+        list.requestScrollToItem(0)
+        onPeriod(period)
+    }
     val screen = remember { Ref<LayoutCoordinates>() }
     CompositionLocalProvider(LocalContentColor provides page.content) {
         Column(
             Modifier.fillMaxSize().background(page.ground).onPlaced { screen.value = it },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                stringResource(R.string.history_title),
+            Row(
                 Modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
-                    .padding(start = Space.l, end = Space.l, top = Space.m).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-            )
+                    .padding(start = Space.l, end = Space.l, top = Space.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.history_title), Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                if (!treks.isNullOrEmpty()) {
+                    PillSign(R.drawable.ic_filter, stringResource(R.string.filter_title), { isChoosing = true })
+                }
+            }
+            state.period?.let {
+                ChosenPeriod(
+                    it, { choose(null) },
+                    Modifier.widthIn(max = MaxWidth.list).fillMaxWidth().wrapContentWidth(Alignment.Start)
+                        .padding(horizontal = Space.l, vertical = Space.xs),
+                )
+            }
             when {
                 treks == null -> LoadingState(Modifier.aboveTabs())
                 treks.isEmpty() -> NoTreks(onStart)
-                else -> TrekLog(treks, card, list, screen, onOpen)
+                state.shown.isEmpty() -> NoneInTime()
+                else -> TrekLog(state.shown, card, list, screen, onOpen)
             }
         }
     }
+    if (isChoosing) {
+        PeriodSheet(onChoose = ::choose, onDates = { isPicking = true }, onClose = { isChoosing = false })
+    }
+    if (isPicking) DatesDialog(onChoose = ::choose, onClose = { isPicking = false })
+}
+
+@Composable
+private fun NoneInTime() = Box(Modifier.fillMaxSize().aboveTabs().padding(Space.xl), Alignment.Center) {
+    Text(
+        stringResource(R.string.no_treks_in_time), color = LocalPageColors.current.quiet,
+        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+    )
 }
 
 /**
