@@ -1,11 +1,12 @@
 package com.trektalk.design.components
 
-import android.view.Gravity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -27,10 +29,11 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
 import com.trektalk.design.theme.MapColors
+import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.areAnimationsOn
 import kotlin.math.PI
 import kotlin.math.atan
@@ -116,7 +119,7 @@ fun RouteMap(
                 // North stays at the top, as in the small map on the card.
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
-                attributionGravity = Gravity.BOTTOM or if (isSourceAtStart) Gravity.START else Gravity.END
+                isAttributionEnabled = false
             }
             map.addOnMapClickListener {
                 tapped()
@@ -127,6 +130,11 @@ fun RouteMap(
             }
             ready = map to style
         }
+        MapCredit(
+            ready != null,
+            Modifier.align(if (isSourceAtStart) Alignment.BottomStart else Alignment.BottomEnd).padding(Space.m)
+                .offset { IntOffset(0, -now().sheet.toInt()) },
+        )
     }
 
     LaunchedEffect(ready, route, density.density, density.fontScale) {
@@ -177,15 +185,6 @@ fun RouteMap(
         } finally {
             // When the page is left, the map is already gone by now, and its style with everything on it.
             if (style.isFullyLoaded) signs.remove()
-        }
-    }
-
-    LaunchedEffect(ready) {
-        val (map, _) = ready ?: return@LaunchedEffect
-        val edge = with(density) { 12.dp.roundToPx() }
-        // It must stay in sight, because the map's terms ask for it.
-        snapshotFlow { now().sheet.toInt() }.collect {
-            map.uiSettings.setAttributionMargins(edge, edge, edge, edge + it)
         }
     }
 

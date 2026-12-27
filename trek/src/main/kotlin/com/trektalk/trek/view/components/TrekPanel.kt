@@ -136,7 +136,7 @@ private fun Modifier.touchedOnlyIf(isCurrent: () -> Boolean) = pointerInput(isCu
 @Composable
 internal fun PhaseContent(
     phase: TrekPhase, latest: () -> TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit,
-    climb: List<HeightPoint>?, onChangeMode: (TrackingMode) -> Unit,
+    climb: List<HeightPoint>?, onChangeMode: () -> Unit,
 ) = ByPhase(phase, latest) { shown ->
     when (shown) {
         // A little more room above the main button.
@@ -155,7 +155,7 @@ internal fun PhaseContent(
             RecordingTiles(shown.distanceMeters, shown.elevationGainMeters, elapsed)
             if (climb != null) ClimbStrip(climb)
             // Off during an SOS, so that its positions keep coming as often as before.
-            ModeChange(shown.mode, enabled = !shown.isSosActive, onChangeMode)
+            ModeKey(enabled = !shown.isSosActive, ifStill(onChangeMode))
         }
 
         TrekPhase.Interrupted -> InterruptedText()

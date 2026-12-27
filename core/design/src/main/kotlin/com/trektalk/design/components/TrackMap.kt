@@ -8,9 +8,11 @@ import android.view.Gravity
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -41,6 +44,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -187,6 +191,7 @@ internal fun TrackMap(
             style = readyStyle
             readyCallback(readyMap)
         }
+        MapSigns(map, bounds, covered, creditEdge)
     }
 
     LaunchedEffect(style, points) {
@@ -199,8 +204,6 @@ internal fun TrackMap(
     }
 
     LaunchedEffect(layer, markers) { layer?.show(markers) }
-
-    MapSigns(map, bounds, covered, creditEdge)
 
     val steady = LocalSteadyPlace.current
     LaunchedEffect(map, style, followPosition, recenter, focus, focusZoom) {
@@ -287,7 +290,7 @@ internal fun signRoom(
  * is turned, stands above it, because the top belongs to SOS.
  */
 @Composable
-private fun MapSigns(map: MapLibreMap?, bounds: Rect, covered: Covered, edge: Dp) {
+private fun BoxScope.MapSigns(map: MapLibreMap?, bounds: Rect, covered: Covered, edge: Dp) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val window = LocalWindowInfo.current.containerSize.toSize()
@@ -295,10 +298,13 @@ private fun MapSigns(map: MapLibreMap?, bounds: Rect, covered: Covered, edge: Dp
     val sheet by animateIntAsState(
         with(density) { covered.bottom.roundToPx() }, glide(), label = "sheet",
     )
+    var credit by remember { mutableStateOf<IntOffset?>(null) }
+    // Read only while placing, because it glides with the sheet.
+    MapCredit(credit != null, Modifier.align(Alignment.BottomStart).offset { credit ?: IntOffset.Zero })
     LaunchedEffect(map, bounds, window, bars, density, direction, edge, covered.start) {
         val signs = map?.uiSettings ?: return@LaunchedEffect
         signs.isLogoEnabled = false
-        signs.attributionGravity = Gravity.BOTTOM or Gravity.START
+        signs.isAttributionEnabled = false
         signs.compassGravity = Gravity.BOTTOM or Gravity.START
         val margin = with(density) { edge.roundToPx() }
         val start = with(density) { covered.start.roundToPx() }
@@ -310,7 +316,7 @@ private fun MapSigns(map: MapLibreMap?, bounds: Rect, covered: Covered, edge: Dp
             )
         }.collect {
             // MapLibre takes the left one for the start.
-            signs.setAttributionMargins(it.start, margin, margin, it.bottom)
+            credit = IntOffset(it.start, -it.bottom)
             signs.setCompassMargins(it.start, margin, margin, it.bottom + aboveCredit)
         }
     }

@@ -27,7 +27,6 @@
     <string name="gps_ready">GPS ready, %1$d m</string>
     <string name="compass_inexact">Compass inexact. Move the phone in a figure of eight.</string>
     <string name="change_mode">Change tracking mode</string>
-    <string name="change_mode_close">Keep %1$s</string>
     <string name="start_trek">Start trek</string>
     <string name="finish_trek">Finish trek</string>
     <string name="continue_trek">Continue</string>

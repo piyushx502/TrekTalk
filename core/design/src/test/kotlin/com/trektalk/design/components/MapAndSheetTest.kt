@@ -356,12 +356,36 @@ class MapAndSheetTest {
         canSlide = true
         show()
         val before = places()
-        slide(60.dp, lift = false)
-        assertEquals(before.getValue("sign").top.value + 60, place("sign").top.value, 20f)
+        slide(30.dp, lift = false)
+        assertEquals(before.getValue("sign").top.value + 30, place("sign").top.value, 20f)
         rule.onRoot().performTouchInput { up() }
         rule.waitForIdle()
         assertFalse(isSmall)
         assertEquals(before, places())
+    }
+
+    @Test
+    fun `one short and quick swipe is enough in both directions`() {
+        canSlide = true
+        show()
+        for (by in listOf(45.dp, (-45).dp)) {
+            val at = handle().getUnclippedBoundsInRoot()
+            rule.onRoot().performTouchInput {
+                down(Offset(((at.left + at.right) / 2).toPx(), at.top.toPx() + 30))
+                repeat(2) {
+                    advanceEventTime(16)
+                    moveBy(Offset(0f, by.toPx() / 2))
+                }
+                up()
+            }
+            rule.waitForIdle()
+            assertEquals(by > 0.dp, isSmall)
+        }
+        // A slow finger does not have to go to the middle either.
+        slide(60.dp)
+        assertTrue(isSmall)
+        slide((-60).dp)
+        assertFalse(isSmall)
     }
 
     @Test

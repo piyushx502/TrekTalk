@@ -27,6 +27,7 @@
     <string name="loading">Loading…</string>
     <string name="percent">%1$d%%</string>
     <string name="map">Map</string>
+    <string name="map_credit" translatable="false">© OpenMapTiles © OpenStreetMap contributors</string>
     <string name="contact_sheet_title">Emergency contact</string>
     <string name="contact_texts_itself">During an SOS, TrekTalk texts this person your position by itself. Your phone company may charge for it.</string>
     <string name="contact_texts_by_hand">During an SOS, you can text this person your position with one tap.</string>
