@@ -3,6 +3,7 @@ package com.trektalk.app.di
 import com.trektalk.app.map.PhoneOfflineMaps
 import com.trektalk.app.phone.AndroidPhoneNetwork
 import com.trektalk.app.phone.AndroidPhoneStatus
+import com.trektalk.app.phone.PhoneMotion
 import com.trektalk.app.phone.PhonePhotoAlbums
 import com.trektalk.app.phone.PhonePlaceFinder
 import com.trektalk.app.phone.VisibleActivities
@@ -23,6 +24,7 @@ import com.trektalk.shared.data.chat.PhotoAlbums
 import com.trektalk.shared.data.chat.PlaceFinder
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.phone.AppVisibility
+import com.trektalk.shared.data.phone.Motion
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.data.phone.TextSender
 import com.trektalk.shared.data.phone.TrackingControl
@@ -51,6 +53,7 @@ val appModule: Module = module {
     single<Loudspeaker> { PhoneLoudspeaker(androidContext()) }
     single<Loudness> { PhoneLoudness() }
     single<PhoneStatus> { AndroidPhoneStatus(androidContext()) }
+    single<Motion> { PhoneMotion(androidContext()) }
     single<TextSender> { PhoneTextSender(androidContext()) }
     single<TrackingControl> { TrackingServiceControl(androidContext()) }
     single { TrekWidgets(androidContext(), get(), get()) }

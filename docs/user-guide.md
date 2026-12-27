@@ -34,6 +34,7 @@ Press long on the home screen, choose **Widgets**, then **TrekTalk**. Without a 
 - **Show my location** is the sign with a small target on the map, at the right just above the sheet. Tap it to bring the map back to where you are. If the phone is on its side, it is at the bottom right of the map.
 - During a trek with a squad, **No connection. Your trek is still being recorded.** means that your squad gets nothing from you at the moment. It appears after about 10 seconds without a connection. The app keeps trying by itself, and the line goes away when the connection is back.
 - If the phone switches off, open TrekTalk again and tap **Continue**, or **Finish trek** to keep what was recorded.
+- GPS is always off by some metres, and by more indoors. While the phone is still for about 10 seconds, TrekTalk holds your place, so that you do not seem to walk around. An SOS always sends the newest measured position.
 - Heights come from GPS and can be tens of metres wrong. The map has no contour lines.
 - **History** keeps all treks. In a trek, slide a finger along the climb to see the height at a place and where it is on the map. The **⋯** button at the top of a trek has **Export GPX**, which makes a file that other map apps can open, and **Delete trek**, which removes it for good after a question. The button at the top of **History** shows only the treks of this week, this month, this year or dates you choose; the cross ends it.
 

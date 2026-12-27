@@ -15,6 +15,16 @@ interface PhoneStatus {
     fun knownPlaces(): KnownPlaces
 }
 
+/** Whether the phone is still, as far as its motion sensor can tell. */
+interface Motion {
+    /** The sensor is read until everyone who listens has stopped. */
+    fun listen(who: Any)
+    fun stop(who: Any)
+
+    /** False when in doubt. */
+    fun isStill(): Boolean
+}
+
 /** Whether the app is on screen. */
 interface AppVisibility {
     val isVisible: Flow<Boolean>

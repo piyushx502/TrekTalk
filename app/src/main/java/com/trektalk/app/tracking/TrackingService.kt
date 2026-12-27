@@ -25,6 +25,7 @@ import com.trektalk.app.R
 import com.trektalk.app.push.withoutSplashIcon
 import com.trektalk.app.widget.TrekWidgets
 import com.trektalk.design.R as DesignR
+import com.trektalk.shared.data.phone.Motion
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
@@ -34,6 +35,7 @@ import org.koin.android.ext.android.inject
 class TrackingService : Service(), LocationListener {
     private val recorder: TrekRecorder by inject()
     private val widgets: TrekWidgets by inject()
+    private val motion: Motion by inject()
     private lateinit var locationManager: LocationManager
     private lateinit var wakeLock: PowerManager.WakeLock
     private val thread = HandlerThread("tracking")
@@ -127,6 +129,9 @@ class TrackingService : Service(), LocationListener {
             recorder.setRecording(true)
             recorder.setGpsOn(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
             requestPositions(trek.mode)
+            motion.listen(this)
+            // The service can have ended meanwhile.
+            if (destroyed) motion.stop(this)
             drawWidgets()
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not begin GPS updates: ${e::class.simpleName}")
@@ -165,7 +170,7 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
-        if (recorder.add(location.toPoint(trekId ?: return))) {
+        if (recorder.add(location.toPoint(trekId ?: return), motion.isStill())) {
             if (SystemClock.elapsedRealtime() - widgetsDrawnAt >= WIDGET_MILLIS) drawWidgets()
             return
         }
@@ -192,6 +197,7 @@ class TrackingService : Service(), LocationListener {
     override fun onDestroy() {
         destroyed = true
         locationManager.removeUpdates(this)
+        motion.stop(this)
         thread.quitSafely()
         if (wakeLock.isHeld) wakeLock.release()
         recorder.setRecording(false)

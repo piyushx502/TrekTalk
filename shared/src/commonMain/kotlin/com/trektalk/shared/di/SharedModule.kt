@@ -121,7 +121,9 @@ fun sharedModule(config: SharedConfig): Module = module {
             saveWaiting = { get<TrekRecorder>().saveWaiting() },
         )
     }
-    single { WhereaboutsSource(getOrNull(), get(), get(), get(IO), scope = get<CoroutineScope>()) }
+    single {
+        WhereaboutsSource(getOrNull(), get(), get(), get(IO), scope = get<CoroutineScope>(), motion = getOrNull())
+    }
 
     notifications()
 
