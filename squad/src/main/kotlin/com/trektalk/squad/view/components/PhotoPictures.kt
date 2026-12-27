@@ -13,6 +13,7 @@ import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -49,18 +50,25 @@ internal val LocalPhotoPictures = staticCompositionLocalOf { PhotoPictures() }
  */
 internal suspend fun readPicture(
     file: ByteArray, width: Int, height: Int, work: CoroutineDispatcher = Dispatchers.Default,
-): ImageBitmap? = withContext(work) {
+): ImageBitmap? = pictureOrNull(work) {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(file))) { decoder, info, _ ->
+        val size = info.size
+        if (maxOf(size.width, size.height) > MAX_PHOTO_SIDE) throw IOException("too large")
+        val scale = maxOf(width.toFloat() / size.width, height.toFloat() / size.height).coerceAtMost(1f)
+        decoder.setTargetSize(
+            (size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1),
+        )
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+    }.asImageBitmap()
+}
+
+/** Runs [read] in the background. Null if the picture is broken, or too large for the memory. */
+internal suspend fun <T> pictureOrNull(
+    work: CoroutineDispatcher, read: CoroutineScope.() -> T?,
+): T? = withContext(work) {
     try {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(file))) { decoder, info, _ ->
-            val size = info.size
-            if (maxOf(size.width, size.height) > MAX_PHOTO_SIDE) throw IOException("too large")
-            val scale = maxOf(width.toFloat() / size.width, height.toFloat() / size.height).coerceAtMost(1f)
-            decoder.setTargetSize(
-                (size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1),
-            )
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-        }.asImageBitmap()
+        read()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

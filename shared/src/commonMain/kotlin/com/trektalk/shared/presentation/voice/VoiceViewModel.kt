@@ -8,6 +8,7 @@ import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.domain.voice.TalkId
 import com.trektalk.shared.domain.voice.TalkStatus
 import com.trektalk.shared.presentation.asState
+import com.trektalk.shared.presentation.collectFailures
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,13 +45,8 @@ class VoiceViewModel(private val voice: Voice) : ViewModel() {
             .asState(this, VoiceState(status = voice.status.value), SharingStarted.Eagerly)
 
     init {
-        viewModelScope.launch {
-            voice.microphoneFailed.collect { failed ->
-                if (failed) {
-                    mutableEffects.send(VoiceEffect.MicrophoneFailed)
-                    voice.microphoneFailureSeen()
-                }
-            }
+        collectFailures(voice.microphoneFailed, voice::microphoneFailureSeen) {
+            mutableEffects.send(VoiceEffect.MicrophoneFailed)
         }
     }
 

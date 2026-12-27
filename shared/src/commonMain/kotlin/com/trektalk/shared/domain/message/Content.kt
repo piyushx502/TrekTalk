@@ -34,9 +34,7 @@ enum class Link(internal val bit: Int) {
 }
 
 /** The part of a message that only squad members can read. */
-sealed interface Content {
-    val type: MessageType
-
+sealed class Content(val type: MessageType) {
     /** Accuracy is in metres, speed in metres per second and bearing in degrees. Null means unknown. */
     data class Location(
         val latitude: Double,
@@ -45,72 +43,46 @@ sealed interface Content {
         val speed: Float?,
         val bearing: Float?,
         val batteryPercent: Int?,
-    ) : Content {
-        override val type get() = MessageType.Location
-    }
+    ) : Content(MessageType.Location)
 
-    data class Presence(val name: String, val batteryPercent: Int?, val links: Set<Link>) : Content {
-        override val type get() = MessageType.Presence
-    }
+    data class Presence(val name: String, val batteryPercent: Int?, val links: Set<Link>) :
+        Content(MessageType.Presence)
 
     data class VoiceChunk(val talkId: Long, val index: Int, val isLast: Boolean, val opusPackets: List<OpusPacket>) :
-        Content {
-        override val type get() = MessageType.VoiceChunk
-    }
+        Content(MessageType.VoiceChunk)
 
-    data class VoiceClip(val talkId: Long, val opusPackets: List<OpusPacket>) : Content {
-        override val type get() = MessageType.VoiceClip
-    }
+    data class VoiceClip(val talkId: Long, val opusPackets: List<OpusPacket>) : Content(MessageType.VoiceClip)
 
     /**
      * The position is null when the phone does not know where it is. It may be the last known one, so
      * [positionAgeSeconds] says how old it was when the message was made.
      */
     data class Sos(val sosId: Long, val position: Location?, val reason: String, val positionAgeSeconds: Int = 0) :
-        Content {
-        override val type get() = MessageType.Sos
-    }
+        Content(MessageType.Sos)
 
-    data class SosAck(val sosSenderId: Long, val sosId: Long) : Content {
-        override val type get() = MessageType.SosAck
-    }
+    data class SosAck(val sosSenderId: Long, val sosId: Long) : Content(MessageType.SosAck)
 
-    data class SosClear(val sosId: Long) : Content {
-        override val type get() = MessageType.SosClear
-    }
+    data class SosClear(val sosId: Long) : Content(MessageType.SosClear)
 
-    data class Text(val text: String) : Content {
-        override val type get() = MessageType.Text
-    }
+    data class Text(val text: String) : Content(MessageType.Text)
 
     /** [name] is the sender's, for phones that never met this person because they left again. */
-    data class ChatText(val text: String, val name: String, val replyTo: MessageId? = null) : Content {
-        override val type get() = MessageType.ChatText
-    }
+    data class ChatText(val text: String, val name: String, val replyTo: MessageId? = null) :
+        Content(MessageType.ChatText)
 
     data class ChatVoice(val opusPackets: List<OpusPacket>, val name: String, val replyTo: MessageId? = null) :
-        Content {
-        override val type get() = MessageType.ChatVoice
-    }
+        Content(MessageType.ChatVoice)
 
     /** Null takes the reaction of this person away. */
-    data class ChatReaction(val target: MessageId, val reaction: Reaction?) : Content {
-        override val type get() = MessageType.ChatReaction
-    }
+    data class ChatReaction(val target: MessageId, val reaction: Reaction?) : Content(MessageType.ChatReaction)
 
     /** The sender has read everything up to [upTo]. [time] is that message's, for phones that do not have it. */
-    data class ChatRead(val upTo: MessageId, val time: Long) : Content {
-        override val type get() = MessageType.ChatRead
-    }
+    data class ChatRead(val upTo: MessageId, val time: Long) : Content(MessageType.ChatRead)
 
     /** Names only a message of the sender, so nobody can delete the message of somebody else with it. */
-    data class ChatDelete(val session: Int, val seq: Int) : Content {
-        override val type get() = MessageType.ChatDelete
-    }
+    data class ChatDelete(val session: Int, val seq: Int) : Content(MessageType.ChatDelete)
 
-    data class ChatTrek(val isStarted: Boolean, val name: String) : Content {
-        override val type get() = MessageType.ChatTrek
-    }
+    data class ChatTrek(val isStarted: Boolean, val name: String) : Content(MessageType.ChatTrek)
 
     /**
      * Says that there is a photo, and travels like a text. The photo itself is stored before it, so that each phone can
@@ -118,9 +90,7 @@ sealed interface Content {
      */
     data class ChatPhoto(
         val photo: PhotoNote, val text: String, val name: String, val replyTo: MessageId? = null,
-    ) : Content {
-        override val type get() = MessageType.ChatPhoto
-    }
+    ) : Content(MessageType.ChatPhoto)
 
     /** Where the sender was at the time of the message. [accuracy] is in metres, and [text] may be empty. */
     data class ChatPlace(
@@ -130,13 +100,10 @@ sealed interface Content {
         val text: String,
         val name: String,
         val replyTo: MessageId? = null,
-    ) : Content {
-        override val type get() = MessageType.ChatPlace
-    }
+    ) : Content(MessageType.ChatPlace)
 
     /** The picture of a [ChatPhoto], a JPEG. It is only stored and never sent live. */
-    class ChatPhotoData(val jpeg: ByteArray) : Content {
-        override val type get() = MessageType.ChatPhotoData
+    class ChatPhotoData(val jpeg: ByteArray) : Content(MessageType.ChatPhotoData) {
         override fun equals(other: Any?) = other is ChatPhotoData && jpeg.contentEquals(other.jpeg)
         override fun hashCode() = jpeg.contentHashCode()
     }
