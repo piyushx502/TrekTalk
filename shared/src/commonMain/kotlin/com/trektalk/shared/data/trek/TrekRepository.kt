@@ -108,6 +108,9 @@ class TrekRepository(
         return TrekView(trek.toTrek(), usable, statsOf(usable))
     }
 
+    /** The trek that has not ended, read once. Blocks. */
+    fun unfinishedNow(): TrekView? = dao.findUnfinished()?.let { view(it, dao.points(it.id)) }
+
     /** The newest place this phone knows. Blocks. */
     fun lastPosition(): TrackPoint? {
         val known = phone.knownPlaces()

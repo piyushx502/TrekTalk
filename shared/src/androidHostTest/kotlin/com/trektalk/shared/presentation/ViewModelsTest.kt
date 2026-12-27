@@ -67,6 +67,10 @@ class ViewModelsTest : PhonesTest() {
             commands += "start $mode"
         }
 
+        override fun changeMode(mode: TrackingMode) {
+            commands += "mode $mode"
+        }
+
         override fun finish() {
             commands += "finish"
         }
@@ -371,6 +375,31 @@ class ViewModelsTest : PhonesTest() {
         runCurrent()
         assertEquals("123", model.state.value.emergencyNumber)
         assertEquals("123", asha.store.emergencyNumber)
+    }
+
+    @Test
+    fun `the mode changes only while a trek is recorded, and not during an SOS`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
+        show(model.state)
+        model.changeMode(TrackingMode.Performance)
+        val trek = checkNotNull(recorder.begin(TrackingMode.Endurance))
+        runCurrent()
+        model.changeMode(TrackingMode.Performance) // Interrupted, so nothing records it.
+        recorder.setRecording(true)
+        runCurrent()
+        model.changeMode(TrackingMode.Endurance) // It has this mode already.
+        assertTrue(commands.isEmpty())
+        model.changeMode(TrackingMode.Performance)
+        assertEquals(listOf("mode Performance"), commands)
+
+        assertEquals(trek.id, recorder.changeMode(TrackingMode.Performance)?.id)
+        assertEquals(TrackingMode.Performance, recorder.begin(null)?.mode)
+        asha.sos.start()
+        runCurrent()
+        model.changeMode(TrackingMode.Endurance)
+        assertEquals(listOf("mode Performance"), commands)
     }
 
     @Test

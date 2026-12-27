@@ -450,3 +450,14 @@ Both phones need the new version.
 - [ ] Trek for 3 hours or more, partly without signal. No part of the track is missing, and every talk either arrived or was shown as **Not sent**.
 
 Write down what went wrong, with the time and which phone. That is all Claude needs to find it.
+
+## Ring test, tracking mode, GPS line, splash and widget (about 20 minutes). Never call 112 as a test
+
+- [ ] **Profile**, **Safety**, **Does this phone ring?** opens **Trek check** with the test alarm.
+- [ ] Choose **Endurance** as **Tracking mode**: the Trek tab asks nothing before the start. With **Ask every time** it asks again.
+- [ ] During a trek, lock the phone for a few minutes, unlock, **Change tracking mode**, walk on. The route in History has no gap and shows the new mode.
+- [ ] Before a trek, go from indoors to open sky. **Looking for GPS** or **GPS inexact** turns into **GPS ready**, without flickering.
+- [ ] Close TrekTalk and open it from its icon, in light and in dark. The logo shows for a moment only. Tap a notification: the app opens as fast as before.
+- [ ] Add the TrekTalk widget. **Start trek** opens the Trek tab and starts nothing. **SOS** opens the page with the button and sends nothing.
+- [ ] Record a trek for 3 minutes: the widget shows the time running and the distance. Finish: it shows **Start trek** again. Also after restarting the phone during a trek.
+- [ ] Look at the widget in dark mode and with very large text.

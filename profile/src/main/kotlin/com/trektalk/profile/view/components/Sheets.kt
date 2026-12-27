@@ -80,13 +80,13 @@ internal fun NameForm(text: String, onText: (String) -> Unit, problem: NameProbl
 }
 
 @Composable
-internal fun ModeSheet(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit, onClose: () -> Unit) =
+internal fun ModeSheet(chosen: TrackingMode?, onChoose: (TrackingMode?) -> Unit, onClose: () -> Unit) =
     PageSheet(stringResource(R.string.profile_usual_mode), onClose) { close ->
         ModeForm(chosen, onChoose) { close { } }
     }
 
 @Composable
-internal fun ModeForm(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit, onDone: () -> Unit) {
+internal fun ModeForm(chosen: TrackingMode?, onChoose: (TrackingMode?) -> Unit, onDone: () -> Unit) {
     ModeChoices(chosen, onChoose)
     Text(
         stringResource(R.string.profile_usual_mode_text),

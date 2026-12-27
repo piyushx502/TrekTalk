@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android 10 and 11 show until the app has drawn. It looks like the splash screen of newer versions. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ground" />
+    <item
+        android:width="160dp"
+        android:height="160dp"
+        android:drawable="@drawable/logo_circle"
+        android:gravity="center" />
+    <item
+        android:width="240dp"
+        android:height="240dp"
+        android:drawable="@drawable/ic_launcher_foreground"
+        android:gravity="center" />
+</layer-list>

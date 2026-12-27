@@ -42,7 +42,8 @@ import kotlinx.coroutines.delay
 /** What the sheet shows, and nothing more: it is compared often, and a long trek has thousands of points. */
 @Immutable
 internal sealed interface TrekPhase {
-    data class Before(val mode: TrackingMode) : TrekPhase
+    /** The mode to start with, or null if Profile has chosen one, so that nothing is asked here. */
+    data class Before(val mode: TrackingMode?) : TrekPhase
 
     data class Recording(
         val mode: TrackingMode,
@@ -58,7 +59,7 @@ internal sealed interface TrekPhase {
     data object Interrupted : TrekPhase
 }
 
-internal fun TrekState.phase(mode: TrackingMode): TrekPhase {
+internal fun TrekState.phase(mode: TrackingMode?): TrekPhase {
     val current = current ?: return TrekPhase.Before(mode)
     if (!isRecording) return TrekPhase.Interrupted
     return TrekPhase.Recording(
@@ -134,14 +135,15 @@ private fun Modifier.touchedOnlyIf(isCurrent: () -> Boolean) = pointerInput(isCu
 @Composable
 internal fun PhaseContent(
     phase: TrekPhase, latest: () -> TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit,
-    climb: List<HeightPoint>?,
+    climb: List<HeightPoint>?, onChangeMode: (TrackingMode) -> Unit,
 ) = ByPhase(phase, latest) { shown ->
     when (shown) {
         // A little more room above the main button.
         is TrekPhase.Before -> SheetColumn(Modifier.padding(bottom = 10.dp)) {
             // First, so that it is in sight on a small phone with large text too.
             checkButton()
-            ModeChoice(shown.mode, onMode)
+            GpsLine()
+            if (shown.mode != null) ModeChoice(shown.mode, onMode)
         }
 
         is TrekPhase.Recording -> SheetColumn {
@@ -151,6 +153,8 @@ internal fun PhaseContent(
             RecordingFigures(shown.distanceMeters, elapsed)
             RecordingTiles(shown.distanceMeters, shown.elevationGainMeters, elapsed)
             if (climb != null) ClimbStrip(climb)
+            // Off during an SOS, so that its positions keep coming as often as before.
+            ModeChange(shown.mode, enabled = !shown.isSosActive, onChangeMode)
         }
 
         TrekPhase.Interrupted -> InterruptedText()

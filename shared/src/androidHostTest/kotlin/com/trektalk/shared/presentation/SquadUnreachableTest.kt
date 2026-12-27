@@ -39,6 +39,7 @@ import org.junit.Test
 class SquadUnreachableTest : PhonesTest() {
     private object NoControl : TrackingControl {
         override fun start(mode: TrackingMode) = Unit
+        override fun changeMode(mode: TrackingMode) = Unit
         override fun finish() = Unit
     }
 

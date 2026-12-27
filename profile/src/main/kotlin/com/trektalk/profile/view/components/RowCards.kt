@@ -70,6 +70,11 @@ internal fun SafetyCard(
         },
         onCheck, isProblem = openPoints > 0,
     )
+    // The test is on the Trek check page.
+    PageRow(
+        DesignR.drawable.ic_call, stringResource(R.string.profile_ring),
+        stringResource(R.string.profile_ring_text), onCheck,
+    )
     PageRow(
         R.drawable.ic_profile_lock, stringResource(R.string.profile_privacy),
         stringResource(R.string.profile_privacy_text), onPrivacy,
@@ -78,7 +83,7 @@ internal fun SafetyCard(
 
 @Composable
 internal fun AppCard(
-    usualMode: TrackingMode, appearance: Appearance, photoLoading: PhotoLoading, version: String, onMode: () -> Unit,
+    usualMode: TrackingMode?, appearance: Appearance, photoLoading: PhotoLoading, version: String, onMode: () -> Unit,
     onAppearance: () -> Unit, onPhotos: () -> Unit, onAbout: () -> Unit,
 ) = Column {
     CardHead(stringResource(R.string.profile_the_app), Modifier.padding(bottom = Space.xs))

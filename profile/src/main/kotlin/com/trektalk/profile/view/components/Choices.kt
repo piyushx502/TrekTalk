@@ -35,17 +35,19 @@ import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.trek.TrackingMode
 
 @get:StringRes
-internal val TrackingMode.title: Int
+internal val TrackingMode?.title: Int
     get() = when (this) {
         TrackingMode.Endurance -> R.string.profile_endurance
         TrackingMode.Performance -> R.string.profile_performance
+        null -> R.string.profile_ask
     }
 
 @get:StringRes
-private val TrackingMode.text: Int
+private val TrackingMode?.text: Int
     get() = when (this) {
         TrackingMode.Endurance -> R.string.profile_endurance_text
         TrackingMode.Performance -> R.string.profile_performance_text
+        null -> R.string.profile_ask_text
     }
 
 @get:StringRes
@@ -81,8 +83,8 @@ private val PhotoLoading.text: Int
     }
 
 @Composable
-internal fun ModeChoices(chosen: TrackingMode, onChoose: (TrackingMode) -> Unit) = ChoiceArea {
-    for (mode in TrackingMode.entries) {
+internal fun ModeChoices(chosen: TrackingMode?, onChoose: (TrackingMode?) -> Unit) = ChoiceArea {
+    for (mode in TrackingMode.entries + null) {
         ChoiceRow(stringResource(mode.title), stringResource(mode.text), mode == chosen) { onChoose(mode) }
     }
 }

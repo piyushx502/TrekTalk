@@ -2,6 +2,7 @@ package com.trektalk.app
 
 import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,6 +36,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before Android 12 the logo is the window's own picture. It must not show behind the app.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) window.setBackgroundDrawableResource(R.color.ground)
         enableEdgeToEdge()
         // After the phone is turned, the same intent arrives again. Only the first one counts.
         if (savedInstanceState == null) open(intent)

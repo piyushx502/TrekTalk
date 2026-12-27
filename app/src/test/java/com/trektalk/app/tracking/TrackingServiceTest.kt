@@ -3,6 +3,7 @@ package com.trektalk.app.tracking
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.Service
 import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
@@ -74,6 +75,28 @@ class TrackingServiceTest {
         location.time = System.currentTimeMillis()
         Handler(looper()).post { service.onLocationChanged(location) }
         shadowOf(looper()).idle()
+    }
+
+    @Test
+    fun `another mode counts for the same trek, without a new one`() {
+        allowLocation()
+        start(1, TrackingMode.Endurance)
+        val trekId = checkNotNull(unfinishedId())
+        arriveAt(32.0)
+        val change = Intent(app, TrackingService::class.java).setAction(TrackingService.ACTION_MODE)
+            .putExtra(TrackingService.EXTRA_MODE, TrackingMode.Performance.name)
+        assertEquals(Service.START_STICKY, service.onStartCommand(change, 0, 2))
+        shadowOf(looper()).idle()
+        Thread.sleep(1_100) // Otherwise it would count as a jump.
+        arriveAt(32.00001)
+        val trek = runBlocking { checkNotNull(treks.unfinished.first()).trek }
+        assertEquals(trekId, trek.id)
+        assertEquals(TrackingMode.Performance, trek.mode)
+        assertEquals(2, points(trekId))
+        assertTrue(recorder.isRecording.value)
+        val requests = shadowOf(app.getSystemService(LocationManager::class.java))
+            .getLegacyLocationRequests(LocationManager.GPS_PROVIDER)
+        assertEquals(listOf(TrackingMode.Performance.intervalMillis), requests.map { it.intervalMillis })
     }
 
     private fun unfinishedId() = runBlocking { treks.unfinished.first()?.trek?.id }

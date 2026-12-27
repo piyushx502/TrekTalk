@@ -14,6 +14,7 @@ import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekCheck
+import com.trektalk.trek.view.navigation.TrekHome
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -54,6 +55,12 @@ internal fun OpenTapped(
                 signals.endTest()
                 navController.open(BottomNavOptions.Trek)
                 navController.navigate(TrekCheck) { launchSingleTop = true }
+            }
+
+            Tap.TrekTab -> {
+                navController.open(BottomNavOptions.Trek)
+                // The tab comes back as it was left, and the SOS button must be there.
+                navController.popBackStack(TrekHome, inclusive = false)
             }
 
             Tap.App -> Unit

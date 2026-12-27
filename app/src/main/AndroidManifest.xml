@@ -105,6 +105,18 @@
                 android:resource="@xml/shared_files" />
         </provider>
 
+        <!-- The widget on the home screen. Android's own messages reach it without being exported. -->
+        <receiver
+            android:name=".widget.TrekWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_trek_info" />
+        </receiver>
+
         <receiver
             android:name=".sos.TextResultReceiver"
             android:exported="false" />

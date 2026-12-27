@@ -74,7 +74,7 @@ data class TrekState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrekViewModel(
     private val treks: TrekRepository,
-    recorder: TrekRecorder,
+    private val recorder: TrekRecorder,
     private val control: TrackingControl,
     private val sos: SosCenter,
     whereabouts: WhereaboutsSource,
@@ -132,6 +132,13 @@ class TrekViewModel(
         val unfinished = current.value?.trek
         if (unfinished == null || squads?.trekCompany?.value == null) squads?.chooseCompany(company)
         control.start(unfinished?.mode ?: mode)
+    }
+
+    /** For the running trek only. Not during an SOS, so that its positions keep coming as often as before. */
+    fun changeMode(mode: TrackingMode) {
+        if (sos.own.value != null || !recorder.isRecording.value) return
+        val trek = current.value?.trek ?: return
+        if (trek.mode != mode) control.changeMode(mode)
     }
 
     /** Not during an SOS, because the squad that got it has to follow it to the end. */
