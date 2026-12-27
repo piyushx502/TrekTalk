@@ -80,6 +80,8 @@ internal class MessageWays(
     /** The bubble is where the menu begins. */
     val onHold: (ChatEntry.Message, LayoutCoordinates) -> Unit = { _, _ -> },
     val onQuote: (MessageId) -> Unit = {},
+    /** Answers a message that is pulled aside. Null where nothing can be answered. */
+    val onReply: ((MessageId) -> Unit)? = null,
     val onReactions: (MessageId) -> Unit = {},
     val onPlay: (MessageId) -> Unit = {},
     /** Opens a photo in full. */
@@ -104,30 +106,37 @@ internal fun MessageRow(
 ) {
     val isMine = message.person.isMe
     val mark = LocalPageColors.current.bar
-    Row(
-        modifier.fillMaxWidth().drawBehind {
-            val part = found()
-            if (part > 0f) drawRoundRect(mark, cornerRadius = CornerRadius(22.dp.toPx()), alpha = part * 0.6f)
-        }.graphicsLayer { alpha = if (isHidden) 0f else 1f },
-        if (isMine) Arrangement.End else Arrangement.Start,
-    ) {
-        if (!isMine) {
-            Box(Modifier.width(Beside)) { if (isFirst) PersonTile(message.person, message.person.shownName()) }
-        }
-        Box(
-            Modifier.weight(1f, fill = false).widthIn(max = Widest).fillMaxWidth(if (isMine) WIDEST_PART else 0.92f),
-            if (isMine) Alignment.TopEnd else Alignment.TopStart,
+    // As where a held message offers Reply.
+    val reply = ways.onReply?.takeIf { message.isOut && message.body != ChatBody.Deleted }
+    SwipeToReply(reply?.let { { it(message.id) } }, modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().drawBehind {
+                val part = found()
+                if (part > 0f) drawRoundRect(mark, cornerRadius = CornerRadius(22.dp.toPx()), alpha = part * 0.6f)
+            }.graphicsLayer { alpha = if (isHidden) 0f else 1f },
+            if (isMine) Arrangement.End else Arrangement.Start,
         ) {
-            Box {
-                val place = remember { Ref<LayoutCoordinates>() }
-                Column {
-                    Bubble(message, isFirst, playing, Modifier.onPlaced { place.value = it }, ways) {
-                        place.value?.takeIf { it.isAttached }?.let { ways.onHold(message, it) }
+            if (!isMine) {
+                Box(Modifier.width(Beside)) { if (isFirst) PersonTile(message.person, message.person.shownName()) }
+            }
+            Box(
+                Modifier.weight(1f, fill = false).widthIn(max = Widest)
+                    .fillMaxWidth(if (isMine) WIDEST_PART else 0.92f),
+                if (isMine) Alignment.TopEnd else Alignment.TopStart,
+            ) {
+                Box {
+                    val place = remember { Ref<LayoutCoordinates>() }
+                    Column {
+                        Bubble(message, isFirst, playing, Modifier.onPlaced { place.value = it }, ways) {
+                            place.value?.takeIf { it.isAttached }?.let { ways.onHold(message, it) }
+                        }
+                        if (message.reactions.isNotEmpty()) Spacer(Modifier.height(BelowBubble))
                     }
-                    if (message.reactions.isNotEmpty()) Spacer(Modifier.height(BelowBubble))
-                }
-                if (message.reactions.isNotEmpty()) {
-                    Reactions(message.reactions, Modifier.align(Alignment.BottomEnd)) { ways.onReactions(message.id) }
+                    if (message.reactions.isNotEmpty()) {
+                        Reactions(message.reactions, Modifier.align(Alignment.BottomEnd)) {
+                            ways.onReactions(message.id)
+                        }
+                    }
                 }
             }
         }

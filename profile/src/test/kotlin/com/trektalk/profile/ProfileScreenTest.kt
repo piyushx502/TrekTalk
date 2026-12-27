@@ -328,7 +328,7 @@ class ProfileScreenTest {
     @Test
     fun `the usual mode is chosen at once, and Done closes the sheet`() {
         show()
-        open("Usual recording mode")
+        open("Tracking mode")
         rule.onNode(hasText("Endurance") and isSelectable()).assertIsSelected()
         rule.onNode(hasText("Performance") and isSelectable()).assertIsNotSelected().performClick()
         rule.waitForIdle()
@@ -336,7 +336,7 @@ class ProfileScreenTest {
         rule.onNode(hasText("Performance") and isSelectable()).assertIsSelected()
         tap("Done")
         rule.onAllNodes(isSelectable() and hasText("Performance")).assertCountEquals(0)
-        find(both("Usual recording mode", "Performance"))
+        find(both("Tracking mode", "Performance"))
     }
 
     @Test

@@ -12,6 +12,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -23,16 +24,27 @@ data class TrekDetailsState(val view: TrekView? = null, val preview: FinishedTre
 sealed interface TrekDetailsEffect {
     /** Hand this GPX file to another app. */
     data class Share(val name: String, val gpx: String) : TrekDetailsEffect
+
+    /** The trek is gone, so its page closes. */
+    data object Deleted : TrekDetailsEffect
 }
 
-class TrekDetailsViewModel(trekId: Long, treks: TrekRepository, private val background: CoroutineContext) :
-    ViewModel() {
+class TrekDetailsViewModel(
+    private val trekId: Long, private val treks: TrekRepository, private val background: CoroutineContext,
+) : ViewModel() {
     private val mutableEffects = Channel<TrekDetailsEffect>(Channel.BUFFERED)
     val effects: Flow<TrekDetailsEffect> = mutableEffects.receiveAsFlow()
 
     val state: StateFlow<TrekDetailsState> =
-        treks.trek(trekId).map { TrekDetailsState(it, treks.known(trekId)) }
+        // The page of a deleted trek keeps what it showed while it closes.
+        treks.trek(trekId).filterNotNull().map { TrekDetailsState(it, treks.known(trekId)) }
             .asState(this, TrekDetailsState(preview = treks.known(trekId)))
+
+    fun delete() {
+        viewModelScope.launch {
+            if (treks.delete(trekId)) mutableEffects.send(TrekDetailsEffect.Deleted)
+        }
+    }
 
     fun export() {
         val (trek, points) = state.value.view ?: return

@@ -54,7 +54,7 @@
     <string name="profile_privacy">Privacy</string>
     <string name="profile_privacy_text">Who sees what</string>
     <string name="profile_the_app">The app</string>
-    <string name="profile_usual_mode">Usual recording mode</string>
+    <string name="profile_usual_mode">Tracking mode</string>
     <string name="profile_light_or_dark">Light or dark</string>
     <string name="profile_photos">Loading photos</string>
     <string name="profile_photos_text">When photos in your chats are loaded.</string>

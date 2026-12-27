@@ -51,7 +51,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.LoadingState
 import com.trektalk.design.components.MapPoint
@@ -73,6 +75,7 @@ import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.design.theme.areAnimationsOn
 import com.trektalk.history.R
+import com.trektalk.history.view.components.DeleteTrekSheet
 import com.trektalk.history.view.components.DetailsActions
 import com.trektalk.history.view.components.Folding
 import com.trektalk.history.view.components.KILOMETERS
@@ -85,6 +88,7 @@ import com.trektalk.history.view.components.SheetState
 import com.trektalk.history.view.components.SheetStop
 import com.trektalk.history.view.components.TrekDetailsList
 import com.trektalk.history.view.components.TrekHead
+import com.trektalk.history.view.components.TrekMenu
 import com.trektalk.history.view.components.TrekPage
 import com.trektalk.history.view.components.kilometerKey
 import com.trektalk.history.view.components.movesSheet
@@ -121,20 +125,32 @@ fun TrekDetailsRoute(
     from: Rect?,
     part: () -> Float,
     onBack: (() -> Unit)? = null,
+    onDeleted: () -> Unit = {},
     viewModel: TrekDetailsViewModel = koinViewModel {
         parametersOf(trekId)
     },
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val close by rememberUpdatedState(onBack ?: { dispatcher?.onBackPressed() })
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is TrekDetailsEffect.Share -> context.shareGpx(effect.name, effect.gpx)
+
+                TrekDetailsEffect.Deleted -> {
+                    onDeleted()
+                    // The way back only counts while the page is in front.
+                    lifecycle.withResumed { close() }
+                }
             }
         }
     }
-    TrekDetailsScreen(state, onExport = viewModel::export, from = from, part = part, onBack = onBack)
+    TrekDetailsScreen(
+        state, onExport = viewModel::export, onDelete = viewModel::delete, from = from, part = part, onBack = onBack,
+    )
 }
 
 /** [place] is where the sheet stands, [list] what is in it, and [opening] how the page begins. */
@@ -144,7 +160,7 @@ fun TrekDetailsScreen(
     from: Rect? = null, part: () -> Float = { 1f },
     place: SheetState = rememberSaveable(saver = SheetState.Saver) { SheetState() },
     list: LazyListState = rememberLazyListState(), opening: Opening = rememberOpening(),
-    onBack: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null, onDelete: () -> Unit = {},
 ) {
     val view = state.view
     val computedTrek by produceState<FinishedTrek?>(state.preview, state.preview, view, background) {
@@ -207,8 +223,8 @@ fun TrekDetailsScreen(
             isNear = false
             if (isNew) place.follow(scope.launch { showBelowMap(it, place, list, hasAnimations) })
         },
-        onExport = onExport,
     )
+    var isAskingToDelete by rememberSaveable { mutableStateOf(false) }
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     CompositionLocalProvider(LocalContentColor provides LocalPageColors.current.content) {
         TrekPage(
@@ -242,10 +258,20 @@ fun TrekDetailsScreen(
                     onClick = { onBack?.invoke() ?: dispatcher?.onBackPressed() },
                 )
             },
+            more = {
+                if (view != null) {
+                    TrekMenu(
+                        onExport = onExport.takeIf { view.points.isNotEmpty() },
+                        // A trek that is not over cannot be deleted.
+                        onDelete = { isAskingToDelete = true }.takeIf { view.trek.endedAt != null },
+                    )
+                }
+            },
             // A finger that slides lets the opening go on.
             Modifier.noticesTaps(remember(opening) { opening::skip }),
         )
     }
+    if (isAskingToDelete) DeleteTrekSheet(onDelete, onClose = { isAskingToDelete = false })
 }
 
 private val MarkedSaver = listSaver<Marked, Int?>({ listOf(it.place, it.kilometer) }, { Marked(it[0], it[1]) })

@@ -30,6 +30,7 @@ Update this list at the end of every step.
 - [ ] New Trek screen (the spec `specs/features/0021-trek-screen.md` and its drawings T1 to T22 are approved; built, and the automatic tests pass; not yet tested on real phones). It is the last main tab in the new look
 - [x] Tidier server (the spec `specs/features/0022-server-clean-up.md`; `supabase/clean-up.sql` is on the real project since 2026-12-26 and its checks say yes). `cron.log_statement` is off on the real project since 2026-12-26, so that jobs no longer fill the log
 - [ ] Bug fixes and speed (the spec `specs/features/0023-bug-fixes-and-speed.md` with its 28 points is approved; built, and the automatic tests pass; not yet tested on real phones). The tab bar no longer jumps, but it can still stand still for a moment when the Trek tab is left, and no single cause was found
+- [ ] The owner's 28 wishes, in 8 rounds (the spec `specs/features/0024-the-28-wishes.md`). Built: the small ones, which are Export GPX and Delete trek in a menu, a date filter in History, swipe to reply, and two texts. Automatic tests pass; not yet tried on a phone. The other rounds wait for the owner. Photos in their own Supabase project come later (`specs/features/0025-photos-in-their-own-project.md`)
 - [ ] Checks and releases on GitHub (written: separate checks for every pull request, sound and network tests on a virtual phone, draft releases; not yet run on GitHub). A release needs the secrets listed in `docs/google-play.md`
 - [ ] Step 9: Release (prepared: texts, storage limits, release build; needs the owner)
 - [ ] Step 10: Watch (later, needs a watch)
@@ -59,7 +60,7 @@ Update this list at the end of every step.
 
 **Found in the whole-app review and fixed:** one wrong GPS point that claimed to be exact could add thousands of kilometres to a trek. Points that nobody could have reached at 250 km/h are now left out of the map line and the distance, unless five in a row agree. They stay saved on the phone. The GPX file has the same route as the map, without them.
 
-**Known and accepted:** a member could pretend to be another member, because a squad shares one key. Somebody who creates many anonymous users could still fill the free database. A trek cannot be deleted on its own; that would be a new feature.
+**Known and accepted:** a member could pretend to be another member, because a squad shares one key. Somebody who creates many anonymous users could still fill the free database. Since 2026-12-27 a finished trek can be deleted from its page.
 
 ## Who does what
 

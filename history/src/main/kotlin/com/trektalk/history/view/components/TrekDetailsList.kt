@@ -1,23 +1,14 @@
 package com.trektalk.history.view.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +16,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -33,21 +23,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.Fold
 import com.trektalk.design.components.find
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
 import com.trektalk.history.R
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrekView
@@ -60,7 +45,7 @@ internal data class Marked(val place: Int? = null, val kilometer: Int? = null)
 
 /** What a finger does on the details. */
 internal class DetailsActions(
-    val onPlace: (Int) -> Unit, val onSlide: (Float?) -> Unit, val onKilometer: (Int) -> Unit, val onExport: () -> Unit,
+    val onPlace: (Int) -> Unit, val onSlide: (Float?) -> Unit, val onKilometer: (Int) -> Unit,
 )
 
 private const val CLIMB = "climb"
@@ -98,12 +83,6 @@ internal fun TrekDetailsList(
         }
         climb(way, marked, glide, actions, folding, drawn)
         kilometers(way, marked, actions, folding)
-        if (view != null && view.points.isNotEmpty()) {
-            folds(folding, "export", Space.l) { fold ->
-                val unfold = rememberUnfold(folding, "export", Space.l, actions.onExport)
-                ExportKey(unfold, fold)
-            }
-        }
     }
 }
 
@@ -209,26 +188,4 @@ private fun DrawScope.drawCard(
         color, Offset(side, top), Size((size.width - 2 * side).coerceAtLeast(0f), height),
         CornerRadius(minOf(24.dp.toPx(), height / 2)),
     )
-}
-
-/** Like a pill button, but it folds. */
-@Composable
-private fun ExportKey(onExport: () -> Unit, fold: () -> Fold?) {
-    val page = LocalPageColors.current
-    val touches = remember { MutableInteractionSource() }
-    val isDown by touches.collectIsPressedAsState()
-    FoldingBox(
-        fold, { if (isDown) lerp(page.key, page.onKey, 0.14f) else page.key }, 28.dp,
-        Modifier.fillMaxWidth().heightIn(min = TouchSize.button)
-            .clickable(touches, indication = null, role = Role.Button, onClick = onExport),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            Modifier.padding(horizontal = Space.xl, vertical = Space.s),
-            Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(DesignR.drawable.ic_share), null, Modifier.size(24.dp), tint = page.onKey)
-            Text(stringResource(R.string.export_gpx), color = page.onKey, style = MaterialTheme.typography.labelLarge)
-        }
-    }
 }

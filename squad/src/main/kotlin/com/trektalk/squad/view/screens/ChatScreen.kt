@@ -382,6 +382,11 @@ internal fun ChatScreen(
                 held = Held(message.id, bubble)
             },
             onQuote = { id -> scope.launch { if (!place.goTo(id, lines)) onMessage(notHere) } },
+            onReply = { id: MessageId ->
+                actions.onReply(id)
+                // While a recording waits, there is no field.
+                if (sounds.recording() == null) focus.requestFocus()
+            }.takeIf { canSend },
             onReactions = { if (!isReadOnly) open(ChatPart.Reactions, it) },
             onPlay = { if (hasSound()) actions.onPlayOrStop(it) },
             onPhoto = { openKey = it.key() },

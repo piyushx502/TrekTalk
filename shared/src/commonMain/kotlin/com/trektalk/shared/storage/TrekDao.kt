@@ -69,6 +69,13 @@ interface TrekDao {
     @Query("DELETE FROM treks WHERE id = :trekId")
     fun deleteTrek(trekId: Long)
 
+    /**
+     * Deletes a trek that is over, and with it its points, all at once. A trek that is still recorded or was
+     * interrupted stays. Returns the number of treks that are gone.
+     */
+    @Query("DELETE FROM treks WHERE id = :trekId AND endedAt IS NOT NULL")
+    fun deleteFinishedTrek(trekId: Long): Int
+
     /** Returns the unfinished trek if there is one, so a second start can never split a trek. */
     @Transaction
     fun resumeOrStart(now: Long, mode: TrackingMode): TrekEntity =

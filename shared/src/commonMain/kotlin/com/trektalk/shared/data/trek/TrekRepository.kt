@@ -65,6 +65,19 @@ class TrekRepository(
 
     fun trek(trekId: Long): Flow<TrekView?> = dao.observeTrek(trekId).withPoints()
 
+    /** False if it could not be deleted, or is not over yet. */
+    suspend fun delete(trekId: Long): Boolean {
+        val isDeleted = try {
+            withContext(io) { dao.deleteFinishedTrek(trekId) > 0 }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            false // The storage is full. The trek stays.
+        }
+        if (isDeleted) known.update { it - trekId }
+        return isDeleted
+    }
+
     suspend fun finishInterrupted() {
         try {
             withContext(io) {
