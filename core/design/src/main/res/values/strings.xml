@@ -34,5 +34,7 @@
     <string name="contact_number">Phone number</string>
     <string name="contact_stays">The number stays on this phone.</string>
     <string name="contact_save">Save number</string>
+    <string name="contact_choose">Choose from contacts</string>
+    <string name="contact_name">Name, if you like</string>
     <string name="about_person">About %1$s</string>
 </resources>

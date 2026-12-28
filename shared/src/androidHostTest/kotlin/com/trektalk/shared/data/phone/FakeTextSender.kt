@@ -20,6 +20,11 @@ class FakeTextSender : TextSender {
 
     override fun readiness() = readiness
 
+    /** How many parts every text has. */
+    var parts = 1
+
+    override fun parts(text: EmergencyText) = parts
+
     override fun send(text: EmergencyText, number: String, ticket: TextTicket): TextOutcome? {
         given += Given(text, number, ticket)
         error?.let { throw it }

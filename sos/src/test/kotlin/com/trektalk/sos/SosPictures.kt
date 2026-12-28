@@ -15,6 +15,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
@@ -23,8 +25,10 @@ import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
+import com.trektalk.shared.domain.sos.ContactText
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAudience
+import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.components.CardFace
@@ -154,6 +158,36 @@ class SosPictures : Pictures() {
             OwnSosPage(stillNotSent.texted(TextStatus.Trying), checkNotNull(stillNotSent.own), true, noActions)
         }
     }
+
+    /** The beginning of the page, and the last contact. */
+    private fun fiveContacts(look: Look, state: SosState = stillNotSent, name: String = "five-contacts") {
+        val texts = listOf(
+            ContactText(SosContact("+91 98765 43210", "Mum"), TextStatus.Sent(NOW - 60, hasPosition = true)),
+            ContactText(SosContact("+91 98000 00000"), TextStatus.Sending()),
+            ContactText(SosContact("+91 98111 11111", LONG_NAME), TextStatus.Trying),
+            ContactText(SosContact("+91 98222 22222", "Tenzin"), TextStatus.Failed),
+            ContactText(SosContact("+91 98333 33333", "Noor"), TextStatus.Unknown),
+        )
+        own(name, state.texted(texts[0].status).copy(texts = texts, contacts = texts.map { it.contact }), look)
+        rule.onNodeWithText("Text Noor yourself").performScrollTo()
+        rule.waitForIdle()
+        save("own-$name-end", look)
+    }
+
+    @Test
+    fun fiveContactsLight() = fiveContacts(Look.Light)
+
+    @Test
+    fun fiveContactsDark() = fiveContacts(Look.Dark)
+
+    @Test
+    fun fiveContactsLargeText() = fiveContacts(Look.LargeText)
+
+    @Test
+    fun fiveContactsSideways() = fiveContacts(Look.Sideways)
+
+    @Test
+    fun fiveContactsAlone() = fiveContacts(Look.Light, onlyContact, "five-contacts-alone")
 
     private fun contact(look: Look) = picture("contact", look) {
         SheetContent("Emergency contact") { ContactForm("+91 98765 43210", {}, true, {}, {}) }

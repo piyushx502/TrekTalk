@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -56,6 +57,7 @@ import com.trektalk.squad.view.components.TalkKey
 import com.trektalk.squad.view.components.TalkLook
 import com.trektalk.squad.view.components.heldToTalk
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
 
 private val tabs = BottomNavOptions.entries
 
@@ -113,6 +115,7 @@ fun TalkTabs(
     talk: TalkKey,
     onOpen: (BottomNavOptions) -> Unit,
     areBeside: Boolean,
+    slide: TabSlide? = null,
 ) = if (areBeside) {
     BoxWithConstraints(
         Modifier.fillMaxHeight()
@@ -125,7 +128,7 @@ fun TalkTabs(
         Box(Modifier.width(BarSpace.Upright * (BAR_THICK + BUMP))) {
             // It scrolls only in a window that is too low for all tabs.
             Box(Modifier.verticalScroll(rememberScrollState(), enabled = talk.look !is TalkLook.Talking)) {
-                Bar(bar.length, bar.unit, bar.names, selected, isSomeoneWaiting, talk, onOpen, bar.leastTab)
+                Bar(bar.length, bar.unit, bar.names, selected, isSomeoneWaiting, talk, onOpen, bar.leastTab, slide)
             }
         }
     }
@@ -146,7 +149,7 @@ fun TalkTabs(
         val names = rememberTabNames(
             unit, isUpright = false, TabPlaces.mostNameRoom(length, LEAST_NAME_END),
         )
-        Bar(length, unit, names, selected, isSomeoneWaiting, talk, onOpen)
+        Bar(length, unit, names, selected, isSomeoneWaiting, talk, onOpen, slide = slide)
     }
 }
 
@@ -154,13 +157,14 @@ fun TalkTabs(
 private fun Bar(
     length: Float, unit: Dp, names: TabNames, selected: BottomNavOptions?,
     isSomeoneWaiting: Boolean, talk: TalkKey, onOpen: (BottomNavOptions) -> Unit, uprightTab: Float? = null,
+    slide: TabSlide? = null,
 ) {
     val isUpright = uprightTab != null
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val space = remember(length, unit, isUpright, isRtl) { BarSpace(length, isUpright, isRtl, unit) }
     val leastTab = uprightTab ?: TabPlaces.LEAST_TAB
     val places = remember(length, names, leastTab) { TabPlaces(length, names.rooms, names.end, leastTab) }
-    val movement = rememberMovement(places, selected?.ordinal)
+    val movement = rememberMovement(places, selected?.ordinal, slide)
     // What is touched is at its new place at once and does not wait for the movement.
     val openTab = selected?.ordinal ?: movement.glide.tab
     val time = rememberTalkTime(talk.look)
@@ -194,7 +198,7 @@ private fun Bar(
                 // In the order in which a screen reader goes through them.
                 tab(0)
                 tab(1)
-                TalkButton(talk, look, Modifier.part(-TALK_SIZE / 2, TALK_SIZE, TALK_TOP, TALK_SIZE))
+                TalkButton(talk, look, Modifier.part(-TALK_SIZE / 2, TALK_SIZE, TALK_TOP, TALK_SIZE), slide)
                 tab(2)
                 tab(3)
             }
@@ -223,11 +227,14 @@ private fun TouchedTab(
  * while a finger lies on it.
  */
 @Composable
-private fun TalkButton(talk: TalkKey, look: BarLook, modifier: Modifier) {
+private fun TalkButton(talk: TalkKey, look: BarLook, modifier: Modifier, slide: TabSlide?) {
     val key by rememberUpdatedState(talk)
     var isHeld by remember { mutableStateOf(false) }
     Box(
-        modifier.heldToTalk(talk.description, { key }) { isHeld = it }
+        modifier.heldToTalk(talk.description, { key }) {
+            isHeld = it
+            slide?.isTalkHeld = it
+        }
             .drawBehind { look.run { drawTalk(talk.look, isHeld) } },
     )
 }
@@ -247,11 +254,18 @@ internal class Movement(places: TabPlaces, tab: Int) {
 
     fun frame(): TabFrame = glide.frame(now)
 
+    /** Where a finger holds the container, [part] of the way to [tab]. */
+    fun follow(tab: Int, part: Float) {
+        if (glide.tab != tab) glide = glide.turnTo(tab, now)
+        now = glide.timeFor(part)
+    }
+
     /** With the phone's animations off it is there at once. */
     suspend fun goTo(tab: Int) {
-        if (tab == glide.tab) return
-        glide = glide.turnTo(tab, now)
-        now = 0f
+        if (tab != glide.tab) {
+            glide = glide.turnTo(tab, now)
+            now = 0f
+        }
         var last: Long? = null
         while (now < glide.millis) {
             val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
@@ -270,14 +284,20 @@ internal class Movement(places: TabPlaces, tab: Int) {
 }
 
 @Composable
-private fun rememberMovement(places: TabPlaces, tab: Int?): Movement {
+private fun rememberMovement(places: TabPlaces, tab: Int?, slide: TabSlide?): Movement {
     var last by remember { mutableStateOf(tab) }
     val movement = remember(places) { Movement(places, tab ?: last ?: 0) }
     // For a moment at the start, no tab is known yet. Then there is nothing to come from.
     val target = tab ?: last ?: return movement
-    LaunchedEffect(movement, target) {
-        if (last == null) movement.putAt(places, target) else movement.goTo(target)
-        last = target
+    LaunchedEffect(movement, target, slide) {
+        snapshotFlow { slide?.to }.collectLatest { finger ->
+            if (finger != null) {
+                movement.follow(finger.tab, finger.part)
+            } else {
+                if (last == null) movement.putAt(places, target) else movement.goTo(target)
+                last = target
+            }
+        }
     }
     return movement
 }
