@@ -501,13 +501,14 @@ class ChatPhotosTest : PhonesTest() {
     }
 
     @Test
-    fun `a day without an allowance costs little, and a weak signal does not shorten the pauses`() = runTest {
+    fun `hours without an allowance cost little, and a weak signal does not shorten the pauses`() = runTest {
         val server = server()
-        val (asha, _) = squadOf(server, "Ravi")
+        val asha = creator(server)
         server.storeLimit = 0
         asha.show(photo(1, 70_000))
         asha.chat.sendVoice(asha.room(), sound(50))
-        repeat(24 * 20) {
+        // The pauses stop growing after 81 minutes, so more hours would only repeat the last ones.
+        repeat(8 * 20) {
             seconds(175)
             server.loseSignal()
             seconds(1)
@@ -515,9 +516,9 @@ class ChatPhotosTest : PhonesTest() {
             seconds(4)
         }
         val photos = server.tries(MessageType.ChatPhotoData)
-        assertTrue("$photos", photos in 24..30)
+        assertTrue("$photos", photos in 10..12)
         val voices = server.tries(MessageType.ChatVoice)
-        assertTrue("a live talk is given up after half an hour: $voices", voices in 240..290)
+        assertTrue("a live talk is given up after half an hour: $voices", voices in 85..97)
     }
 
     @Test

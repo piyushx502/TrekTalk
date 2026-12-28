@@ -59,7 +59,7 @@ internal enum class CompanyStep {
 internal fun CompanyQuestions(
     step: CompanyStep, onStep: (CompanyStep) -> Unit, state: TrekState, isContinuing: Boolean, hasContact: Boolean,
     sosButton: @Composable (Modifier) -> Unit, onStart: (TrekCompany) -> Unit, onChange: (TrekCompany) -> Unit,
-    onContact: (String) -> Unit, textsItself: Boolean,
+    onContact: (String) -> Unit, textsItself: Boolean, onContactName: (String) -> Unit = {},
 ) {
     // Without squads the question closes, and would take a held SOS button with it.
     val company = keptDuringSos(state.company)
@@ -98,6 +98,7 @@ internal fun CompanyQuestions(
     }
     // Outside of the sheet, so that it survives a turn of the phone.
     var typed by rememberSaveable { mutableStateOf("") }
+    var typedName by rememberSaveable { mutableStateOf("") }
     when (step) {
         CompanyStep.StartContact, CompanyStep.ChangeContact -> PageSheet(null, close, sosButton) { sink ->
             ContactContent(
@@ -106,10 +107,12 @@ internal fun CompanyQuestions(
                     // After the sheet is gone, because saving may lead to a question of Android.
                     sink {
                         onContact(number)
+                        if (typedName.isNotBlank()) onContactName(typedName.trim())
                         answer(TrekCompany.OnlyMe)
                     }
                 },
                 onSkip = { sink { answer(TrekCompany.OnlyMe) } },
+                name = typedName, onName = { typedName = it },
             )
         }
 

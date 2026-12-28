@@ -18,16 +18,20 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.shared.domain.sos.ContactText
 import com.trektalk.shared.domain.sos.SosAlert
+import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextStatus
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.components.SosBars
@@ -68,7 +72,7 @@ class SosScreensTest {
         TrekTalkTheme {
             val actions = OwnActions(
                 onCall = { done += "call" }, onText = { done += "text" }, onTellSquads = { done += "tell" },
-                onAllowLocation = {}, onHide = {}, onEnd = {},
+                onAllowLocation = {}, onHide = {}, onEnd = {}, onTextTo = { done += "text $it" },
             )
             OwnSosPage(own, checkNotNull(own.own), mayLocate, actions)
         }
@@ -189,6 +193,25 @@ class SosScreensTest {
         goBack()
         rule.waitForIdle()
         assertEquals("seen", 1, closed)
+    }
+
+    @Test
+    fun `with several contacts each is listed, and only who has not got it can be texted by hand`() {
+        val contacts = listOf(SosContact("111", "Mum"), SosContact("222"), SosContact("333", "Ravi"))
+        val statuses = listOf(TextStatus.Sent(NOW, hasPosition = true), TextStatus.Trying, TextStatus.Failed)
+        own = onlyContact.copy(
+            contacts = contacts, texts = contacts.zip(statuses, ::ContactText), text = statuses[0],
+            emergencyNumber = "111",
+        )
+        showOwn()
+        for (word in listOf("Mum", "Sent", "Sending", "Not sent", "Text sent to 1 of 3 contacts")) {
+            rule.onNodeWithText(word, substring = false).assertExists()
+        }
+        rule.onNodeWithText("Text my emergency contact").assertDoesNotExist()
+        rule.onNodeWithText("Text Mum yourself").assertDoesNotExist()
+        rule.onNodeWithText("Text Ravi yourself").performScrollTo().performClick()
+        assertEquals(listOf("text 333"), done)
+        rule.onNodeWithText("Call 112").assertIsDisplayed()
     }
 
     @Test

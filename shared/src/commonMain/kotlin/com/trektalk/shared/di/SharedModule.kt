@@ -95,8 +95,8 @@ fun sharedModule(config: SharedConfig): Module = module {
     single {
         val store = get<SquadStore>()
         EmergencyTexts(
-            get(), get(), get<TrekDatabase>().sosDao(), { store.emergencyNumber }, get<TrekRepository>()::lastPosition,
-            get(), get(IO),
+            get(), get(), get<TrekDatabase>().sosDao(), { store.emergencyContacts },
+            get<TrekRepository>()::lastPosition, get(), get(IO),
         )
     }
     single {

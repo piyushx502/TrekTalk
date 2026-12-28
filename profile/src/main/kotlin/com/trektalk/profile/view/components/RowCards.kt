@@ -45,13 +45,22 @@ internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs
 internal fun SafetyCard(
     emergencyNumber: String, openPoints: Int, onContact: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit,
     textAbility: TextAbility = TextAbility.Impossible, onTexts: () -> Unit = {},
+    /** The name of the first contact, and how many more there are. */
+    name: String = "",
+    more: Int = 0,
 ) = Column {
     CardHead(stringResource(R.string.profile_safety), Modifier.padding(bottom = Space.xs))
     val hasNumber = emergencyNumber.isNotBlank()
+    val first = name.ifEmpty { phoneNumberText(emergencyNumber) }
     PageRow(
-        R.drawable.ic_profile_phone, stringResource(R.string.profile_contact_title),
-        if (hasNumber) phoneNumberText(emergencyNumber) else stringResource(R.string.profile_not_set), onContact,
-        isProblem = !hasNumber,
+        R.drawable.ic_profile_phone,
+        stringResource(if (more > 0) R.string.profile_contacts_title else R.string.profile_contact_title),
+        when {
+            !hasNumber -> stringResource(R.string.profile_not_set)
+            more > 0 -> stringResource(R.string.profile_contacts_more, first, more)
+            else -> first
+        },
+        onContact, isProblem = !hasNumber,
     )
     if (hasNumber && textAbility != TextAbility.Impossible) {
         val isAllowed = textAbility == TextAbility.Allowed

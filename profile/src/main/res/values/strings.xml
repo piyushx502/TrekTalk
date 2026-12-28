@@ -41,6 +41,23 @@
     <string name="profile_area_too_large">%1$s: Over the limit of 50 MB</string>
     <string name="profile_safety">Safety</string>
     <string name="profile_contact_title">Emergency contact</string>
+    <string name="profile_contacts_title">Emergency contacts</string>
+    <!-- The first contact and how many more there are, such as Mum and 2 more -->
+    <string name="profile_contacts_more">%1$s and %2$d more</string>
+    <string name="profile_contact_add">+ Add a contact</string>
+    <string name="profile_contact_change">Change</string>
+    <string name="profile_contact_change_who">Change %1$s</string>
+    <string name="profile_contact_remove">Remove</string>
+    <string name="profile_contact_remove_who">Remove %1$s</string>
+    <string name="profile_contact_up">Move up</string>
+    <string name="profile_contact_up_who">Move %1$s up</string>
+    <string name="profile_contact_down">Move down</string>
+    <string name="profile_contact_down_who">Move %1$s down</string>
+    <string name="profile_contact_twice">This number is already in the list.</string>
+    <string name="profile_contact_costs">Each person can get up to three texts for one SOS: help, your position if it was missing, and that you are safe. Your phone company may charge for each.</string>
+    <string name="profile_contact_remove_question">Remove %1$s?</string>
+    <string name="profile_contact_last">This is your only contact. Without one, an SOS texts nobody.</string>
+    <string name="profile_contact_keep">Keep</string>
     <string name="profile_not_set">Not set yet</string>
     <string name="profile_sos_text">Text during an SOS</string>
     <string name="profile_sos_text_itself">Sends itself</string>

@@ -9,7 +9,7 @@ TrekTalk records treks and lets a small group share positions, messages, voice a
 
 ## What stays on your phone
 
-Your treks with their totals and records, downloaded maps, emergency contact, the app's settings and squad keys. Totals and records are worked out on your phone and sent to nobody. The chats of your squads are also on your phone, for 15 days after each message was sent. All of this is left out of Android's backup. Exported GPX files leave the phone only if you share them.
+Your treks with their totals and records, downloaded maps, emergency contacts, the app's settings and squad keys. Totals and records are worked out on your phone and sent to nobody. The chats of your squads are also on your phone, for 15 days after each message was sent. All of this is left out of Android's backup. Exported GPX files leave the phone only if you share them.
 
 Photos that you save from a chat go into your phone's gallery. They stay there after the chat is deleted and after you uninstall the app. Other apps that may see your gallery can see them, and your phone may back them up.
 
@@ -25,9 +25,11 @@ Photos that you save from a chat go into your phone's gallery. They stay there a
 
 These are encrypted on your phone. Only members of your squad have the key. We and our service provider cannot read them.
 
-## What your emergency contact receives
+## What your emergency contacts receive
 
-Only during your own SOS, and only if you have saved a phone number: a text that you need help, with your position if the phone knows it. If the first text had no position, a second one follows when it is found. When you tap "I am safe" and an earlier text was sent, one more says that the SOS is over.
+You can save up to five. Each gets the same texts. If you choose one from your phone's contact list, the app sees only that person and asks for no access to your contacts.
+
+Only during your own SOS, and only if you have saved a phone number. To each of them: a text that you need help, with your position if the phone knows it. If the first text had no position, a second one follows when it is found. When you tap "I am safe" and an earlier text was sent, one more says that the SOS is over.
 
 If you allow it, the app sends these texts by itself. Otherwise it only prepares the first one, and you press send. They are ordinary SMS: your phone company and that of the other person carry them, can read them and may charge for them. Your phone also keeps them in its message app. The number and the texts never reach us or our service provider.
 
@@ -68,7 +70,7 @@ If you tap **Open in another map app** on a place, that app learns the place, an
 | Camera | Scanning an invite, and opening your phone's camera app when you take a photo for the chat |
 | Start when the phone starts | Only to look on your phone whether photos are deleted soon. Android does not ask you about it |
 | Notifications | The recording notice, SOS, messages, requests to join, and photos that are deleted soon. You can refuse them, and switch each kind off in Android's settings |
-| Sending SMS | Only the texts to your emergency contact during your own SOS, and the one after it. The app cannot read your messages. You can refuse this and press send yourself |
+| Sending SMS | Only the texts to your emergency contacts during your own SOS, and the ones after it. The app cannot read your messages. You can refuse this and press send yourself |
 
 ## Deleting your data
 

@@ -170,6 +170,17 @@ internal class TabGlide private constructor(
     /** From wherever it is after [now], also in the middle of the way. */
     fun turnTo(tab: Int, now: Float) = TabGlide(places, tab, frame(now))
 
+    /** When the container is this [part] of its way there, so that it can follow a finger. */
+    fun timeFor(part: Float): Float {
+        var low = 0f
+        var high = 1f
+        repeat(HALVINGS) {
+            val middle = (low + high) / 2
+            if (glide(middle) < part) low = middle else high = middle
+        }
+        return low * glideMillis
+    }
+
     fun frame(now: Float): TabFrame {
         val isOver = now >= millis
         val way = if (isOver) 1f else glide(now / glideMillis)
@@ -208,6 +219,8 @@ internal class TabGlide private constructor(
     }
 
     companion object {
+        private const val HALVINGS = 16
+
         /** No movement: the [tab] is open. */
         fun at(places: TabPlaces, tab: Int) = TabGlide(places, tab, null)
     }

@@ -7,7 +7,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 1. On the **Trek** tab or in **Profile**, tap **Trek check** and fix everything it lists at the top. The battery setting matters most: without it, the phone may stop the recording.
 2. In **Profile**, at the far right of the tabs, tap **Offline maps**, then **Add an area**, and download the area while you have Wi-Fi.
 3. Open the app with your squad the day before, and check that everyone shows as online.
-4. Set an emergency contact in **Profile**, so that they get a text with your position during an SOS. Android asks whether TrekTalk may send SMS. If you refuse, you press send yourself.
+4. Set an emergency contact in **Profile** (you can add up to five), so that they get a text with your position during an SOS. Android asks whether TrekTalk may send SMS. If you refuse, you press send yourself.
 5. Tell someone who is not coming where you are going and when you will be back.
 
 ## Notifications while TrekTalk is closed
@@ -48,7 +48,9 @@ Press long on the home screen, choose **Widgets**, then **TrekTalk**. Without a 
 - **Does this phone ring?** under **Safety** opens **Trek check**, where you can send the test alarm.
 - **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
 - **Loading photos** says when photos in your chats are loaded: **Wi-Fi and mobile data**, **Only on Wi-Fi**, or **Only after a tap**. A photo has about 70 KB. Texts, voice messages, places and SOS always load.
-- **Emergency contact**, **Trek check**, **Privacy** and **About TrekTalk** are here too.
+- **Emergency contacts** under **Safety** is a list of up to five. **+ Add a contact** adds one. **Choose from contacts** fills in a name and number from your phone's contact list; TrekTalk sees only that person. Each can be changed, removed and moved up or down. The first in the list is texted first. The same number is not added twice, also not once with +91 and once without.
+- **Trek check**, **Privacy** and **About TrekTalk** are here too.
+- On **Squad**, **History** and **Profile** you can slide to the side to open the tab beside. There is no sliding on the map, in a chat or in an open page.
 
 ## Your squad
 
@@ -103,7 +105,7 @@ The red **SOS** button is at the top right of the **Trek** and **Squad** tabs, a
 1. Hold the red **SOS** button until it is full. On a trek this takes 3 seconds. Without a trek it takes 5 seconds, and a card counts them. It is sent at once, and your squad gets a loud alarm and your position. Without a trek, all your squads get it.
 2. Read the status. **NOT SENT, still trying** means that nobody knows yet. **Has seen it** means that a person tapped the button on their phone.
 3. **Call 112** opens the dialler. You press call yourself. TrekTalk never calls by itself.
-4. Your emergency contact gets a text with your position, in every SOS, if you have allowed it. The page says whether it was sent. **Sent** means that your phone company took it, not that it was read. If it was not sent, TrekTalk goes on trying, and you can tap **Text my emergency contact** to send it from your message app.
+4. Your emergency contacts get a text with your position, in every SOS, if you have allowed it. They are texted one right after the other, and the page says for each whether it was sent. With one contact the page says whether it was sent. **Sent** means that your phone company took it, not that it was read. If it was not sent, TrekTalk goes on trying, and you can tap **Text my emergency contact** to send it from your message app.
 5. Tap **I am safe** when it is over. Whoever got a text gets another one that says so. Without signal, the app tries this for up to 12 hours.
 
 **Profile** shows under **Text during an SOS** whether the text sends itself. Your phone company may charge for it. With two SIM cards, choose one for SMS in Android's settings, or you must press send yourself.

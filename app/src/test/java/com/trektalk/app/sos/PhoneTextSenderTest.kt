@@ -80,6 +80,16 @@ class PhoneTextSenderTest {
     }
 
     @Test
+    fun `it counts as many parts as it then gives to the phone`() {
+        for (text in listOf(EmergencyText.Help(place, NOW), EmergencyText.Help(null, NOW), EmergencyText.Safe)) {
+            val parts = sender.parts(text)
+            sender.send(text, NUMBER, TextTicket(-5, TextKind.Help, 1))
+            assertEquals("$text", lastSent().parts.size, parts)
+            assertEquals("$text", 1, parts)
+        }
+    }
+
+    @Test
     fun `it knows when it cannot text`() {
         shadowOf(app).denyPermissions(Manifest.permission.SEND_SMS)
         assertEquals(TextReadiness.NotAllowed, sender.readiness())

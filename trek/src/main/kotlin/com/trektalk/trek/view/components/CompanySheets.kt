@@ -158,7 +158,7 @@ internal fun Company.nameOf(company: TrekCompany?): String = when (company) {
 @Composable
 internal fun ContactContent(
     isStart: Boolean, number: String, onNumber: (String) -> Unit, textsItself: Boolean, onSave: (String) -> Unit,
-    onSkip: () -> Unit,
+    onSkip: () -> Unit, name: String = "", onName: (String) -> Unit = {},
 ) {
     SheetHead(stringResource(R.string.company_contact_question))
     SheetText(stringResource(R.string.company_contact_text))
@@ -166,6 +166,7 @@ internal fun ContactContent(
         number, onNumber, textsItself, mayBeEmpty = false,
         stringResource(if (isStart) R.string.company_contact_save_start else DesignR.string.contact_save), onSave,
         stringResource(if (isStart) R.string.company_contact_skip_start else R.string.company_contact_skip), onSkip,
+        name, onName,
     )
 }
 

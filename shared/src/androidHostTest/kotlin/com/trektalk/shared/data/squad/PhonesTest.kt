@@ -169,7 +169,7 @@ abstract class PhonesTest {
             )
             map = SquadMap(database, { squads }, app, { 50 }) { sos.own.value?.squads.orEmpty().map { it.roomId } }
             texts = EmergencyTexts(
-                settings, textSender, database.sosDao(), { store.emergencyNumber }, { point }, app,
+                settings, textSender, database.sosDao(), { store.emergencyContacts }, { point }, app,
                 EmptyCoroutineContext, now,
             )
             sos = SosCenter(

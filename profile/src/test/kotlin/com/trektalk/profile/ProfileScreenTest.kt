@@ -81,9 +81,9 @@ class ProfileScreenTest {
                         done += "name $it"
                         name = it
                     },
-                    onNumber = {
-                        done += "number $it"
-                        number = it
+                    onContacts = {
+                        done += "contacts " + it.joinToString { contact -> contact.number }
+                        number = it.firstOrNull()?.number.orEmpty()
                     },
                     onMode = { state = state.copy(usualMode = it) },
                     onAppearance = { state = state.copy(appearance = it) },
@@ -297,18 +297,20 @@ class ProfileScreenTest {
     }
 
     @Test
-    fun `the emergency contact takes only a phone number, and an empty one removes it`() {
+    fun `the emergency contact takes only a phone number, and removing the only one asks first`() {
         show()
         // The number has invisible signs around it, which keep it from left to right.
         find(hasText("Emergency contact") and hasText("98000 00000", substring = true))
         open("Emergency contact")
-        field.performTextReplacement("+91 12345x")
+        rule.onNode(hasContentDescription("Change ", substring = true)).performClick()
+        rule.onNodeWithContentDescription("Phone number").performTextReplacement("+91 12345x")
         tap("Save number")
-        open("Emergency contact")
-        field.performTextClearance()
-        tap("Save number")
-        assertEquals(listOf("number +91 12345", "number "), done)
-        find(both("Emergency contact", "Not set yet"))
+        rule.onNode(hasContentDescription("Remove ", substring = true)).performClick()
+        rule.onNodeWithText("This is your only contact. Without one, an SOS texts nobody.").assertIsDisplayed()
+        assertEquals("nothing is removed before the answer", listOf("contacts +91 12345"), done)
+        tap("Remove")
+        assertEquals(listOf("contacts +91 12345", "contacts "), done)
+        rule.onNodeWithText("+ Add a contact").assertIsDisplayed()
     }
 
     @Test

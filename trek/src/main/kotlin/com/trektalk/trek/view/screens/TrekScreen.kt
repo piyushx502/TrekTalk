@@ -123,6 +123,7 @@ fun TrekRoute(
         onCompany = viewModel::changeCompany,
         hasContact = hasContact,
         onContact = sosViewModel::setEmergencyNumber,
+        onContactName = sosViewModel::nameFirstContact,
         textsItself = textsItself,
         onFinish = viewModel::finish,
         onFinishInterrupted = viewModel::finishInterrupted,
@@ -153,6 +154,7 @@ fun TrekScreen(
     background: CoroutineContext = Dispatchers.Default,
     textsItself: Boolean = false,
     onChangeMode: (TrackingMode) -> Unit = {},
+    onContactName: (String) -> Unit = {},
 ) {
     // Null until a mode is chosen here, which is asked without a usual one and counts for one trek only.
     var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
@@ -246,7 +248,7 @@ fun TrekScreen(
 
     CompanyQuestions(
         step, { step = it }, state, isContinuing = state.current != null, hasContact, sosButton,
-        onStart = { onStart(mode, it) }, onCompany, onContact, textsItself,
+        onStart = { onStart(mode, it) }, onCompany, onContact, textsItself, onContactName,
     )
     ModeSheet(isChangingMode, state, sosButton, onChangeMode, onClose = { isChangingMode = false })
     FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
