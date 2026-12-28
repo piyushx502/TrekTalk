@@ -1,6 +1,6 @@
 # Spec: SOS while TrekTalk is closed, and its line in the chat
 
-**Status:** approved by the owner on 2026-12-28 with all recommendations. The drawing of the line comes first. Not built yet. On 2026-12-28 step 1 of the test did not work and the cause is not known; the owner put that search off. Wishes 8 and 11 of `0024-the-28-wishes.md`. It comes after wish 3 (`0029-smooth-tab-bar.md`).
+**Status:** approved by the owner on 2026-12-28 with all recommendations. Part 1, the two short ways, is built and its automatic tests pass; not yet tried on a phone. Part 2, the line in the chat, waits for the owner's choice between A and B in the [drawing](https://claude.ai/artifact/Adpkf6CRKnznhToEMayt2q). On 2026-12-28 step 1 of the test did not work and the cause is not known; the owner put that search off. Wishes 8 and 11 of `0024-the-28-wishes.md`. It comes after wish 3 (`0029-smooth-tab-bar.md`).
 
 ## What this feature is for
 

@@ -66,6 +66,10 @@
                     android:host="join"
                     android:scheme="trektalk" />
             </intent-filter>
+            <!-- What the held icon of the app offers. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity

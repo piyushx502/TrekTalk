@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- It only opens the page with the SOS button, which must still be held. The extra is read by tapOf. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/shortcut_sos"
+        android:shortcutId="sos"
+        android:shortcutLongLabel="@string/shortcut_sos"
+        android:shortcutShortLabel="@string/widget_sos">
+        <intent
+            android:action="com.trektalk.app.SOS"
+            android:targetClass="com.trektalk.app.MainActivity"
+            android:targetPackage="com.trektalk.app">
+            <extra
+                android:name="tap"
+                android:value="sos" />
+        </intent>
+    </shortcut>
+</shortcuts>

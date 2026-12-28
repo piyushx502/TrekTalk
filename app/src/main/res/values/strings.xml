@@ -4,6 +4,7 @@
     <string name="widget_start">Start trek</string>
     <string name="widget_sos">SOS</string>
     <string name="widget_sos_open">Open TrekTalk for SOS</string>
+    <string name="shortcut_sos">Open the SOS button</string>
     <string name="widget_description">Start a trek or reach SOS. During a trek, distance and time.</string>
     <string name="trek">Trek</string>
     <string name="history">History</string>
