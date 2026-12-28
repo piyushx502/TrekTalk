@@ -481,3 +481,8 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 - [ ] During a trek, put the phone down for 5 minutes outside, then indoors. After about 5 seconds the dot stays, the route does not scribble and the distance does not grow. Walk on: it follows at once.
 - [ ] During a trek, push the panel down with a finger: the map is free, with distance and time below it. Pull it up again. The SOS button never moves, and works in both.
 - [ ] Walk slowly uphill for 5 minutes with the phone in the backpack and the screen locked. The whole way is in the route.
+
+## The tab bar in the fast version (5 minutes)
+
+- [ ] Claude installs the fast version over the one of today. All treks are still there.
+- [ ] Tap through all tabs, there and back, three times. Watch the mark at the microphone. Is it smooth, better or the same?
