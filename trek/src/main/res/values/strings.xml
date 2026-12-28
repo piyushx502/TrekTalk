@@ -22,6 +22,11 @@
     <string name="performance_text">Saves your position every 3 seconds. More detail, more battery use.</string>
     <string name="endurance_short">About every 12 s\nFor long treks</string>
     <string name="performance_short">Every 3 s\nMore battery use</string>
+    <string name="gps_looking">Looking for GPS</string>
+    <string name="gps_inexact">GPS inexact, %1$d m</string>
+    <string name="gps_ready">GPS ready, %1$d m</string>
+    <string name="compass_inexact">Compass inexact. Move the phone in a figure of eight.</string>
+    <string name="change_mode">Change tracking mode</string>
     <string name="start_trek">Start trek</string>
     <string name="finish_trek">Finish trek</string>
     <string name="continue_trek">Continue</string>

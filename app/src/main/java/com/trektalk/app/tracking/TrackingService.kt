@@ -1,6 +1,7 @@
 package com.trektalk.app.tracking
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,10 +18,14 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
+import com.trektalk.app.push.withoutSplashIcon
+import com.trektalk.app.widget.TrekWidgets
 import com.trektalk.design.R as DesignR
+import com.trektalk.shared.data.phone.Motion
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
@@ -29,6 +34,8 @@ import org.koin.android.ext.android.inject
 /** Gives the phone's positions to [TrekRecorder], including while the screen is locked. */
 class TrackingService : Service(), LocationListener {
     private val recorder: TrekRecorder by inject()
+    private val widgets: TrekWidgets by inject()
+    private val motion: Motion by inject()
     private lateinit var locationManager: LocationManager
     private lateinit var wakeLock: PowerManager.WakeLock
     private val thread = HandlerThread("tracking")
@@ -37,6 +44,7 @@ class TrackingService : Service(), LocationListener {
     // Used only on the tracking thread.
     private var trekId: Long? = null
     private var lastStartId = 0
+    private var widgetsDrawnAt = 0L
 
     @Volatile
     private var destroyed = false
@@ -71,6 +79,13 @@ class TrackingService : Service(), LocationListener {
 
         // A null intent means Android restarted the service after killing the app.
         val mode = intent?.getStringExtra(EXTRA_MODE)?.let { name -> TrackingMode.entries.find { it.name == name } }
+        if (intent?.action == ACTION_MODE) {
+            handler.post {
+                lastStartId = startId
+                changeMode(mode, startId)
+            }
+            return START_STICKY // A recording must still be started again after Android killed the app.
+        }
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: RuntimeException) {
@@ -113,13 +128,11 @@ class TrackingService : Service(), LocationListener {
             trekId = trek.id
             recorder.setRecording(true)
             recorder.setGpsOn(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
-            locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER,
-                trek.mode.intervalMillis,
-                0f,
-                this,
-                thread.looper,
-            )
+            requestPositions(trek.mode)
+            motion.listen(this)
+            // The service can have ended meanwhile.
+            if (destroyed) motion.stop(this)
+            drawWidgets()
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not begin GPS updates: ${e::class.simpleName}")
             val wasRecorded = trekId != null || trek != null
@@ -127,16 +140,45 @@ class TrackingService : Service(), LocationListener {
             if (wakeLock.isHeld) wakeLock.release()
             recorder.setRecording(false)
             if (wasRecorded) notifyInterrupted()
+            drawWidgets()
             stopSelf(startId)
         }
     }
 
+    /** Asking again for the same listener takes the place of what was asked before, without a gap. */
+    @SuppressLint("MissingPermission") // Checked before the recording starts.
+    private fun requestPositions(mode: TrackingMode) = locationManager.requestLocationUpdates(
+        LocationManager.GPS_PROVIDER, mode.intervalMillis, 0f, this, thread.looper,
+    )
+
+    private fun changeMode(mode: TrackingMode?, startId: Int) {
+        if (destroyed) return
+        if (trekId == null) {
+            stopSelf(startId) // Nothing is recorded, so the service has no reason to stay.
+            return
+        }
+        try {
+            requestPositions(recorder.changeMode(mode ?: return)?.mode ?: return)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not change the mode: ${e::class.simpleName}")
+        }
+    }
+
+    private fun drawWidgets() {
+        widgetsDrawnAt = SystemClock.elapsedRealtime()
+        widgets.refresh()
+    }
+
     override fun onLocationChanged(location: Location) {
-        if (recorder.add(location.toPoint(trekId ?: return))) return
+        if (recorder.add(location.toPoint(trekId ?: return), motion.isStill())) {
+            if (SystemClock.elapsedRealtime() - widgetsDrawnAt >= WIDGET_MILLIS) drawWidgets()
+            return
+        }
         // The trek was finished as an interrupted one while its recording was starting.
         locationManager.removeUpdates(this)
         trekId = null
         recorder.setRecording(false)
+        drawWidgets()
         stopSelf(lastStartId) // Does nothing if a new trek was started meanwhile.
     }
 
@@ -155,9 +197,11 @@ class TrackingService : Service(), LocationListener {
     override fun onDestroy() {
         destroyed = true
         locationManager.removeUpdates(this)
+        motion.stop(this)
         thread.quitSafely()
         if (wakeLock.isHeld) wakeLock.release()
         recorder.setRecording(false)
+        drawWidgets()
         super.onDestroy()
     }
 
@@ -186,6 +230,7 @@ class TrackingService : Service(), LocationListener {
             REQUEST_CODE_OPEN,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
+            withoutSplashIcon(),
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_trek)
@@ -200,5 +245,7 @@ class TrackingService : Service(), LocationListener {
         private const val REQUEST_CODE_OPEN = 1
         const val ACTION_FINISH = "com.trektalk.app.FINISH"
         const val EXTRA_MODE = "mode"
+        const val ACTION_MODE = "com.trektalk.app.MODE"
+        private const val WIDGET_MILLIS = 60_000L
     }
 }

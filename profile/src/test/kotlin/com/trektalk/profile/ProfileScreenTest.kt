@@ -327,6 +327,7 @@ class ProfileScreenTest {
 
     @Test
     fun `the usual mode is chosen at once, and Done closes the sheet`() {
+        state = state.copy(usualMode = TrackingMode.Endurance)
         show()
         open("Tracking mode")
         rule.onNode(hasText("Endurance") and isSelectable()).assertIsSelected()

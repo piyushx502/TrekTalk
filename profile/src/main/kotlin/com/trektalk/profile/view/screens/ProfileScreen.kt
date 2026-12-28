@@ -73,7 +73,7 @@ class ProfileWays(
 /** What can be changed on the page. */
 @Immutable
 class ProfileChanges(
-    val onName: (String) -> Unit = {}, val onNumber: (String) -> Unit = {}, val onMode: (TrackingMode) -> Unit = {},
+    val onName: (String) -> Unit = {}, val onNumber: (String) -> Unit = {}, val onMode: (TrackingMode?) -> Unit = {},
     val onAppearance: (Appearance) -> Unit = {}, val onTexts: () -> Unit = {},
     val onPhotos: (PhotoLoading) -> Unit = {},
 )

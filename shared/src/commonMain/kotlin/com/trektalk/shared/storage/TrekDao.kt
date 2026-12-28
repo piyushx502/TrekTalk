@@ -76,6 +76,9 @@ interface TrekDao {
     @Query("DELETE FROM treks WHERE id = :trekId AND endedAt IS NOT NULL")
     fun deleteFinishedTrek(trekId: Long): Int
 
+    @Query("UPDATE treks SET mode = :mode WHERE endedAt IS NULL")
+    fun setMode(mode: TrackingMode)
+
     /** Returns the unfinished trek if there is one, so a second start can never split a trek. */
     @Transaction
     fun resumeOrStart(now: Long, mode: TrackingMode): TrekEntity =

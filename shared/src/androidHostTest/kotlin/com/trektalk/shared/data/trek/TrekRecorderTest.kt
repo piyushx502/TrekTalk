@@ -68,6 +68,32 @@ class TrekRecorderTest : PhonesTest() {
     }
 
     @Test
+    fun `a still phone is shown in one place, but the squad and an SOS get what was measured`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        asha.trekTogether()
+        val recorder = asha.recorder()
+        val treks = TrekRepository(asha.database.trekDao(), FakePhone(), EmptyCoroutineContext, EmptyCoroutineContext)
+        val trek = checkNotNull(recorder.begin(TrackingMode.Performance))
+        for (latitude in listOf(30.0, 30.0002)) {
+            recorder.add(asha.at(latitude).copy(trekId = trek.id, accuracy = 5f, speed = 0.3f), isStill = true)
+            advanceTimeBy(5_000)
+            runCurrent()
+        }
+        assertEquals("saved", listOf(30.0, 30.0002), asha.saved(trek.id))
+        val view = checkNotNull(treks.unfinished.first())
+        assertEquals("shown", listOf(30.0, 30.0), view.points.map { it.latitude })
+        assertEquals(0.0, view.stats.distanceMeters, 0.0)
+        val sent = checkNotNull(treks.lastPosition())
+        assertEquals("for an SOS", 30.0002, sent.latitude, 0.0)
+        assertEquals(0f, sent.speed)
+        assertEquals("for the squad", 30.0002, ravi.squads.positions.first().single().latitude, 0.00001)
+
+        // In a cable car, GPS notices the speed.
+        recorder.add(asha.at(30.0003).copy(trekId = trek.id, speed = 4f), isStill = true)
+        assertEquals(4f, treks.lastPosition()?.speed)
+    }
+
+    @Test
     fun `nothing is added to a trek that is over`() = runTest {
         val asha = Phone(this, server(), "Asha")
         val recorder = asha.recorder()

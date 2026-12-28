@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -36,8 +37,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -59,6 +63,7 @@ import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,6 +87,8 @@ class MapAndSheetTest {
     private var body by mutableStateOf(150.dp)
     private var hasStart by mutableStateOf(true)
     private var isBarConsumed by mutableStateOf(false)
+    private var canSlide by mutableStateOf(false)
+    private var isSmall by mutableStateOf(false)
     private var redBar by mutableStateOf(0.dp)
     private val covered = mutableListOf<Dp>()
     private val measured = mutableMapOf<String, Int>()
@@ -137,6 +144,11 @@ class MapAndSheetTest {
         // It takes everything that it is given.
         start = { if (hasStart) Watched("start", Modifier.fillMaxSize()) },
         sign = { Watched("sign", Modifier.size(52.dp)) },
+        slide = if (canSlide) {
+            SheetSlide(isSmall, { isSmall = it }) { Watched("strip", Modifier.fillMaxWidth().height(28.dp)) }
+        } else {
+            null
+        },
     )
 
     @Composable
@@ -302,6 +314,102 @@ class MapAndSheetTest {
         val from = place("sign").top
         val tops = frames({ body = 250.dp }) { place("sign").top }
         assertEquals(setOf(from - 100.dp), tops.drop(1).toSet())
+    }
+
+    private fun handle() =
+        rule.onNode(hasContentDescription("Show only the map") or hasContentDescription("Show the whole panel"))
+
+    /** Moves a finger over the window, because the sheet moves below it. */
+    private fun slide(by: Dp, lift: Boolean = true) {
+        val at = handle().getUnclippedBoundsInRoot()
+        rule.onRoot().performTouchInput {
+            down(Offset(((at.left + at.right) / 2).toPx(), at.top.toPx() + 14))
+            repeat(20) {
+                advanceEventTime(50)
+                moveBy(Offset(0f, by.toPx() / 20))
+            }
+            advanceEventTime(500)
+            if (lift) up()
+        }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun `the sheet is pushed down to the strip and pulled up again, and SOS stays where it is`() {
+        canSlide = true
+        show()
+        val before = places()
+        slide(200.dp)
+        assertTrue(isSmall)
+        // The room of the tabs, the edge and the strip.
+        rule.onNodeWithTag("strip").assertExists()
+        rule.onNodeWithTag("actions").assertDoesNotExist()
+        assertTrue("${place("sign")}", place("sign").top > before.getValue("sign").top + 100.dp)
+        assertEquals(before["sos"], place("sos"))
+        slide((-200).dp)
+        assertFalse(isSmall)
+        assertEquals(before, places())
+    }
+
+    @Test
+    fun `the sheet follows the finger, and a short way brings it back`() {
+        canSlide = true
+        show()
+        val before = places()
+        slide(30.dp, lift = false)
+        assertEquals(before.getValue("sign").top.value + 30, place("sign").top.value, 20f)
+        rule.onRoot().performTouchInput { up() }
+        rule.waitForIdle()
+        assertFalse(isSmall)
+        assertEquals(before, places())
+    }
+
+    @Test
+    fun `one short and quick swipe is enough in both directions`() {
+        canSlide = true
+        show()
+        for (by in listOf(45.dp, (-45).dp)) {
+            val at = handle().getUnclippedBoundsInRoot()
+            rule.onRoot().performTouchInput {
+                down(Offset(((at.left + at.right) / 2).toPx(), at.top.toPx() + 30))
+                repeat(2) {
+                    advanceEventTime(16)
+                    moveBy(Offset(0f, by.toPx() / 2))
+                }
+                up()
+            }
+            rule.waitForIdle()
+            assertEquals(by > 0.dp, isSmall)
+        }
+        // A slow finger does not have to go to the middle either.
+        slide(60.dp)
+        assertTrue(isSmall)
+        slide((-60).dp)
+        assertFalse(isSmall)
+    }
+
+    @Test
+    fun `a tap changes the size, but not while SOS is held, and beside the map there is no handle`() {
+        canSlide = true
+        show()
+        SosTouch.began()
+        handle().performClick()
+        slide(200.dp)
+        assertFalse(isSmall)
+        SosTouch.ended()
+        handle().performClick()
+        rule.waitForIdle()
+        assertTrue(isSmall)
+        val sos = place("sos")
+        SosTouch.began()
+        slide((-200).dp)
+        assertTrue(isSmall)
+        assertEquals(sos, place("sos"))
+        SosTouch.ended()
+        window = DpSize(686.dp, 336.dp)
+        rule.waitForIdle()
+        rule.onNodeWithTag("actions").assertExists()
+        rule.onNodeWithTag("strip").assertDoesNotExist()
     }
 
     @Test

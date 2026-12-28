@@ -1,6 +1,6 @@
 # Spec: The owner's 28 wishes, in 8 rounds
 
-**Status:** waiting for the owner's approval. The order of the rounds was approved on 2026-12-27. Round 2 and the new name **Tracking mode** (part of 18) were approved and built on 2026-12-27. The automatic tests pass; not yet tried on a phone. Everything else is not started.
+**Status:** waiting for the owner's approval. The order of the rounds was approved on 2026-12-27. Round 2 and the new name **Tracking mode** (part of 18) were approved and built on 2026-12-27. The automatic tests pass; not yet tried by the owner. On 2026-12-27 the owner approved wishes 12, 13, 24, 1 and 4 as the next step, with the logo of today; a new logo comes later and is swapped in one place. These five are built and the automatic tests pass; not yet tried on a phone. Everything else is not started.
 
 **How to read this:** it says how each wish was understood. **Assumed** marks a guess, because the wish can mean different things. All guesses stand together at the end, as questions.
 
@@ -57,13 +57,13 @@ The app works, but parts of it feel crowded, plain or jerky, and some things are
 
 ## Round 4: Trek screen
 
-**16. Bigger map.** The map fills the screen. The lower part shrinks to a small strip with the most important numbers, and is pulled up for the rest. SOS, **Show my location** and the map's source line always stay free.
+**16. Bigger map.** The map fills the screen. The lower part shrinks to a small strip with the most important numbers, and is pulled up for the rest. SOS and **Show my location** always stay free. Built on 2026-12-28 for a running trek, at the owner's wish in pull request 24: a handle pushes the panel down to a strip with distance and time, and pulls it up again. A problem such as **Location is off** shows in the strip too. **Finish trek** is in the whole panel.
 
 **18 + 24. Tracking mode.** **Usual recording mode** is now called **Tracking mode**. **Endurance** and **Performance** keep their names. The setting offers **Endurance**, **Performance** and **Ask every time**.
 
 - With a default, the choice disappears from the start of a trek. Without one, the app asks, as today.
 - During a trek, the mode can be changed on the Trek tab. It counts from the next position and only for this trek. The recording has no gap.
-- History shows the mode of the start, and says so if it was changed.
+- History shows the mode that was used last.
 
 **1. GPS calibration.** *Assumed: the first position is inexact, or the direction is wrong.* A phone cannot calibrate GPS itself. What the app can do:
 
@@ -91,7 +91,7 @@ This changes the privacy text: who is on the trek becomes visible to the squad. 
 **15. Profile picture.** You choose a photo, cut it round, or remove it. Your squads see it in the list of people, in the chat, and **on the map in place of the marker**, for you and for the others. Without a photo, the first letter stands there.
 
 - Direction, age and fading stay visible around the picture. In an SOS the marker is clearly red.
-- It is made small, about 10 KB, and loses its hidden details. It is locked, so the server cannot read it. After you leave a squad, new members there do not get it.
+- The details are in [spec 0026](0026-profile-picture.md). It is made small, about 10 KB, and loses its hidden details. It is locked, so the server cannot read it. After you leave a squad, new members there do not get it.
 
 ## Round 7: New look
 

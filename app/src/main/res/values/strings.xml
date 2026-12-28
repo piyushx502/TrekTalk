@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TrekTalk</string>
+    <string name="widget_start">Start trek</string>
+    <string name="widget_sos">SOS</string>
+    <string name="widget_sos_open">Open TrekTalk for SOS</string>
+    <string name="widget_description">Start a trek or reach SOS. During a trek, distance and time.</string>
     <string name="trek">Trek</string>
     <string name="history">History</string>
     <string name="profile">Profile</string>

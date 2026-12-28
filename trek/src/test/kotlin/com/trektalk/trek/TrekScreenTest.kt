@@ -25,6 +25,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -69,7 +70,8 @@ class TrekScreenTest {
     private var finished = 0
     private var checks = 0
     private val asked = mutableListOf<String>()
-    private var usualMode by mutableStateOf(TrackingMode.Endurance)
+    private var usualMode by mutableStateOf<TrackingMode?>(null)
+    private val changed = mutableListOf<TrackingMode>()
     private var isAllowed by mutableStateOf(true)
 
     @After
@@ -101,6 +103,7 @@ class TrekScreenTest {
                     hasContact = true, onContact = {},
                     usualMode = usualMode,
                     background = Dispatchers.Unconfined,
+                    onChangeMode = { changed += it },
                 )
             }
         }
@@ -157,8 +160,39 @@ class TrekScreenTest {
                 ?: node.config[SemanticsProperties.Text].first().text
         }
         // Without a squad there is nothing to change.
-        assertEquals(setOf("Trekking with: Only me", "Show my location", "Finish trek"), touched.toSet())
+        assertEquals(
+            setOf(
+                "Trekking with: Only me", "Show my location", "Show only the map", "Change tracking mode",
+                "Finish trek",
+            ),
+            touched.toSet(),
+        )
         rule.onNodeWithContentDescription("Trekking with: Only me").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `with a mode from Profile nothing is asked, and the trek starts with it`() {
+        usualMode = TrackingMode.Performance
+        show()
+        assertTrue(!isShown("Endurance") && !isShown("Performance"))
+        rule.onNodeWithText("Start trek").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(TrackingMode.Performance), started)
+    }
+
+    @Test
+    fun `during a trek the other mode can be chosen, but not during an SOS`() {
+        usualMode = TrackingMode.Endurance
+        state = recording(mode = TrackingMode.Endurance)
+        show()
+        rule.onNodeWithText("Change tracking mode").performScrollTo().performClick()
+        rule.onNode(hasText("Performance") and isSelectable()).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(TrackingMode.Performance), changed)
+        assertTrue(isShown("Change tracking mode"))
+        state = state.copy(isSosActive = true)
+        rule.waitForIdle()
+        rule.onNodeWithText("Change tracking mode").assertIsNotEnabled()
     }
 
     @Test
