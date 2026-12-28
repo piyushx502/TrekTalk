@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -35,8 +36,11 @@ import com.trektalk.app.map.PhoneOfflineMaps
 import com.trektalk.app.push.Tap
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.HiddenTabs
+import com.trektalk.app.view.components.TabSlide
 import com.trektalk.app.view.components.TalkTabs
 import com.trektalk.app.view.components.edgesAroundSos
+import com.trektalk.app.view.components.rememberTabSlide
+import com.trektalk.app.view.components.slidingTabs
 import com.trektalk.design.components.LocalMapStyle
 import com.trektalk.design.components.LocalSteadyPlace
 import com.trektalk.design.components.SosTouch
@@ -61,6 +65,7 @@ import com.trektalk.sos.view.components.TextQuestion
 import com.trektalk.squad.view.components.PushQuestion
 import com.trektalk.squad.view.components.SquadOverlay
 import com.trektalk.squad.view.components.TalkKey
+import com.trektalk.squad.view.components.TalkLook
 import com.trektalk.squad.view.components.rememberTalkKey
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
@@ -133,11 +138,12 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
     val currentTalk by rememberUpdatedState(talk)
     val isAllowed = isLocationAllowed()
     var mapSos by remember { mutableStateOf<IntRect?>(null) }
+    val slide = rememberTabSlide()
     CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl, LocalSteadyPlace provides steadyPlace) {
         AppFrame(
             snackbar,
             sosBars = { SosBars(sosViewModel) },
-            tabs = { areBeside -> Tabs(entry, navController, squadViewModel, talk, areBeside) },
+            tabs = { areBeside -> Tabs(entry, navController, squadViewModel, talk, areBeside, slide) },
             messageEdges = { messageEdges(entry, mapSos, it) },
             // Without the location, the Trek tab explains why it is needed, on the ground of the other pages.
             isMapOnTop = isAllowed && entry?.destination?.hasRoute(TrekHome::class) == true,
@@ -146,6 +152,12 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
                 navController, trekViewModel, squadViewModel, voiceViewModel, sosViewModel, offlineMapsViewModel,
                 pushViewModel, { currentTalk }, usualMode = { usualMode }, onMessage,
                 onMapSos = { mapSos = it },
+                modifier = Modifier.slidingTabs(
+                    slide,
+                    open = { slidingTab(navController.currentBackStackEntry) },
+                    maySlide = { !SosTouch.isHeld && !isSosOpen && currentTalk.look !is TalkLook.Talking },
+                    onOpen = navController::openByHand,
+                ),
             )
             OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel)
 
@@ -179,12 +191,27 @@ private fun Tabs(
     squadViewModel: SquadViewModel,
     talk: TalkKey,
     areBeside: Boolean,
+    slide: TabSlide,
 ) {
     val squad by squadViewModel.state.collectAsStateWithLifecycle()
     val selected = BottomNavOptions.entries.find { entry?.destination.isIn(it) }
     // Beside the page they are in nobody's way, and the SOS button would move if they went.
     val isHidden = !areBeside && entry?.destination?.hasRoute(SquadChat::class) == true
-    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, navController::openByHand, areBeside) }
+    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, navController::openByHand, areBeside, slide) }
+}
+
+/**
+ * The tab that the page can be slid away from: only the first page of a tab, and not the one with the map, or a slide
+ * would move both.
+ */
+internal fun slidingTab(entry: NavBackStackEntry?): BottomNavOptions? {
+    val screen = entry?.destination ?: return null
+    return when {
+        screen.hasRoute(SquadHome::class) -> BottomNavOptions.Squad
+        screen.hasRoute(HistoryHome::class) -> BottomNavOptions.History
+        screen.hasRoute(ProfileHome::class) -> BottomNavOptions.Profile
+        else -> null
+    }
 }
 
 /** Only while it is needed, because the handler that comes last is asked first. */

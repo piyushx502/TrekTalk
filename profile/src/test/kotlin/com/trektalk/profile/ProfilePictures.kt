@@ -12,7 +12,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.InApp
@@ -22,6 +24,7 @@ import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.profile.view.components.AppearanceForm
+import com.trektalk.profile.view.components.ContactList
 import com.trektalk.profile.view.components.Licence
 import com.trektalk.profile.view.components.LicenceTexts
 import com.trektalk.profile.view.components.ModeForm
@@ -33,6 +36,7 @@ import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
+import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekTotals
@@ -191,6 +195,40 @@ class ProfilePictures : Pictures() {
 
     @Test
     fun contactDark() = contactSheet(Look.Dark)
+
+    private val five = listOf(
+        SosContact("+91 98765 43210", "Mum"), SosContact("+91 98000 00000"),
+        SosContact("+91 98111 11111", "Ravi Kumar Chandrasekhar from work"), SosContact("+91 98222 22222", "Tenzin"),
+        SosContact("+91 98333 33333", "Noor"),
+    )
+
+    /** The beginning and the end of the list. */
+    private fun fiveContacts(look: Look) {
+        sheet("sheet-contacts", look, "Emergency contacts") { ContactList(five, {}, {}, {}) }
+        rule.onNodeWithText("Each person can get", substring = true).performScrollTo()
+        rule.waitForIdle()
+        save("sheet-contacts-end", look)
+    }
+
+    @Test
+    fun fiveContactsLight() = fiveContacts(Look.Light)
+
+    @Test
+    fun fiveContactsDark() = fiveContacts(Look.Dark)
+
+    @Test
+    fun fiveContactsLargeText() = fiveContacts(Look.LargeText)
+
+    @Test
+    fun fiveContactsSideways() = fiveContacts(Look.Sideways)
+
+    @Test
+    fun severalContactsLargeText() = page("profile-contacts", Look.LargeText) {
+        ProfileScreen(
+            ProfileState(totals), "Asha", canRename = true, five[2].number, openPoints = 0, OfflineMapsState(areas),
+            "0.8.0", list = rememberLazyListState(5), textAbility = TextAbility.Allowed, contacts = five.drop(2),
+        )
+    }
 
     private fun modeSheet(look: Look) = sheet("sheet-mode", look, "Tracking mode") {
         ModeForm(TrackingMode.Endurance, onChoose = {}, onDone = {})

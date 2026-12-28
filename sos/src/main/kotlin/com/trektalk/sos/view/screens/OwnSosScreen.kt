@@ -65,6 +65,7 @@ import com.trektalk.sos.view.components.SquadCards
 import com.trektalk.sos.view.components.TextLine
 import com.trektalk.sos.view.components.isProblem
 import com.trektalk.sos.view.components.leftToRight
+import com.trektalk.sos.view.components.offers
 import com.trektalk.sos.view.components.offersText
 import com.trektalk.sos.view.components.ownLook
 import com.trektalk.sos.view.components.seenBy
@@ -85,6 +86,8 @@ internal class OwnActions(
     val onAllowLocation: () -> Unit,
     val onHide: () -> Unit,
     val onEnd: () -> Unit,
+    /** With several contacts, each has a key of its own. */
+    val onTextTo: (String) -> Unit = {},
 )
 
 @Composable
@@ -105,6 +108,7 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
         onAllowLocation = askForLocation,
         onHide = viewModel::hideOwn,
         onEnd = viewModel::end,
+        onTextTo = { context.openMessage(it, state.whereabouts.position, state.whereabouts.now) },
     )
     OwnSosScreen(state, sos, mayLocate, actions)
 }
@@ -143,7 +147,7 @@ internal fun OwnSosScreen(state: SosState, sos: OwnSos, mayLocate: Boolean, acti
     if (ending) {
         SafeSheet(
             sos.squads.size, tellsContact = state.text is TextStatus.Sent, onEnd = actions.onEnd,
-            onClose = { ending = false },
+            onClose = { ending = false }, severalContacts = state.hasSeveralContacts,
         )
     }
 }
@@ -176,7 +180,7 @@ private fun ownParts(
                     }
                 }
                 if (room == Room.Low) Texting(state, sos, room, actions)
-                OwnFacts(state, sos)
+                OwnFacts(state, sos, actions)
                 if (room == Room.Low) leave()
             }
         },
@@ -198,6 +202,8 @@ private fun ownParts(
         below = { leave() },
     )
 }
+
+private val SosState.hasSeveralContacts get() = texts.size > 1
 
 /** The larger of the two main keys on a trek with "Only me". */
 private val LargeKey = 64.dp
@@ -226,7 +232,7 @@ private fun Texting(state: SosState, sos: OwnSos, room: Room, actions: OwnAction
     }
     val isByHand = state.text == TextStatus.ByHand
     // On a trek with "Only me", it is the most important line of the page and stands at the top.
-    if (!isByHand && !sos.onlyContact) TextLine(state.text)
+    if (!isByHand && !sos.onlyContact) TextLine(state.text, state.texts)
     val isMain = sos.onlyContact && isTextFirst(state)
     val key = @Composable { onClick: () -> Unit ->
         PageKey(
@@ -238,7 +244,9 @@ private fun Texting(state: SosState, sos: OwnSos, room: Room, actions: OwnAction
             },
         )
     }
-    if (state.offersText) {
+    if (state.hasSeveralContacts) {
+        // Their keys stand with their names.
+    } else if (state.offersText) {
         key(actions.onText)
     } else if (canTellSquads) {
         RoomOf { key {} }
@@ -283,7 +291,7 @@ private fun WhoKnows(state: SosState, sos: OwnSos, reach: Reach) {
     val type = MaterialTheme.typography
     val someone = stringResource(DesignR.string.someone)
     val lines = when (reach) {
-        Reach.OnlyContact -> listOf(textWords(state.text))
+        Reach.OnlyContact -> listOf(textWords(state.text, state.texts))
 
         // The emergency contact may still get it.
         Reach.NoSquad -> listOf(
@@ -322,16 +330,58 @@ private fun WhoKnows(state: SosState, sos: OwnSos, reach: Reach) {
 
 /** What is known, from what matters most now. The position may have to be read out to 112. */
 @Composable
-private fun OwnFacts(state: SosState, sos: OwnSos) {
+private fun OwnFacts(state: SosState, sos: OwnSos, actions: OwnActions) {
+    val isSeveral = state.hasSeveralContacts
     if (sos.squads.size > 1) SquadCards(sos.squads)
-    if (sos.onlyContact) ContactCard(state.emergencyNumber)
+    if (sos.onlyContact) {
+        if (isSeveral) ContactsCard(state, actions.onTextTo) else ContactCard(state)
+    }
     PositionCard(state, sos)
     // Somebody who sees a wrong number here can still call.
-    if (!sos.onlyContact && state.text != TextStatus.ByHand) ContactCard(state.emergencyNumber)
+    if (!sos.onlyContact) {
+        if (isSeveral) {
+            ContactsCard(state, actions.onTextTo)
+        } else if (state.text != TextStatus.ByHand) {
+            ContactCard(state)
+        }
+    }
+}
+
+/** Every contact, what became of their text, and a key to text by hand whoever has not got it. */
+@Composable
+private fun ContactsCard(state: SosState, onTextTo: (String) -> Unit) = PageCard {
+    val page = LocalPageColors.current
+    val type = MaterialTheme.typography
+    Text(
+        stringResource(R.string.contacts_title), Modifier.padding(top = Space.xs).semantics { heading() },
+        page.quiet, style = type.bodySmall,
+    )
+    state.texts.forEach { (contact, status) ->
+        val who = contact.name.ifEmpty { leftToRight(contact.number) }
+        Column(Modifier.padding(vertical = Space.xs), Arrangement.spacedBy(Space.xs)) {
+            Column(Modifier.semantics(mergeDescendants = true) { }) {
+                Text(who, color = page.content, style = type.titleMedium)
+                val word = when (status) {
+                    is TextStatus.Sent -> R.string.contact_sent
+                    is TextStatus.Sending, TextStatus.Trying -> R.string.contact_sending
+                    else -> R.string.contact_not_sent
+                }
+                Text(stringResource(word), color = page.quiet, style = type.bodyLarge)
+            }
+            if (state.offers(status)) {
+                PageKey(
+                    stringResource(R.string.text_who, who), { onTextTo(contact.number) },
+                    icon = DesignR.drawable.ic_sms,
+                )
+            }
+        }
+    }
 }
 
 @Composable
-private fun ContactCard(number: String) = PageCard {
+private fun ContactCard(state: SosState) = PageCard {
+    val number = state.emergencyNumber
+    val name = state.contacts.firstOrNull()?.name.orEmpty()
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
     Row(
@@ -344,6 +394,7 @@ private fun ContactCard(number: String) = PageCard {
             if (number.isEmpty()) {
                 Text(stringResource(R.string.no_contact_saved), color = page.content, style = type.titleSmall)
             } else {
+                if (name.isNotEmpty()) Text(name, color = page.content, style = type.titleSmall)
                 val large = type.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
                 Text(leftToRight(number), color = page.content, style = large)
             }

@@ -5,6 +5,9 @@ import com.trektalk.shared.domain.crypto.PhoneKeys
 import com.trektalk.shared.domain.crypto.randomBytes
 import com.trektalk.shared.domain.crypto.sha256
 import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.sos.SosContact
+import com.trektalk.shared.domain.sos.cleaned
+import com.trektalk.shared.domain.sos.withFirst
 import com.trektalk.shared.domain.squad.JoinAttempt
 import com.trektalk.shared.domain.squad.Notice
 import com.trektalk.shared.domain.squad.Squad
@@ -15,6 +18,7 @@ import com.trektalk.shared.storage.LocalSettings
 import com.trektalk.shared.storage.SecretBox
 import kotlin.io.encoding.Base64
 import kotlinx.io.Buffer
+import kotlinx.serialization.json.Json
 
 /** Remembers the squads between app starts. */
 class SquadStore(private val settings: LocalSettings, private val secrets: SecretBox) {
@@ -158,10 +162,33 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         get() = settings.flag("lastTalkFailed")
         set(value) = settings.setFlag("lastTalkFailed", value)
 
-    /** For the SOS screen. It never leaves this phone. */
+    /**
+     * Who gets a text during an SOS, in this order. It never leaves this phone. Before there was a list, one number was
+     * saved. That one counts until the list is saved for the first time, which is one write, so it cannot get lost.
+     */
+    var emergencyContacts: List<SosContact>
+        get() {
+            val saved = settings.text("emergencyContacts")?.let {
+                try {
+                    Json.decodeFromString<List<SosContact>>(it)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            }
+            return (saved ?: listOfNotNull(settings.text("emergencyNumber")?.let { SosContact(it) })).cleaned()
+        }
+        set(value) {
+            settings.setText("emergencyContacts", Json.encodeToString(value.cleaned()), safely = true)
+            // Only now, so that a removed number does not stay on the phone.
+            settings.setText("emergencyNumber", null)
+        }
+
+    /** The number of the first contact, or empty without one. */
     var emergencyNumber: String
-        get() = settings.text("emergencyNumber").orEmpty()
-        set(value) = settings.setText("emergencyNumber", value)
+        get() = emergencyContacts.firstOrNull()?.number.orEmpty()
+        set(value) {
+            emergencyContacts = emergencyContacts.withFirst(value)
+        }
 
     /** The server's time of the newest stored message of this squad that was handled. */
     fun syncedUntil(roomId: String): String? = settings.text("syncedUntil $roomId")

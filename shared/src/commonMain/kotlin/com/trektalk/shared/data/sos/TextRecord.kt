@@ -1,6 +1,8 @@
 package com.trektalk.shared.data.sos
 
 import com.trektalk.shared.domain.sos.TextKind
+import com.trektalk.shared.domain.sos.dialable
+import com.trektalk.shared.domain.sos.isSameNumber
 import com.trektalk.shared.storage.LocalSettings
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,16 +42,50 @@ internal data class TextStep(
 @Serializable
 internal data class TextRecord(
     val sosId: Long,
-    /** Who got the first text, or who should get it. */
+    /** With [steps], how a record was saved while there was only one contact. Only read, see [upToDate]. */
     val number: String = "",
     val steps: Map<TextKind, TextStep> = emptyMap(),
     val endedAt: Long? = null,
     /** Numbers that the same SOS had before. */
     val earlierIds: Set<Long> = emptySet(),
+    /** By the number that was texted, or should be. A contact who is removed stays, to hear "I am safe". */
+    val people: Map<String, Map<TextKind, TextStep>> = emptyMap(),
+    /** The app could not text, so the user presses send for all of this SOS. */
+    val byHand: Boolean = false,
+    /** The number of the newest try. No two tries of this SOS have the same, so a result always finds its own. */
+    val tries: Int = 0,
+    /** How many tries were repeated, and when the last of them was. All contacts share this pace. */
+    val retries: Int = 0,
+    val lastRetryAt: Long = 0,
+    /** When a text last went out, which shows that there is signal. */
+    val lastSentAt: Long = 0,
 ) {
     fun isAbout(id: Long) = id == sosId || id in earlierIds
-    operator fun get(kind: TextKind): TextStep? = steps[kind]
-    fun with(kind: TextKind, step: TextStep) = copy(steps = steps + (kind to step))
+
+    /**
+     * Where the texts to this contact are noted. If the number is only written in another way now, that is where it was
+     * texted before, or the same person would get the text again.
+     */
+    fun placeOf(number: String): String = people.entries.find { (texted, steps) ->
+        val help = steps[TextKind.Help]?.state
+        (help == TextState.Handed || help == TextState.Sent) && isSameNumber(texted, number)
+    }?.key ?: dialable(number)
+
+    fun steps(number: String): Map<TextKind, TextStep> = people[number].orEmpty()
+
+    fun with(number: String, kind: TextKind, step: TextStep) =
+        copy(people = people + (number to steps(number) + (kind to step)))
+
+    /** A record from before the update, maybe of an SOS that goes on now. What was sent is not sent again. */
+    fun upToDate(): TextRecord {
+        if (number.isEmpty() && steps.isEmpty()) return this
+        return copy(
+            number = "", steps = emptyMap(),
+            people = if (number.isEmpty()) people else people + (number to steps),
+            byHand = steps[TextKind.Help]?.state == TextState.ByHand,
+            tries = maxOf(tries, steps.values.maxOfOrNull { it.attempt } ?: 0),
+        )
+    }
 }
 
 /** Keeps the texts of the newest SOS between app starts, as one value, so that it can never be half saved. */
@@ -58,7 +94,7 @@ internal class TextRecords(private val settings: LocalSettings) {
 
     fun load(): TextRecord? = settings.text(NAME)?.let {
         try {
-            json.decodeFromString<TextRecord>(it)
+            json.decodeFromString<TextRecord>(it).upToDate()
         } catch (_: SerializationException) {
             null // Without it nothing is sent, and the user can still press send.
         } catch (_: IllegalArgumentException) {
@@ -68,6 +104,14 @@ internal class TextRecords(private val settings: LocalSettings) {
 
     /** Returns only after it is really saved. */
     fun save(record: TextRecord?) = settings.setText(NAME, record?.let { json.encodeToString(it) }, safely = true)
+
+    /**
+     * When each text of the last half hour was given to the phone, one time for each part, in Unix seconds. It outlives
+     * the record, because Android counts across every SOS.
+     */
+    var given: List<Long>
+        get() = settings.text(GIVEN)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+        set(value) = settings.setText(GIVEN, value.joinToString(",").ifEmpty { null }, safely = true)
 
     /** The SOS that is being saved now, or null. Otherwise closing the app at this moment would lose its text. */
     var beginning: Long?
@@ -83,5 +127,6 @@ internal class TextRecords(private val settings: LocalSettings) {
         const val NAME = "sosTexts"
         const val BEGINNING = "sosToText"
         const val ASKED = "askedToText"
+        const val GIVEN = "sosTextsGiven"
     }
 }

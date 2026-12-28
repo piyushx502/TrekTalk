@@ -10,14 +10,17 @@ import com.trektalk.shared.data.squad.SquadStore
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.trek.TrekRecorder
+import com.trektalk.shared.domain.sos.ContactText
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.sos.SosAnswer
 import com.trektalk.shared.domain.sos.SosAudience
+import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.sos.TextAsk
 import com.trektalk.shared.domain.sos.TextStatus
-import com.trektalk.shared.domain.sos.dialable
+import com.trektalk.shared.domain.sos.together
+import com.trektalk.shared.domain.sos.withFirst
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.asState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +38,8 @@ import kotlinx.coroutines.launch
 /** After this long without being sent, calling 112 becomes the main thing on the screen. */
 private const val CALL_INSTEAD_SECONDS = 30
 
+private fun List<SosContact>.firstNumber() = firstOrNull()?.number.orEmpty()
+
 data class SosState(
     /** This phone's own SOS while it is active. */
     val own: OwnSos? = null,
@@ -44,6 +49,8 @@ data class SosState(
     val audience: SosAudience = SosAudience.Nobody,
     val squadCount: Int = 0,
     val emergencyNumber: String = "",
+    /** Everybody who gets a text. [emergencyNumber] is the number of the first. */
+    val contacts: List<SosContact> = emptyList(),
     /** A trek is being recorded. If the SOS still goes to all squads, none was chosen for it. */
     val isOnTrek: Boolean = false,
     /** The user went back to the app while this SOS goes on. */
@@ -51,8 +58,10 @@ data class SosState(
     /** The SOS of somebody else that the user is looking at. */
     val opened: SosAlert? = null,
     val whereabouts: Whereabouts,
-    /** What became of the text to the emergency contact during the own SOS. */
+    /** What became of the text to the emergency contact during the own SOS. With several, in one word. */
     val text: TextStatus = TextStatus.ByHand,
+    /** The same for each contact. */
+    val texts: List<ContactText> = emptyList(),
     /** Whether the app may text by itself. */
     val textAbility: TextAbility = TextAbility.Impossible,
     /** Whether a contact that is saved now gets the text by itself, if Android's question is answered with yes. */
@@ -102,11 +111,11 @@ class SosViewModel(
     private val texts: EmergencyTexts,
 ) : ViewModel() {
     private data class Choices(
-        val emergencyNumber: String, val hiddenSosId: Long? = null, val opened: SosAlert? = null,
+        val contacts: List<SosContact>, val hiddenSosId: Long? = null, val opened: SosAlert? = null,
         val textAsk: TextAsk = TextAsk.No,
     )
 
-    private val choices = MutableStateFlow(Choices(store.emergencyNumber))
+    private val choices = MutableStateFlow(Choices(store.emergencyContacts))
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
     private val squadCount: Flow<Int> = squads?.livingRooms?.map { it.size } ?: flowOf(0)
 
@@ -115,19 +124,19 @@ class SosViewModel(
     private val alarms = combine(sos.own, sos.alerts, reach, choices) { own, alerts, reach, choices ->
         val (audience, squadCount, isOnTrek) = reach
         SosState(
-            own, alerts, audience, squadCount, choices.emergencyNumber, isOnTrek, choices.hiddenSosId, choices.opened,
-            around.value,
+            own, alerts, audience, squadCount, choices.contacts.firstNumber(), choices.contacts, isOnTrek,
+            choices.hiddenSosId, choices.opened, around.value,
         )
     }
 
-    private val text: Flow<TextStatus> = sos.own.map { it?.sosId }.distinctUntilChanged()
-        .flatMapLatest { if (it == null) flowOf(TextStatus.ByHand) else texts.status(it) }
+    private val sent: Flow<List<ContactText>> = sos.own.map { it?.sosId }.distinctUntilChanged()
+        .flatMapLatest { if (it == null) flowOf(emptyList()) else texts.statuses(it) }
 
     val state: StateFlow<SosState> = combine(
-        alarms, around, text, texts.ability, choices,
-    ) { state, around, text, ability, choices ->
+        alarms, around, sent, texts.ability, choices,
+    ) { state, around, sent, ability, choices ->
         state.copy(
-            whereabouts = around, text = text, textAbility = ability,
+            whereabouts = around, text = sent.together(), texts = sent, textAbility = ability,
             textsItself = ability == TextAbility.Allowed || (state.own == null && canAsk(ability)),
             textAsk = if (state.own == null) choices.textAsk else TextAsk.No,
         )
@@ -140,6 +149,7 @@ class SosViewModel(
                 audience = sos.audienceNow(),
                 squadCount = squads?.livingRoomIds?.size ?: 0,
                 emergencyNumber = store.emergencyNumber,
+                contacts = store.emergencyContacts,
                 isOnTrek = recorder.isRecording.value,
                 whereabouts = around.value,
             ),
@@ -193,9 +203,16 @@ class SosViewModel(
     }
 
     /** It never leaves this phone. Where it is typed, the app also says that it texts by itself. */
-    fun setEmergencyNumber(number: String) {
-        store.emergencyNumber = number
-        choices.update { it.copy(emergencyNumber = number) }
+    fun setEmergencyNumber(number: String) = setContacts(store.emergencyContacts.withFirst(number))
+
+    fun nameFirstContact(name: String) = setContacts(
+        store.emergencyContacts.mapIndexed { at, contact -> if (at == 0) contact.copy(name = name) else contact },
+    )
+
+    /** The whole list, after one was added, changed, removed or moved. */
+    fun setContacts(contacts: List<SosContact>) {
+        store.emergencyContacts = contacts
+        choices.update { it.copy(contacts = store.emergencyContacts) }
         texts.contactChanged()
         askToTextOnce(TextAsk.OnlyAndroid)
     }
@@ -206,7 +223,7 @@ class SosViewModel(
     private fun canAsk(ability: TextAbility) = ability == TextAbility.NotAllowed && !texts.wasAsked
 
     private fun askToTextOnce(how: TextAsk) {
-        val hasNumber = dialable(choices.value.emergencyNumber).isNotEmpty()
+        val hasNumber = choices.value.contacts.isNotEmpty()
         if (hasNumber && canAsk(texts.ability.value)) ask(how)
     }
 
