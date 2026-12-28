@@ -1,6 +1,6 @@
 # Spec: The owner's 28 wishes, in 8 rounds
 
-**Status:** waiting for the owner's approval. The order of the rounds was approved on 2026-12-27. Round 2 and the new name **Tracking mode** (part of 18) were approved and built on 2026-12-27. The automatic tests pass; not yet tried by the owner. On 2026-12-27 the owner approved wishes 12, 13, 24, 1 and 4 as the next step, with the logo of today; a new logo comes later and is swapped in one place. These five are built and the automatic tests pass; not yet tried on a phone. Everything else is not started.
+**Status:** waiting for the owner's approval. The order of the rounds was approved on 2026-12-27. Round 2 and the new name **Tracking mode** (part of 18) were approved and built on 2026-12-27. The automatic tests pass; not yet tried by the owner. On 2026-12-27 the owner approved wishes 12, 13, 24, 1 and 4 as the next step, with the logo of today; a new logo comes later and is swapped in one place. These five are built and the automatic tests pass; not yet tried on a phone. On 2026-12-28 the owner approved wishes 10, 14 and 25 (`0028-emergency-contacts-and-sliding-tabs.md`). They are built and the automatic tests pass; not yet tried on a phone. Everything else is not started.
 
 **How to read this:** it says how each wish was understood. **Assumed** marks a guess, because the wish can mean different things. All guesses stand together at the end, as questions.
 

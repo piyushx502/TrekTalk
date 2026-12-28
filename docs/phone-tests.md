@@ -358,6 +358,23 @@ Both phones need the new version.
 - [ ] Tap **Text during an SOS** in Profile and allow it again.
 - [ ] Does any of the phones ask once more before it sends a text? Note which one, and what it says.
 
+## Several emergency contacts (about 25 minutes). Never call 112 as a test
+
+**Use only numbers of people who know about this test.** These are real texts and may cost money.
+
+- [ ] Update the app over the old one. **Profile** still shows your old contact.
+- [ ] Add a second contact with **Choose from contacts**. Android asks for no new permission, and name and number are filled in. Cancel the list once: nothing changes.
+- [ ] Add, change, move up and down, and remove a contact. Removing asks first. The same number is not added twice.
+- [ ] Hold SOS. Both phones get the text, and each contact on the page says **Sent**. Tap **I am safe**: both get the second text.
+- [ ] Make the first contact a number that does not exist and hold SOS. The second still gets the text at once. Tap **I am safe**.
+- [ ] Switch flight mode on, hold SOS, wait 5 minutes, switch it off. Each contact gets **one** text within about 2 minutes. Android never asks whether TrekTalk may send so many texts.
+
+## Sliding between tabs (about 5 minutes)
+
+- [ ] On **Squad**, **History** and **Profile**, slide to the side. The mark in the bar follows the finger. A short, quick swipe is enough; letting go early goes back.
+- [ ] On **Profile**, slide to the left, also over a button. Nothing opens, because it is the last tab.
+- [ ] Nothing slides on the map, in a chat, on the months in Profile, or while you hold SOS or the microphone. Lists scroll up and down as before.
+
 ## The new tabs (about 15 minutes)
 
 - [ ] Open every tab with one thumb while walking. Is each icon clear without its name? Does the movement past Talk look smooth?

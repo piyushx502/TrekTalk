@@ -71,6 +71,25 @@ sealed interface TextStatus {
     data class Sent(val at: Long, val hasPosition: Boolean) : TextStatus
 }
 
+/** What became of the text to one contact. */
+data class ContactText(val contact: SosContact, val status: TextStatus)
+
+/** One word for all of them, for what is said about the whole SOS. With one contact it is that contact's. */
+fun List<ContactText>.together(): TextStatus {
+    singleOrNull()?.let { return it.status }
+    val all = map { it.status }
+    val sent = all.filterIsInstance<TextStatus.Sent>()
+    val sending = all.filterIsInstance<TextStatus.Sending>()
+    return when {
+        sent.isNotEmpty() -> TextStatus.Sent(sent.minOf { it.at }, sent.all { it.hasPosition })
+        sending.isNotEmpty() -> TextStatus.Sending(isSlow = sending.all { it.isSlow })
+        TextStatus.Trying in all -> TextStatus.Trying
+        TextStatus.Unknown in all -> TextStatus.Unknown
+        TextStatus.Failed in all -> TextStatus.Failed
+        else -> TextStatus.ByHand
+    }
+}
+
 /** How the user is asked whether the app may text. Never during an SOS. */
 enum class TextAsk {
     No,

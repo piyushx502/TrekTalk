@@ -51,12 +51,17 @@ class PhoneTextSender(
         return (0 until phone.phoneCount).count { phone.getSimState(it) == TelephonyManager.SIM_STATE_READY }
     }
 
+    override fun parts(text: EmergencyText): Int =
+        managerOf(SmsManager.getDefaultSmsSubscriptionId()).divideMessage(words(text)).size
+
+    private fun words(text: EmergencyText) = when (text) {
+        is EmergencyText.Help -> context.helpText(text.position, text.now)
+        EmergencyText.Safe -> context.safeText()
+    }
+
     @SuppressLint("MissingPermission") // Asked for in readiness(). Without it Android throws.
     override fun send(text: EmergencyText, number: String, ticket: TextTicket): TextOutcome? {
-        val words = when (text) {
-            is EmergencyText.Help -> context.helpText(text.position, text.now)
-            EmergencyText.Safe -> context.safeText()
-        }
+        val words = words(text)
         val sms = managerOf(SmsManager.getDefaultSmsSubscriptionId())
         val parts = sms.divideMessage(words)
         val results = parts.indices.mapTo(ArrayList()) { resultOf(ticket, it, parts.size) }

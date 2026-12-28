@@ -405,17 +405,23 @@ class EmergencyTextsTest : PhonesTest() {
     }
 
     @Test
-    fun `another contact during an SOS gets nothing that was meant for the first`() = runTest {
+    fun `a changed number during an SOS gets the help text too, and both hear that all is safe`() = runTest {
         val asha = startedPhone()
         asha.result(TextOutcome.Sent)
         asha.store.emergencyNumber = "555"
         asha.texts.contactChanged()
+        runCurrent()
+        assertEquals(listOf(CLEANED, "555"), asha.given.map { it.number })
+        asha.result(TextOutcome.Sent)
         seconds(600)
-        assertEquals("the new one was not told", TextStatus.ByHand, asha.status())
         asha.sos.end()
         runCurrent()
-        assertEquals(listOf(CLEANED, CLEANED), asha.given.map { it.number })
-        assertEquals("whoever was worried hears it", EmergencyText.Safe, asha.given.last().text)
+        asha.result(TextOutcome.Sent, asha.given[2])
+        asha.result(TextOutcome.Sent, asha.given[3])
+        seconds(3600)
+        val numbers = asha.given.map { it.number }
+        assertEquals("whoever was worried hears it", listOf(CLEANED, "555", "555", CLEANED), numbers)
+        assertEquals(EmergencyText.Safe, asha.given.last().text)
     }
 
     @Test

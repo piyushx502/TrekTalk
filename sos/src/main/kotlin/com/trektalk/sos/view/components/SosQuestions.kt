@@ -28,43 +28,50 @@ internal const val SAFE_AFTER_MILLIS = 700L
 
 /** Asks before the own SOS ends. The sheet sinks first, so if anything comes between, the SOS goes on. */
 @Composable
-internal fun SafeSheet(squadCount: Int, tellsContact: Boolean, onEnd: () -> Unit, onClose: () -> Unit) =
-    PageSheet(stringResource(R.string.safe_question), onClose) { close ->
-        val haptics = LocalHapticFeedback.current
-        var isReady by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            delay(SAFE_AFTER_MILLIS)
-            isReady = true
-        }
-        SafeContent(
-            squadCount,
-            onSafe = {
-                if (isReady) {
-                    close {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onEnd()
-                    }
-                }
-            },
-            onKeep = { close { } },
-            tellsContact,
-        )
+internal fun SafeSheet(
+    squadCount: Int, tellsContact: Boolean, onEnd: () -> Unit, onClose: () -> Unit, severalContacts: Boolean = false,
+) = PageSheet(stringResource(R.string.safe_question), onClose) { close ->
+    val haptics = LocalHapticFeedback.current
+    var isReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SAFE_AFTER_MILLIS)
+        isReady = true
     }
+    SafeContent(
+        squadCount,
+        onSafe = {
+            if (isReady) {
+                close {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onEnd()
+                }
+            }
+        },
+        onKeep = { close { } },
+        tellsContact, severalContacts,
+    )
+}
 
 /** What stands below the question. The app texts the contact again only if it has texted before. */
 @Composable
 internal fun SafeContent(
     squadCount: Int, onSafe: () -> Unit, onKeep: () -> Unit, tellsContact: Boolean = false,
+    severalContacts: Boolean = false,
 ) = SosAnswers(
     text = listOfNotNull(
         stringResource(
             when (squadCount) {
-                0 -> if (tellsContact) R.string.safe_text_contact else R.string.safe_text_nobody
+                0 -> when {
+                    !tellsContact -> R.string.safe_text_nobody
+                    severalContacts -> R.string.safe_text_contacts
+                    else -> R.string.safe_text_contact
+                }
                 1 -> R.string.safe_text
                 else -> R.string.safe_text_squads
             },
         ),
-        stringResource(R.string.safe_text_also).takeIf { tellsContact && squadCount > 0 },
+        stringResource(if (severalContacts) R.string.safe_text_also_several else R.string.safe_text_also)
+            .takeIf { tellsContact && squadCount > 0 },
     ).joinToString(" "),
     confirm = stringResource(R.string.i_am_safe),
     dismiss = stringResource(R.string.keep_sos),
