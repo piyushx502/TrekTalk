@@ -31,6 +31,7 @@ import com.trektalk.design.components.keptDuringSos
 import com.trektalk.design.components.openSettings
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
 import kotlinx.coroutines.delay
@@ -79,6 +80,30 @@ internal fun FinishSheet(
             },
             onKeep = { close { } },
         )
+    }
+}
+
+/** The two modes for the running trek. It has a sheet of its own, so that the one below never changes its height. */
+@Composable
+internal fun ModeSheet(
+    isAsked: Boolean, state: TrekState, sosButton: @Composable (Modifier) -> Unit, onChange: (TrackingMode) -> Unit,
+    onClose: () -> Unit,
+) {
+    if (!isAsked) return
+    val trek = state.current?.trek
+    val mayChange = state.isRecording && trek != null && !state.isSosActive
+    // While the SOS button in the sheet is held, only the SOS itself takes the sheet away.
+    if (trek == null || !keptDuringSos(mayChange) || state.isSosActive) {
+        LaunchedEffect(Unit) { onClose() }
+        return
+    }
+    PageSheet(stringResource(R.string.change_mode), onClose, sosButton) { close ->
+        // The tick moves at once, and the trek follows when the sheet is gone.
+        var chosen by remember { mutableStateOf(trek.mode) }
+        ModeChoice(chosen, { mode ->
+            chosen = mode
+            close { onChange(mode) }
+        })
     }
 }
 

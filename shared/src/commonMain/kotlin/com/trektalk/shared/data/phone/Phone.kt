@@ -15,6 +15,16 @@ interface PhoneStatus {
     fun knownPlaces(): KnownPlaces
 }
 
+/** Whether the phone is still, as far as its motion sensor can tell. */
+interface Motion {
+    /** The sensor is read until everyone who listens has stopped. */
+    fun listen(who: Any)
+    fun stop(who: Any)
+
+    /** False when in doubt. */
+    fun isStill(): Boolean
+}
+
 /** Whether the app is on screen. */
 interface AppVisibility {
     val isVisible: Flow<Boolean>
@@ -24,5 +34,8 @@ interface AppVisibility {
 interface TrackingControl {
     /** Starts a trek, or continues the unfinished one. Call only while the app is on screen. */
     fun start(mode: TrackingMode)
+
+    /** For the trek that is being recorded. It counts from the next position. */
+    fun changeMode(mode: TrackingMode)
     fun finish()
 }

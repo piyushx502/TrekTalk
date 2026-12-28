@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.pressedGround
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.LocalPageColors
@@ -84,6 +86,13 @@ fun ModeChoice(mode: TrackingMode, onMode: (TrackingMode) -> Unit, modifier: Mod
         }
     }
 }
+
+/** For the trek that is running: a quiet button. It keeps its room while it is off, so that the sheet does not move. */
+@Composable
+internal fun ModeKey(enabled: Boolean, onClick: () -> Unit) = PillButton(
+    stringResource(R.string.change_mode), onClick, Modifier.widthIn(max = MaxWidth.action).fillMaxWidth(),
+    isQuiet = true, enabled = enabled,
+)
 
 @Composable
 private fun Choice(mode: TrackingMode, isChosen: Boolean, onChoose: () -> Unit) {

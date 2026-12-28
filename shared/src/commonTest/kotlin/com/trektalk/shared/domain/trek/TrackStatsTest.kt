@@ -55,6 +55,21 @@ class TrackStatsTest {
     }
 
     @Test
+    fun `a poor point between good ones is left out`() {
+        val poor = point(30.0054, accuracy = 40f).copy(time = 50 * 12_000L + 5_000)
+        val points = walk(0, 50) + poor + walk(51, 100)
+        assertEquals(points - poor, usablePoints(points))
+        assertEquals(1112.0, trackStats(points).distanceMeters, 1.0)
+    }
+
+    @Test
+    fun `where GPS stays poor, the way still counts`() {
+        val points = walk(0, 10) + walk(11, 100).map { it.copy(accuracy = 40f) }
+        assertEquals(points.take(11) + points.drop(13), usablePoints(points))
+        assertEquals(1112.0, trackStats(points).distanceMeters, 45.0)
+    }
+
+    @Test
     fun `a wrong start does not spoil the trek`() {
         val points = listOf(point(39.2).copy(time = 0)) + walk(1, 100)
         assertEquals(1101.0, trackStats(points).distanceMeters, 1.0)

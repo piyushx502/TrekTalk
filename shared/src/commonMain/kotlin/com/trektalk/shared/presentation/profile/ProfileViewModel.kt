@@ -21,7 +21,8 @@ import kotlinx.datetime.TimeZone
 /** [totals] is null until the treks are loaded. */
 data class ProfileState(
     val totals: TrekTotals? = null,
-    val usualMode: TrackingMode = TrackingMode.Endurance,
+    /** Null asks every time. */
+    val usualMode: TrackingMode? = null,
     val appearance: Appearance = Appearance.LikePhone,
     val photoLoading: PhotoLoading = PhotoLoading.Always,
 )
@@ -37,7 +38,7 @@ class ProfileViewModel(
         this, ProfileState(null, settings.usualMode.value, settings.appearance.value, settings.photoLoading.value),
     )
 
-    fun setUsualMode(mode: TrackingMode) = settings.setUsualMode(mode)
+    fun setUsualMode(mode: TrackingMode?) = settings.setUsualMode(mode)
 
     fun setPhotoLoading(loading: PhotoLoading) = settings.setPhotoLoading(loading)
 

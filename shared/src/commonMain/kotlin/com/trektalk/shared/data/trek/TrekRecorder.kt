@@ -2,9 +2,11 @@ package com.trektalk.shared.data.trek
 
 import com.trektalk.shared.data.squad.SquadMap
 import com.trektalk.shared.domain.millisNow
+import com.trektalk.shared.domain.trek.AT_REST
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
+import com.trektalk.shared.domain.trek.isStillAt
 import com.trektalk.shared.storage.TrekDao
 import com.trektalk.shared.storage.toEntity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +56,12 @@ class TrekRecorder(
         return trek
     }
 
+    /** Saves another [mode] in the unfinished trek and gives that trek, or null if there is none. Blocks. */
+    fun changeMode(mode: TrackingMode): Trek? {
+        dao.setMode(mode)
+        return dao.findUnfinished()?.toTrek()
+    }
+
     /** A trek that is recorded, or was interrupted. */
     suspend fun hasUnfinished(): Boolean = dao.hasUnfinished()
 
@@ -64,9 +72,10 @@ class TrekRecorder(
      * Shows the point to the squad and saves it. If that fails, for example because the storage is full, the point is
      * kept and saved before the next one. False if its trek is already over. Blocks.
      */
-    fun add(point: TrackPoint): Boolean {
+    fun add(point: TrackPoint, isStill: Boolean = false): Boolean {
         squadMap.share(point)
-        waiting.update { (it + point).takeLast(MAX_WAITING_POINTS) }
+        val saved = if (point.isStillAt(isStill)) point.copy(speed = AT_REST) else point
+        waiting.update { (it + saved).takeLast(MAX_WAITING_POINTS) }
         return try {
             saveWaiting()
         } catch (_: RuntimeException) {

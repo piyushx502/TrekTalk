@@ -124,7 +124,7 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
         val channel = channelOf(notice, manner)
         val open = PendingIntent.getActivity(
             context, REQUEST_CODE_OPEN, notice.intent(context),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, withoutSplashIcon(),
         )
         val builder = builder(channel, context.wordsOf(notice)).setContentIntent(open)
         when (notice) {

@@ -5,6 +5,7 @@ import com.trektalk.shared.domain.millisNow
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.domain.trek.measured
 import com.trektalk.shared.domain.trek.statsOf
 import com.trektalk.shared.domain.trek.trekSummary
 import com.trektalk.shared.domain.trek.usablePoints
@@ -108,10 +109,13 @@ class TrekRepository(
         return TrekView(trek.toTrek(), usable, statsOf(usable))
     }
 
-    /** The newest place this phone knows. Blocks. */
+    /** The trek that has not ended, read once. Blocks. */
+    fun unfinishedNow(): TrekView? = dao.findUnfinished()?.let { view(it, dao.points(it.id)) }
+
+    /** The newest place this phone knows, where it was measured. An SOS sends it. Blocks. */
     fun lastPosition(): TrackPoint? {
         val known = phone.knownPlaces()
-        val gps = listOfNotNull(dao.newestPoint()?.toPoint(), known.gps).maxByOrNull { it.time }
+        val gps = listOfNotNull(dao.newestPoint()?.toPoint()?.measured(), known.gps).maxByOrNull { it.time }
         val other = known.other
         return if (gps != null && (other == null || other.time - gps.time < GPS_PREFERRED_MILLIS)) gps else other
     }

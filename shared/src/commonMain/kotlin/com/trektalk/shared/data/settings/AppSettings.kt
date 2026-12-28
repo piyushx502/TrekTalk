@@ -13,10 +13,11 @@ enum class PhotoLoading { Always, OnlyWifi, AfterTap }
 
 /** What the user has chosen for the whole app. It stays on this phone. */
 class AppSettings(private val settings: LocalSettings) {
-    private val mutableUsualMode = saved(USUAL_MODE, TrackingMode.Endurance)
+    private val mutableUsualMode =
+        MutableStateFlow(TrackingMode.entries.find { it.name == settings.text(USUAL_MODE) })
 
-    /** What a new trek starts with. An SOS does not ask for it. */
-    val usualMode: StateFlow<TrackingMode> = mutableUsualMode.asStateFlow()
+    /** What a new trek starts with, or null to ask every time. An SOS does not use it. */
+    val usualMode: StateFlow<TrackingMode?> = mutableUsualMode.asStateFlow()
 
     private val mutableAppearance = saved(APPEARANCE, Appearance.LikePhone)
     val appearance: StateFlow<Appearance> = mutableAppearance.asStateFlow()
@@ -25,7 +26,10 @@ class AppSettings(private val settings: LocalSettings) {
     val photoLoading: StateFlow<PhotoLoading> = mutablePhotoLoading.asStateFlow()
 
     fun setPhotoLoading(loading: PhotoLoading) = mutablePhotoLoading.save(PHOTO_LOADING, loading)
-    fun setUsualMode(mode: TrackingMode) = mutableUsualMode.save(USUAL_MODE, mode)
+    fun setUsualMode(mode: TrackingMode?) {
+        settings.setText(USUAL_MODE, mode?.name)
+        mutableUsualMode.value = mode
+    }
     fun setAppearance(appearance: Appearance) = mutableAppearance.save(APPEARANCE, appearance)
 
     private inline fun <reified E : Enum<E>> saved(key: String, usual: E) =
