@@ -10,8 +10,12 @@ import android.location.LocationManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import com.trektalk.app.R
 import com.trektalk.app.StartedByTest
+import com.trektalk.app.push.Tap
+import com.trektalk.app.push.tapOf
 import com.trektalk.app.stopApp
+import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.trek.TrackingMode
@@ -103,6 +107,17 @@ class TrackingServiceTest {
     private fun points(trekId: Long) = runBlocking { treks.trek(trekId).first()?.points?.size }
     private fun notice(): Notification? =
         shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(INTERRUPTED)
+
+    @Test
+    fun `the notification of a trek leads to the SOS button, and sends nothing by itself`() {
+        allowLocation()
+        start(startId = 1)
+        val sos = checkNotNull(shadowOf(service).lastForegroundNotification.actions).single()
+        assertEquals(app.getString(R.string.widget_sos), sos.title.toString())
+        sos.actionIntent.send()
+        assertEquals(Tap.TrekTab, tapOf(shadowOf(app).nextStartedActivity))
+        assertNull(runBlocking { GlobalContext.get().get<SosCenter>().savedOwn.first() })
+    }
 
     @Test
     fun `a trek that is over gets no more points, and the recording stops`() {

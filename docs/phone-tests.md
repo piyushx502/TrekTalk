@@ -486,3 +486,8 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 
 - [ ] Claude installs the fast version over the one of today. All treks are still there.
 - [ ] Tap through all tabs, there and back, three times. Watch the mark at the microphone. Is it smooth, better or the same?
+
+## Short ways to the SOS button (5 minutes). Never call 112 as a test
+
+- [ ] Hold the TrekTalk icon and choose **SOS**. The Trek tab opens with the button, and nothing is sent.
+- [ ] Start a trek, lock the phone, and tap **SOS** in the notification of the recording. The phone asks to be unlocked, then the button is there. Nothing is sent, and the recording goes on.
