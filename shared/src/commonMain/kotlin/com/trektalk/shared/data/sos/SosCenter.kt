@@ -130,6 +130,9 @@ class SosCenter(
     val own: StateFlow<OwnSos?> = combine(savedOwn, pressedOwn) { saved, pressed -> saved ?: pressed }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Whether this phone has an SOS. Unlike [own], it says nothing before the storage is read. */
+    val isOn: Flow<Boolean> = combine(savedOwn, pressedOwn) { saved, pressed -> saved != null || pressed != null }
+
     /** Who would get an SOS that is started now. */
     val audience: Flow<SosAudience> = flow {
         val squads = squads()

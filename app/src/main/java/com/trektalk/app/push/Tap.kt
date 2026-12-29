@@ -69,6 +69,11 @@ fun Notice.intent(context: Context): Intent {
         .putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ABOUT, about)
 }
 
+/** For the notification of an SOS without a trek: the page of the own SOS. */
+fun ownSosIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setIdentifier("own-sos")
+    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    .putExtra(EXTRA_KIND, "own")
+
 /**
  * For what a tapped notification opens: no logo on the way. Android 13 and newer can be told so. Older ones decide by
  * themselves.

@@ -37,6 +37,15 @@ class TrekRecorder(
     val isRecording: StateFlow<Boolean> = mutableIsRecording.asStateFlow()
     val isGpsOn: StateFlow<Boolean> = mutableIsGpsOn.asStateFlow()
 
+    private val mutableIsFollowingSos = MutableStateFlow(false)
+
+    /** The position is measured for an SOS without a trek, which keeps the app running as a recording does. */
+    val isFollowingSos: StateFlow<Boolean> = mutableIsFollowingSos.asStateFlow()
+
+    fun setFollowingSos(isFollowing: Boolean) {
+        mutableIsFollowingSos.value = isFollowing
+    }
+
     fun setRecording(isRecording: Boolean) {
         mutableIsRecording.value = isRecording
     }
@@ -82,6 +91,9 @@ class TrekRecorder(
             true // The next point tries again.
         }
     }
+
+    /** Shows a point of an SOS without a trek to its squad. Nothing is saved. */
+    fun shareDuringSos(point: TrackPoint) = squadMap.shareDuringSos(point)
 
     /** False if the trek of the points is already over. Fails if they still cannot be saved. Blocks. */
     fun saveWaiting(): Boolean {

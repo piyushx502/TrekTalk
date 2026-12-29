@@ -22,6 +22,7 @@ class SquadMap(
 ) : SquadListener {
     /** Only the newest position matters, so an older one that is still waiting is dropped. */
     private val recorded = Channel<TrackPoint>(Channel.CONFLATED)
+    private val duringSos = Channel<TrackPoint>(Channel.CONFLATED)
 
     init {
         scope.launch {
@@ -32,11 +33,23 @@ class SquadMap(
                 squads.sendLive(roomId, point.toLocation(batteryPercent()))
             }
         }
+        scope.launch {
+            for (point in duringSos) {
+                // Without a trek, no choice of a squad counts: only the SOS says who may see this.
+                val roomId = sosRooms().singleOrNull() ?: continue
+                squads()?.sendLive(roomId, point.toLocation(batteryPercent()))
+            }
+        }
     }
 
     /** Call for each point of a trek that is being recorded. */
     fun share(point: TrackPoint) {
         recorded.trySend(point)
+    }
+
+    /** Call for each point that is measured for an SOS without a trek. */
+    fun shareDuringSos(point: TrackPoint) {
+        duringSos.trySend(point)
     }
 
     override fun received(roomId: String, message: ReceivedMessage, live: Boolean) {

@@ -9,6 +9,7 @@ import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.MemberCard
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
+import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.PictureChange
@@ -46,6 +47,8 @@ data class SquadState(
     val offered: Invite? = null,
     val isBusy: Boolean = false,
     val isRecording: Boolean = false,
+    /** The squads that an SOS of this phone goes to. */
+    val sosRoomIds: Set<String> = emptySet(),
     /** False for the moment until the squads are read. */
     val isKnown: Boolean = true,
     /** This phone's own picture. */
@@ -73,6 +76,7 @@ sealed interface SquadEffect {
 
 class SquadViewModel(
     private val squads: SquadRepository?, recorder: TrekRecorder, picture: OwnPicture? = null,
+    ownSos: Flow<OwnSos?> = flowOf(null),
 ) : ViewModel() {
     private class Asking(
         val name: String,
@@ -102,6 +106,7 @@ class SquadViewModel(
                 asking.isBusy, isRecording,
             )
         }.combine(picture?.bytes ?: flowOf(null)) { state, own -> state.copy(ownPicture = own) }
+            .combine(ownSos) { state, sos -> state.copy(sosRoomIds = sos?.squads.orEmpty().map { it.roomId }.toSet()) }
             .asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
     }
 

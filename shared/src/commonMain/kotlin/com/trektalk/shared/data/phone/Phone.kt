@@ -35,6 +35,12 @@ interface TrackingControl {
     /** Starts a trek, or continues the unfinished one. Call only while the app is on screen. */
     fun start(mode: TrackingMode)
 
+    /**
+     * Measures the position for an SOS without a trek, until the SOS ends. No trek starts and no track is saved. Call
+     * only while the app is on screen. Changes nothing while a trek is being recorded.
+     */
+    fun followSos()
+
     /** For the trek that is being recorded. It counts from the next position. */
     fun changeMode(mode: TrackingMode)
     fun finish()
