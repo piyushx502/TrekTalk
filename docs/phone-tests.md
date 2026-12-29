@@ -625,3 +625,11 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 - [ ] Hold a squad in the list: a menu grows out of its row. Pin it: the row glides to the top.
 - [ ] In a trek, tap kilometres quickly one after the other. In Settings, move an emergency contact up. In History, open the dates.
 - [ ] Swipe a sheet up and down hard. It never goes past its end.
+
+## Your own mountain (about 15 minutes)
+
+- [ ] Record a walk with a slope or stairs and finish it. A card comes with **Trek saved**. A light line draws itself once along the climb. A short, flat walk shows low land: that is right, because the drawing is true.
+- [ ] The SOS button stays at the same place the whole time.
+- [ ] Tap **Look at this trek**. The page of the trek opens. Go back to the Trek tab: the start is there. Start and finish another short trek, and tap **Close**.
+- [ ] In History, choose dates without a trek. In Squad, search the chats for a word that nobody wrote.
+- [ ] Open Trek check, Privacy and About, in light and in dark. All words are easy to read.

@@ -73,6 +73,8 @@ class TrekScreenTest {
     private var usualMode by mutableStateOf<TrackingMode?>(null)
     private val changed = mutableListOf<TrackingMode>()
     private var isAllowed by mutableStateOf(true)
+    private val looked = mutableListOf<Long>()
+    private var closed = 0
 
     @After
     fun lift() {
@@ -104,6 +106,8 @@ class TrekScreenTest {
                     usualMode = usualMode,
                     background = Dispatchers.Unconfined,
                     onChangeMode = { changed += it },
+                    onLook = { looked += it },
+                    onCloseSaved = { closed++ },
                 )
             }
         }
@@ -208,6 +212,50 @@ class TrekScreenTest {
         rule.waitForIdle()
         assertEquals(0, checks)
         assertTrue(started.isEmpty())
+    }
+
+    private fun saved(hasHeights: Boolean = true) = before.copy(
+        saved = recording(hasHeights).current?.run {
+            copy(trek.copy(id = 7, endedAt = trek.startedAt + 15_000_000))
+        },
+    )
+
+    @Test
+    fun `after a trek its numbers are there, and a second tap does nothing`() {
+        state = recording()
+        show()
+        rule.mainClock.autoAdvance = false
+        state = saved()
+        // The clock stands still, so the page must first hear of it.
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        val end = rule.mainClock.currentTime + 450
+        while (rule.mainClock.currentTime < end) {
+            rule.mainClock.advanceTimeBy(50)
+            rule.onNodeWithText("Look at this trek").performClick()
+            rule.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick)
+        }
+        assertTrue(looked.isEmpty() && closed == 0)
+        rule.mainClock.advanceTimeBy(700)
+        rule.mainClock.autoAdvance = true
+        assertTrue(isShown("8.43 km · 4:10:00 · 642 m climb"))
+        rule.onNodeWithText("Look at this trek").performClick()
+        rule.onNodeWithText("Close").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(7L), looked)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun `a trek without heights has no climb, and a held SOS stops the card`() {
+        state = saved(hasHeights = false)
+        show()
+        assertTrue(isShown("8.43 km · 4:10:00 · – climb"))
+        rule.runOnUiThread { SosTouch.began() }
+        rule.onNodeWithText("Look at this trek").performClick()
+        rule.onNodeWithText("Close").performClick()
+        rule.waitForIdle()
+        assertTrue(looked.isEmpty() && closed == 0)
     }
 
     @Test

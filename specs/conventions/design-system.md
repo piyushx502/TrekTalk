@@ -54,6 +54,12 @@ They have the look of the tabs. The reasons are in the specs of [the list of tre
 - A problem is a `ProblemLine`: amber, with a triangle and words.
 - Corners: 32 dp at the top of a sheet, 28 dp for a card, 20 dp for a field and a `PillSign`. Buttons and bars are round at their ends.
 
+**Drawings**
+
+- Empty pages and the end of a trek show mountain ridges, see [the spec](../features/0035-more-graphics.md). They are shapes in `Ridges.kt`: `EmptyRidges` for an empty page, `RidgedHead` for the green card at the top of a page, and `TrekMountain` for a trek. Their colours are in `RidgeColors.kt`.
+- No drawing is near an SOS button, none shows weather, and none is red. Screen readers skip them, so the words beside them say everything.
+- `TrekMountain` shows only measured heights. With large text or on a low screen a drawing gets smaller or is left out (`hasRoomForRidges`).
+
 **The Trek tab**
 
 - `MapAndSheet` is a map with a sheet over its lower end, or beside it in a wide window. The sheet cannot be dragged. What is too long in it scrolls, but its main button always stays in sight. The map keeps its size and is only told how much of it is covered.
