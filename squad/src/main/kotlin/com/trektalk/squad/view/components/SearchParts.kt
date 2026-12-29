@@ -57,7 +57,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardSign
+import com.trektalk.design.components.EmptyLand
+import com.trektalk.design.components.EmptyRidges
 import com.trektalk.design.components.SquadTile
+import com.trektalk.design.components.hasRoomForRidges
 import com.trektalk.design.components.plain
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -140,6 +143,13 @@ internal fun FoundList(
                 pluralStringResource(R.plurals.chat_found, hits.size, hits.size)
             },
         )
+    }
+    if (hits.isEmpty()) {
+        item("nothing") {
+            if (hasRoomForRidges()) {
+                EmptyRidges(EmptyLand.Searched, Modifier.padding(Space.xl).widthIn(max = 300.dp))
+            }
+        }
     }
     items(hits, { "${it.roomId} ${it.message.id.key()}" }, { "hit" }) { hit ->
         val place = remember { Ref<LayoutCoordinates>() }

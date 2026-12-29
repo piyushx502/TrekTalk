@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
+import com.trektalk.design.components.RidgedHead
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
 import com.trektalk.design.theme.LocalBarColors
@@ -44,7 +45,7 @@ private val CardPadding = PaddingValues(18.dp)
 @Composable
 fun PrivacyScreen(list: LazyListState = rememberLazyListState()) =
     CardPage(stringResource(R.string.privacy), hasBack = true, list = list) {
-        card(list, "never", { LocalPageColors.current.head }, CardPadding) { Promises() }
+        card(list, "never", { LocalPageColors.current.head }, PaddingValues(0.dp)) { RidgedHead { Promises() } }
         keeper(list, R.drawable.ic_trek_phone, R.string.privacy_phone) {
             Fact(R.string.privacy_phone_stays, R.string.privacy_phone_text)
         }

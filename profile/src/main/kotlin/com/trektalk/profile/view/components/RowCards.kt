@@ -11,9 +11,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.EmptyLand
+import com.trektalk.design.components.EmptyRidges
 import com.trektalk.design.components.PageRow
 import com.trektalk.design.components.PillButton
+import com.trektalk.design.components.hasRoomForRidges
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
@@ -25,8 +29,11 @@ import com.trektalk.shared.domain.trek.TrackingMode
 
 /** Stands in the place of the totals, the months and the records before the first trek. */
 @Composable
-internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs)) {
+internal fun NoTreksCard(onStart: () -> Unit, hasDrawing: Boolean = false) = Column(Modifier.padding(Space.xs)) {
     val page = LocalPageColors.current
+    if (hasDrawing && hasRoomForRidges()) {
+        EmptyRidges(EmptyLand.Untouched, Modifier.fillMaxWidth().padding(bottom = Space.l), 24.dp, ratio = 2f)
+    }
     Text(
         stringResource(R.string.profile_empty_title), Modifier.semantics { heading() }, page.content,
         style = MaterialTheme.typography.titleMedium,

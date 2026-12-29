@@ -46,6 +46,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trektalk.design.components.EmptyLand
+import com.trektalk.design.components.EmptyRidges
 import com.trektalk.design.components.FlowRoomOf
 import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.LoadingState
@@ -57,6 +59,7 @@ import com.trektalk.design.components.aboveTabs
 import com.trektalk.design.components.find
 import com.trektalk.design.components.flowItem
 import com.trektalk.design.components.formatDistance
+import com.trektalk.design.components.hasRoomForRidges
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -67,7 +70,6 @@ import com.trektalk.history.R
 import com.trektalk.history.view.components.CardGap
 import com.trektalk.history.view.components.ChosenPeriod
 import com.trektalk.history.view.components.DatesDialog
-import com.trektalk.history.view.components.Hills
 import com.trektalk.history.view.components.MONTH
 import com.trektalk.history.view.components.MonthPlace
 import com.trektalk.history.view.components.PeriodSheet
@@ -179,11 +181,17 @@ private fun Modifier.deaf(isGone: Boolean): Modifier = if (!isGone) {
 }
 
 @Composable
-private fun NoneInTime() = Box(Modifier.fillMaxSize().aboveTabs().padding(Space.xl), Alignment.Center) {
-    Text(
-        stringResource(R.string.no_treks_in_time), color = LocalPageColors.current.quiet,
-        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
-    )
+private fun NoneInTime() = Box(Modifier.fillMaxSize().aboveTabs(), Alignment.Center) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(Space.xl), Arrangement.spacedBy(Space.xl),
+        Alignment.CenterHorizontally,
+    ) {
+        if (hasRoomForRidges()) EmptyRidges(EmptyLand.Missing, Modifier.widthIn(max = 300.dp))
+        Text(
+            stringResource(R.string.no_treks_in_time), color = LocalPageColors.current.quiet,
+            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+        )
+    }
 }
 
 /**
@@ -290,7 +298,7 @@ private fun NoTreks(onStart: () -> Unit) = Box(Modifier.fillMaxSize().aboveTabs(
         Modifier.verticalScroll(rememberScrollState()).widthIn(max = MaxWidth.text).padding(Space.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Hills(Modifier.widthIn(max = 300.dp))
+        EmptyRidges(EmptyLand.Untouched, Modifier.widthIn(max = 300.dp))
         Spacer(Modifier.height(Space.xl))
         Text(
             stringResource(R.string.empty_title), Modifier.semantics { heading() },

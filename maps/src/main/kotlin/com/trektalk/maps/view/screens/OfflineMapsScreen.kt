@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
+import com.trektalk.design.components.EmptyLand
+import com.trektalk.design.components.EmptyRidges
 import com.trektalk.design.components.LoadingState
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
@@ -45,7 +47,6 @@ import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.maps.R
 import com.trektalk.maps.view.components.AreaCard
-import com.trektalk.maps.view.components.AreaHills
 import com.trektalk.maps.view.components.DeleteAreaSheet
 import com.trektalk.maps.view.util.megabytes
 import com.trektalk.shared.domain.maps.Area
@@ -136,7 +137,7 @@ private fun LazyItemScope.NoAreas(onAdd: () -> Unit) = Box(contentAlignment = Al
     Column(
         Modifier.widthIn(max = MaxWidth.text).padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AreaHills(Modifier.widthIn(max = 300.dp))
+        EmptyRidges(EmptyLand.Framed, Modifier.widthIn(max = 300.dp))
         Text(
             stringResource(R.string.no_areas_title), Modifier.padding(top = Space.xl).semantics { heading() },
             page.content, style = type.titleLarge, textAlign = TextAlign.Center,
