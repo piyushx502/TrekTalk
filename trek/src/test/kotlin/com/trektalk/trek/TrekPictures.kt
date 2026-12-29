@@ -66,8 +66,12 @@ import com.trektalk.trek.view.screens.PrivacyScreen
 import com.trektalk.trek.view.screens.TrekCheckScreen
 import com.trektalk.trek.view.screens.TrekScreen
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
@@ -195,6 +199,63 @@ class TrekPictures : Pictures() {
     @Test fun recordingRightToLeft() = picture("recording-right-to-left", Look.Light) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             InApp(Look.Light) { Trek(recording, open = 2) }
+        }
+    }
+
+    /** A trek that ended at this [hour] in the time of this computer. */
+    private fun saved(hour: Int, points: List<TrackPoint> = walk()): TrekState {
+        val end = LocalDate.of(2026, 12, 24).atTime(hour, 10).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val view = trek(points)
+        return nothing.copy(saved = view.copy(Trek(hour.toLong(), end - 15_000_000, end, TrackingMode.Endurance)))
+    }
+
+    /** Over two passes that lie 900 metres higher. */
+    private fun passes() = walk().mapIndexed { i, point -> point.copy(altitude = 2_400 + 900 * abs(sin(i / 125.0))) }
+
+    @Test fun savedDay() = screen("saved-day", saved(12), Look.Light)
+
+    @Test fun savedEvening() = screen("saved-evening", saved(18, passes()), Look.Light)
+
+    @Test fun savedNight() = screen("saved-night", saved(22), Look.Light)
+
+    @Test fun savedDarkDay() = screen("saved-day", saved(12, passes()), Look.Dark)
+
+    @Test fun savedDarkEvening() = screen("saved-evening", saved(18), Look.Dark)
+
+    @Test fun savedDark() = screen("saved-night", saved(22), Look.Dark)
+
+    @Test fun savedLarge() = screen("saved", saved(18), Look.LargeText)
+
+    /** The drawing must never push the words out of the card. */
+    private fun savedAt(height: Int) {
+        window("saved-$height", "w360dp-h${height}dp-notnight-xhdpi", Look.Light, saved(18))
+        for (words in listOf("Trek saved", "8.44 km")) {
+            val node = rule.onNodeWithText(words, substring = true, useUnmergedTree = true).fetchSemanticsNode()
+            assertEquals("$words at $height", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+        }
+    }
+
+    @Test fun savedSmall() = savedAt(640)
+
+    @Test fun savedLow() = savedAt(760)
+
+    @Test fun savedUsual() = savedAt(810)
+
+    @Test fun savedHigh() = savedAt(860)
+
+    @Test fun savedWide() = wide("saved", saved(18))
+
+    @Test fun savedTablet() = tablet("saved", saved(18))
+
+    @Test fun savedFlat() =
+        screen("saved-flat", saved(9, walk().map { it.copy(altitude = 540.0 + it.id % 9) }), Look.Light)
+
+    @Test fun savedWithoutHeights() =
+        screen("saved-no-heights", saved(18, walk().map { it.copy(altitude = null) }), Look.Light)
+
+    @Test fun savedRightToLeft() = picture("saved-right-to-left", Look.Light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MapInApp(Look.Light) { Trek(saved(18), open = 2) }
         }
     }
 

@@ -25,6 +25,7 @@ import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.domain.voice.TalkStatus
 import com.trektalk.shared.presentation.chat.ChatListState
+import com.trektalk.shared.presentation.chat.FoundMessages
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.RowOptions
@@ -115,8 +116,10 @@ class SquadPictures : Pictures() {
         InApp(Look.Light) { Screen(asha, VoiceState(), listed.copy(recordingIn = "climbers")) }
     }
 
-    private fun search(name: String, look: Look, words: String) {
-        picture("find-$name", look) { InApp(look) { Screen(asha, VoiceState(), found) } }
+    private val nothing = listed.copy(found = FoundMessages("yeti", emptyList()))
+
+    private fun search(name: String, look: Look, words: String, chats: ChatListState = found) {
+        picture("find-$name", look) { InApp(look) { Screen(asha, VoiceState(), chats) } }
         rule.onNodeWithText("Search in chats").performClick()
         rule.onNode(hasSetTextAction()).performTextInput(words)
         save("find-$name", look)
@@ -133,6 +136,18 @@ class SquadPictures : Pictures() {
 
     @Test
     fun findSideways() = search("bridge", Look.Sideways, "bridge")
+
+    @Test
+    fun findNothing() = search("nothing", Look.Light, "yeti", nothing)
+
+    @Test
+    fun findNothingDark() = search("nothing", Look.Dark, "yeti", nothing)
+
+    @Test
+    fun findNothingLarge() = search("nothing", Look.LargeText, "yeti", nothing)
+
+    @Test
+    fun findNothingSideways() = search("nothing", Look.Sideways, "yeti", nothing)
 
     @Test
     fun findHint() = search("hint", Look.Light, "")

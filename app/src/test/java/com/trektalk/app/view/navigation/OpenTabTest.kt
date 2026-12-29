@@ -10,6 +10,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.trektalk.design.components.SosTouch
 import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.history.view.navigation.TrekDetails
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -96,6 +98,20 @@ class OpenTabTest {
         go { open(BottomNavOptions.Profile) }
         go { openHistory() }
         assertOpen(HistoryHome::class)
+    }
+
+    @Test
+    fun `the trek that was just saved opens, also if another one was left open in History`() {
+        go { open(BottomNavOptions.History) }
+        go { navigate(TrekDetails(1)) }
+        go { open(BottomNavOptions.Trek) }
+        go { openTrek(2) }
+        assertOpen(TrekDetails::class)
+        rule.runOnIdle { assertEquals(2L, navController.currentBackStackEntry?.toRoute<TrekDetails>()?.trekId) }
+        go { popBackStack() }
+        assertOpen(HistoryHome::class)
+        go { popBackStack() }
+        assertOpen(TrekHome::class)
     }
 
     @After

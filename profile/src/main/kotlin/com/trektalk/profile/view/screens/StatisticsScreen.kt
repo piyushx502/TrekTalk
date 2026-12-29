@@ -48,7 +48,7 @@ fun StatisticsScreen(
     totals: TrekTotals?, ways: ProfileWays = ProfileWays(), list: LazyListState = rememberLazyListState(),
 ) = CardPage(stringResource(R.string.profile_statistics), hasBack = true, list = list) {
     if (totals?.count == 0) {
-        card(list, "empty") { NoTreksCard(ways.onStart) }
+        card(list, "empty") { NoTreksCard(ways.onStart, hasDrawing = true) }
     } else {
         card(list, "time", padding = PaddingValues(18.dp)) {
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }) {

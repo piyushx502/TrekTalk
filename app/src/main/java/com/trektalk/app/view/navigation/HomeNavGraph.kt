@@ -120,6 +120,7 @@ fun HomeNavGraph(
                             )
                         },
                         onCheck,
+                        onTrek = navController::openTrek,
                     )
                 }
             }
