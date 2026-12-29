@@ -119,6 +119,7 @@ class ChatTest {
         ),
         onOpen = { done += "open $it" },
         onGone = { done += "gone" },
+        onSos = { done += "sos ${it.name}" },
     )
 
     private var asked = ReadBy(listOf(meera, ravi), listOf(tenzin))
@@ -159,6 +160,21 @@ class ChatTest {
 
     private val field get() = rule.onNode(hasSetTextAction())
     private val microphone get() = rule.onNodeWithContentDescription("Record a voice message")
+
+    // SOS
+
+    @Test
+    fun `the line of an SOS that goes on opens it, and one that is over does nothing`() {
+        chat = chatOf(listOf(sosOf("Ravi", 21, over = true), sosOf("Meera", 24)))
+        show()
+        rule.onNode(hasText("Ravi is safe")).assert(!hasClickAction())
+        val line = rule.onNode(hasText("Meera needs help") and hasClickAction())
+        line.assert(hasText("Last sign: 1 min ago", substring = true))
+        line.assert(!hasLongClick)
+        line.performTouchInput { click() }
+        rule.waitForIdle()
+        assertEquals(listOf("sos Meera"), done.filter { it.startsWith("sos") })
+    }
 
     // Many messages
 

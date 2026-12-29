@@ -176,6 +176,7 @@ class ChatViewModelsTest {
             message(1, time = 5), message(2, time = 6), message(3, me, 7), message(4, time = DAY + 1),
             message(5, time = DAY + 2), ChatEntry.Event(DAY + 3, EventKind.Joined, "Bo"),
             ChatEntry.Event(DAY + 3, EventKind.Joined, "Bo"), message(6, time = DAY + 4),
+            ChatEntry.Sos(DAY + 5, "room", 7, 1, "Bo"), ChatEntry.Sos(DAY + 5, "room", 7, 2, "Bo"),
         )
         val lines = chatLines(entries, NewMark(id(5), 2), TimeZone.UTC)
         val kinds = lines.map {
@@ -184,13 +185,14 @@ class ChatViewModelsTest {
                 is ChatLine.Day -> "day"
                 is ChatLine.New -> "new ${it.count}"
                 is ChatLine.Event -> "event"
+                is ChatLine.Sos -> "sos"
                 is ChatLine.Message -> "${it.message.id.seq} ${it.isFirst}"
             }
         }
         assertEquals(
             listOf(
                 "start", "day", "1 true", "2 false", "3 true", "day", "4 true", "new 2", "5 true", "event", "event",
-                "6 true",
+                "6 true", "sos", "sos",
             ),
             kinds,
         )

@@ -2,6 +2,7 @@ package com.trektalk.squad
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.shared.data.chat.Playing
 import com.trektalk.shared.data.chat.Recording
 import com.trektalk.shared.domain.chat.ChatPerson
+import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReactionCount
 import com.trektalk.shared.domain.chat.ReadBy
@@ -116,6 +118,32 @@ class ChatPictures : Pictures() {
 
     @Test
     fun eventsLarge() = chat("events", Look.LargeText, eventful)
+
+    @Test
+    fun sos() = chat("sos", chat = withSos)
+
+    @Test
+    fun sosDark() = chat("sos", Look.Dark, withSos)
+
+    @Test
+    fun sosLarge() = chat("sos", Look.LargeText, withSos)
+
+    @Test
+    fun sosSideways() = chat("sos", Look.Sideways, withSos)
+
+    private fun sosRows(look: Look) = picture("squad-row-sos", look) {
+        Column(Modifier.fillMaxWidth().background(LocalPageColors.current.ground)) {
+            for (last in listOf(sosOf("Ravi"), sosOf("Ravi", over = true), sosOf(null))) {
+                SquadRow(family, ChatPreview("family", last), false, false, { now }, hasLine = true)
+            }
+        }
+    }
+
+    @Test
+    fun sosRows() = sosRows(Look.Light)
+
+    @Test
+    fun sosRowsDark() = sosRows(Look.Dark)
 
     private val many get() = chatOf(
         List(24) {

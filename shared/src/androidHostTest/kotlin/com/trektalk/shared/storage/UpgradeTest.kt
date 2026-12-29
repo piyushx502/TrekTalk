@@ -46,7 +46,7 @@ class UpgradeTest {
 
     @Test
     fun `treks and squads of every older version stay`() = runBlocking {
-        for (version in 1..8) {
+        for (version in 1..9) {
             val name = "old$version.db"
             old(version, name).use {
                 it.execSQL("INSERT INTO treks (id, startedAt, endedAt, mode) VALUES (3, 1000, 2000, 'Endurance')")
@@ -60,6 +60,25 @@ class UpgradeTest {
             assertEquals(true, cards.observeAll().first().single().isPinned)
             database.close()
         }
+    }
+
+    @Test
+    fun `the update to SOS lines keeps an SOS that goes on, and the chat gets its line`() = runBlocking {
+        old(9, "lines.db").use {
+            it.execSQL(
+                "INSERT INTO sos_alerts (roomId, senderId, sosId, name, time, alarmUntil, seen, answered, closed) " +
+                    "VALUES ('room', 7, 8, 'Ravi', 1000, 0, 1, 1, 0)",
+            )
+        }
+        val database = Room.databaseBuilder(context, TrekDatabase::class.java, "lines.db")
+            .allowMainThreadQueries().build()
+        assertEquals("Ravi", database.sosDao().allAlerts().single().name)
+        val dao = database.sosLineDao()
+        dao.refresh(listOf("room"), after = 0, now = 1100)
+        assertEquals(
+            SosLine(SosLineRow("room", 7, 8, false, "Ravi", 1000, 1000), canOpen = true), dao.lines("room", 0).single(),
+        )
+        database.close()
     }
 
     @Test

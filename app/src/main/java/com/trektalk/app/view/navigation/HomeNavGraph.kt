@@ -127,6 +127,7 @@ fun HomeNavGraph(
             },
             onLeft = { navController.popBackStack(SquadHome, inclusive = false) },
             isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.Squad) },
+            onSos = sosViewModel::open,
         )
         historyScreens(
             card,

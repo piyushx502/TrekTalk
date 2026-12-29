@@ -491,3 +491,10 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 
 - [ ] Hold the TrekTalk icon and choose **SOS**. The Trek tab opens with the button, and nothing is sent.
 - [ ] Start a trek, lock the phone, and tap **SOS** in the notification of the recording. The phone asks to be unlocked, then the button is there. Nothing is sent, and the recording goes on.
+
+## The SOS line in the chat (10 minutes, two phones). Tell everybody in the squad before
+
+- [ ] Phone A: hold **SOS**. The chat of the squad has a red line on both phones, also in the list of squads.
+- [ ] Phone B: tap the line. The SOS opens with the map.
+- [ ] Phone A: **I am safe**. The line on both phones is no longer red, and a tap does nothing.
+- [ ] Switch B off, send an SOS from A and end it, then switch B on. The chat has the line, and B does not ring.

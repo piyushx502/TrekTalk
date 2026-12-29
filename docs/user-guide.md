@@ -30,6 +30,10 @@ Press long on the home screen, choose **Widgets**, then **TrekTalk**. Without a 
 
 Hold the TrekTalk icon on the home screen and choose **SOS**. During a trek, the notification of the recording also has **SOS**. Both only open TrekTalk at the button, and it still has to be held. A locked phone asks to be unlocked first. On some home screens the icon offers nothing. Then use the widget or open TrekTalk.
 
+## An SOS in the chat
+
+The chat of every squad that got an SOS shows a red line with who needs help, since when, and how old the last sign is. Tap it to see the SOS with the map. It makes no sound and does not count as a new message. When **I am safe** arrives, the same line says that the person is safe. If it never arrives, the line stays red. Like messages, it is deleted after 15 days.
+
 ## Recording
 
 - **Endurance** saves your position about every 12 seconds and suits long treks. **Performance** does so every 3 seconds and uses more battery. With **Ask every time** in **Profile**, you choose on the Trek tab before each trek. Otherwise the trek starts with your **Tracking mode** from **Profile**. During a trek, **Change tracking mode** switches for that trek only, without a gap. During an SOS it cannot be changed.

@@ -10,6 +10,7 @@ import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.DELETE_FOR_ALL_SECONDS
 import com.trektalk.shared.domain.chat.EventKind
 import com.trektalk.shared.domain.chat.ExpiringPhotos
+import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
 import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.chat.PhotoState
 import com.trektalk.shared.domain.chat.Quote
@@ -99,6 +100,7 @@ internal class ChatReader(
     private fun changes(): Flow<Lines> {
         val tables = database.invalidationTracker.createFlow(
             "chat_messages", "chat_sounds", "chat_photos", "chat_reactions", "chat_receipts", "chat_rooms", "outbox",
+            "sos_lines",
         )
         // Changes of the squads this phone was removed from are among the tables.
         val lost = combine(tables, goneRooms) { _, gone -> gone + dao.leftRooms() }
@@ -123,7 +125,8 @@ internal class ChatReader(
         val now = now()
         (dao.roomIds() - dao.leftRooms().toSet()).associateWith { roomId ->
             val last = dao.newestLines(roomId, now, 1).singleOrNull()
-            ChatPreview(roomId, last?.let { lines.entry(it, emptyList()) }, dao.countUnread(roomId, now))
+            val sos = lines.sos(roomId, now).lastOrNull()?.takeIf { it.time >= (last?.row?.time ?: 0) }
+            ChatPreview(roomId, sos ?: last?.let { lines.entry(it, emptyList()) }, dao.countUnread(roomId, now))
         }
     }.distinctUntilChanged().flowOn(io)
 
@@ -188,10 +191,33 @@ internal class ChatReader(
             ChatContent(
                 entries = lines.map { line ->
                     entry(line, reactions[line.row.id].orEmpty()) { known[it] ?: dao.line(roomId, it) }
-                },
+                }.with(sos(roomId, now).filter { most == null || it.time >= (lines.firstOrNull()?.row?.time ?: 0) }),
                 firstUnread = unread.firstOrNull()?.row?.id,
                 unread = unread.size,
             )
+        }
+
+        /** The oldest first. They are no messages, so nothing here counts as unread. */
+        fun sos(roomId: String, now: Long): List<ChatEntry.Sos> =
+            database.sosLineDao().lines(roomId, now - KEEP_CHAT_SECONDS).map { (row, canOpen) ->
+                val name = if (row.isMine) null else names[roomId to row.senderId] ?: row.name.orEmpty()
+                ChatEntry.Sos(
+                    row.startedAt, roomId, row.senderId, row.sosId, name, row.lastAt, row.endedAt, canOpen,
+                )
+            }
+
+        /** Both are in order already, and the messages must keep theirs. */
+        private fun List<ChatEntry>.with(sos: List<ChatEntry.Sos>): List<ChatEntry> {
+            if (sos.isEmpty()) return this
+            val messages = this
+            return buildList(messages.size + sos.size) {
+                var next = 0
+                for (message in messages) {
+                    while (next < sos.size && sos[next].time < message.time) add(sos[next++])
+                    add(message)
+                }
+                addAll(sos.drop(next))
+            }
         }
 
         fun entry(

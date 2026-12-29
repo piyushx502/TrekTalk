@@ -3,6 +3,7 @@ package com.trektalk.shared.data.sos
 import com.trektalk.shared.data.squad.SquadListener
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.toLocation
+import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MAX_AGE_SECONDS
 import com.trektalk.shared.domain.message.MessageType
@@ -177,6 +178,7 @@ class SosCenter(
                     }
                 }
         }
+        scope.launch { keepLines() }
         tellEach(dao.observeUntoldEnds(), { it.sosId to it.roomId }) { end ->
             tell(end.roomId, Content.SosClear(end.sosId))
             untilSaved { dao.setEndTold(end.sosId, end.roomId) }
@@ -184,6 +186,18 @@ class SosCenter(
         tellEach(dao.observeUnanswered(), { Triple(it.roomId, it.senderId, it.sosId) }) { alert ->
             tell(alert.roomId, Content.SosAck(alert.senderId, alert.sosId))
             untilSaved { dao.setAnswered(alert.roomId, alert.senderId, alert.sosId) }
+        }
+    }
+
+    /**
+     * The lines in the chats follow what is saved about each SOS. They have their own way, so that they can never hold
+     * up an SOS, its alarm or its end.
+     */
+    private suspend fun keepLines() {
+        val squads = squads() ?: return
+        val saved = database.invalidationTracker.createFlow("sos_alerts", "own_sos", "own_sos_squads")
+        combine(saved, squads.livingRooms) { _, rooms -> rooms }.collectLatest { rooms ->
+            untilSaved { database.sosLineDao().refresh(rooms, now() - KEEP_CHAT_SECONDS, now()) }
         }
     }
 
@@ -523,6 +537,7 @@ class SosCenter(
                 name = member?.name ?: alert.name,
                 userId = userId,
                 time = maxOf(time, alert.time),
+                startedAt = minOf(time, alert.startedAt.takeIf { it > 0 } ?: alert.time),
                 alarmUntil = maxOf(alarmUntil, alert.alarmUntil),
                 latitude = position?.latitude ?: alert.latitude,
                 longitude = position?.longitude ?: alert.longitude,
@@ -549,6 +564,13 @@ class SosCenter(
         scope.launch {
             untilSaved { for (copy in copies(alert)) dao.close(copy.roomId, copy.senderId, copy.sosId) }
         }
+    }
+
+    /** Null if it is over or not known any more. Also one that the user has closed is shown again. */
+    suspend fun reopen(roomId: String, senderId: Long, sosId: Long): SosAlert? = withContext(io) {
+        val alert = dao.alert(roomId, senderId, sosId)?.takeIf { it.endedAt == null } ?: return@withContext null
+        if (alert.closed) dao.reopen(roomId, senderId, sosId)
+        alert.toAlert()
     }
 
     private fun copies(alert: SosAlert): List<SosAlertEntity> =
