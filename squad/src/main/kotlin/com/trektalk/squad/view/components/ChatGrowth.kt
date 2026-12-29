@@ -22,7 +22,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -43,11 +42,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.trektalk.design.components.OpenCard
-import com.trektalk.design.components.calm
 import com.trektalk.design.components.part
 import com.trektalk.design.components.soft
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.PhotoPage
+import com.trektalk.design.theme.flowing
 
 /**
  * How a chat grows out of its row, or out of what the search found. [from] is where that stood, and [face] is what was
@@ -97,7 +97,7 @@ internal fun GrowingPage(
     var button by remember { mutableStateOf<Rect?>(null) }
     val newest by rememberUpdatedState(growth)
 
-    fun box(size: Size) = Rect(Offset.Zero, size).let { if (from == null) it else lerp(from, it, calm(at())) }
+    fun box(size: Size) = Rect(Offset.Zero, size).let { if (from == null) it else flowing(from, it, at()) }
     Box(
         Modifier.fillMaxSize().onPlaced { page.value = it }.graphicsLayer {
             val now = at()
@@ -108,13 +108,14 @@ internal fun GrowingPage(
             }
             val hole = button.takeIf { newest.isLeaving }
             if (now < 1f || hole != null) {
-                shape = PageCut(box(size), if (from == null) 0f else radius * (1 - calm(now)), hole)
+                shape = PageCut(box(size), if (from == null) 0f else radius * (1 - Flow.Glide.transform(now)), hole)
                 clip = true
             }
             // Nothing below the page can be touched, also while it is still small.
         }.pointerInput(Unit) { }
             .drawBehind {
-                drawRect(if (from == null) ground else lerp(first.compositeOver(ground), ground, calm(at())))
+                val part = Flow.Glide.transform(at())
+                drawRect(if (from == null) ground else lerp(first.compositeOver(ground), ground, part))
             },
     ) {
         Box(

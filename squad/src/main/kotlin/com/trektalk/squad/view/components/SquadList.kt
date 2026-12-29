@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.SquadTile
 import com.trektalk.design.components.card
+import com.trektalk.design.components.flowItem
 import com.trektalk.design.components.plain
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
@@ -69,7 +70,7 @@ internal fun SquadList(
     item("search", contentType = "search") {
         SearchPill(
             ways.onSearch,
-            Modifier.widthIn(max = MaxWidth.list).padding(start = Space.l, end = Space.l, bottom = Space.m),
+            flowItem().widthIn(max = MaxWidth.list).padding(start = Space.l, end = Space.l, bottom = Space.m),
         )
     }
     val recordingIn = state.squad(chats.recordingIn)
@@ -78,17 +79,17 @@ internal fun SquadList(
             LeadStrip(
                 stringResource(R.string.chat_recording_waits, recordingIn.name()),
                 { ways.onOpen(recordingIn.roomId, null) },
-                Modifier.padding(bottom = Space.s),
+                flowItem().padding(bottom = Space.s),
             )
         }
     }
     val waitingNumber = state.waitingNumber
     if (waitingNumber != null) {
-        card(list, "waiting", padding = PaddingValues(14.dp)) {
+        card(list, "waiting", padding = PaddingValues(14.dp), glides = true) {
             WaitingFace(waitingNumber, state.isBusy, ways.onTakeBack)
         }
         if (state.squads.isEmpty()) {
-            plain("waiting hint") {
+            plain("waiting hint", glides = true) {
                 Text(
                     stringResource(R.string.squad_waiting_hint), Modifier.padding(vertical = Space.xs),
                     LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
@@ -102,12 +103,12 @@ internal fun SquadList(
         val isOnTrek = squad.roomId == trekRoomId
         SquadRow(
             squad, chats.previews[squad.roomId], isOnTrek, isOffline, now,
-            Modifier.widthIn(max = MaxWidth.list).onPlaced { place.value = it }
+            flowItem(Modifier.widthIn(max = MaxWidth.list)).onPlaced { place.value = it }
                 .graphicsLayer { alpha = if (ways.isHidden(squad.roomId)) 0f else 1f }
                 .combinedClickable(
                     null, indication = null, onClickLabel = stringResource(R.string.squad_open_chat),
                     role = Role.Button, onLongClickLabel = stringResource(R.string.squad_row_options),
-                    onLongClick = { ways.onOptions(squad.roomId) },
+                    onLongClick = { ways.onOptions(squad.roomId, place.value) },
                     onClick = { ways.onOpen(squad.roomId, place.value) },
                 ),
             hasLine = !isOnTrek && index < state.squads.lastIndex,
@@ -116,7 +117,7 @@ internal fun SquadList(
     items(left, { "left ${it.roomId}" }, { "left" }) { chat ->
         LeftRow(
             chat,
-            Modifier.widthIn(max = MaxWidth.list).clickable(
+            flowItem(Modifier.widthIn(max = MaxWidth.list)).clickable(
                 null, indication = null, onClickLabel = stringResource(R.string.squad_open_chat), role = Role.Button,
                 onClick = { ways.onOpen(chat.roomId, null) },
             ),
@@ -149,7 +150,7 @@ internal fun LeftRow(chat: LeftChat, modifier: Modifier = Modifier) = Row(
 internal class ListWays(
     val onOpen: (String, LayoutCoordinates?) -> Unit = { _, _ -> },
     /** A row was held. */
-    val onOptions: (String) -> Unit = {},
+    val onOptions: (String, LayoutCoordinates?) -> Unit = { _, _ -> },
     val onSearch: () -> Unit = {},
     val onTakeBack: () -> Unit = {},
     /** The row is on its way as a page. */

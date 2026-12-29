@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.trektalk.design.components.GrowingPage
 import com.trektalk.profile.view.screens.AboutScreen
 import com.trektalk.profile.view.screens.ProfileRoute
 import com.trektalk.profile.view.screens.ProfileWays
@@ -51,15 +52,19 @@ fun NavGraphBuilder.profileScreens(
     }
     composable<Statistics> { entry ->
         val owner = remember(entry) { home() }
-        StatisticsRoute(koinViewModel(viewModelStoreOwner = owner), rememberOnce(entry, ways))
+        GrowingPage(Statistics::class) {
+            StatisticsRoute(koinViewModel(viewModelStoreOwner = owner), rememberOnce(entry, ways))
+        }
     }
     composable<Settings> { entry ->
         val owner = remember(entry) { home() }
-        SettingsRoute(
-            koinViewModel(viewModelStoreOwner = owner), offlineMapsViewModel, version, rememberOnce(entry, ways),
-        )
+        GrowingPage(Settings::class) {
+            SettingsRoute(
+                koinViewModel(viewModelStoreOwner = owner), offlineMapsViewModel, version, rememberOnce(entry, ways),
+            )
+        }
     }
-    composable<About> { AboutScreen(version) }
+    composable<About> { GrowingPage(About::class) { AboutScreen(version) } }
 }
 
 @Composable

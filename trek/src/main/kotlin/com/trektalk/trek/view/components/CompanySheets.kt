@@ -44,7 +44,7 @@ import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.trek.R
 
-private val RowShape = RoundedCornerShape(24.dp)
+private val RowRadius = 24.dp
 
 /** Why the question is asked. */
 internal enum class CompanyQuestion { Start, Continue, Change, Lost }
@@ -80,7 +80,12 @@ internal fun CompanyContent(
             else -> stringResource(R.string.company_shares)
         },
     )
-    Column(Modifier.padding(top = 14.dp).selectableGroup(), Arrangement.spacedBy(10.dp)) {
+    val grounds = rememberChoiceGrounds()
+    val marked = (chosen as? TrekCompany.OneSquad)?.roomId ?: ""
+    Column(
+        Modifier.padding(top = 14.dp).selectableGroup().choiceGrounds(grounds, marked, RowRadius),
+        Arrangement.spacedBy(10.dp),
+    ) {
         for (squad in company.squads) {
             val each = TrekCompany.OneSquad(squad.roomId)
             val detail = if (question == CompanyQuestion.Change && each == company.chosen && isOther) {
@@ -88,7 +93,7 @@ internal fun CompanyContent(
             } else {
                 people(squad, now)
             }
-            Choice(squad.name(), detail, each == chosen, { picked = squad.roomId }) {
+            Choice(squad.name(), detail, each == chosen, { picked = squad.roomId }, grounds.place(squad.roomId)) {
                 // The ticked row may have the same colour as the tile.
                 val edge = if (each == chosen) LocalPageColors.current.card else Color.Transparent
                 SquadTile(
@@ -99,7 +104,7 @@ internal fun CompanyContent(
         }
         Choice(
             stringResource(R.string.company_only_me), stringResource(R.string.company_only_me_text),
-            chosen == TrekCompany.OnlyMe, { picked = "" },
+            chosen == TrekCompany.OnlyMe, { picked = "" }, grounds.place(""),
         ) {
             val page = LocalPageColors.current
             Box(
@@ -184,14 +189,15 @@ private fun SheetText(text: String) = Text(
 
 @Composable
 private fun Choice(
-    name: String, detail: String, isChosen: Boolean, onChoose: () -> Unit, tile: @Composable () -> Unit,
+    name: String, detail: String, isChosen: Boolean, onChoose: () -> Unit, place: Modifier,
+    tile: @Composable () -> Unit,
 ) {
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
     Row(
-        Modifier.fillMaxWidth()
+        place.fillMaxWidth()
             .selectable(isChosen, null, indication = null, role = Role.RadioButton, onClick = onChoose)
-            .background(if (isChosen) page.tile else page.card, RowShape).heightIn(min = 76.dp).padding(10.dp),
+            .heightIn(min = 76.dp).padding(10.dp),
         Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
     ) {
         tile()

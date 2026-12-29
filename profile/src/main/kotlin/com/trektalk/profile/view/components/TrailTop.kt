@@ -1,5 +1,8 @@
 package com.trektalk.profile.view.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,11 +53,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.FlowSwap
+import com.trektalk.design.components.growsFrom
 import com.trektalk.design.components.rememberPicture
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -141,12 +149,13 @@ private fun Owner(name: String, canRename: Boolean, onRename: () -> Unit) {
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
     ) {
         Row(Modifier, Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
-            Text(
-                if (hasName) name else stringResource(R.string.profile_your_name),
-                Modifier.weight(1f, fill = false).semantics { heading() }, page.content,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = type.headlineMedium,
-            )
+            val shown = if (hasName) name else stringResource(R.string.profile_your_name)
+            FlowSwap(shown, Modifier.weight(1f, fill = false), Alignment.Center) { words ->
+                Text(
+                    words, Modifier.semantics { heading() }, page.content, textAlign = TextAlign.Center,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.headlineMedium,
+                )
+            }
             if (canRename) Icon(painterResource(R.drawable.ic_profile_pen), null, Modifier.size(20.dp), page.content)
         }
         if (!canRename || !hasName) {
@@ -186,21 +195,28 @@ private fun Letter(letter: String?, picture: ByteArray?) {
     val sign = LocalBarColors.current
     val shape = RoundedCornerShape(38.dp)
     val image = rememberPicture(picture)
+    // A picture that comes while the page is there opens in the square.
+    val hadNone = remember { picture == null }
     Box(
         Modifier.size(116.dp).background(sign.mark, shape).clearAndSetSemantics { },
         Alignment.Center,
     ) {
-        if (image != null) {
-            Image(image, null, Modifier.size(116.dp).clip(shape), contentScale = ContentScale.Crop)
-        } else if (letter == null) {
-            Icon(painterResource(R.drawable.ic_profile_person), null, Modifier.size(64.dp), sign.onMark)
-        } else {
-            // The square does not grow with the text, so the letter does not either.
-            val size = with(LocalDensity.current) { 60.dp.toSp() }
-            Text(
-                letter, color = sign.onMark, maxLines = 1, softWrap = false,
-                style = MaterialTheme.typography.headlineMedium.copy(fontSize = size, lineHeight = size),
-            )
+        FlowSwap(image to letter, alignment = Alignment.Center) { (picture, first) ->
+            if (picture != null) {
+                val part = remember { Animatable(if (hadNone) 0f else 1f) }
+                LaunchedEffect(Unit) { part.animateTo(1f, tween(Flow.OPEN, easing = LinearEasing)) }
+                val opening = Modifier.growsFrom(Alignment.Center, DpSize(Space.l, Space.l), 38.dp) { part.value }
+                Image(picture, null, opening.size(116.dp).clip(shape), contentScale = ContentScale.Crop)
+            } else if (first == null) {
+                Icon(painterResource(R.drawable.ic_profile_person), null, Modifier.size(64.dp), sign.onMark)
+            } else {
+                // The square does not grow with the text, so the letter does not either.
+                val size = with(LocalDensity.current) { 60.dp.toSp() }
+                Text(
+                    first, color = sign.onMark, maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = size, lineHeight = size),
+                )
+            }
         }
         // Over the picture, so that it has a frame too.
         Box(Modifier.size(116.dp).border(4.dp, LocalPageColors.current.card, shape))

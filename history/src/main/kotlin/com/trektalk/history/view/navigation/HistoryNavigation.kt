@@ -5,6 +5,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.trektalk.design.components.GrowingPage
 import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.growth
 import com.trektalk.history.view.screens.HistoryRoute
@@ -44,6 +45,10 @@ fun NavGraphBuilder.historyScreens(
             },
         )
     }
-    // There is no card here that it could grow out of. It comes like every other page.
-    composable<ProfileTrek> { TrekDetailsRoute(it.toRoute<ProfileTrek>().trekId, from = null, part = { 1f }) }
+    // There is no card here that it could grow out of. It comes like every other page of Profile.
+    composable<ProfileTrek> { entry ->
+        GrowingPage(ProfileTrek::class) {
+            TrekDetailsRoute(entry.toRoute<ProfileTrek>().trekId, from = null, part = { 1f })
+        }
+    }
 }

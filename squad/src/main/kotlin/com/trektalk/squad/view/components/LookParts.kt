@@ -1,5 +1,8 @@
 package com.trektalk.squad.view.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.PageField
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.squad.MAX_SQUAD_NAME
@@ -57,10 +62,17 @@ internal fun ColorChoice(label: String, chosen: Int, onChoose: (Int) -> Unit) =
             val oneRow = (SwatchSize + LeastGap) * ColorNames.size - LeastGap
             val perRow = if (maxWidth < oneRow) ColorNames.size / 2 else ColorNames.size
             val gaps = if (maxWidth > oneRow * 1.4f) Arrangement.spacedBy(Space.l) else Arrangement.SpaceBetween
-            Column(Modifier.selectableGroup(), Arrangement.spacedBy(Space.s)) {
+            val ring = remember { Ring() }
+            val content = LocalPageColors.current.content
+            Column(
+                Modifier.ringHolder(ring, chosen, content, SwatchRadius).selectableGroup(),
+                Arrangement.spacedBy(Space.s),
+            ) {
                 ColorNames.indices.chunked(perRow).forEach { row ->
                     Row(Modifier.fillMaxWidth(), gaps) {
-                        for (color in row) Swatch(color, color == chosen) { onChoose(color) }
+                        for (color in row) {
+                            Swatch(color, color == chosen, Modifier.ringPlace(ring, color)) { onChoose(color) }
+                        }
                     }
                 }
             }
@@ -68,20 +80,22 @@ internal fun ColorChoice(label: String, chosen: Int, onChoose: (Int) -> Unit) =
     }
 
 @Composable
-private fun Swatch(color: Int, isChosen: Boolean, onChoose: () -> Unit) {
+private fun Swatch(color: Int, isChosen: Boolean, modifier: Modifier, onChoose: () -> Unit) {
     val page = LocalPageColors.current
     val name = stringResource(ColorNames[color])
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(SwatchRadius)
     Box(
-        Modifier.size(SwatchSize).semantics { contentDescription = name }
+        modifier.size(SwatchSize).semantics { contentDescription = name }
             .selectable(isChosen, null, indication = null, role = Role.RadioButton, onClick = onChoose)
             .background(page.squads[color], shape)
-            .border(if (isChosen) 3.dp else 1.dp, if (isChosen) page.content else page.quiet, shape),
+            .border(1.dp, page.quiet, shape),
         Alignment.Center,
     ) {
-        if (isChosen) Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(26.dp), page.content)
+        CheckSign(isChosen)
     }
 }
+
+private val SwatchRadius = 18.dp
 
 /** What the field takes of a [typed] name. An emoji at the end is not cut in half. */
 internal fun squadNameFrom(typed: String): String {
@@ -109,3 +123,11 @@ internal fun SquadNameField(
         )
     }
 }
+
+@Composable
+private fun CheckSign(isThere: Boolean) =
+    AnimatedVisibility(isThere, enter = fadeIn(Flow.open()), exit = fadeOut(Flow.gather())) {
+        Icon(
+            painterResource(DesignR.drawable.ic_check), null, Modifier.size(26.dp), LocalPageColors.current.content,
+        )
+    }

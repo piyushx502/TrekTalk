@@ -4,8 +4,6 @@ import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -72,6 +70,7 @@ import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.isPanelBeside
 import com.trektalk.design.components.panelWidth
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.PhotoPage
@@ -87,7 +86,6 @@ private const val DAY_SECONDS = 24 * 60 * 60L
 
 /** Long words never push the photo away. They scroll. */
 private const val MOST_WORDS = 0.3f
-private const val COMES_MILLIS = 460
 
 /** What can be done with a photo in full. Null where it cannot be done. */
 internal class PhotoWays(
@@ -260,7 +258,7 @@ private fun WholePhoto(id: MessageId, modifier: Modifier) {
                 style = MaterialTheme.typography.titleSmall,
             )
         }
-        Crossfade(picture, Modifier.fillMaxSize(), tween(COMES_MILLIS), label = "photo") {
+        Crossfade(picture, Modifier.fillMaxSize(), Flow.open(), label = "photo") {
             if (it != null) ZoomPicture(it)
         }
     }
@@ -268,7 +266,6 @@ private fun WholePhoto(id: MessageId, modifier: Modifier) {
 
 private const val LARGEST = 5f
 private const val DOUBLE_TAP = 2.5f
-private const val ZOOM_MILLIS = 300
 
 /** How far a picture is enlarged and moved. It never leaves its [area]. */
 @Stable
@@ -301,7 +298,7 @@ internal class Zoom(private val picture: Size) {
         val start = moved
         val to = if (scale > 1.05f) 1f else DOUBLE_TAP
         val end = if (to == 1f) Offset.Zero else at - (at - moved) * (to / from)
-        Animatable(0f).animateTo(1f, tween(ZOOM_MILLIS, easing = FastOutSlowInEasing)) {
+        Animatable(0f).animateTo(1f, Flow.glideFor(Flow.OPEN)) {
             set(lerp(from, to, value), lerp(start, end, value))
         }
     }

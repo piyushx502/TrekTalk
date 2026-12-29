@@ -1,14 +1,20 @@
 package com.trektalk.app.view.navigation
 
 import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.trektalk.app.BuildConfig
 import com.trektalk.app.view.components.behindClock
+import com.trektalk.design.components.LocalGrownPages
 import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.SosTouch
 import com.trektalk.history.view.navigation.ProfileTrek
@@ -72,77 +79,94 @@ fun HomeNavGraph(
     val motion = MaterialTheme.motionScheme
     val card = remember { OpenCard() }
     val chatCard = remember { ChatCard() }
-    val transitions = remember(motion) { PageTransitions(motion) }
-    NavHost(
-        navController,
-        startDestination = BottomNavOptions.Start.home,
-        modifier = modifier,
-        enterTransition = { transitions.enter(this) },
-        exitTransition = { transitions.exit(this) },
-        popEnterTransition = { transitions.popEnter(this) },
-        popExitTransition = { transitions.popExit(this) },
-        predictivePopEnterTransition = { EnterTransition.None },
-        predictivePopExitTransition = { transitions.swipeExit(this) },
-    ) {
-        // Another page would take SOS away from the finger that holds it, and nobody would get it.
-        val onCheck = { if (!SosTouch.isHeld) navController.navigate(TrekCheck) { launchSingleTop = true } }
-        trekScreens(pushViewModel)
-        // Here and not in its module, because only the frame knows what is behind the clock.
-        composable<TrekHome> {
-            Box(Modifier.behindClock(), propagateMinConstraints = true) {
-                TrekRoute(
-                    trekViewModel, sosViewModel, pushViewModel, usualMode(),
-                    sosButton = { button ->
-                        sosButton(
-                            button.onGloballyPositioned { onMapSos(IntRect(it.positionInWindow().round(), it.size)) },
-                        )
-                    },
-                    onCheck,
-                )
-            }
-        }
-        profileScreens(
-            squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
-            home = { navController.getBackStackEntry(ProfileHome) },
-            openPoints = {
-                val push by pushViewModel.state.collectAsStateWithLifecycle()
-                rememberChecks(push.push).count { !it.isReady }
-            },
-            ProfileWays(
-                onStart = { navController.open(BottomNavOptions.Trek) },
-                onHistory = { navController.openHistory() },
-                onTrek = { navController.navigate(ProfileTrek(it)) { launchSingleTop = true } },
-                onMaps = { navController.navigate(OfflineMapsHome) { launchSingleTop = true } },
-                onCheck = { navController.navigate(ProfileCheck) { launchSingleTop = true } },
-                onPrivacy = { navController.navigate(Privacy) { launchSingleTop = true } },
-                onAbout = { navController.navigate(About) { launchSingleTop = true } },
-                onStatistics = { navController.navigate(Statistics) { launchSingleTop = true } },
-                onSettings = { navController.navigate(Settings) { launchSingleTop = true } },
-            ),
-        )
-        offlineMapScreens(
-            offlineMapsViewModel,
-            onAdd = { navController.navigate(NewArea) { launchSingleTop = true } },
-            onDone = { navController.popBackStack(OfflineMapsHome, inclusive = false) },
-        )
-        squadScreens(
-            squadViewModel, voiceViewModel, chatCard, talk, sosButton, onMessage,
-            onOpen = { navController.navigate(it) { launchSingleTop = true } },
-            onSwitch = {
-                if (!SosTouch.isHeld) {
-                    navController.popBackStack(SquadHome, inclusive = false)
-                    navController.navigate(SquadChat(it)) { launchSingleTop = true }
+    val places = remember { TappedPlaces() }
+    val width = LocalWindowInfo.current.containerDpSize.width
+    val transitions = remember(motion, width) { PageTransitions(motion, width, places) }
+    fun <T : Any> openPage(page: T) {
+        places.opens(page::class)
+        navController.navigate(page) { launchSingleTop = true }
+    }
+    CompositionLocalProvider(LocalGrownPages provides places.grown) {
+        NavHost(
+            navController,
+            startDestination = BottomNavOptions.Start.home,
+            // Only looks where a finger comes down. The touch goes on as before.
+            modifier = modifier.pointerInput(places) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+                    places.tapped(down.position, size.width, size.height)
                 }
             },
-            onLeft = { navController.popBackStack(SquadHome, inclusive = false) },
-            isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.Squad) },
-            onSos = sosViewModel::open,
-        )
-        historyScreens(
-            card,
-            onOpen = { navController.navigate(TrekDetails(it)) { launchSingleTop = true } },
-            onStart = { navController.open(BottomNavOptions.Trek) },
-            isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.History) },
-        )
+            enterTransition = { transitions.enter(this) },
+            exitTransition = { transitions.exit(this) },
+            popEnterTransition = { transitions.popEnter(this) },
+            popExitTransition = { transitions.popExit(this) },
+            predictivePopEnterTransition = { EnterTransition.None },
+            predictivePopExitTransition = { transitions.swipeExit(this) },
+        ) {
+            // Another page would take SOS away from the finger that holds it, and nobody would get it.
+            val onCheck = { if (!SosTouch.isHeld) navController.navigate(TrekCheck) { launchSingleTop = true } }
+            trekScreens(pushViewModel)
+            // Here and not in its module, because only the frame knows what is behind the clock.
+            composable<TrekHome> {
+                Box(Modifier.behindClock(), propagateMinConstraints = true) {
+                    TrekRoute(
+                        trekViewModel, sosViewModel, pushViewModel, usualMode(),
+                        sosButton = { button ->
+                            sosButton(
+                                button.onGloballyPositioned {
+                                    onMapSos(IntRect(it.positionInWindow().round(), it.size))
+                                },
+                            )
+                        },
+                        onCheck,
+                    )
+                }
+            }
+            profileScreens(
+                squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
+                home = { navController.getBackStackEntry(ProfileHome) },
+                openPoints = {
+                    val push by pushViewModel.state.collectAsStateWithLifecycle()
+                    rememberChecks(push.push).count { !it.isReady }
+                },
+                ProfileWays(
+                    onStart = { navController.open(BottomNavOptions.Trek) },
+                    onHistory = { navController.openHistory() },
+                    onTrek = { openPage(ProfileTrek(it)) },
+                    onMaps = { openPage(OfflineMapsHome) },
+                    onCheck = { openPage(ProfileCheck) },
+                    onPrivacy = { openPage(Privacy) },
+                    onAbout = { openPage(About) },
+                    onStatistics = { openPage(Statistics) },
+                    onSettings = { openPage(Settings) },
+                ),
+            )
+            offlineMapScreens(
+                offlineMapsViewModel,
+                onAdd = { navController.navigate(NewArea) { launchSingleTop = true } },
+                onDone = { navController.popBackStack(OfflineMapsHome, inclusive = false) },
+            )
+            squadScreens(
+                squadViewModel, voiceViewModel, chatCard, talk, sosButton, onMessage,
+                onOpen = { navController.navigate(it) { launchSingleTop = true } },
+                onSwitch = {
+                    if (!SosTouch.isHeld) {
+                        navController.popBackStack(SquadHome, inclusive = false)
+                        navController.navigate(SquadChat(it)) { launchSingleTop = true }
+                    }
+                },
+                onLeft = { navController.popBackStack(SquadHome, inclusive = false) },
+                isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.Squad) },
+                onSos = sosViewModel::open,
+                glidesIn = { places.isFromTab },
+            )
+            historyScreens(
+                card,
+                onOpen = { navController.navigate(TrekDetails(it)) { launchSingleTop = true } },
+                onStart = { navController.open(BottomNavOptions.Trek) },
+                isTabOpen = { navController.currentDestination.isIn(BottomNavOptions.History) },
+            )
+        }
     }
 }

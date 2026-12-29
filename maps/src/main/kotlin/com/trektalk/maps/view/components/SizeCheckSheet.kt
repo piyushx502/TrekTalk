@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.BusyBar
+import com.trektalk.design.components.FlowRoom
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.PageSheet
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ProblemLine
@@ -66,13 +68,7 @@ internal fun SizeChoice(check: SizeCheck, onDownload: (Bounds) -> Unit, onCancel
 @Composable
 internal fun SizeResult(check: SizeCheck, modifier: Modifier = Modifier) {
     val onMobileData = stringResource(R.string.on_mobile_data)
-    val result = when (check) {
-        SizeCheck.Checking -> stringResource(R.string.checking_size)
-        is SizeCheck.Ready -> stringResource(R.string.size_figure, megabytes(check.bytes))
-        SizeCheck.TooLarge -> stringResource(R.string.area_over_limit)
-        SizeCheck.NoStorage -> stringResource(R.string.no_storage)
-        SizeCheck.NoConnection -> stringResource(R.string.area_no_connection)
-    }
+    val result = words(check)
     // One text that stays while the answer changes, because screen readers announce only changes.
     val spoken = if ((check as? SizeCheck.Ready)?.onMobileData == true) "$result. $onMobileData" else result
     Column(
@@ -80,19 +76,32 @@ internal fun SizeResult(check: SizeCheck, modifier: Modifier = Modifier) {
             contentDescription = spoken
             liveRegion = LiveRegionMode.Polite
         },
-        Arrangement.spacedBy(Space.m),
     ) {
-        when (check) {
-            is SizeCheck.Ready -> {
-                WithMap(check.bounds) { Size(check.bytes) }
-                if (check.onMobileData) ProblemLine(onMobileData)
+        // The answer makes way for the question, and the height flows to it.
+        FlowSwap(check, key = { it.canGoOn }) { shown ->
+            if (shown.canGoOn) {
+                WithMap((shown as? SizeCheck.Ready)?.bounds) {
+                    FlowSwap(shown, key = { it is SizeCheck.Ready }) {
+                        if (it is SizeCheck.Ready) Column { Size(it.bytes) } else Column { Busy(words(it)) }
+                    }
+                }
+            } else {
+                ProblemLine(words(shown))
             }
-
-            SizeCheck.Checking -> WithMap(null) { Busy(result) }
-
-            else -> ProblemLine(result)
+        }
+        FlowRoom((check as? SizeCheck.Ready)?.onMobileData == true) {
+            ProblemLine(onMobileData, Modifier.padding(top = Space.m))
         }
     }
+}
+
+@Composable
+private fun words(check: SizeCheck): String = when (check) {
+    SizeCheck.Checking -> stringResource(R.string.checking_size)
+    is SizeCheck.Ready -> stringResource(R.string.size_figure, megabytes(check.bytes))
+    SizeCheck.TooLarge -> stringResource(R.string.area_over_limit)
+    SizeCheck.NoStorage -> stringResource(R.string.no_storage)
+    SizeCheck.NoConnection -> stringResource(R.string.area_no_connection)
 }
 
 /** The map keeps its place during the check, so that nothing jumps when the size is known. */

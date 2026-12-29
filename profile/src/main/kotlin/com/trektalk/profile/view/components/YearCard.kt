@@ -1,12 +1,12 @@
 package com.trektalk.profile.view.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -24,7 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.components.soft
+import com.trektalk.design.components.FlowSwap
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.profile.R
 import com.trektalk.shared.domain.trek.TrekCalendar
@@ -35,7 +37,6 @@ private const val MONTHS = 12
 
 /** A month opens into its days, slowly enough to be followed. */
 private const val OPEN_MILLIS = 620
-private const val NAME_MILLIS = 300
 
 /** The years without any kilometres, for as long as they are not known. */
 internal fun flatCalendar(today: LocalDate = LocalDate.now()): TrekCalendar =
@@ -51,6 +52,9 @@ internal fun TrekCalendar.dayToShow(monthNumber: Int): Int {
     val days = years[monthNumber / MONTHS].dayMeters[monthNumber % MONTHS]
     return days.indexOfLast { it > 0 }.coerceAtLeast(0) + 1
 }
+
+/** The head of the card while a month is open. Otherwise it is the page of the year. */
+private const val MONTH_HEAD = -1
 
 /**
  * The kilometres of a year. Sliding leads to another year, and a tap on a month opens its days. [calendar] is null
@@ -88,14 +92,15 @@ internal fun YearCard(calendar: TrekCalendar?) {
     val month = safeMarked % MONTHS
     val safeDay = day.coerceIn(1, year.dayMeters[month].size)
     Column {
-        Crossfade(isOpen, animationSpec = tween(NAME_MILLIS), label = "name") { isMonth ->
-            if (isMonth) {
+        val head = if (isOpen) MONTH_HEAD else pager.currentPage.coerceIn(years.indices)
+        FlowSwap(head, Modifier.fillMaxWidth()) { shownHead ->
+            if (shownHead == MONTH_HEAD) {
                 CardHead(
                     monthAndYear(year.year, month), onBack = { isOpen = false },
                     figure = total(shortDay(year.year, month, safeDay), year.dayMeters[month][safeDay - 1], UNKNOWN),
                 )
             } else {
-                val seen = years[pager.currentPage.coerceIn(years.indices)]
+                val seen = years[shownHead.coerceIn(years.indices)]
                 CardHead(
                     stringResource(
                         R.string.profile_year_total, seen.year.toString(),
@@ -110,7 +115,7 @@ internal fun YearCard(calendar: TrekCalendar?) {
                 HorizontalPager(
                     pager, userScrollEnabled = years.size > 1 && !isOpen,
                     flingBehavior = PagerDefaults.flingBehavior(
-                        pager, snapAnimationSpec = tween(OPEN_MILLIS, easing = { soft(it) }),
+                        pager, snapAnimationSpec = Flow.glideFor(GLIDE_MILLIS),
                     ),
                 ) { page ->
                     val first = page * MONTHS

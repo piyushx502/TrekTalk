@@ -2,7 +2,6 @@ package com.trektalk.design.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -16,7 +15,7 @@ fun TrekTalkTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable 
     ) {
         MaterialTheme(
             colorScheme = if (isDark) DarkColors else LightColors,
-            motionScheme = MotionScheme.standard(),
+            motionScheme = FlowMotion,
             shapes = TrekTalkShapes,
             typography = TrekTalkTypography,
             content = content,

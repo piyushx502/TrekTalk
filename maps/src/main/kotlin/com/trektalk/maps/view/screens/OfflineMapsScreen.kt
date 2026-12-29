@@ -87,11 +87,11 @@ internal fun OfflineMapsScreen(
                 plain("total") { Total(areas) }
                 if (!hasRoom) plain("add") { add() }
                 areas.forEach { area ->
-                    card(list, "area-${area.id}", padding = PaddingValues(Space.m)) {
+                    card(list, "area-${area.id}", padding = PaddingValues(Space.m), glides = true) {
                         AreaCard(area, onResume = { onResume(area) }, onDelete = { deleting = area.id })
                     }
                 }
-                plain("credits") { Credits(Modifier.padding(vertical = Space.s)) }
+                plain("credits", glides = true) { Credits(Modifier.padding(vertical = Space.s)) }
             }
         }
     }

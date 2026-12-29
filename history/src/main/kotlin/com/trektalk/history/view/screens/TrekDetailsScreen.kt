@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,7 @@ import com.trektalk.design.components.find
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.components.part
 import com.trektalk.design.components.soft
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
@@ -174,7 +174,7 @@ fun TrekDetailsScreen(
     val hasAnimations = areAnimationsOn()
     val folding = remember(list, hasAnimations) { Folding(list, hasAnimations) }
     var isMapShown by remember { mutableStateOf(false) }
-    val loaded by animateFloatAsState(if (isMapShown) 1f else 0f, tween(300), label = "map")
+    val loaded by animateFloatAsState(if (isMapShown) 1f else 0f, Flow.open(), label = "map")
     val at by rememberUpdatedState(part)
     val isReady by rememberUpdatedState(isMapShown && way != null)
     LaunchedEffect(opening) { opening.play(isOpen = { at() >= 1f }, isReady = { isReady }) }

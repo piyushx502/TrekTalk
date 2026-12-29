@@ -1,7 +1,6 @@
 package com.trektalk.design.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.LocalDeckColors
 import com.trektalk.design.theme.Space
@@ -55,11 +55,11 @@ object KeyDepth {
 @Immutable
 data class KeyColors(val face: Color, val content: Color, val edge: Color, val border: Color? = null)
 
-/** 1 while a key is held down. It goes down at once and comes up a little softer. */
+/** 1 while a key is held down. It goes down at once and comes up softly, without a bounce. */
 @Composable
 fun keyTravel(isDown: Boolean): State<Float> = animateFloatAsState(
     if (isDown) 1f else 0f,
-    if (isDown) tween(DOWN_MILLIS) else spring(dampingRatio = 0.7f, stiffness = 900f),
+    if (isDown) tween(DOWN_MILLIS) else Flow.gather(),
     label = "key",
 )
 

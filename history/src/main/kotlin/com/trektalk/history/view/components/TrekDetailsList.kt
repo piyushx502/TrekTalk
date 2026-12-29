@@ -77,12 +77,17 @@ internal fun TrekDetailsList(
 ) = BoxWithConstraints(modifier) {
     val page = LocalPageColors.current
     val rows = trek.tiles(view, way).rows(LocalDensity.current.fontScale, isNarrow = maxWidth < NarrowSheet)
-    LazyColumn(Modifier.fillMaxSize().drawBehind { drawCard(folding, page.card) }, folding.list) {
+    val mark = rememberKilometerMark(marked)
+    val ground = Modifier.drawBehind {
+        drawCard(folding, page.card)
+        drawKilometerMark(folding, mark, page.tile, CardEdge.toPx())
+    }
+    LazyColumn(Modifier.fillMaxSize().then(ground), folding.list) {
         rows.forEachIndexed { i, tiles ->
             folds(folding, "tiles $i", Space.s) { fold -> TileRow(tiles, fold) }
         }
         climb(way, marked, glide, actions, folding, drawn)
-        kilometers(way, marked, actions, folding)
+        kilometers(way, marked, actions, folding, mark)
     }
 }
 
@@ -140,7 +145,7 @@ private fun LazyListScope.climb(
 }
 
 private fun LazyListScope.kilometers(
-    way: TrekWay?, marked: () -> Marked, actions: DetailsActions, folding: Folding,
+    way: TrekWay?, marked: () -> Marked, actions: DetailsActions, folding: Folding, mark: KilometerMark,
 ) {
     val all = way?.kilometers?.takeIf { it.isNotEmpty() } ?: return
     folds(folding, KILOMETERS, Space.s + CardEdge) { fold ->
@@ -158,11 +163,17 @@ private fun LazyListScope.kilometers(
         val key = kilometerKey(i)
         val room = if (i == all.lastIndex) CardEdge + Space.m else 0.dp
         folds(folding, key, room, KILOMETER) { fold ->
+            val color = LocalPageColors.current.tile
             val isChosen by remember(i, marked) { derivedStateOf { marked().kilometer == i } }
             KilometerRow(
                 kilometer, barLength(kilometer, fastest), isChosen,
                 onTap = rememberUnfold(folding, key, room) { actions.onKilometer(i) },
-                onOpen = { actions.onKilometer(i) }, fold, Modifier.padding(horizontal = CardEdge),
+                onOpen = { actions.onKilometer(i) }, fold,
+                ground = {
+                    val isHere = mark.from == null && mark.at == i
+                    color.copy(alpha = if (isHere) mark.shown.value else 0f)
+                },
+                Modifier.padding(horizontal = CardEdge),
             )
         }
     }

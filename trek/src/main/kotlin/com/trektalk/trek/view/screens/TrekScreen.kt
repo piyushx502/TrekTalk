@@ -18,7 +18,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -60,6 +63,7 @@ import com.trektalk.trek.view.components.LocationOffSheet
 import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.ModeSheet
 import com.trektalk.trek.view.components.PermissionExplanation
+import com.trektalk.trek.view.components.PersonSlot
 import com.trektalk.trek.view.components.PhaseActions
 import com.trektalk.trek.view.components.PhaseContent
 import com.trektalk.trek.view.components.RecordingStrip
@@ -69,6 +73,7 @@ import com.trektalk.trek.view.components.TrekPhase
 import com.trektalk.trek.view.components.hasRoomForClimb
 import com.trektalk.trek.view.components.phase
 import com.trektalk.trek.view.components.rememberClimb
+import com.trektalk.trek.view.components.sinkingGround
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 
@@ -169,8 +174,15 @@ fun TrekScreen(
     // While a finger holds SOS, nothing around it may change. Holding it can start a recording, for example. When the
     // finger is lifted, all catches up. Only the questions below follow the state itself, because an SOS closes them.
     val seen = keptDuringSos(state)
+    // The place of SOS, and whether the question for the location was just there. Read while drawing only.
+    val sosPlace = remember { arrayOf(Rect.Zero) }
+    val refused = remember { booleanArrayOf(false) }
+    val placedSos: @Composable (Modifier) -> Unit = { place ->
+        sosButton(place.onGloballyPositioned { sosPlace[0] = it.boundsInRoot() })
+    }
     if (!keptDuringSos(isAllowed)) {
-        PermissionExplanation(sosButton, keptDuringSos(isDenied), unlessSosHeld(onAllow), unlessSosHeld(onSettings))
+        refused[0] = true
+        PermissionExplanation(placedSos, keptDuringSos(isDenied), unlessSosHeld(onAllow), unlessSosHeld(onSettings))
         return
     }
 
@@ -193,6 +205,7 @@ fun TrekScreen(
     val climb = rememberClimb(if (isRecording && hasClimb) points else null, background)
 
     MapAndSheet(
+        modifier = Modifier.sinkingGround({ refused[0].also { refused[0] = false } }) { sosPlace[0] },
         map = { covered ->
             TrackMap(
                 points = trail,
@@ -225,14 +238,15 @@ fun TrekScreen(
                 onFinish = { finishing = state.current?.trek?.id }, onFinishInterrupted,
             )
         },
-        sosButton = sosButton,
+        sosButton = placedSos,
         slide = (phase as? TrekPhase.Recording)?.let { SheetSlide(isSmall, { isSmall = it }) { RecordingStrip(it) } },
         start = {
             PersonOr(whereabouts, selected, onClose = unlessSosHeld { selected = null }) {
                 if (isRecording && seen.company.isKnown) {
                     CompanyKey(
                         seen.company, canChange = !seen.isSosActive && seen.company.squads.isNotEmpty(),
-                        onChange = unlessSosHeld { step = CompanyStep.Change },
+                        // Not while it makes way for a person's card.
+                        onChange = unlessSosHeld { if (selected == null) step = CompanyStep.Change },
                     )
                 }
             }
@@ -271,7 +285,8 @@ private fun PersonOr(
 ) {
     val around = whereabouts.value
     val person = around.markers.find { it.senderId == selected }
-    if (person != null) MarkerCard(person, around, onClose) else name()
+    // The card opens out of the place of the name. Where it lies, nothing else moves.
+    PersonSlot(person, card = { MarkerCard(it, around, onClose) }, name)
 }
 
 private fun Marker.toMapMarker() = MapMarker(

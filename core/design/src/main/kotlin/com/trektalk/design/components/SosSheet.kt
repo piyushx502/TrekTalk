@@ -128,7 +128,7 @@ internal fun SosSheet(
         Scrim(stringResource(UiR.string.close_sheet), onClick = onLeave, alpha = { dimmed })
         Box(Modifier.absolutePadding(edges.left, edges.top, edges.right).fillMaxSize()) {
             BottomSheet(
-                Modifier.align(Alignment.TopCenter), state, onGone, MaxWidth.text, canDrag,
+                Modifier.align(Alignment.TopCenter).opensWide(state), state, onGone, MaxWidth.text, canDrag,
                 dragHandle = { SheetHandle() },
                 contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
                 shape = SheetShape, containerColor = LocalPageColors.current.ground,

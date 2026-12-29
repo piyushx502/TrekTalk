@@ -1,8 +1,6 @@
 package com.trektalk.history.view.components
 
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -15,7 +13,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.trektalk.design.components.soft
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -49,8 +48,6 @@ internal data class SheetStops(val high: Float, val middle: Float, val low: Floa
 }
 
 private const val GLIDE_SECONDS = 0.15f
-private const val SHEET_MILLIS = 460
-private val Soft = Easing(::soft)
 
 /** The sheet of a trek. It keeps its stop when the phone is turned. */
 @Stable
@@ -99,7 +96,7 @@ class SheetState(start: SheetStop = SheetStop.Middle) {
             return
         }
         // A finger may catch the sheet on its way. Then it stays under the finger.
-        animate(position, goal.ordinal.toFloat(), animationSpec = tween(SHEET_MILLIS, easing = Soft)) { now, _ ->
+        animate(position, goal.ordinal.toFloat(), animationSpec = Flow.glideFor(GLIDE_MILLIS)) { now, _ ->
             position = now
         }
     }

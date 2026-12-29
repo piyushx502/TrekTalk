@@ -47,6 +47,7 @@ import com.trektalk.design.components.soft
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.flowing
 import com.trektalk.shared.domain.trek.FinishedTrek
 import kotlin.math.roundToInt
 
@@ -71,7 +72,7 @@ private data class Frame(val size: Size, val map: Rect, val sheet: Rect, val cov
 private class Growth(private val frame: Frame, private val from: Rect, at: Float, density: Density, isRtl: Boolean) {
     private val whole = calm(at)
     private val inner = calm(part(at, 0f, 0.8f))
-    val box = lerp(from, Rect(Offset.Zero, frame.size), whole)
+    val box = flowing(from, Rect(Offset.Zero, frame.size), at)
     val boxRadius = with(density) { CardRadius.toPx() } * (1 - whole)
     val picture: Rect = run {
         val edge = with(density) { Space.m.toPx() }

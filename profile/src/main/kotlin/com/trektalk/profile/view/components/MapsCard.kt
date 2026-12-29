@@ -1,7 +1,6 @@
 package com.trektalk.profile.view.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +34,7 @@ import com.trektalk.design.components.PillBar
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.mapPicture
 import com.trektalk.design.components.squareAround
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
@@ -143,7 +143,7 @@ private fun MapStrip(maps: OfflineMapsState) = BoxWithConstraints(
 ) {
     val picture = mapPicture(mapsSquare(maps.areas, maps.position, maxWidth.value.roundToInt()))
     // A picture that was already there does not fade in again.
-    val shown = animateFloatAsState(if (picture == null) 0f else 1f, tween(300), label = "picture")
+    val shown = animateFloatAsState(if (picture == null) 0f else 1f, Flow.open(), label = "picture")
     if (picture != null) {
         Image(
             picture, null, Modifier.fillMaxSize().graphicsLayer { alpha = shown.value },
