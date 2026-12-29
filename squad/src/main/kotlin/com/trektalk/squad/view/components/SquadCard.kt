@@ -143,7 +143,7 @@ private fun OnTrek() {
     )
 }
 
-/** What is most urgent about a squad: that it is gone, that somebody waits, or what was said last. */
+/** What is most urgent about a squad: that it is gone, an SOS, that somebody waits, or what was said last. */
 @Composable
 private fun LastLine(squad: SquadSummary, preview: ChatPreview?, isAllOffline: Boolean, now: () -> Long) {
     val last = preview?.last
@@ -151,11 +151,19 @@ private fun LastLine(squad: SquadSummary, preview: ChatPreview?, isAllOffline: B
     when {
         squad.link == LinkState.SquadGone -> ProblemLine(stringResource(R.string.squad_no_longer_exists))
 
+        last is ChatEntry.Sos && last.endedAt == null -> Text(
+            last.text(), color = LocalPageColors.current.sos, maxLines = if (isTextLarge()) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
+        )
+
         request != null -> OneLine(stringResource(R.string.squad_wants_to_join, request.name), isNew = true)
 
         last is ChatEntry.Message -> LastMessage(last, squad.newCount(preview) > 0)
 
         last is ChatEntry.Event -> OneLine(last.text(), isNew = false)
+
+        last is ChatEntry.Sos -> OneLine(last.text(), isNew = false)
 
         squad.link == LinkState.NoConnection && !isAllOffline ->
             ProblemLine(stringResource(R.string.squad_no_connection))

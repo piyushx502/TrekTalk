@@ -76,6 +76,24 @@ sealed interface ChatEntry {
 
     /** A quiet line in the middle. */
     data class Event(override val time: Long, val kind: EventKind, val name: String? = null) : ChatEntry
+
+    /**
+     * An SOS that this squad got. It is one line, which changes when the person is safe. [time] is when it began, and
+     * [name] is null for the own SOS.
+     */
+    data class Sos(
+        override val time: Long,
+        val roomId: String,
+        val senderId: Long,
+        val sosId: Long,
+        val name: String?,
+        /** When the last sign of it was sent. */
+        val lastSign: Long = time,
+        /** Null until "I am safe" has arrived. */
+        val endedAt: Long? = null,
+        /** The page of this SOS can be opened. */
+        val canOpen: Boolean = false,
+    ) : ChatEntry
 }
 
 /** [Gap] says that older messages are gone, because this phone was offline for too long. */

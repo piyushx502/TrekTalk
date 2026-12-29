@@ -79,6 +79,9 @@ internal fun linesOf(entries: List<ChatEntry>, newBefore: Int? = null, newCount:
         } else if (entry is ChatEntry.Event) {
             add(ChatLine.Event(entry, "event $i"))
             above = null
+        } else if (entry is ChatEntry.Sos) {
+            add(ChatLine.Sos(entry))
+            above = null
         }
     }
 }
@@ -100,6 +103,25 @@ internal val eventful = chatOf(
         text(9, me, "We wait for you at the temple", 6, SendState.Waiting),
         text(10, me, "Bring the rope", 7, SendState.Failed),
         text(11, me, "And the small bag", 8, SendState.WaitingForAllowance),
+    ),
+)
+
+/** [lastSign] counts from now, because the page tells how long ago it was. */
+internal fun sosOf(name: String?, minute: Int = 25, over: Boolean = false, lastSign: Long = 70) = ChatEntry.Sos(
+    noon + minute * 60L, "trek", 7, minute.toLong(), name, System.currentTimeMillis() / 1000 - lastSign,
+    endedAt = if (over) noon + (minute + 23) * 60L else null, canOpen = !over,
+)
+
+/** An SOS between messages, one that is over, and both of the own phone. */
+internal val withSos = chatOf(
+    listOf(
+        text(1, meera, "We are at the bridge", 20),
+        sosOf("Ravi", 21, over = true),
+        sosOf(null, 22, over = true),
+        text(4, me, "All well again", 23),
+        sosOf("Tenzin Wangchuk", 24),
+        sosOf(null, 25),
+        text(5, meera, "I am on my way", 26),
     ),
 )
 
