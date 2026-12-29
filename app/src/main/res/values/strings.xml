@@ -61,6 +61,11 @@
     <string name="notice_any_sos">SOS in one of your squads.</string>
     <string name="notice_open_now">Open TrekTalk now.</string>
     <string name="notice_any_message">New message in one of your squads</string>
+    <!-- The first is a person, the second is the squad. -->
+    <string name="notice_trek_starts">%1$s starts a trek with %2$s</string>
+    <string name="notice_trek_question">Are you coming?</string>
+    <string name="notice_trek_started">%1$s started a trek</string>
+    <string name="notice_any_trek">A trek starts in one of your squads</string>
     <string name="notice_any_request">Somebody wants to join one of your squads</string>
     <string name="notice_own_news">There is news about your SOS.</string>
     <string name="notice_sos_news">There is news about an SOS.</string>

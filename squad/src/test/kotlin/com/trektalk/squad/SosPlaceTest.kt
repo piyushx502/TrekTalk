@@ -94,6 +94,7 @@ class SosPlaceTest(
     private var isTalk by mutableStateOf(false)
     private var isLeft by mutableStateOf(false)
     private var first: ChatPart? = null
+    private var isOnTrek by mutableStateOf(false)
     private val saving = SaveWays(true, SavingState(List(4) { toSave(it, now) }))
     private var photos by mutableStateOf(
         ChatPhotos(
@@ -119,8 +120,10 @@ class SosPlaceTest(
     private fun show() {
         RuntimeEnvironment.setQualifiers(qualifiers)
         RuntimeEnvironment.setFontScale(fontScale)
-        val state = asha.copy(squads = listOf(long, family))
         rule.setContent {
+            val state = asha.copy(
+                squads = listOf(long.copy(trek = trekOf(isMine = false).takeIf { isOnTrek }), family),
+            )
             CompositionLocalProvider(LocalLayoutDirection provides direction, LocalInspectionMode provides true) {
                 TrekTalkTheme {
                     if (isChat) {
@@ -252,6 +255,20 @@ class SosPlaceTest(
         tap("Done")
         tap("Leave squad")
         check("leave")
+    }
+
+    @Test
+    fun `it keeps its place when a trek begins, and over who is on it`() {
+        isChat = true
+        show()
+        val place = buttons().single()
+        isOnTrek = true
+        rule.waitForIdle()
+        assertEquals("trek on $window", place, buttons().single())
+        val join = rule.onNode(hasText("Join") and hasClickAction()).fetchSemanticsNode().boundsInWindow
+        assertFalse("the bar is at SOS on $window", join.overlaps(place))
+        tap("Trek is running")
+        check("chat-trek")
     }
 
     @Test

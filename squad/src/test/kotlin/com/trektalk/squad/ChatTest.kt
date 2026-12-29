@@ -120,6 +120,7 @@ class ChatTest {
         onOpen = { done += "open $it" },
         onGone = { done += "gone" },
         onSos = { done += "sos ${it.name}" },
+        onJoinTrek = { done += "join trek" },
     )
 
     private var asked = ReadBy(listOf(meera, ravi), listOf(tenzin))
@@ -160,6 +161,46 @@ class ChatTest {
 
     private val field get() = rule.onNode(hasSetTextAction())
     private val microphone get() = rule.onNodeWithContentDescription("Record a voice message")
+
+    // The trek of the squad
+
+    @Test
+    fun `while a trek runs, the bar at the top leads to joining and to who is there`() {
+        state = onTrek(trekOf(isMine = false), resting)
+        show()
+        rule.onNodeWithText("Trek is running").assertExists()
+        rule.onNodeWithText("Meera, Ishaan").assertExists()
+        tap("Join")
+        assertTrue("join trek" in done)
+        done.clear()
+        tap("Trek is running")
+        rule.onNodeWithText("Trek with Sahyadri group").assertExists()
+        rule.onNode(hasText("Tenzin Wangchuk") and hasText("Not coming")).assertExists()
+        tap("Join the trek")
+        assertTrue("join trek" in done)
+    }
+
+    @Test
+    fun `on the trek the bar counts, and offers nothing to join`() {
+        state = onTrek(trekOf(isMine = true))
+        show()
+        rule.onNodeWithText("3 on the trek").assertExists()
+        rule.onNodeWithText("Join").assertDoesNotExist()
+        tap("3 on the trek")
+        rule.onNodeWithText("Join the trek").assertDoesNotExist()
+        state = onTrek(null)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.onNodeWithText("3 on the trek").assertDoesNotExist()
+    }
+
+    @Test
+    fun `without news for long, the bar never says that the trek is over`() {
+        state = onTrek(trekOf(isMine = false, silentSince = now - 7_200), resting)
+        show()
+        rule.onNodeWithText("No news since", substring = true).assertExists()
+        rule.onNodeWithText("There may be no signal.").assertExists()
+    }
 
     // SOS
 

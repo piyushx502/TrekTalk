@@ -25,11 +25,22 @@ fun Context.wordsOf(notice: Notice): NoticeWords = when (notice) {
 
     is Notice.WantsToJoin -> NoticeWords(squad(notice.squad), getString(R.string.notice_request, notice.name))
 
+    is Notice.TrekStarts -> if (notice.isAsked) {
+        NoticeWords(
+            getString(R.string.notice_trek_starts, name(notice.name), squad(notice.squad)),
+            getString(R.string.notice_trek_question),
+        )
+    } else {
+        NoticeWords(squad(notice.squad), getString(R.string.notice_trek_started, name(notice.name)))
+    }
+
     Notice.General.Sos -> NoticeWords(getString(R.string.notice_any_sos), getString(R.string.notice_open_now))
 
     Notice.General.Message -> NoticeWords(getString(R.string.notice_any_message))
 
     Notice.General.Request -> NoticeWords(getString(R.string.notice_any_request))
+
+    Notice.General.Trek -> NoticeWords(getString(R.string.notice_any_trek))
 
     Notice.General.OwnSosNews -> NoticeWords(getString(R.string.notice_own_news), getString(R.string.notice_open))
 
@@ -43,6 +54,7 @@ fun Context.publicWordsOf(notice: Notice): NoticeWords? = when (notice) {
     is Notice.Messages -> NoticeWords(getString(R.string.notice_new_message))
     is Notice.Photos -> NoticeWords(photos(notice))
     is Notice.WantsToJoin -> NoticeWords(getString(R.string.notice_any_request))
+    is Notice.TrekStarts -> NoticeWords(getString(R.string.notice_any_trek))
     else -> null
 }
 

@@ -116,7 +116,7 @@ After each look, `PhotoWarnings` plans the next one with `PhotoAlarm`. In `:app`
 
 ## What is saved on the phone
 
-The database file is `treks.db`, version 9. Its tables, with the layout of every version, are in `shared/schemas/`.
+The database file is `treks.db`, version 12. Its tables, with the layout of every version, are in `shared/schemas/`.
 
 | Table | Holds |
 |---|---|
@@ -128,6 +128,7 @@ The database file is `treks.db`, version 9. Its tables, with the layout of every
 | `chat_messages`, `chat_sounds`, `chat_words` | What was written and recorded, its sound, and the words for the search, for 15 days |
 | `chat_photos`, `chat_places` | The small photos of the chats, with what the gallery calls a saved copy, and the places that were sent. They go away with their message |
 | `chat_reactions`, `chat_receipts`, `chat_deletions` | Reactions, who has read how far, and what was deleted |
+| `trek_notes` | What was said about treks with a squad, for 15 days. The trek that is running is worked out from it |
 | `chat_people`, `chat_rooms` | Names of the writers, also after they left, and how far each chat was read and fetched |
 | `squad_cards` | The name, colour and picture of each squad |
 | `own_sos`, `sos_answers`, `sos_alerts` | This phone's SOS and those of others |

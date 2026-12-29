@@ -142,12 +142,12 @@ describe("the file", () => {
 
 describe("what counts as what", () => {
   test("each type has its lane", async () => {
-    for (const type of [SOS, SEEN, SAFE, 1, TALK, 8, TEXT, VOICE, 11, 12, 13, 14, NOTE, PLACE, PHOTO, 18, 200]) await store(db, ravi, squad, type);
+    for (const type of [SOS, SEEN, SAFE, 1, TALK, 8, TEXT, VOICE, 11, 12, 13, 14, NOTE, PLACE, PHOTO, 18, 19, 20, 200]) await store(db, ravi, squad, type);
     const of = async (name: string) => (await lanes()).filter(({ lane }) => lane === name).map(({ type }) => type);
     expect(await of("sos")).toEqual([5, 6, 7]);
-    expect(await of("written")).toEqual([9, 11, 12, 13, 14, 15, 16]);
+    expect(await of("written")).toEqual([9, 11, 12, 13, 14, 15, 16, 18, 19]);
     expect(await of("photo")).toEqual([17]);
-    expect(await of("voice")).toEqual([1, 4, 8, 10, 18, 200]);
+    expect(await of("voice")).toEqual([1, 4, 8, 10, 20, 200]);
   });
 
   test("what is too large for its type counts as voice", async () => {
@@ -345,7 +345,7 @@ describe("notifications", () => {
     }
     await store(db, ravi, squad, PHOTO, undefined, LARGEST);
     await store(db, ravi, squad, PHOTO, undefined, 100_000); // Too large, so it counts as voice.
-    for (const type of [TALK, 11, 12, 13, 14, 18]) await store(db, ravi, squad, type);
+    for (const type of [TALK, 11, 12, 13, 14, 19]) await store(db, ravi, squad, type);
     expect(await queue()).toEqual([]);
     await store(db, ravi, squad, SOS);
     expect(await queue()).toEqual([{ kind: "sos", sender_id: ravi }]);

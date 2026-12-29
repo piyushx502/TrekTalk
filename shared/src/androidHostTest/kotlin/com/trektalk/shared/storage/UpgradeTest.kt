@@ -82,6 +82,21 @@ class UpgradeTest {
     }
 
     @Test
+    fun `the update to one trek for the squad keeps a running trek`() = runBlocking {
+        old(11, "treks.db").use {
+            it.execSQL(
+                "INSERT INTO chat_rooms (roomId, draft, isReadDue, isOnTrek, knowsMembers) " +
+                    "VALUES ('room', '', 0, 1, 1)",
+            )
+        }
+        val database = Room.databaseBuilder(context, TrekDatabase::class.java, "treks.db")
+            .allowMainThreadQueries().build()
+        assertEquals(listOf("room"), database.chatDao().roomsOnTrek())
+        assertEquals(emptyList<TrekNoteRow>(), database.trekNoteDao().all("room"))
+        database.close()
+    }
+
+    @Test
     fun `the update to photos keeps the chat`() = runBlocking {
         old(8, "photos.db").use {
             it.execSQL(

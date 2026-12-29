@@ -48,6 +48,9 @@ enum class PushKind(val code: String) {
     SosNews("sos_news"),
     Message("message"),
     Request("request"),
+
+    /** Somebody has started a trek with a squad. */
+    Trek("trek"),
     Test("test"),
 }
 

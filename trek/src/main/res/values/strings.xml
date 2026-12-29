@@ -47,6 +47,9 @@
     <string name="finish_after_sos">You can finish the trek when your SOS is over.</string>
     <string name="company_question">Who are you trekking with?</string>
     <string name="company_shares">This squad sees your position, hears you talk and gets your SOS. The others do not.</string>
+    <string name="company_all">The whole squad sees the trek and gets your SOS.</string>
+    <string name="company_ticks">Only the people with a tick are asked to come.</string>
+    <string name="company_running">%1$s is on a trek already. You walk with them, on one map.</string>
     <string name="company_alone">No squad sees your position, hears you or gets your SOS.</string>
     <string name="company_lost">You are no longer in the squad of this trek. Until you choose, nobody gets your position, and an SOS goes to all your squads.</string>
     <string name="company_change_question">Change to %1$s?</string>
@@ -67,6 +70,19 @@
     </plurals>
     <string name="company_key">Trekking with: %1$s</string>
     <string name="company_key_change">Trekking with: %1$s. Change</string>
+    <!-- What a screen reader says: the squad, then how many are on the trek. -->
+    <string name="company_key_trek">Trekking with: %1$s. %2$s. Who is on the trek</string>
+    <string name="trek_of">%1$s is on a trek</string>
+    <string name="trek_of_spoken">%1$s. %2$s. Who is on the trek</string>
+    <string name="join_question">Join the trek with %1$s?</string>
+    <string name="join_started">%1$s started at %2$s</string>
+    <string name="join_text">Your phone starts its own recording. %1$s then sees where you are, hears you talk and gets your SOS.</string>
+    <string name="join_goes_on">Your recording goes on. From now on, %1$s gets your position, your talk and your SOS.</string>
+    <string name="join_goes_on_both">Your recording goes on. From now on, %1$s gets your position, your talk and your SOS. %2$s no longer does.</string>
+    <string name="join_unfinished">First, your own trek</string>
+    <string name="join_unfinished_text">Its recording stopped before you finished it. Continue it, or finish it and save it in History.</string>
+    <string name="join_over">This trek is over</string>
+    <string name="join_over_text">Everybody has finished. You can start a new one with Start trek.</string>
     <string name="company_contact_question">Who should get your SOS?</string>
     <string name="company_contact_text">You trek alone, so no squad gets it.</string>
     <string name="company_contact_save_start">Save and start trek</string>
@@ -131,17 +147,17 @@
     <string name="privacy_squad_position">Your position</string>
     <string name="privacy_squad_position_text">While you record a trek with them, during your SOS, and as a single place when you send it in the chat.</string>
     <string name="privacy_squad_voice">What you say and write</string>
-    <string name="privacy_squad_voice_text">Live talk, and in the chat your messages and photos, your reactions, what you have read, and that you started or finished a trek with them. Hidden facts in a photo, such as where it was taken, are removed before it is sent.</string>
+    <string name="privacy_squad_voice_text">Live talk, and in the chat your messages and photos, your reactions and what you have read. Of a trek with them, whom you asked, whether you come, and since when you are on it. Hidden facts in a photo, such as where it was taken, are removed before it is sent.</string>
     <string name="privacy_server">On the server</string>
     <string name="privacy_server_text">Messages are locked on your phone, and only your squad can open them. The server is run by Supabase.</string>
     <string name="privacy_server_not">It cannot read names, photos, places, positions, messages or voice</string>
     <string name="privacy_server_sees">What it can see</string>
-    <string name="privacy_server_sees_text">That a phone is in a squad, its internet address, when and how much it sends, and the kind of each message, such as SOS, voice, text, photo, place, a reaction or a note that you have read something. With notifications on, also the address of your phone at Google and which squads you muted, so that they do not wake it. It knows the phone only by a random number.</string>
+    <string name="privacy_server_sees_text">That a phone is in a squad, its internet address, when and how much it sends, and the kind of each message, such as SOS, voice, text, photo, place, a reaction, a note that you have read something or a note about a trek. With notifications on, also the address of your phone at Google and which squads you muted, so that they do not wake it. It knows the phone only by a random number.</string>
     <string name="privacy_server_keeps">What it keeps</string>
-    <string name="privacy_server_keeps_text">Everything in a chat, talks and SOS are kept there for 15 days and then deleted within an hour. The locked name and picture of a squad stay as long as the squad. Your locked name and public key stay while you are in it, and unanswered join requests stay for up to 25 hours. Ordinary positions are only passed on, not stored.</string>
+    <string name="privacy_server_keeps_text">Everything in a chat, notes about a trek, talks and SOS are kept there for 15 days and then deleted within an hour. The locked name and picture of a squad stay as long as the squad. Your locked name and public key stay while you are in it, and unanswered join requests stay for up to 25 hours. Ordinary positions are only passed on, not stored.</string>
     <string name="privacy_google">Google\'s notification service</string>
     <string name="privacy_google_gets">It only wakes your phone</string>
-    <string name="privacy_google_gets_text">It gets the time and one of the kinds SOS, news about an SOS, message, request or test. Never names, squads, positions or what somebody wrote. Your phone then fetches the rest from our server.</string>
+    <string name="privacy_google_gets_text">It gets the time and one of the kinds SOS, news about an SOS, message, trek, request or test. Never names, squads, positions or what somebody wrote. Your phone then fetches the rest from our server.</string>
     <string name="privacy_google_sees">What it can see</string>
     <string name="privacy_google_sees_text">The address it gave your phone, your internet address, and some facts about the phone and the app. From signals sent at the same moment it could guess which phones belong together. It may work with this in any country.</string>
     <string name="privacy_google_when">Only in a squad, and only if you allow it</string>

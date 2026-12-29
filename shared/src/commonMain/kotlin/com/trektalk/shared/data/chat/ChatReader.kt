@@ -257,6 +257,8 @@ internal class ChatReader(
                 ChatKind.Joined -> EventKind.Joined
                 ChatKind.Left -> EventKind.Left
                 ChatKind.TrekStarted -> EventKind.TrekStarted
+                ChatKind.TrekJoined -> EventKind.TrekJoined
+                ChatKind.TrekSilent -> EventKind.TrekSilent
                 ChatKind.TrekEnded -> EventKind.TrekEnded
                 ChatKind.Gap -> EventKind.Gap
             }

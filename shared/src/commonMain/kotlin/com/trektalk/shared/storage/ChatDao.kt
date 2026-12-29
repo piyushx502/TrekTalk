@@ -83,6 +83,9 @@ interface ChatDao {
     fun find(roomId: String, senderId: Long, session: Int, seq: Int): ChatRow?
     fun find(roomId: String, id: MessageId) = find(roomId, id.senderId, id.session, id.seq)
 
+    @Query("SELECT * FROM chat_messages WHERE roomId = :roomId AND kind = :kind")
+    fun ofKind(roomId: String, kind: ChatKind): List<ChatRow>
+
     /** What was sent from one draft. */
     @Query("SELECT * FROM chat_messages WHERE roomId = :roomId AND senderId = :senderId AND session = :session")
     fun ofSession(roomId: String, senderId: Long, session: Int): List<ChatRow>
@@ -248,6 +251,7 @@ interface ChatDao {
     fun keepLeft(roomId: String, title: String) {
         addRoom(ChatRoom(roomId))
         setLeft(roomId, title)
+        deleteTrekNotes(roomId)
         readAll(roomId)
         stopSending(roomId)
     }
@@ -476,6 +480,7 @@ interface ChatDao {
         deleteDeletions(roomId)
         deletePeople(roomId)
         deleteSosLines(roomId)
+        deleteTrekNotes(roomId)
         deleteRoomItself(roomId)
     }
 
@@ -490,6 +495,9 @@ interface ChatDao {
 
     @Query("DELETE FROM sos_lines WHERE roomId = :roomId")
     fun deleteSosLines(roomId: String)
+
+    @Query("DELETE FROM trek_notes WHERE roomId = :roomId")
+    fun deleteTrekNotes(roomId: String)
 
     @Query("DELETE FROM chat_people WHERE roomId = :roomId")
     fun deletePeople(roomId: String)

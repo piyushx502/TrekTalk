@@ -106,9 +106,9 @@ class TrekQuestionsTest {
         TrekTalkTheme {
             TrekScreen(
                 state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) }, checkButton = {},
-                onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> },
+                onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> },
                 onFinish = { done += "finish" }, onFinishInterrupted = { done += "finish interrupted" },
-                onCompany = {}, hasContact = true, onContact = {}, background = Dispatchers.Unconfined,
+                onCompany = { _, _ -> }, hasContact = true, onContact = {}, background = Dispatchers.Unconfined,
             )
         }
     }

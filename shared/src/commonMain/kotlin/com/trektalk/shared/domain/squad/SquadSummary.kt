@@ -25,9 +25,14 @@ data class SquadSummary(
     val isMuted: Boolean = false,
     /** When something last happened here, in Unix seconds. */
     val lastEvent: Long = 0,
+    /** The trek that people of this squad are on. Null if nobody is, or if nobody knows it. */
+    val trek: SquadTrek? = null,
 ) {
     /** Null if the squad has no name and nobody else is in it. */
     val title: String? get() = squadTitle(look.name, members)
+
+    /** Null for this phone, and for somebody who has just left. */
+    fun member(person: TrekPerson): Member? = members.find { it.senderId == person.senderId }
 
     /** Includes this phone. */
     val people: Int get() = members.size + 1

@@ -44,7 +44,7 @@ enum class Lane {
             MessageType.Sos, MessageType.SosAck, MessageType.SosClear -> Urgent
 
             MessageType.ChatText, MessageType.ChatReaction, MessageType.ChatRead, MessageType.ChatDelete,
-            MessageType.ChatTrek,
+            MessageType.ChatTrek, MessageType.TrekStart, MessageType.TrekNote,
             -> Written
 
             MessageType.ChatPhoto, MessageType.ChatPlace -> if (knowsPhotos) Written else Voice
@@ -83,7 +83,7 @@ interface MessageDao {
     /** The oldest message in this [Lane]. The numbers are the same as in [Lane.of]. */
     @Query(
         "SELECT * FROM outbox WHERE squadId = :squadId AND " +
-            "CASE WHEN type BETWEEN 5 AND 7 THEN 'Urgent' WHEN type IN (9, 11, 12, 13, 14) THEN 'Written' " +
+            "CASE WHEN type BETWEEN 5 AND 7 THEN 'Urgent' WHEN type IN (9, 11, 12, 13, 14, 18, 19) THEN 'Written' " +
             "WHEN type IN (15, 16) AND :knowsPhotos THEN 'Written' WHEN type = 17 THEN 'Photo' " +
             "ELSE 'Voice' END = :lane ORDER BY id LIMIT 1",
     )
@@ -105,7 +105,7 @@ interface MessageDao {
     fun dropOthers(type: Byte, squadId: String, id: Long)
 
     /** Chat messages that are deleted everywhere by now. */
-    @Query("DELETE FROM outbox WHERE type BETWEEN 9 AND 17 AND createdAt < :time")
+    @Query("DELETE FROM outbox WHERE type BETWEEN 9 AND 19 AND createdAt < :time")
     fun dropOldChat(time: Long)
 
     @Query("DELETE FROM outbox WHERE type = :type")
@@ -129,6 +129,10 @@ interface MessageDao {
     /** The ID of the newest waiting message about an SOS, which is [Lane.Urgent]. Null if there is none. */
     @Query("SELECT MAX(id) FROM outbox WHERE type BETWEEN 5 AND 7")
     fun newestUrgent(): Flow<Long?>
+
+    /** The ID of the newest waiting answer or other note about a trek of the squad. Null if there is none. */
+    @Query("SELECT MAX(id) FROM outbox WHERE type = 19")
+    fun newestTrekNote(): Flow<Long?>
 
     /** Returns how many were deleted. */
     @Query("DELETE FROM outbox WHERE type = :type AND createdAt < :time")

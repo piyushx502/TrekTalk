@@ -110,8 +110,8 @@ class SquadRepository(
     val summaries: Flow<List<SquadSummary>> = combine(
         joined.flatMapLatest(::sketches),
         people, database.voiceDao().observeAllMissed(), database.squadCardDao().observeAll(),
-        combine(isRecording, trek.company, ::Pair),
-    ) { sketches, members, missed, cards, _ ->
+        combine(isRecording, trek.company, runningTreks(database, store, now)) { _, _, treks -> treks },
+    ) { sketches, members, missed, cards, treks ->
         val byRoom = members.groupBy { it.roomId }
         val talks = missed.groupBy { it.roomId }
         val looks = cards.associateBy { it.roomId }
@@ -125,6 +125,7 @@ class SquadRepository(
                 isPinned = card?.isPinned ?: false,
                 isMuted = card?.isMuted ?: false,
                 lastEvent = card?.lastEvent ?: 0,
+                trek = treks[roomId],
             )
         }.ordered(shownTrekRoomId)
     }.distinctUntilChanged()
@@ -235,8 +236,15 @@ class SquadRepository(
     fun playsAloud(roomId: String): Boolean =
         if (isRecording.value && trek.company.value != null) roomId == trekRoomId else roomId !in muted.value
 
-    /** Who the next trek, or the one that is being recorded, is shared with. Null when the trek ends. */
-    fun chooseCompany(company: TrekCompany?) = trek.choose(company)
+    /**
+     * Who the next trek, or the one that is being recorded, is shared with. Null when the trek ends. [asked] are the
+     * sender IDs of those in the squad who are asked to come, and null asks everybody.
+     */
+    fun chooseCompany(company: TrekCompany?, asked: Set<Long>? = null) {
+        // First, because the choice is told at once.
+        store.trekAsked = asked
+        trek.choose(company)
+    }
 
     /** Each squad on its own, so that trouble in one never holds up another. */
     private suspend fun stayConnected(): Unit = coroutineScope {

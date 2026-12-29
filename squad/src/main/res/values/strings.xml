@@ -173,12 +173,17 @@
     <string name="chat_joined">%1$s joined the squad</string>
     <string name="chat_left">%1$s left the squad</string>
     <string name="chat_trek_started">%1$s started a trek</string>
-    <string name="chat_trek_ended">%1$s ended the trek</string>
+    <string name="chat_trek_joined">%1$s joined the trek</string>
+    <string name="chat_trek_ended">%1$s finished the trek</string>
+    <!-- They did not say that they have finished, and the phone was not heard any more. -->
+    <string name="chat_trek_silent">No news from %1$s since %2$s</string>
+    <string name="chat_you_silent">No news from your phone since %1$s</string>
     <string name="chat_gap">Older messages are gone, because this phone was offline for too long.</string>
     <string name="chat_you_joined">You joined the squad</string>
     <string name="chat_you_left">You left the squad</string>
     <string name="chat_you_started">You started a trek</string>
-    <string name="chat_you_ended">You ended the trek</string>
+    <string name="chat_you_joined_trek">You joined the trek</string>
+    <string name="chat_you_ended">You finished the trek</string>
     <string name="chat_sos_you">You asked for help</string>
     <string name="chat_sos_safe">%1$s is safe</string>
     <string name="chat_sos_you_safe">You are safe</string>
