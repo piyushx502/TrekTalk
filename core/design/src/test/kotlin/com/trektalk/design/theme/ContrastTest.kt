@@ -94,6 +94,9 @@ class ContrastTest {
         check("text on the main button", page.onKey, page.key, TEXT)
         for (color in page.squads) check("letter of a squad", page.content, color, TEXT)
         check("path over the hills", page.hills.way, page.hills.near, SIGN)
+        for (hill in listOf(page.hills.sky, page.hills.far, page.hills.middle)) {
+            check("name in the mountains of Profile", page.content, hill, TEXT)
+        }
     }
 
     @Test

@@ -36,6 +36,8 @@ import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.profile.view.navigation.Settings
+import com.trektalk.profile.view.navigation.Statistics
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekHome
@@ -178,12 +180,14 @@ class TabSlideTest {
                 composable<TrekDetails> { }
                 composable<ProfileHome> { }
                 composable<About> { }
+                composable<Statistics> { }
+                composable<Settings> { }
             }
         }
         val screens = listOf(
             TrekHome to null, SquadHome to BottomNavOptions.Squad, SquadChat("room") to null,
             HistoryHome to BottomNavOptions.History, TrekDetails(1) to null,
-            ProfileHome to BottomNavOptions.Profile, About to null,
+            ProfileHome to BottomNavOptions.Profile, About to null, Statistics to null, Settings to null,
         )
         for ((screen, tab) in screens) {
             rule.runOnIdle { pages.navigate(screen) }

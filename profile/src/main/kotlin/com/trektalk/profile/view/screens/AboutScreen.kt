@@ -46,7 +46,7 @@ fun AboutScreen(version: String, io: CoroutineDispatcher = Dispatchers.IO) {
         card(list, "app", { LocalPageColors.current.head }, PaddingValues(18.dp)) {
             HeadRow(
                 stringResource(R.string.profile_trektalk), stringResource(R.string.profile_version, version),
-                Modifier.semantics(mergeDescendants = true) { }, R.drawable.ic_profile_trek, iconSize = 42.dp,
+                R.drawable.ic_profile_trek, Modifier.semantics(mergeDescendants = true) { },
             )
         }
         card(list, "facts", padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {

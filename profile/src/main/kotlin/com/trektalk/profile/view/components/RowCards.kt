@@ -17,6 +17,7 @@ import com.trektalk.design.components.PillButton
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
+import com.trektalk.profile.view.screens.ProfileWays
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.sos.TextAbility
@@ -43,7 +44,7 @@ internal fun NoTreksCard(onStart: () -> Unit) = Column(Modifier.padding(Space.xs
  */
 @Composable
 internal fun SafetyCard(
-    emergencyNumber: String, openPoints: Int, onContact: () -> Unit, onCheck: () -> Unit, onPrivacy: () -> Unit,
+    emergencyNumber: String, openPoints: Int, onContact: () -> Unit, onCheck: () -> Unit,
     textAbility: TextAbility = TextAbility.Impossible, onTexts: () -> Unit = {},
     /** The name of the first contact, and how many more there are. */
     name: String = "",
@@ -79,23 +80,14 @@ internal fun SafetyCard(
         },
         onCheck, isProblem = openPoints > 0,
     )
-    // The test is on the Trek check page.
-    PageRow(
-        DesignR.drawable.ic_call, stringResource(R.string.profile_ring),
-        stringResource(R.string.profile_ring_text), onCheck,
-    )
-    PageRow(
-        R.drawable.ic_profile_lock, stringResource(R.string.profile_privacy),
-        stringResource(R.string.profile_privacy_text), onPrivacy,
-    )
 }
 
+/** Everything that is seldom changed. [ways] leads to the pages behind it. */
 @Composable
-internal fun AppCard(
+internal fun SettingsCard(
     usualMode: TrackingMode?, appearance: Appearance, photoLoading: PhotoLoading, version: String, onMode: () -> Unit,
-    onAppearance: () -> Unit, onPhotos: () -> Unit, onAbout: () -> Unit,
+    onAppearance: () -> Unit, onPhotos: () -> Unit, ways: ProfileWays,
 ) = Column {
-    CardHead(stringResource(R.string.profile_the_app), Modifier.padding(bottom = Space.xs))
     PageRow(
         R.drawable.ic_profile_mode, stringResource(R.string.profile_usual_mode),
         stringResource(usualMode.title), onMode,
@@ -108,9 +100,18 @@ internal fun AppCard(
         R.drawable.ic_profile_photo, stringResource(R.string.profile_photos), stringResource(photoLoading.title),
         onPhotos,
     )
+    // The test is on the Trek check page.
+    PageRow(
+        DesignR.drawable.ic_call, stringResource(R.string.profile_ring),
+        stringResource(R.string.profile_ring_text), ways.onCheck,
+    )
+    PageRow(
+        R.drawable.ic_profile_lock, stringResource(R.string.profile_privacy),
+        stringResource(R.string.profile_privacy_text), ways.onPrivacy,
+    )
     PageRow(
         R.drawable.ic_profile_about, stringResource(R.string.profile_about_title),
         stringResource(R.string.profile_version, version),
-        onAbout,
+        ways.onAbout,
     )
 }

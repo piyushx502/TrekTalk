@@ -19,7 +19,6 @@ import com.trektalk.profile.view.components.monthName
 import com.trektalk.profile.view.components.nameProblem
 import com.trektalk.profile.view.components.readLicences
 import com.trektalk.profile.view.components.spokenHours
-import com.trektalk.profile.view.components.tilesInRow
 import com.trektalk.profile.view.components.unfinished
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.maps.Bounds
@@ -141,11 +140,6 @@ class ProfilePartsTest {
         val here = mapsSquare(null, Place(32.2411, 77.1892), 360)
         assertEquals(here, mapsSquare(null, Place(32.2412, 77.1893), 360))
         assertNotEquals(here, mapsSquare(null, Place(32.29, 77.1892), 360))
-    }
-
-    @Test
-    fun `with larger text fewer tiles stand beside each other`() {
-        assertEquals(listOf(3, 2, 1), listOf(1f, 1.3f, 2f).map(::tilesInRow))
     }
 
     @Test
