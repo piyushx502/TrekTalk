@@ -159,7 +159,10 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
                     onOpen = navController::openByHand,
                 ),
             )
-            OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel)
+            OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel) {
+                trekViewModel.askToJoin(it)
+                navController.openTrekHome()
+            }
 
             // After the screens, because opening a tab needs the tabs to exist.
             SquadOverlay(

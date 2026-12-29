@@ -79,7 +79,7 @@ The app works, but parts of it feel crowded, plain or jerky, and some things are
 3. The starter does not have to wait. Whoever has not answered can still join while the trek runs.
 4. The squad and its chat show **Trek is running**, who started it and who is with them. Everybody in the squad may see this and look at the map, also those who stay at home.
 5. While it runs, nobody can start a second trek with this squad. The app offers **Join the trek** instead. **Only me** and other squads still work.
-6. Each person finishes for themselves. The squad's trek is over when the last one has finished, or after 12 hours without a sign of anybody.
+6. Each person finishes for themselves. The squad's trek is over when the last one has finished, or after 12 hours without a sign of anybody. (Changed on 2026-12-29: the app never says that it is over without everybody having finished. The approved rules and what was built are in [spec 0034](0034-one-trek-for-the-squad.md).)
 7. An SOS goes to the whole squad, as today, also to those who stayed at home.
 
 This changes the privacy text: who is on the trek becomes visible to the squad. The server still cannot read names or positions.

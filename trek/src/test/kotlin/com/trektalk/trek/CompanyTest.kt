@@ -79,8 +79,9 @@ class CompanyTest {
                 TrekScreen(
                     state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) }, checkButton = {},
                     onAllow = {}, onSettings = {}, onFollowPhone = {},
-                    onStart = { _, company -> done += "start ${company.short()}" }, onFinish = {},
-                    onFinishInterrupted = {}, onCompany = { done += "change ${it.short()}" }, hasContact = hasContact,
+                    onStart = { _, company, _ -> done += "start ${company.short()}" }, onFinish = {},
+                    onFinishInterrupted = {}, onCompany = { company, _ -> done += "change ${company.short()}" },
+                    hasContact = hasContact,
                     onContact = {
                         done += "number $it"
                         hasContact = true
@@ -278,7 +279,8 @@ class CompanyTest {
         tap("Sahyadri group")
         rule.onNodeWithText("Change to Sahyadri group?").assertExists()
         rule.onNodeWithText(
-            "From now on, Sahyadri group gets your position, your talk and your SOS. Family no longer does.",
+            "From now on, Sahyadri group gets your position, your talk and your SOS. Family no longer does. " +
+                "Only the people with a tick are asked to come.",
         ).assertExists()
         assertTrue(done.isEmpty())
         tap("Change squad")

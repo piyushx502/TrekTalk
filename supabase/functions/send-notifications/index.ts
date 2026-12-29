@@ -6,7 +6,7 @@
 // It needs one secret, FCM_SERVICE_ACCOUNT. The SUPABASE_ ones are there by themselves.
 // Never write an address, a user, a key or a secret to the log.
 
-type Kind = "sos" | "sos_news" | "message" | "request" | "test";
+type Kind = "sos" | "sos_news" | "message" | "request" | "test" | "trek";
 type Person = { user: string; address: string };
 type Line = { line: number; kind: Kind; at: number; age: number; to: Person[] };
 /** One signal to one phone. It can stand for several lines. */
@@ -154,8 +154,9 @@ function forGoogle(signal: Signal) {
       android: {
         priority: "HIGH",
         ttl: `${Math.max(seconds, 0)}s`,
-        // While a phone is off, Google keeps only the newest signal for messages. Those for an SOS are all kept.
-        ...(signal.kind === "message" ? { collapse_key: "message" } : {}),
+        // While a phone is off, Google keeps only the newest signal for messages, and the newest for treks. Those for an
+        // SOS are all kept.
+        ...(signal.kind === "message" || signal.kind === "trek" ? { collapse_key: signal.kind } : {}),
       },
     },
   };
@@ -201,13 +202,14 @@ async function send(signal: Signal, project: string, token: string): Promise<Out
 
 // The work
 
-/** Messages and requests need only one signal for each phone, because the phone fetches everything that is new. */
+/** One signal of each kind is enough for messages, requests and treks: the phone fetches everything that is new. */
 function signalsFor(lines: Line[]): Signal[] {
   const signals: Signal[] = [];
   const together = new Map<string, Signal>();
   for (const { line, kind, at, age, to } of lines) {
     for (const person of to) {
-      const known = kind === "message" || kind === "request" ? together.get(`${kind} ${person.user}`) : undefined;
+      const isOnce = kind === "message" || kind === "request" || kind === "trek";
+      const known = isOnce ? together.get(`${kind} ${person.user}`) : undefined;
       if (known) {
         known.lines.push(line);
         if (at > known.at) Object.assign(known, { at, age });

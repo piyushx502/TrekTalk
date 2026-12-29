@@ -37,4 +37,46 @@
     <string name="contact_choose">Choose from contacts</string>
     <string name="contact_name">Name, if you like</string>
     <string name="about_person">About %1$s</string>
+    <string name="you">You</string>
+    <!-- The first is one name or several with commas, the second is the last name. -->
+    <string name="names_and">%1$s and %2$s</string>
+    <plurals name="names_others">
+        <item quantity="one">%1$s and %2$d other</item>
+        <item quantity="other">%1$s and %2$d others</item>
+    </plurals>
+    <plurals name="are_on_trek">
+        <item quantity="one">%1$s is on the trek</item>
+        <item quantity="other">%1$s are on the trek</item>
+    </plurals>
+    <plurals name="count_on_trek">
+        <item quantity="one">%1$d on the trek</item>
+        <item quantity="other">%1$d on the trek</item>
+    </plurals>
+    <string name="trek_running">Trek is running</string>
+    <string name="trek_running_by">Trek is running, started by %1$s at %2$s</string>
+    <string name="trek_with">Trek with %1$s</string>
+    <string name="trek_started_by">Started by %1$s at %2$s</string>
+    <string name="trek_started_by_you">Started by you at %1$s</string>
+    <string name="trek_started_at">Started at %1$s</string>
+    <string name="trek_no_news">No news since %1$s</string>
+    <string name="trek_no_news_text">There may be no signal.</string>
+    <string name="trek_join">Join</string>
+    <string name="trek_join_it">Join the trek</string>
+    <string name="trek_not_now">Not now</string>
+    <string name="trek_who">Who is on the trek</string>
+    <string name="trek_done">Done</string>
+    <string name="trek_status_on">On the trek</string>
+    <string name="trek_status_finished">Finished</string>
+    <string name="trek_status_not_coming">Not coming</string>
+    <string name="trek_status_no_answer">No answer yet</string>
+    <string name="trek_status_not_asked">Not asked</string>
+    <!-- This phone does not know whether the person was asked. -->
+    <string name="trek_status_unknown">Not on the trek</string>
+    <string name="trek_since">Since %1$s</string>
+    <string name="trek_so_far">%1$s so far</string>
+    <string name="trek_away">%1$s away</string>
+    <string name="trek_at">At %1$s</string>
+    <string name="trek_asked_at">Asked at %1$s</string>
+    <string name="trek_answered_at">Answered at %1$s</string>
+    <string name="trek_can_join">Can still join</string>
 </resources>

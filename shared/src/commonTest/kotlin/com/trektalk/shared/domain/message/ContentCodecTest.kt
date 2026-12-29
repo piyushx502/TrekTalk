@@ -45,6 +45,10 @@ class ContentCodecTest {
         Content.ChatRead(MessageId(1, 2, 3), 4_000_000_000),
         Content.ChatDelete(-2, 3),
         Content.ChatTrek(true, "Asha"),
+        Content.TrekStart(emptySet(), ""),
+        Content.TrekStart((1L..200L).toSet(), "Asha आशा"),
+        Content.TrekNote(TrekStep.StillHere, -7, 4_000_000_000, 3_999_999_999, "Ravi"),
+        Content.TrekNote(TrekStep.NotComing, 0, 0, 0, ""),
         Content.ChatPhoto(PhotoNote(STORED_ID, 1_280, 1, 90_000), "Camp 🏔️\nआशा", "Asha आशा", MessageId(-5, 6, 7)),
         Content.ChatPhoto(PhotoNote(STORED_ID, 1, 1_280, 1), "", ""),
         Content.ChatPlace(-28.6139391, 77.2090212, 4.5f, "Left path", "Ravi", MessageId(1, 2, 3)),
@@ -109,6 +113,8 @@ class ContentCodecTest {
         assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatReaction, ByteArray(16) + 7) }
         assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatDelete, ByteArray(9)) }
         assertFailsWith<MalformedContentException> { decodeContent(MessageType.ChatTrek, byteArrayOf(1, 49)) }
+        assertFailsWith<MalformedContentException> { decodeContent(MessageType.TrekStart, byteArrayOf(0, 1, 9)) }
+        assertFailsWith<MalformedContentException> { decodeContent(MessageType.TrekNote, ByteArray(18)) }
     }
 
     @Test

@@ -58,8 +58,8 @@ class TrekPanelTest {
                         Text("SOS", it)
                     },
                     checkButton = {}, onAllow = {}, onSettings = {}, onFollowPhone = {},
-                    onStart = { mode, _ -> started += mode }, onFinish = { finished++ },
-                    onFinishInterrupted = { finished++ }, onCompany = {}, hasContact = true, onContact = {},
+                    onStart = { mode, _, _ -> started += mode }, onFinish = { finished++ },
+                    onFinishInterrupted = { finished++ }, onCompany = { _, _ -> }, hasContact = true, onContact = {},
                 )
             }
         }

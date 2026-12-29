@@ -19,7 +19,8 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 - **Trek check** has the line **SOS while TrekTalk is closed**. It says what is missing. There you can also tap **Send a test alarm to this phone**. Do this once before a trek, with TrekTalk closed and the phone locked.
 - **After Force stop in Android's settings, nothing arrives** until you open TrekTalk again. After a restart, nothing arrives until you unlock the phone.
 - Some phones stop closed apps. Choose **No restrictions** for the battery, and on a Xiaomi, Redmi or Poco phone also allow **Autostart**.
-- You can silence messages, requests, SOS and the notice about photos separately in Android's settings. SOS has two entries there. Leave both on.
+- When somebody starts a trek and asks you, you get **Are you coming?** with **Join** and **Not now**. **Not now** answers without opening TrekTalk. **Join** opens it and asks once more. If you are not asked, you get a silent line. A muted squad sends neither.
+- You can silence messages with the questions about a trek, requests, SOS and the notice about photos separately in Android's settings. SOS has two entries there. Leave both on.
 - A phone without Google services gets nothing while TrekTalk is closed. Keep it open or record a trek.
 
 ## Widget
@@ -94,8 +95,15 @@ The chat of every squad that got an SOS shows a red line with who needs help, si
 ## Who comes along
 
 - When you start a trek, the app asks **Who are you trekking with?** Only that squad sees your position, hears you and gets your SOS.
+- The people of the squad stand below its name, each with a tick. Whoever has a tick is asked to come. Take the tick away for those who stay at home. They only get a silent line, and your SOS still reaches them. The trek starts at once and waits for nobody.
+- **Joining:** tap **Join** in the notification, at the top of the chat, or on the **Trek** tab, then **Join the trek**. Your phone then starts its own recording. Nobody else can start it for you. You can join as long as the trek runs, also after **Not now**.
+- If you record already, the same recording goes on with this squad.
+- **Who is on the trek:** the map says for example **3 on the trek**. Tap it to see everybody. The whole squad sees this list.
+- Each person finishes alone. The trek is over when everybody has finished.
+- **No news since** with a time means that a phone has not been heard from for more than an hour. It may have no signal or an empty battery. It does not mean that the person is safe.
+- If two people start at the same time, it becomes one trek by itself.
 - **Only me** shares nothing. An SOS then goes only to your emergency contact, as a text.
-- While you record, the name is at the top left of the map. Tap it to change the squad. During an SOS it cannot be changed.
+- While you record, the name is at the top left of the map. Tap it, then **Change squad**, to change the squad. During an SOS it cannot be changed.
 - If you are removed from the squad of your trek, the app asks again. Until you answer, nobody gets your position, and an SOS goes to all your squads.
 
 ## Talking

@@ -67,6 +67,7 @@ class PushSignals(
         PushKind.SosNews -> news()
         PushKind.Message -> fetch(Notice.General.Message, listOf(Lane.Urgent, Lane.Written, Lane.Voice))
         PushKind.Request -> fetch(Notice.General.Request, listOf(Lane.Urgent), asksForRequests = true)
+        PushKind.Trek -> fetch(Notice.General.Trek, listOf(Lane.Urgent, Lane.Written))
         PushKind.Test -> test(signal)
     }
 

@@ -30,8 +30,10 @@ import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.shared.data.chat.Playing
 import com.trektalk.shared.data.chat.Recording
+import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.chat.ChatPerson
 import com.trektalk.shared.domain.chat.ChatPreview
+import com.trektalk.shared.domain.chat.EventKind
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.chat.ReactionCount
 import com.trektalk.shared.domain.chat.ReadBy
@@ -40,7 +42,9 @@ import com.trektalk.shared.presentation.chat.ChatState
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.ChatGrowth
+import com.trektalk.squad.view.components.ChatTrekContent
 import com.trektalk.squad.view.components.DeleteContent
+import com.trektalk.squad.view.components.Me
 import com.trektalk.squad.view.components.MicrophoneContent
 import com.trektalk.squad.view.components.ReactionsContent
 import com.trektalk.squad.view.components.ReadContent
@@ -77,6 +81,56 @@ class ChatPictures : Pictures() {
 
     @Test
     fun chat() = chat("main", sounds = ChatSounds(playing = { Playing("trek", idOf(3), 0.4f) }))
+
+    private val trekLines = chatOf(
+        listOf(
+            text(1, meera, "I have the lunch with me"),
+            ChatEntry.Event(now - 3_600, EventKind.TrekStarted, "Meera"),
+            ChatEntry.Event(now - 3_360, EventKind.TrekJoined, "Ishaan"),
+            ChatEntry.Event(now - 3_300, EventKind.TrekJoined, null),
+            ChatEntry.Event(now - 3_000, EventKind.TrekEnded, "Ishaan"),
+            ChatEntry.Event(now - 2_900, EventKind.TrekSilent, "Ravi"),
+        ),
+    )
+    private val toJoin get() = onTrek(trekOf(isMine = false), resting)
+
+    @Test
+    fun trek() = chat("trek", chat = trekLines, state = toJoin, talk = null)
+
+    @Test
+    fun trekDark() = chat("trek", Look.Dark, trekLines, toJoin, talk = null)
+
+    @Test
+    fun trekLarge() = chat("trek", Look.LargeText, trekLines, toJoin, talk = null)
+
+    @Test
+    fun trekSideways() = chat("trek", Look.Sideways, trekLines, toJoin, talk = null)
+
+    @Test
+    fun trekOwn() = chat("trek-own", chat = trekLines, state = onTrek(trekOf(isMine = true)))
+
+    @Test
+    fun trekSilent() = chat(
+        "trek-silent", chat = trekLines, state = onTrek(trekOf(isMine = false, silentSince = now - 9_000), resting),
+        talk = null,
+    )
+
+    private fun trekSheet(look: Look, isMine: Boolean) = picture("sheet-trek", look) {
+        Box(Modifier.fillMaxWidth().background(LocalPageColors.current.ground).padding(top = 31.dp)) {
+            SheetContent("Trek with Sahyadri group") {
+                ChatTrekContent(trek, trekOf(isMine), Me("Asha"), {}, {})
+            }
+        }
+    }
+
+    @Test
+    fun trekSheet() = trekSheet(Look.Light, isMine = false)
+
+    @Test
+    fun trekSheetDark() = trekSheet(Look.Dark, isMine = true)
+
+    @Test
+    fun trekSheetLarge() = trekSheet(Look.LargeText, isMine = false)
 
     @Test
     fun chatDark() = chat("main", Look.Dark, sounds = ChatSounds(playing = { Playing("trek", idOf(3), 0.4f) }))

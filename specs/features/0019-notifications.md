@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner on 2026-12-24 with all five recommendations. The app part was built on 2026-12-24. Its automatic tests pass with a stand-in for Google. Not yet tried with Google's real service, on a virtual phone or on real phones.
 
+**Changed on 2026-12-30** by [spec 0034](0034-one-trek-for-the-squad.md): a new notification when a trek starts, and the kind `trek` for Google.
+
 **Changes when built:** the important limit in [spec 0006](0006-squad-map-and-sos.md) and [spec 0014](0014-several-squads-and-safe-sos.md) (a closed app gets no SOS), and rule 6 of [spec 0015](0015-squad-list.md) (nobody is told about mute).
 
 ## What this feature is for

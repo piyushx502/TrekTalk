@@ -137,6 +137,14 @@ class SquadRulesTest {
     }
 
     @Test
+    fun `a squad with a running trek says so, and who is on it`() {
+        state = onTrek(trekOf(isMine = false), resting)
+        show()
+        rule.onNode(hasText("Sahyadri group") and hasText("Trek is running") and hasText("Meera, Ishaan"))
+            .assertExists()
+    }
+
+    @Test
     fun `a tap opens the chat, and holding offers to pin and to mute`() {
         show()
         val row = rule.onNode(hasText("Family") and hasClickAction())

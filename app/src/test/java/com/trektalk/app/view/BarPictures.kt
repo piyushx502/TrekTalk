@@ -90,8 +90,8 @@ class BarPictures : Pictures() {
                         )
                     },
                     checkButton = { TrekCheckButton(PushState.NotAsked) {} },
-                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
-                    onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
+                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
+                    onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
                 )
             }
         }

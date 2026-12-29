@@ -24,6 +24,7 @@ import com.trektalk.shared.data.squad.SquadListeners
 import com.trektalk.shared.data.squad.SquadMap
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
+import com.trektalk.shared.data.squad.SquadTreks
 import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.squad.isAppOpen
 import com.trektalk.shared.data.squad.shouldConnect
@@ -73,7 +74,7 @@ fun sharedModule(config: SharedConfig): Module = module {
 
     single { SoundTurns() }
 
-    // These four need the squads, which need them. They ask for the squads only when something happens.
+    // These five need the squads, which need them. They ask for the squads only when something happens.
     single { Voice(get(), get(), get(), get(), get(), { getOrNull() }, get(), get(IO)) }
     single {
         SquadMap(
@@ -108,6 +109,9 @@ fun sharedModule(config: SharedConfig): Module = module {
             loadsPhotos(get<AppSettings>().photoLoading, getOrNull<PhoneNetwork>()?.isFree ?: flowOf(false)),
         )
     } bind Chats::class
+    single {
+        SquadTreks(get(), { getOrNull() }, get(), get(), get(IO), get<TrekRecorder>().isRecording)
+    }
     single { PhotoSaver(get(), getOrNull() ?: NoAlbums) }
     single<ChatVoice> {
         // The chats are asked for only when something is sent or played.
@@ -140,10 +144,13 @@ fun sharedModule(config: SharedConfig): Module = module {
                     get<TrekRecorder>().isRecording,
                     get<SosCenter>().own,
                     get<TrekDatabase>().messageDao().newestUrgent(),
+                    get<TrekDatabase>().messageDao().newestTrekNote(),
                 ),
                 io = get(IO),
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
-                listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>()),
+                listener = SquadListeners(
+                    get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>(), get<SquadTreks>(),
+                ),
                 isRecording = get<TrekRecorder>().isRecording,
                 isVisible = get<AppVisibility>().isVisible,
                 ownPicture = get<OwnPicture>().bytes,
@@ -156,7 +163,7 @@ fun sharedModule(config: SharedConfig): Module = module {
 
 /** One view model for each screen or part of it. */
 private fun Module.screens() {
-    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull(), get()) }
+    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull(), get(), get()) }
     viewModel { HistoryViewModel(get()) }
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
     viewModel { SquadViewModel(getOrNull(), get(), get(), get<SosCenter>().own) }

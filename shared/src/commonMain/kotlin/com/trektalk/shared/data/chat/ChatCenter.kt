@@ -164,7 +164,6 @@ class ChatCenter(
             scope.launch { database.invalidationTracker.createFlow("chat_sounds").collect { addBars(loudness) } }
         }
         scope.launch { readNotes.run() }
-        scope.launch { tellAboutTreks() }
         scope.launch { squads()?.goneRooms?.collect { goneRooms.value = it } }
     }
 
@@ -323,11 +322,7 @@ class ChatCenter(
         return Content.VoiceClip(talkId, packets)
     }
 
-    private fun ownName(): String {
-        var name = store.name
-        while (name.encodeToByteArray().size > MAX_NAME_BYTES) name = name.dropLast(1)
-        return name
-    }
+    private fun ownName(): String = store.sentName
 
     override suspend fun tryAgain(roomId: String, id: MessageId) = lasting {
         // First, or a photo could leave before a voice message that waits for the same tap.
@@ -484,11 +479,6 @@ class ChatCenter(
 
             is Content.ChatDelete -> deleted(roomId, MessageId(id.senderId, content.session, content.seq))
 
-            is Content.ChatTrek -> {
-                learnName(roomId, id.senderId, content.name)
-                addTrek(roomId, message, content.isStarted, isMine = false)
-            }
-
             else -> Unit
         }
     }
@@ -523,12 +513,6 @@ class ChatCenter(
                 deleted(roomId, target)
                 // The ticks are now those of the deletion.
                 dao.setQueued(roomId, target, outboxId)
-            }
-
-            is Content.ChatTrek -> {
-                dao.addRoom(ChatRoom(roomId))
-                dao.setOnTrek(roomId, content.isStarted)
-                addTrek(roomId, message, content.isStarted, isMine = true)
             }
 
             else -> Unit
@@ -615,11 +599,6 @@ class ChatCenter(
         }
     }
 
-    private fun addTrek(roomId: String, message: ReceivedMessage, isStarted: Boolean, isMine: Boolean) {
-        val kind = if (isStarted) ChatKind.TrekStarted else ChatKind.TrekEnded
-        dao.add(ChatRow(roomId, message.id, kind, message.time, message.time + KEEP_CHAT_SECONDS, isMine))
-    }
-
     override fun sent(message: OutboxMessage) {
         // Nobody knows of a photo before its note is there too.
         if (message.type == MessageType.ChatPhotoData.code) return
@@ -701,6 +680,8 @@ class ChatCenter(
         dao.emptyLeftRooms().forEach(dao::deleteRoom)
         dao.deleteOldReactions(time - KEEP_CHAT_SECONDS)
         dao.deleteOldDeletions(time - KEEP_CHAT_SECONDS)
+        database.trekNoteDao().bringBack(latest, time)
+        database.trekNoteDao().deleteOld(time - KEEP_CHAT_SECONDS)
         database.messageDao().dropOldChat(time - KEEP_CHAT_SECONDS)
     }
 
@@ -741,23 +722,6 @@ class ChatCenter(
             }
             val bytes = ByteArray(bars.size) { (bars[it].coerceIn(0f, 1f) * 255).toInt().toByte() }
             withContext(io) { dao.setBars(row.roomId, row.id, bytes) }
-        }
-    }
-
-    /** Tells a squad that a trek with it has started or ended, also if the app was closed in between. */
-    private suspend fun tellAboutTreks() {
-        val squads = squads() ?: return
-        combine(isRecording, squads.trekCompany, squads.rooms, ::Triple).collect { (isRecording, company, rooms) ->
-            val told = withContext(io) { dao.roomsOnTrek() }
-            for (roomId in told) {
-                if (company != TrekCompany.OneSquad(roomId)) {
-                    squads.queue(roomId, Content.ChatTrek(false, ownName()), now())
-                }
-            }
-            val roomId = (company as? TrekCompany.OneSquad)?.roomId?.takeIf { it in rooms && it !in told }
-            if (isRecording && roomId != null) {
-                squads.queue(roomId, Content.ChatTrek(true, ownName()), now())
-            }
         }
     }
 }

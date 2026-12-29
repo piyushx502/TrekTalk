@@ -48,6 +48,15 @@ class SquadPictures : Pictures() {
     )
 
     @Test
+    fun trekRunning() = squad("trek", onTrek(trekOf(isMine = true)))
+
+    @Test
+    fun trekRunningDark() = squad("trek", onTrek(trekOf(isMine = false), resting), look = Look.Dark)
+
+    @Test
+    fun trekRunningLarge() = squad("trek", onTrek(trekOf(isMine = false), resting), look = Look.LargeText)
+
+    @Test
     fun notSetUp() = squad("not-set-up", SquadState(isSetUp = false))
 
     @Test

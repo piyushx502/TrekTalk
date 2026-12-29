@@ -8,6 +8,9 @@ import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.squad.JoinRequest
+import com.trektalk.shared.domain.squad.SquadSummary
+import com.trektalk.shared.domain.squad.TrekQuestion
+import com.trektalk.shared.domain.squad.TrekStatus
 import com.trektalk.shared.storage.ChatDao
 import com.trektalk.shared.storage.ChatKind
 import com.trektalk.shared.storage.LocalSettings
@@ -30,6 +33,12 @@ import kotlinx.coroutines.sync.withLock
 /** A squad makes a sound at most once in this time. */
 private const val SOUND_SECONDS = 60L
 
+/** Several people who start one after the other ask only once with a sound. */
+private const val TREK_SOUND_SECONDS = 10 * 60L
+
+/** Later than this, a question about a trek makes no sound. */
+private const val TREK_NEW_SECONDS = 60 * 60L
+
 /**
  * Keeps the notifications equal to what is saved on this phone, whichever way it came. Something that was shown once
  * is not shown again after the user has wiped it away, also not after a new start of the app.
@@ -49,7 +58,10 @@ class Notices(
     private class Place(val isVisible: Boolean, val openRoomId: String?)
 
     /** What a notification says about a squad. */
-    private data class Titled(val title: String?, val isMuted: Boolean)
+    private data class Titled(val title: String?, val isMuted: Boolean, val trek: Asking?)
+
+    /** Somebody has started a trek, and this phone has not answered. Each question has a [key], the oldest first. */
+    private data class Asking(val questions: List<Pair<String, TrekQuestion>>, val names: Map<Long, String>)
 
     private class Found(
         val alerts: List<SosAlert>, val own: OwnSos?, val squads: Map<String, Titled>,
@@ -70,8 +82,19 @@ class Notices(
 
     /** Only what a notification says. The rest of a squad changes with every report of a member. */
     private val titles: Flow<Map<String, Titled>> = squads?.summaries
-        ?.map { all -> all.associate { it.roomId to Titled(it.title, it.isMuted) } }?.distinctUntilChanged()
+        ?.map { all -> all.associate { it.roomId to Titled(it.title, it.isMuted, it.asking()) } }
+        ?.distinctUntilChanged()
         ?: flowOf(emptyMap())
+
+    private fun SquadSummary.asking(): Asking? {
+        val trek = trek?.takeIf { it.isOpen && it.me?.status != TrekStatus.Finished && it.questions.isNotEmpty() }
+            ?: return null
+        val ids = trek.questions.map { it.id.senderId }
+        return Asking(
+            trek.questions.map { "$roomId ${it.id.senderId}.${it.id.session}.${it.id.seq}" to it },
+            members.filter { it.senderId in ids }.associate { it.senderId to it.name },
+        )
+    }
 
     private val state: Flow<Now> = combine(
         combine(
@@ -135,10 +158,15 @@ class Notices(
         drawAnswers(now, wanted)
         drawMessages(now, shown, wanted)
         val unasked = drawRequests(now, wanted)
+        drawTreks(now, shown, wanted)
         for ((notice, count) in general.value) {
             wanted += notice.tag
             if (postedGeneral[notice] == count) continue
-            if (notice != Notice.General.Sos) show(notice, mannerOf(now, ALL))
+            when (notice) {
+                Notice.General.Sos -> Unit
+                Notice.General.Trek -> show(notice, Manner.Quiet)
+                else -> show(notice, mannerOf(now, ALL))
+            }
         }
         postedGeneral = general.value
         for (tag in shown - wanted) {
@@ -271,22 +299,66 @@ class Notices(
         return unasked
     }
 
+    /** The question goes away as soon as it is answered, or the trek is over. */
+    private fun drawTreks(now: Now, shown: Set<String>, wanted: MutableSet<String>) {
+        val told = settings.texts(TOLD_TREKS)
+        val all = mutableSetOf<String>()
+        for ((roomId, squad) in now.found.squads) {
+            val asking = squad.trek ?: continue
+            all += asking.questions.map { it.first }
+            if (squad.isMuted) continue
+            val (_, question) = asking.questions.lastOrNull { it.second.isForMe } ?: asking.questions.last()
+            val notice = Notice.TrekStarts(
+                roomId, squad.title, asking.names[question.id.senderId], question.isForMe,
+            )
+            val new = asking.questions.filter { it.first !in told }.map { it.second }
+            if (new.isNotEmpty()) remove(Notice.General.Trek)
+            when {
+                // The chat itself shows it at the top.
+                isOpen(now, roomId) -> Unit
+                new.isNotEmpty() -> {
+                    val isLoud = new.any { it.isForMe && this.now() - it.time < TREK_NEW_SECONDS }
+                    show(notice, if (isLoud) mannerOfTrek(now, roomId) else Manner.Quiet)
+                    wanted += notice.tag
+                }
+                notice.tag in shown -> {
+                    if (posted[notice.tag] != notice) show(notice, Manner.Quiet)
+                    wanted += notice.tag
+                }
+            }
+        }
+        if (all != told) settings.setTexts(TOLD_TREKS, all)
+    }
+
+    /** Never the alarm of an SOS, and no sound during the own SOS. */
+    private fun mannerOfTrek(now: Now, roomId: String): Manner {
+        if (now.place.isVisible || now.found.own != null) return Manner.Quiet
+        return if (mayRing(roomId, TREK_SOUNDS, TREK_SOUND_SECONDS)) Manner.Normal else Manner.Quiet
+    }
+
     /** Messages of one squad, or without a squad, make a sound at most once a minute. */
     private fun mannerOf(now: Now, roomId: String): Manner {
         if (now.place.isVisible) return Manner.Quiet
-        val time = this.now()
-        val sounds = settings.texts(SOUNDS).associate { it.substringAfter(' ') to it.substringBefore(' ').toLong() }
-            .filterValues { time - it in 0 until SOUND_SECONDS }
-        if (roomId in sounds || ALL in sounds) return Manner.Quiet
-        settings.setTexts(SOUNDS, (sounds + (roomId to time)).map { (room, at) -> "$at $room" }.toSet())
-        return Manner.Normal
+        return if (mayRing(roomId, SOUNDS, SOUND_SECONDS)) Manner.Normal else Manner.Quiet
+    }
+
+    /** True at most once in so many [seconds]. The last times are saved under [name]. */
+    private fun mayRing(roomId: String, name: String, seconds: Long): Boolean {
+        val time = now()
+        val sounds = settings.texts(name).associate { it.substringAfter(' ') to it.substringBefore(' ').toLong() }
+            .filterValues { time - it in 0 until seconds }
+        if (roomId in sounds || ALL in sounds) return false
+        settings.setTexts(name, (sounds + (roomId to time)).map { (room, at) -> "$at $room" }.toSet())
+        return true
     }
 
     private companion object {
         const val TOLD_ENDS = "toldSosEnds"
         const val TOLD_ANSWERS = "toldSosAnswers"
         const val TOLD_REQUESTS = "toldRequests"
+        const val TOLD_TREKS = "toldTreks"
         const val SOUNDS = "noticeSounds"
+        const val TREK_SOUNDS = "trekSounds"
 
         /** For a message whose squad is not known. */
         const val ALL = "all"
