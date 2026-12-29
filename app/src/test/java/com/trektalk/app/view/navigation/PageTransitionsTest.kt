@@ -7,6 +7,8 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.profile.view.navigation.Settings
+import com.trektalk.profile.view.navigation.Statistics
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
@@ -28,6 +30,7 @@ class PageTransitionsTest {
     fun `a screen of the same tab is a page`() {
         val pages = listOf(
             OfflineMapsHome::class, About::class, ProfileCheck::class, Privacy::class, ProfileTrek::class,
+            Statistics::class, Settings::class,
         )
         for (page in pages) {
             assertEquals(PageChange.Page, pageChange(ProfileHome::class, page))

@@ -5,7 +5,7 @@ TrekTalk records your trek and keeps a small group in touch: positions, messages
 ## Before the trek
 
 1. On the **Trek** tab or in **Profile**, tap **Trek check** and fix everything it lists at the top. The battery setting matters most: without it, the phone may stop the recording.
-2. In **Profile**, at the far right of the tabs, tap **Offline maps**, then **Add an area**, and download the area while you have Wi-Fi.
+2. In **Profile**, at the far right of the tabs, tap **Settings**, **Offline maps**, then **Add an area**, and download the area while you have Wi-Fi.
 3. Open the app with your squad the day before, and check that everyone shows as online.
 4. Set an emergency contact in **Profile** (you can add up to five), so that they get a text with your position during an SOS. Android asks whether TrekTalk may send SMS. If you refuse, you press send yourself.
 5. Tell someone who is not coming where you are going and when you will be back.
@@ -49,15 +49,17 @@ The chat of every squad that got an SOS shows a red line with who needs help, si
 
 ## Profile
 
-- At the top are your name and the distance of all your treks. Below are your totals, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek, or **Treks** to see them all in History.
+- At the top is your name in the mountains. The path to it passes the distance of all your treks, their number and your climb. Tap **Treks** to see them all in History. Below are **Safety** and two pages: **Statistics** and **Settings**.
+- **Statistics** has the time of all your treks, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek.
 - Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
+- **Settings** has the next five, and also **Privacy** and **About TrekTalk**.
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
 - **Tracking mode** is **Ask every time**, **Endurance** or **Performance**. A recording that an SOS starts is in Endurance.
-- **Does this phone ring?** under **Safety** opens **Trek check**, where you can send the test alarm.
+- **Does this phone ring?** opens **Trek check**, where you can send the test alarm.
 - **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
 - **Loading photos** says when photos in your chats are loaded: **Wi-Fi and mobile data**, **Only on Wi-Fi**, or **Only after a tap**. A photo has about 70 KB. Texts, voice messages, places and SOS always load.
 - **Emergency contacts** under **Safety** is a list of up to five. **+ Add a contact** adds one. **Choose from contacts** fills in a name and number from your phone's contact list; TrekTalk sees only that person. Each can be changed, removed and moved up or down. The first in the list is texted first. The same number is not added twice, also not once with +91 and once without.
-- **Trek check**, **Privacy** and **About TrekTalk** are here too.
+- **Trek check** under **Safety** says how much there is still to look at.
 - On **Squad**, **History** and **Profile** you can slide to the side to open the tab beside. There is no sliding on the map, in a chat or in an open page.
 
 ## Your squad
@@ -129,6 +131,6 @@ An SOS needs mobile signal or Wi-Fi, and the text needs mobile signal. Without e
 | The route has gaps | Check the battery setting in **Trek check** |
 | A person's position is old | They may have no signal, or they are not recording |
 | No connection, although there is signal | Open the **Squad** tab and wait a minute. The app keeps trying by itself |
-| The map is grey | That area was not downloaded and there is no signal. See **Offline maps** in **Profile** |
+| The map is grey | That area was not downloaded and there is no signal. See **Offline maps** in **Profile**, **Settings** |
 | Nothing arrives while the app is closed | Open **Trek check** and look at **SOS while TrekTalk is closed**, then send a test alarm |
 | You lost your phone | Ask an admin to remove it from the squad. The squad then gets a new key |

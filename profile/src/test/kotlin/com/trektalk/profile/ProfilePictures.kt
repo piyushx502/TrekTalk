@@ -33,6 +33,8 @@ import com.trektalk.profile.view.components.NameProblem
 import com.trektalk.profile.view.components.PhotoForm
 import com.trektalk.profile.view.screens.AboutScreen
 import com.trektalk.profile.view.screens.ProfileScreen
+import com.trektalk.profile.view.screens.SettingsScreen
+import com.trektalk.profile.view.screens.StatisticsScreen
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
@@ -49,16 +51,21 @@ private const val END = 30
 
 class ProfilePictures : Pictures() {
     @Composable
-    private fun Profile(first: Int = 0, offset: Int = 0, state: ProfileState = ProfileState(totals)) = ProfileScreen(
-        state, "Asha", canRename = true, "98000 00000", openPoints = 2, OfflineMapsState(areas), "0.8.0",
-        list = rememberLazyListState(first, offset), textAbility = TextAbility.NotAllowed,
-    )
+    private fun Profile(first: Int = 0, offset: Int = 0, totals: TrekTotals? = com.trektalk.profile.totals) =
+        ProfileScreen(
+            totals, "Asha", canRename = true, "98000 00000", openPoints = 2,
+            list = rememberLazyListState(first, offset), textAbility = TextAbility.NotAllowed,
+        )
 
     @Composable
-    private fun Empty() = ProfileScreen(
-        ProfileState(TrekTotals(0, 0, null)), "", canRename = true, "", openPoints = 1,
-        OfflineMapsState(emptyList()), "0.8.0",
-    )
+    private fun Statistics(first: Int = 0) = StatisticsScreen(totals, list = rememberLazyListState(first))
+
+    @Composable
+    private fun Settings(first: Int = 0, maps: OfflineMapsState = OfflineMapsState(areas)) =
+        SettingsScreen(ProfileState(totals), maps, "0.8.0", list = rememberLazyListState(first))
+
+    @Composable
+    private fun Empty() = ProfileScreen(TrekTotals(0, 0, null), "", canRename = true, "", openPoints = 1)
 
     private fun page(name: String, look: Look, content: @Composable () -> Unit) =
         picture(name, look) { InApp(look) { content() } }
@@ -88,10 +95,46 @@ class ProfilePictures : Pictures() {
     fun endSideways() = page("profile-end", Look.Sideways) { Profile(END) }
 
     @Test
-    fun folding() = page("profile-folding", Look.Light) { Profile(first = 2, offset = 120) }
+    fun folding() = page("profile-folding", Look.Light) { Profile(first = 0, offset = 700) }
 
     @Test
-    fun yearLargeText() = page("profile-year", Look.LargeText) { Profile(first = 2) }
+    fun statisticsLight() = page("statistics", Look.Light) { Statistics() }
+
+    @Test
+    fun settingsLight() = page("settings", Look.Light) { Settings() }
+
+    @Test
+    fun settingsEndLight() = page("settings-end", Look.Light) { Settings(END) }
+
+    @Test
+    fun statisticsDark() = page("statistics", Look.Dark) { Statistics() }
+
+    @Test
+    fun settingsDark() = page("settings", Look.Dark) { Settings() }
+
+    @Test
+    fun settingsEndDark() = page("settings-end", Look.Dark) { Settings(END) }
+
+    @Test
+    fun statisticsLargeText() = page("statistics", Look.LargeText) { Statistics() }
+
+    @Test
+    fun settingsLargeText() = page("settings", Look.LargeText) { Settings() }
+
+    @Test
+    fun settingsEndLargeText() = page("settings-end", Look.LargeText) { Settings(END) }
+
+    @Test
+    fun statisticsSideways() = page("statistics", Look.Sideways) { Statistics() }
+
+    @Test
+    fun settingsSideways() = page("settings", Look.Sideways) { Settings() }
+
+    @Test
+    fun settingsEndSideways() = page("settings-end", Look.Sideways) { Settings(END) }
+
+    @Test
+    fun yearLargeText() = page("profile-year", Look.LargeText) { Statistics(first = 1) }
 
     private fun open(name: String) = rule.onNodeWithContentDescription(name).performClick()
 
@@ -105,7 +148,7 @@ class ProfilePictures : Pictures() {
     fun daysLargeText() = days(Look.LargeText)
 
     private fun days(look: Look) {
-        page("profile-days", look) { Profile(first = 2) }
+        page("profile-days", look) { Statistics(first = 1) }
         open("December: 14.2 km")
         rule.waitForIdle()
         save("profile-days", look)
@@ -114,7 +157,7 @@ class ProfilePictures : Pictures() {
     /** The movement cannot be seen in one picture, so it is saved in steps. */
     @Test
     fun opening() {
-        page("film-days-0", Look.Light) { Profile(first = 2) }
+        page("film-days-0", Look.Light) { Statistics(first = 1) }
         rule.mainClock.autoAdvance = false
         open("October: 32.6 km")
         for (step in 1..5) {
@@ -124,10 +167,7 @@ class ProfilePictures : Pictures() {
     }
 
     @Test
-    fun recordsLargeText() = page("profile-records", Look.LargeText) { Profile(first = 3) }
-
-    @Test
-    fun mapsLargeText() = page("profile-maps", Look.LargeText) { Profile(first = 4) }
+    fun recordsLargeText() = page("profile-records", Look.LargeText) { Statistics(first = 2) }
 
     @Test
     fun emptyLight() = page("profile-empty", Look.Light) { Empty() }
@@ -139,27 +179,29 @@ class ProfilePictures : Pictures() {
     fun emptyLargeText() = page("profile-empty", Look.LargeText) { Empty() }
 
     @Test
-    fun notYetKnown() = page("profile-unknown", Look.Light) { Profile(state = ProfileState(totals.copy(sums = null))) }
+    fun notYetKnown() = page("profile-unknown", Look.Light) { Profile(totals = totals.copy(sums = null)) }
 
     @Test
     fun areaTooLarge() = page("profile-too-large", Look.Dark) {
-        ProfileScreen(
-            ProfileState(totals), "", canRename = false, "", openPoints = 0,
-            OfflineMapsState(listOf(area(1, "Triund", AreaState.TooLarge, 50))), "0.8.0",
-            list = rememberLazyListState(END),
-        )
+        Settings(maps = OfflineMapsState(listOf(area(1, "Triund", AreaState.TooLarge, 50))))
     }
 
     @Test
     fun withoutSquads() = page("profile-no-squads", Look.Light) {
-        ProfileScreen(
-            ProfileState(totals), "", canRename = false, "", openPoints = 0, OfflineMapsState(areas), "0.8.0",
-        )
+        ProfileScreen(totals, "", canRename = false, "", openPoints = 0)
     }
 
     @Test
     fun rightToLeft() = picture("profile-rtl", Look.Light) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { Profile() }
+    }
+
+    @Test
+    fun longWords() = page("profile-long", Look.Light) {
+        ProfileScreen(
+            TrekTotals(12_345, 0, sums.copy(distanceMeters = 123_456_700.0, climbMeters = 9_876_543.0)),
+            "Venkatanarasimha Rajuvaripeta", canRename = true, "", openPoints = 0,
+        )
     }
 
     @Test
@@ -225,8 +267,8 @@ class ProfilePictures : Pictures() {
     @Test
     fun severalContactsLargeText() = page("profile-contacts", Look.LargeText) {
         ProfileScreen(
-            ProfileState(totals), "Asha", canRename = true, five[2].number, openPoints = 0, OfflineMapsState(areas),
-            "0.8.0", list = rememberLazyListState(5), textAbility = TextAbility.Allowed, contacts = five.drop(2),
+            totals, "Asha", canRename = true, five[2].number, openPoints = 0, list = rememberLazyListState(1),
+            textAbility = TextAbility.Allowed, contacts = five.drop(2),
         )
     }
 

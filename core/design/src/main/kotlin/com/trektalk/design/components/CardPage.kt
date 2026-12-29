@@ -63,11 +63,11 @@ fun PageTitle(text: String, modifier: Modifier = Modifier, hasBack: Boolean = fa
 
 /**
  * A page of cards in the new look. The title stands still. The cards fold below it and above the tabs, or above what
- * is [below] them, such as a button that always stays in sight.
+ * is [below] them, such as a button that always stays in sight. A page without a [title] begins with its own drawing.
  */
 @Composable
 fun CardPage(
-    title: String, modifier: Modifier = Modifier, hasBack: Boolean = false,
+    title: String?, modifier: Modifier = Modifier, hasBack: Boolean = false,
     list: LazyListState = rememberLazyListState(), below: (@Composable () -> Unit)? = null,
     cards: LazyListScope.() -> Unit,
 ) {
@@ -77,7 +77,9 @@ fun CardPage(
             modifier.fillMaxSize().background(page.ground).aboveTabs(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PageTitle(title, Modifier.widthIn(max = MaxWidth.list).padding(bottom = Space.s), hasBack)
+            if (title != null) {
+                PageTitle(title, Modifier.widthIn(max = MaxWidth.list).padding(bottom = Space.s), hasBack)
+            }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(), list, horizontalAlignment = Alignment.CenterHorizontally,
                 content = cards,

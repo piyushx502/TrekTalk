@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="profile_title">Profile</string>
     <string name="profile_your_name">Your name</string>
-    <string name="profile_squad_sees_name">Your squad sees this name</string>
     <string name="profile_tap_to_add_name">Tap to add your name</string>
     <!-- This app was built without a squad server -->
     <string name="profile_no_squads">Squads are not set up in this app, so nobody would see a name.</string>
     <string name="profile_add_name">Add your name</string>
     <string name="profile_change_name">Change your name</string>
-    <!-- Beside the distance of all treks together -->
-    <string name="profile_in_all_treks">in all your treks</string>
+    <!-- Above the distance of all treks together -->
+    <string name="profile_all_treks">All your treks</string>
     <string name="profile_treks">Treks</string>
     <string name="profile_climb">Climb</string>
     <!-- What a screen reader says for a number that is not known -->
@@ -70,7 +68,11 @@
     </plurals>
     <string name="profile_privacy">Privacy</string>
     <string name="profile_privacy_text">Who sees what</string>
-    <string name="profile_the_app">The app</string>
+    <string name="profile_statistics">Statistics</string>
+    <string name="profile_statistics_text">Year, time, records</string>
+    <string name="profile_total_time">Time on all your treks</string>
+    <string name="profile_settings">Settings</string>
+    <string name="profile_settings_text">Maps, privacy, look</string>
     <string name="profile_usual_mode">Tracking mode</string>
     <string name="profile_light_or_dark">Light or dark</string>
     <string name="profile_photos">Loading photos</string>

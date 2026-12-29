@@ -1,9 +1,11 @@
 package com.trektalk.profile
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.Density
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.profile.view.components.UNKNOWN
 import com.trektalk.profile.view.components.dayText
@@ -35,6 +38,9 @@ import com.trektalk.profile.view.screens.AboutScreen
 import com.trektalk.profile.view.screens.ProfileChanges
 import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.profile.view.screens.ProfileWays
+import com.trektalk.profile.view.screens.SettingsChanges
+import com.trektalk.profile.view.screens.SettingsScreen
+import com.trektalk.profile.view.screens.StatisticsScreen
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
@@ -46,6 +52,7 @@ import com.trektalk.shared.presentation.maps.OfflineMapsState
 import com.trektalk.shared.presentation.profile.ProfileState
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,16 +73,16 @@ class ProfileScreenTest {
     private var ability by mutableStateOf(TextAbility.NotAllowed)
     private val done = mutableListOf<String>()
 
+    private val ways = ProfileWays(
+        onStart = { done += "start" }, onHistory = { done += "history" }, onTrek = { done += "trek $it" },
+        onMaps = { done += "maps" }, onCheck = { done += "check" }, onPrivacy = { done += "privacy" },
+        onAbout = { done += "about" }, onStatistics = { done += "statistics" }, onSettings = { done += "settings" },
+    )
+
     private fun show(canRename: Boolean = true) = rule.setContent {
         TrekTalkTheme {
             ProfileScreen(
-                state, name, canRename, number, openPoints, maps, "0.8.0",
-                ProfileWays(
-                    onStart = { done += "start" }, onHistory = { done += "history" },
-                    onTrek = { done += "trek $it" }, onMaps = { done += "maps" },
-                    onCheck = { done += "check" },
-                    onPrivacy = { done += "privacy" }, onAbout = { done += "about" },
-                ),
+                state.totals, name, canRename, number, openPoints, ways,
                 ProfileChanges(
                     onName = {
                         done += "name $it"
@@ -85,12 +92,24 @@ class ProfileScreenTest {
                         done += "contacts " + it.joinToString { contact -> contact.number }
                         number = it.firstOrNull()?.number.orEmpty()
                     },
-                    onMode = { state = state.copy(usualMode = it) },
-                    onAppearance = { state = state.copy(appearance = it) },
                     onTexts = { done += "texts" },
-                    onPhotos = { state = state.copy(photoLoading = it) },
                 ),
                 textAbility = ability,
+            )
+        }
+    }
+
+    private fun showStatistics() = rule.setContent { TrekTalkTheme { StatisticsScreen(state.totals, ways) } }
+
+    private fun showSettings() = rule.setContent {
+        TrekTalkTheme {
+            SettingsScreen(
+                state, maps, "0.8.0", ways,
+                SettingsChanges(
+                    onMode = { state = state.copy(usualMode = it) },
+                    onAppearance = { state = state.copy(appearance = it) },
+                    onPhotos = { state = state.copy(photoLoading = it) },
+                ),
             )
         }
     }
@@ -107,28 +126,70 @@ class ProfileScreenTest {
     private fun both(first: String, second: String) = hasText(first) and hasText(second)
 
     @Test
-    fun `the totals and the records stand on the page`() {
+    fun `the totals are places on the way to the name`() {
         show()
-        find(both("214.3 km", "in all your treks"))
+        find(hasText("Asha"))
+        find(both("All your treks", "214.3 km"))
         find(both("Treks", "23"))
-        find(both("Time", "61:40 h") and hasContentDescription("61 hours, 40 minutes"))
         find(both("Climb", "8,420 m"))
+    }
+
+    @Test
+    fun `the time and the records stand on the page Statistics`() {
+        showStatistics()
+        find(both("Time on all your treks", "61:40 h") and hasContentDescription("61 hours, 40 minutes"))
         find(both("Longest trek", "18.4 km") and hasText(dayText(longest.startedAt)))
         find(both("Most climb", "1,140 m"))
         find(both("Highest place", "2,875 m") and hasText(dayText(highest.startedAt)))
     }
 
     @Test
-    fun `the number of treks leads to History`() {
+    fun `only the number of treks leads to History`() {
         show()
         find(both("Treks", "23")).performClick()
-        find(both("Time", "61:40 h")).performClick()
+        find(both("Climb", "8,420 m")).assertHasNoClickAction()
         assertEquals(listOf("history"), done)
     }
 
     @Test
-    fun `a record opens its trek`() {
+    fun `the two tiles lead to Statistics and Settings`() {
         show()
+        open("Statistics")
+        open("Settings")
+        assertEquals(listOf("statistics", "settings"), done)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h510dp")
+    fun `long names and large numbers do not cover each other on a small phone`() {
+        name = "Venkatanarasimha Rajuvaripeta"
+        val large = sums.copy(distanceMeters = 123_456_700.0, climbMeters = 9_876_543.0)
+        state = ProfileState(TrekTotals(12_345, 0, large))
+        show()
+        expectApart(listOf(hasText(name), hasText("9,876,543 m"), hasText("12,345"), hasText("123,456.7 km")))
+    }
+
+    @Test
+    fun `with large text the places stand below each other`() {
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                TrekTalkTheme { ProfileScreen(totals, "Asha", canRename = true, "", openPoints = 0) }
+            }
+        }
+        expectApart(listOf(hasText("Asha"), hasText("214.3 km"), both("Treks", "23"), hasText("8,420 m")))
+    }
+
+    /** Each of them begins below the one before it, or beside it. */
+    private fun expectApart(parts: List<SemanticsMatcher>) {
+        val places = parts.map { rule.onNode(it).fetchSemanticsNode().boundsInRoot }
+        for ((index, place) in places.withIndex()) {
+            for (other in places.drop(index + 1)) assertFalse("$place covers $other", place.overlaps(other))
+        }
+    }
+
+    @Test
+    fun `a record opens its trek`() {
+        showStatistics()
         find(both("Longest trek", "18.4 km")).performClick()
         find(both("Highest place", "2,875 m")).performClick()
         assertEquals(listOf("trek 7", "trek 4"), done)
@@ -137,7 +198,7 @@ class ProfileScreenTest {
     @Test
     fun `a record that is not known opens nothing`() {
         state = ProfileState(totals.copy(sums = null))
-        show()
+        showStatistics()
         find(both("Longest trek", UNKNOWN)).performClick()
         assertEquals(emptyList<String>(), done)
     }
@@ -146,9 +207,16 @@ class ProfileScreenTest {
     fun `until every trek is worked out a dash stands in the place of a sum`() {
         state = ProfileState(totals.copy(sums = null))
         show()
-        find(both(UNKNOWN, "in all your treks") and hasContentDescription("not known"))
+        find(both(UNKNOWN, "All your treks") and hasContentDescription("not known"))
         find(both("Treks", "23"))
         find(both("Climb", UNKNOWN))
+    }
+
+    @Test
+    fun `until every trek is worked out Statistics has dashes too`() {
+        state = ProfileState(totals.copy(sums = null))
+        showStatistics()
+        find(both("Time on all your treks", "61:40 h"))
         find(hasContentDescription("October: not known"))
         for (record in listOf("Longest trek", "Most climb", "Highest place")) find(both(record, UNKNOWN))
     }
@@ -166,6 +234,12 @@ class ProfileScreenTest {
         state = ProfileState(totals.copy(sums = sums.copy(climbMeters = null, mostClimb = null, highest = null)))
         show()
         find(both("Climb", UNKNOWN))
+    }
+
+    @Test
+    fun `without heights the records of the climb are not known`() {
+        state = ProfileState(totals.copy(sums = sums.copy(climbMeters = null, mostClimb = null, highest = null)))
+        showStatistics()
         find(both("Longest trek", "18.4 km"))
         find(both("Most climb", UNKNOWN))
         find(both("Highest place", UNKNOWN))
@@ -176,7 +250,7 @@ class ProfileScreenTest {
         state = ProfileState(TrekTotals(0, 0, null))
         show()
         rule.onNodeWithText("No treks yet").assertIsDisplayed()
-        for (gone in listOf("in all your treks", "Your records", "Climb")) {
+        for (gone in listOf("All your treks", "Climb")) {
             rule.onNode(hasText(gone)).assertDoesNotExist()
         }
         rule.onNodeWithText("Go to the Trek tab").performClick()
@@ -184,8 +258,17 @@ class ProfileScreenTest {
     }
 
     @Test
+    fun `before the first trek Statistics leads to the Trek tab too`() {
+        state = ProfileState(TrekTotals(0, 0, null))
+        showStatistics()
+        rule.onNodeWithText("Your records").assertDoesNotExist()
+        rule.onNodeWithText("Go to the Trek tab").performClick()
+        assertEquals(listOf("start"), done)
+    }
+
+    @Test
     fun `a month opens into its days, and the arrow leads back to the year`() {
-        show()
+        showStatistics()
         find(hasContentDescription("October: 32.6 km"))
         rule.onNodeWithText("December: 14.2 km").assertIsDisplayed()
         rule.onNodeWithContentDescription("October: 32.6 km").performClick()
@@ -205,7 +288,7 @@ class ProfileScreenTest {
 
     @Test
     fun `the days can be moved from the first to the last`() {
-        show()
+        showStatistics()
         find(hasContentDescription("December: 14.2 km")).performClick()
         rule.onNodeWithContentDescription("December 24: 0.0 km").assertIsSelected()
         val days = rule.onNode(keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
@@ -219,7 +302,7 @@ class ProfileScreenTest {
     fun `sliding leads to the year before, and 2026 is the first`() {
         val next = year.copy(year = 2027, dayMeters = year.dayMeters.map { days -> days.map { it / 2 } })
         state = ProfileState(totals.copy(sums = sums.copy(calendar = TrekCalendar(listOf(year, next), 0, 5))))
-        show()
+        showStatistics()
         find(hasText("2027, 74.3 km"))
         val years = rule.onNode(keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
         years.performTouchInput { swipeRight() }
@@ -233,7 +316,7 @@ class ProfileScreenTest {
     @Test
     fun `a month that is not known does not open`() {
         state = ProfileState(totals.copy(sums = null))
-        show()
+        showStatistics()
         find(hasContentDescription("October: not known")).assertHasNoClickAction()
     }
 
@@ -258,7 +341,7 @@ class ProfileScreenTest {
         tap("Save name")
         assertEquals(listOf("name Ravi"), done)
         rule.onNodeWithText("Save name").assertDoesNotExist()
-        rule.onNode(both("Ravi", "Your squad sees this name")).assertIsDisplayed()
+        rule.onNode(hasText("Ravi") and hasClickAction()).assertIsDisplayed()
     }
 
     @Test
@@ -293,7 +376,7 @@ class ProfileScreenTest {
         rule.onNodeWithText("Your name").assertIsDisplayed()
         rule.onAllNodes(hasText("Your name") and hasClickAction()).assertCountEquals(0)
         rule.onNodeWithText("Tap to add your name").assertDoesNotExist()
-        rule.onNodeWithText("Your squad sees this name").assertDoesNotExist()
+        rule.onNodeWithText("Squads are not set up", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -330,7 +413,7 @@ class ProfileScreenTest {
     @Test
     fun `the usual mode is chosen at once, and Done closes the sheet`() {
         state = state.copy(usualMode = TrackingMode.Endurance)
-        show()
+        showSettings()
         open("Tracking mode")
         rule.onNode(hasText("Endurance") and isSelectable()).assertIsSelected()
         rule.onNode(hasText("Performance") and isSelectable()).assertIsNotSelected().performClick()
@@ -344,7 +427,7 @@ class ProfileScreenTest {
 
     @Test
     fun `light or dark is chosen at once`() {
-        show()
+        showSettings()
         find(both("Light or dark", "Like the phone"))
         open("Light or dark")
         rule.onNode(hasText("Always dark") and isSelectable()).performClick()
@@ -356,7 +439,7 @@ class ProfileScreenTest {
 
     @Test
     fun `when photos load is chosen at once`() {
-        show()
+        showSettings()
         find(both("Loading photos", "Wi-Fi and mobile data"))
         open("Loading photos")
         rule.onNodeWithText("When photos in your chats are loaded.").assertIsDisplayed()
@@ -375,7 +458,7 @@ class ProfileScreenTest {
 
     @Test
     fun `the card of the offline maps says how they stand`() {
-        show()
+        showSettings()
         expectMaps("Offline maps. 3 areas, 64 MB. Downloading Triund, 46%").performClick()
         assertEquals(listOf("maps"), done)
         maps = OfflineMapsState(listOf(area(1, "Triund", AreaState.WaitingForSignal)))
@@ -404,11 +487,18 @@ class ProfileScreenTest {
 
     @Test
     fun `the rows lead to their pages`() {
-        show()
-        open("Trek check")
+        showSettings()
+        open("Does this phone ring?")
         open("Privacy")
         open("About TrekTalk")
         assertEquals(listOf("check", "privacy", "about"), done)
+    }
+
+    @Test
+    fun `the trek check opens from the first page`() {
+        show()
+        open("Trek check")
+        assertEquals(listOf("check"), done)
     }
 
     @Test
