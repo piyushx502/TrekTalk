@@ -1,5 +1,6 @@
 package com.trektalk.design.components
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,7 +33,7 @@ fun SquadTile(
     radius: Dp = size * 0.28f,
 ) {
     val page = LocalPageColors.current
-    val image = remember(picture) { picture?.let(::readPicture) }
+    val image = rememberPicture(picture)
     Box(
         modifier.size(size).clip(RoundedCornerShape(radius)).background(page.squads[color.mod(page.squads.size)])
             .clearAndSetSemantics { },
@@ -53,10 +54,14 @@ private fun firstLetter(title: String): String = title.trim().let {
     if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase()
 }
 
+/** A small picture of a person or squad, read once. Null if there is none, or if it cannot be read. */
+@Composable
+fun rememberPicture(bytes: ByteArray?): ImageBitmap? = remember(bytes) { bytes?.let(::readPicture)?.asImageBitmap() }
+
 /** Null if it is no picture, or a suspicious one. */
-private fun readPicture(bytes: ByteArray): ImageBitmap? {
+internal fun readPicture(bytes: ByteArray): Bitmap? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     if (options.outWidth !in 1..MAX_SIDE || options.outHeight !in 1..MAX_SIDE) return null
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
 }

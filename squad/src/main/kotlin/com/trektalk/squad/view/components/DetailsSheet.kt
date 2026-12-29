@@ -75,7 +75,7 @@ internal fun DetailsSheet(
             onLeave = { open(DetailsPart.Leave) },
         )
         DetailsContent(
-            squad, Me(state.name, ownBattery), positionText(state, roomId), state.isBusy, now, ways,
+            squad, Me(state.name, ownBattery, state.ownPicture), positionText(state, roomId), state.isBusy, now, ways,
         )
     }
     if (current == null) return

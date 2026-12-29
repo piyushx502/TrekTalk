@@ -1,6 +1,6 @@
 # Spec: A picture for each person
 
-**Status:** waiting for the owner's approval. Nothing is built. It is wish 15 of [spec 0024](0024-the-28-wishes.md).
+**Status:** approved by the owner on 2026-12-29, with A, B and C, and built. Not yet tested on a real phone or between two phones. `supabase/portraits.sql` is **not yet on the real project**. Wish 15 of [spec 0024](0024-the-28-wishes.md). The [drawings](https://claude.ai/artifact/1TXpV37MFP7S8uLoayGZRp) show choosing the picture, the map, the chat and the list of people.
 
 ## What this feature is for
 
@@ -51,7 +51,9 @@ Nothing for the approval. Later, one new file is run on the real server. Claude 
 - Different pictures for different squads.
 - The new Profile design. This only adds the picture to the page as it is.
 
-## Choices that need approval
+## The choices
+
+All three were answered with yes.
 
 | | Question | Recommended |
 |---|---|---|

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.phone.TrackingControl
 import com.trektalk.shared.data.sos.SosCenter
+import com.trektalk.shared.data.squad.OwnPicture
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.data.squad.WhereaboutsSource
@@ -68,6 +69,8 @@ data class TrekState(
     val company: Company = Company(),
     /** The squad of the trek could not be reached for a while. False during an own SOS, which says so by itself. */
     val isSquadUnreachable: Boolean = false,
+    /** This phone's own picture, for its place on the map. */
+    val ownPicture: ByteArray? = null,
 )
 
 /** The map and the trek that is being recorded. */
@@ -79,6 +82,7 @@ class TrekViewModel(
     private val sos: SosCenter,
     whereabouts: WhereaboutsSource,
     private val squads: SquadRepository?,
+    picture: OwnPicture? = null,
 ) : ViewModel() {
     private val focus = MutableStateFlow<Place?>(null)
     private val current = treks.unfinished.asState(this, null)
@@ -110,10 +114,10 @@ class TrekViewModel(
     }.asState(this, false, SharingStarted.Eagerly)
 
     val state: StateFlow<TrekState> = combine(
-        recording, around, company, isUnreachable,
-    ) { state, around, company, isUnreachable ->
+        recording, around, company, isUnreachable, picture?.bytes ?: flowOf(null),
+    ) { state, around, company, isUnreachable, picture ->
         state.copy(
-            whereabouts = around, company = company,
+            whereabouts = around, company = company, ownPicture = picture,
             isSquadUnreachable = isUnreachable && state.isRecording && !state.isSosActive,
         )
     }
@@ -124,6 +128,7 @@ class TrekViewModel(
                 isSosActive = sos.own.value != null,
                 whereabouts = around.value,
                 company = Company(isKnown = squads == null),
+                ownPicture = picture?.bytes?.value,
             ),
         )
 

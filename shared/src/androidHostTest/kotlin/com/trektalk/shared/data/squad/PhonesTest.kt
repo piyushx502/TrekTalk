@@ -133,6 +133,8 @@ abstract class PhonesTest {
         val settings = SharedPreferencesSettings(context)
         val store = SquadStore(settings, PlainBox)
         val appSettings = AppSettings(settings)
+        var ownPicture = OwnPicture(settings)
+            private set
 
         var zone: TimeZone = TimeZone.UTC
 
@@ -182,7 +184,7 @@ abstract class PhonesTest {
             )
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos, chat), isRecording, now, isVisible,
+                SquadListeners(voice, map, sos, chat), isRecording, now, isVisible, ownPicture.bytes,
             )
         }
 
@@ -191,6 +193,7 @@ abstract class PhonesTest {
             app.cancel()
             scope.runCurrent()
             app = newScope()
+            ownPicture = OwnPicture(settings)
             squads = open()
             scope.runCurrent()
         }

@@ -2,6 +2,7 @@ package com.trektalk.shared.presentation.squad
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trektalk.shared.data.squad.OwnPicture
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.Watching
 import com.trektalk.shared.data.trek.TrekRecorder
@@ -50,6 +51,8 @@ data class SquadState(
     val sosRoomIds: Set<String> = emptySet(),
     /** False for the moment until the squads are read. */
     val isKnown: Boolean = true,
+    /** This phone's own picture. */
+    val ownPicture: ByteArray? = null,
 ) {
     /** The squad of the running trek, or null. */
     val trekSquad: SquadSummary?
@@ -72,7 +75,8 @@ sealed interface SquadEffect {
 }
 
 class SquadViewModel(
-    private val squads: SquadRepository?, recorder: TrekRecorder, ownSos: Flow<OwnSos?> = flowOf(null),
+    private val squads: SquadRepository?, recorder: TrekRecorder, picture: OwnPicture? = null,
+    ownSos: Flow<OwnSos?> = flowOf(null),
 ) : ViewModel() {
     private class Asking(
         val name: String,
@@ -101,7 +105,8 @@ class SquadViewModel(
                 true, asking.name, summaries, company, talkRoomId, asking.waitingNumber, asking.notice, asking.offered,
                 asking.isBusy, isRecording,
             )
-        }.combine(ownSos) { state, sos -> state.copy(sosRoomIds = sos?.squads.orEmpty().map { it.roomId }.toSet()) }
+        }.combine(picture?.bytes ?: flowOf(null)) { state, own -> state.copy(ownPicture = own) }
+            .combine(ownSos) { state, sos -> state.copy(sosRoomIds = sos?.squads.orEmpty().map { it.roomId }.toSet()) }
             .asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
     }
 

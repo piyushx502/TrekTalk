@@ -29,10 +29,15 @@ class SquadInfo(
     val olderKeys: Map<Int, ByteArray>? = null,
     /** False if photos.sql was not run on the server yet. */
     val knowsPhotos: Boolean = false,
+    /** The number of each member's picture, by user ID. Null if portraits.sql was not run on the server yet. */
+    val portraits: Map<String, Long>? = null,
 )
 
 /** The picture of a squad, locked. */
 class LockedPicture(val version: Int, val picture: ByteArray)
+
+/** The picture of a member, locked. */
+class LockedPortrait(val version: Long, val picture: ByteArray)
 
 class SquadMember(val userId: String, val role: Role, val card: ByteArray)
 
@@ -65,6 +70,12 @@ interface SquadServer {
 
     /** Null if the squad has none. */
     suspend fun picture(roomId: String): LockedPicture?
+
+    /** This phone's own picture in one squad. An empty one removes it. Returns its number, or 0 without one. */
+    suspend fun setMyPicture(roomId: String, picture: ByteArray): Long
+
+    /** Null if that member has none. */
+    suspend fun memberPicture(roomId: String, userId: String): LockedPortrait?
 }
 
 /** A way to reach the squad. It carries locked messages and cannot read them. Radio will be a second one. */
