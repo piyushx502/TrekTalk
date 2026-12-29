@@ -355,6 +355,18 @@ class ProfilePictures : Pictures() {
         )
     }
 
+    @Composable
+    private fun NoStatistics() = StatisticsScreen(TrekTotals(0, 0, null))
+
+    @Test
+    fun noStatisticsLight() = page("statistics-empty", Look.Light) { NoStatistics() }
+
+    @Test
+    fun noStatisticsDark() = page("statistics-empty", Look.Dark) { NoStatistics() }
+
+    @Test
+    fun noStatisticsLargeText() = page("statistics-empty", Look.LargeText) { NoStatistics() }
+
     @Test
     fun aboutLight() = page("about", Look.Light) { AboutScreen("0.8.0") }
 

@@ -73,6 +73,7 @@ import com.trektalk.trek.view.components.TrekPhase
 import com.trektalk.trek.view.components.hasRoomForClimb
 import com.trektalk.trek.view.components.phase
 import com.trektalk.trek.view.components.rememberClimb
+import com.trektalk.trek.view.components.rememberMountain
 import com.trektalk.trek.view.components.sinkingGround
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +81,7 @@ import kotlinx.coroutines.Dispatchers
 @Composable
 fun TrekRoute(
     viewModel: TrekViewModel, sosViewModel: SosViewModel, pushViewModel: PushViewModel, usualMode: TrackingMode?,
-    sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit,
+    sosButton: @Composable (Modifier) -> Unit, onCheck: () -> Unit, onTrek: (Long) -> Unit,
 ) {
     val push by pushViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -134,6 +135,11 @@ fun TrekRoute(
         onFinishInterrupted = viewModel::finishInterrupted,
         usualMode = usualMode,
         onChangeMode = viewModel::changeMode,
+        onLook = {
+            onTrek(it)
+            viewModel.closeSaved()
+        },
+        onCloseSaved = viewModel::closeSaved,
     )
     LocationOffSheet(allowed && locationOff, state.isSosActive, sosButton, onClose = { locationOff = false })
 }
@@ -160,6 +166,8 @@ fun TrekScreen(
     textsItself: Boolean = false,
     onChangeMode: (TrackingMode) -> Unit = {},
     onContactName: (String) -> Unit = {},
+    onLook: (Long) -> Unit = {},
+    onCloseSaved: () -> Unit = {},
 ) {
     // Null until a mode is chosen here, which is asked without a usual one and counts for one trek only.
     var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
@@ -203,6 +211,7 @@ fun TrekScreen(
     val whereabouts = rememberUpdatedState(seen.whereabouts)
     val hasClimb = hasRoomForClimb()
     val climb = rememberClimb(if (isRecording && hasClimb) points else null, background)
+    val mountain = rememberMountain(seen.saved.takeIf { phase is TrekPhase.Saved }, background)
 
     MapAndSheet(
         modifier = Modifier.sinkingGround({ refused[0].also { refused[0] = false } }) { sosPlace[0] },
@@ -222,7 +231,7 @@ fun TrekScreen(
         sheet = {
             PhaseContent(
                 phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb },
-                onChangeMode = { isChangingMode = true },
+                onChangeMode = { isChangingMode = true }, mountain,
             )
         },
         actions = {
@@ -236,6 +245,7 @@ fun TrekScreen(
                     }
                 },
                 onFinish = { finishing = state.current?.trek?.id }, onFinishInterrupted,
+                onLook, onCloseSaved,
             )
         },
         sosButton = placedSos,

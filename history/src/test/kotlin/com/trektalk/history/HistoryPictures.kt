@@ -26,6 +26,7 @@ import com.trektalk.history.view.screens.TrekDetailsScreen
 import com.trektalk.shared.domain.trek.FinishedTrek
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
+import com.trektalk.shared.domain.trek.TrekPeriod
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.history.HistoryState
 import com.trektalk.shared.presentation.history.TrekDetailsState
@@ -83,6 +84,25 @@ class HistoryPictures : Pictures() {
 
     @Test
     fun forgottenTrek() = list("history-forgotten", Look.Light, few + trek(9, "2026-09-28T06:10", 53, 2))
+
+    private fun noneInTime(look: Look) = picture("history-none-in-time", look) {
+        InApp(look) {
+            val all = few.map { it.finished() }
+            HistoryScreen(HistoryState(all, TrekPeriod.ThisYear, emptyList()), onOpen = {})
+        }
+    }
+
+    @Test
+    fun noneInTimeLight() = noneInTime(Look.Light)
+
+    @Test
+    fun noneInTimeDark() = noneInTime(Look.Dark)
+
+    @Test
+    fun noneInTimeLarge() = noneInTime(Look.LargeText)
+
+    @Test
+    fun noneInTimeSideways() = noneInTime(Look.Sideways)
 
     @Test
     fun empty() = list("history-empty", Look.Light, emptyList())

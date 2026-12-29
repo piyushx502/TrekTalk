@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.HeightPoint
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.SheetColumn
@@ -37,6 +38,7 @@ import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
 import kotlinx.coroutines.delay
@@ -59,16 +61,27 @@ internal sealed interface TrekPhase {
     ) : TrekPhase
 
     data object Interrupted : TrekPhase
+
+    /** The trek that was finished just now. The [climbMeters] are null if no height was measured. */
+    data class Saved(
+        val trekId: Long, val endedAt: Long, val durationMillis: Long, val distanceMeters: Double,
+        val climbMeters: Double?,
+    ) : TrekPhase
 }
 
 internal fun TrekState.phase(mode: TrackingMode?): TrekPhase {
-    val current = current ?: return TrekPhase.Before(mode)
+    val current = current ?: return saved?.savedPhase() ?: TrekPhase.Before(mode)
     if (!isRecording) return TrekPhase.Interrupted
     return TrekPhase.Recording(
         current.trek.mode, current.trek.startedAt, current.stats.distanceMeters, current.stats.elevationGainMeters,
         hasPosition = current.points.isNotEmpty(), isGpsOn, isSosActive, isSquadUnreachable,
     )
 }
+
+private fun TrekView.savedPhase() = TrekPhase.Saved(
+    trek.id, trek.endedAt ?: trek.startedAt, trek.durationMillis, stats.distanceMeters,
+    stats.elevationGainMeters.takeIf { _ -> points.any { it.altitude != null } },
+)
 
 /**
  * The old phase gathers and the new one opens. The size changes at once, because the sheet around it glides to its new
@@ -139,7 +152,7 @@ private fun Modifier.touchedOnlyIf(isCurrent: () -> Boolean) = pointerInput(isCu
 @Composable
 internal fun PhaseContent(
     phase: TrekPhase, latest: () -> TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit,
-    climb: List<HeightPoint>?, onChangeMode: () -> Unit,
+    climb: List<HeightPoint>?, onChangeMode: () -> Unit, mountain: List<Float>?,
 ) = ByPhase(phase, latest) { shown ->
     when (shown) {
         // A little more room above the main button.
@@ -163,6 +176,8 @@ internal fun PhaseContent(
         }
 
         TrekPhase.Interrupted -> InterruptedText()
+
+        is TrekPhase.Saved -> SavedTrek(shown, mountain)
     }
 }
 
@@ -180,7 +195,7 @@ internal fun RecordingStrip(phase: TrekPhase.Recording) = Column(verticalArrange
 @Composable
 internal fun PhaseActions(
     phase: TrekPhase, latest: () -> TrekPhase, onStart: () -> Unit, onFinish: () -> Unit,
-    onFinishInterrupted: () -> Unit,
+    onFinishInterrupted: () -> Unit, onLook: (Long) -> Unit, onClose: () -> Unit,
 ) = ByPhase(phase, latest) { shown ->
     val main = Modifier.fillMaxWidth().heightIn(min = 64.dp)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -192,6 +207,11 @@ internal fun PhaseActions(
             TrekPhase.Interrupted -> {
                 PillButton(stringResource(R.string.continue_trek), ifStill(onStart), main)
                 FinishButton(ifStill(onFinishInterrupted), isSosActive = false, keepsRoom = false)
+            }
+
+            is TrekPhase.Saved -> {
+                PillButton(stringResource(R.string.saved_look), ifStill { onLook(shown.trekId) }, main)
+                PillButton(stringResource(DesignR.string.close), ifStill(onClose), main, isQuiet = true)
             }
         }
     }
