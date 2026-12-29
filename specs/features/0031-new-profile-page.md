@@ -1,6 +1,6 @@
 # Spec: New Profile page
 
-**Status:** waiting for the owner's approval. Nothing is built. The owner chose the look **B2 Trail** on 2026-12-29 from the [drawings](https://claude.ai/artifact/1TXpV37MFP7S8uLoayGZRp). Wishes 7 and 26 of `0024-the-28-wishes.md`. The picture of a person (wish 15) comes after it, in `0026-profile-picture.md`.
+**Status:** approved by the owner on 2026-12-29 and built. Not yet tested on a real phone. The owner chose the look **B2 Trail** on 2026-12-29 from the [drawings](https://claude.ai/artifact/1TXpV37MFP7S8uLoayGZRp). Wishes 7 and 26 of `0024-the-28-wishes.md`. The picture of a person (wish 15) comes after it, in `0026-profile-picture.md`.
 
 ## What this feature is for
 
@@ -23,7 +23,7 @@ Profile has seven cards below each other today. The new page shows only what you
 3. The landscape is drawn as shapes, not as a photo. Nothing in it moves by itself, so it costs no battery.
 4. Going back from Statistics or Settings leads to Profile at the same place. A tap on the Profile tab always shows Profile itself.
 5. Whatever led to Offline maps, Trek check or Privacy before still does, also from other tabs and notifications.
-6. With large text, on its side or with a long name, the totals stand below each other without the path, so that nothing overlaps.
+6. With large text or on its side, the totals stand below each other without the path, so that nothing overlaps. A long name keeps the path, because the path begins below the name.
 7. A screen reader reads name, totals, safety, Statistics, Settings, in this order, and skips the landscape.
 
 ## When things go wrong
@@ -46,7 +46,7 @@ Profile has seven cards below each other today. The new page shows only what you
 
 Nothing. The server does not change.
 
-## Choices that need approval
+## Choices, approved on 2026-12-29
 
 | | Question | Recommendation |
 |---|---|---|
