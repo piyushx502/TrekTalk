@@ -34,6 +34,9 @@
     <string name="finish_question">Finish this trek?</string>
     <string name="finish_text">It will be saved in History. If no GPS position was found, there is nothing to save.</string>
     <string name="recording">Recording</string>
+    <string name="saved_title">Trek saved</string>
+    <string name="saved_climb">%1$s climb</string>
+    <string name="saved_look">Look at this trek</string>
     <string name="climb_so_far">Climb so far</string>
     <string name="waiting_for_gps">Recording. Waiting for GPS; this is faster under open sky.</string>
     <string name="recording_no_connection">No connection. Your trek is still being recorded.</string>

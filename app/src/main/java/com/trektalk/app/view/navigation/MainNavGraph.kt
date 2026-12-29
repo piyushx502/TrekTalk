@@ -48,6 +48,7 @@ import com.trektalk.design.components.SteadyPlace
 import com.trektalk.design.components.hasPreciseLocation
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.history.view.navigation.HistoryHome
+import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.components.OfflineMapMessages
 import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.shared.data.settings.AppSettings
@@ -264,3 +265,11 @@ internal fun NavHostController.openByHand(option: BottomNavOptions) {
 
 /** The list of all treks on top of Profile, so that going back leads there again. */
 internal fun NavHostController.openHistory() = navigate(HistoryHome) { launchSingleTop = true }
+
+/** The page of a trek, from the Trek tab. Its way back leads to History, where the trek is kept. */
+internal fun NavHostController.openTrek(trekId: Long) {
+    open(BottomNavOptions.History)
+    // Another trek may have been left open there.
+    popBackStack(HistoryHome, inclusive = false)
+    navigate(TrekDetails(trekId))
+}

@@ -95,7 +95,7 @@ This changes the privacy text: who is on the trek becomes visible to the squad. 
 
 ## Round 7: New look
 
-**22. More graphics.** Drawings that fit a trek, such as hills, paths, weather and camps, on empty pages, heads of pages, and at the end of a trek. The Trek tab stays calm, because it is read while walking in the sun. Drawings come first.
+**22. More graphics.** Drawings that fit a trek, such as hills, paths, weather and camps, on empty pages, heads of pages, and at the end of a trek. The Trek tab stays calm, because it is read while walking in the sun. The details are in [spec 0035](0035-more-graphics.md).
 
 **13. Splash screen.** The logo with a short movement while the app loads. It adds no waiting time. It never appears before an SOS, an alarm or a tapped notification.
 

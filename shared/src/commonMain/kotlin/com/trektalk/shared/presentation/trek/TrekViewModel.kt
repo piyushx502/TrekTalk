@@ -26,9 +26,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.launch
 
@@ -78,6 +81,8 @@ data class TrekState(
     val joiningRoomId: String? = null,
     /** This phone's own picture, for its place on the map. */
     val ownPicture: ByteArray? = null,
+    /** The trek that was finished and saved just now, until its card is closed. */
+    val saved: TrekView? = null,
 )
 
 /** The map and the trek that is being recorded. */
@@ -94,8 +99,23 @@ class TrekViewModel(
 ) : ViewModel() {
     private val focus = MutableStateFlow<Place?>(null)
     private val joining = MutableStateFlow<String?>(null)
+
+    /** The trek that the user just asked to finish. */
+    private val finishing = MutableStateFlow<Long?>(null)
     private val current = treks.unfinished.asState(this, null)
     private val around = whereabouts.whereabouts.asState(this, whereabouts.unknown())
+
+    /** Null while nothing was finished. [End.view] is null if there was nothing to save, or if it was deleted. */
+    private class End(val isOver: Boolean, val view: TrekView?)
+
+    private val end = finishing.flatMapLatest { id ->
+        if (id == null) {
+            flowOf(null)
+        } else {
+            // Until it is read, it is not known to be over.
+            treks.trek(id).map { End(it?.trek?.endedAt != null || it == null, it) }.onStart { emit(End(false, null)) }
+        }
+    }
 
     private val recording = combine(
         current, recorder.isRecording, recorder.isGpsOn, sos.own,
@@ -119,8 +139,17 @@ class TrekViewModel(
         if (isRecording && squads != null) squads.isTrekSquadUnreachable() else flowOf(false)
     }.asState(this, false, SharingStarted.Eagerly)
 
+    private val withEnd = combine(recording, end) { state, end ->
+        when {
+            end == null || state.current != null -> state
+            // The start must not flash up between the end of a trek and its card.
+            !end.isOver -> null
+            else -> state.copy(saved = end.view)
+        }
+    }.filterNotNull()
+
     val state: StateFlow<TrekState> = combine(
-        recording, around, company, isUnreachable, picture?.bytes ?: flowOf(null),
+        withEnd, around, company, isUnreachable, picture?.bytes ?: flowOf(null),
     ) { state, around, company, isUnreachable, picture ->
         state.copy(
             whereabouts = around, company = company, ownPicture = picture,
@@ -138,11 +167,17 @@ class TrekViewModel(
             ),
         )
 
+    init {
+        // An SOS needs the whole sheet, and its end does not bring the card back.
+        viewModelScope.launch { sos.own.collect { if (it != null) closeSaved() } }
+    }
+
     /**
      * Starts a trek with [company]. An unfinished one goes on in its mode, and with its company if it has one. [asked]
      * are the sender IDs of those who are asked to come, and null asks everybody.
      */
     fun start(mode: TrackingMode, company: TrekCompany = TrekCompany.OnlyMe, asked: Set<Long>? = null) {
+        closeSaved()
         val unfinished = current.value?.trek
         if (unfinished == null || squads?.trekCompany?.value == null) squads?.chooseCompany(company, asked)
         control.start(unfinished?.mode ?: mode)
@@ -186,9 +221,19 @@ class TrekViewModel(
         if (sos.own.value == null) squads?.chooseCompany(company, asked)
     }
 
-    fun finish() = control.finish()
+    fun finish() {
+        // An SOS keeps the trek going, and later nobody expects a card.
+        if (sos.own.value == null) finishing.value = current.value?.trek?.id
+        control.finish()
+    }
+
+    /** The card of the trek that was just saved goes away. The trek stays in History. */
+    fun closeSaved() {
+        finishing.value = null
+    }
 
     fun finishInterrupted() {
+        finishing.value = current.value?.trek?.id
         viewModelScope.launch { treks.finishInterrupted() }
     }
 
