@@ -1,6 +1,8 @@
 package com.trektalk.profile.view.screens
 
 import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -61,7 +63,7 @@ class ProfileChanges(
 @Composable
 internal fun ProfileRoute(
     squadViewModel: SquadViewModel, sosViewModel: SosViewModel, openPoints: Int, ways: ProfileWays,
-    viewModel: ProfileViewModel = koinViewModel(),
+    viewModel: ProfileViewModel = keptProfileViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Both of these change all the time for reasons that do not matter here.
@@ -89,6 +91,14 @@ internal fun ProfileRoute(
         isPictureOnlyHere = state.isPictureOnlyHere,
     )
 }
+
+/**
+ * Kept for as long as the app is open, not only while Profile is. Every visit would otherwise show dashes first and
+ * then fill in the numbers, so that the page seems to open more than once.
+ */
+@Composable
+internal fun keptProfileViewModel(): ProfileViewModel =
+    koinViewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
 
 private enum class OpenSheet { Name, Contact, Picture }
 
