@@ -2,6 +2,7 @@ package com.trektalk.trek.view.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -130,12 +131,21 @@ private fun StatusLines(status: Status) = Column(Modifier.fillMaxWidth()) {
             style = style.copy(lineBreak = LineBreak.Heading),
         )
     }
-    val second = status.problem ?: status.mode ?: return@Column
-    val isProblem = status.problem != null
+    val second = (status.problem ?: status.mode)?.let { it to (status.problem != null) }
+    // It fades into its room. Where no room was kept for it, the sheet glides to its new height.
+    GuardedSwap(second, snap()) { line -> if (line != null) SecondLine(line.first, line.second) }
+}
+
+@Composable
+private fun SecondLine(words: Int, isProblem: Boolean) {
+    val page = LocalPageColors.current
+    val amber = MaterialTheme.colorScheme.error
+    val style = MaterialTheme.typography.labelMedium
+    val line = style.lineHeight
     Row(horizontalArrangement = Arrangement.spacedBy(if (isProblem) 6.dp else Space.s)) {
         if (isProblem) LineSign(16.sp, line) { Triangle(it, amber) } else LineSign(12.sp, line) { }
         Text(
-            stringResource(second),
+            stringResource(words),
             // The name of the mode is no news when the connection is back.
             if (isProblem) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
             if (isProblem) amber else page.quiet, style = style,

@@ -1,5 +1,7 @@
 package com.trektalk.app.view.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +54,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
@@ -59,8 +63,10 @@ import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.LocalBarHeight
 import com.trektalk.design.components.LocalTabRoom
 import com.trektalk.design.components.ScreenPreviews
+import com.trektalk.design.components.growsFrom
 import com.trektalk.design.components.isPanelBeside
 import com.trektalk.design.components.needsRail
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
@@ -183,7 +189,8 @@ private fun PageArea(
         ) { content() }
         // At the top, where they never cover the buttons at the bottom.
         SnackbarHost(messages, Modifier.align(Alignment.TopCenter)) {
-            Message(it.visuals.message, Modifier.padding(messageEdges(page)))
+            val grown = grownMessage(isLeaving = it !== messages.currentSnackbarData)
+            Message(it.visuals.message, Modifier.padding(messageEdges(page)), grown)
         }
     }
     if (isMapBehindClock && isBesideDark && isDarkPage()) ClockShade(around.above)
@@ -198,7 +205,8 @@ private fun ClockShade(height: Dp) = Box(
     Modifier.fillMaxWidth().height(height).background(LocalPageColors.current.ground.copy(alpha = CLOCK_SHADE)),
 )
 
-private const val TABS_MILLIS = 400
+private const val TABS_GATHER = 0.15f
+private val TABS_SINK = 12.dp
 
 /**
  * Inside a chat the tabs are out of the way. Their room stays the same, so that the list below the chat does not jump
@@ -206,14 +214,24 @@ private const val TABS_MILLIS = 400
  */
 @Composable
 internal fun HiddenTabs(isHidden: Boolean, tabs: @Composable () -> Unit) {
-    val shown = animateFloatAsState(if (isHidden) 0f else 1f, tween(TABS_MILLIS), label = "tabs")
+    val shown = animateFloatAsState(if (isHidden) 0f else 1f, Flow.gather(), label = "tabs")
     val isGone by remember { derivedStateOf { shown.value <= 0f } }
     var height by remember { mutableIntStateOf(0) }
     if (isHidden && isGone && height > 0) {
         // Not even what cannot be seen may take a touch away from the chat.
         Spacer(Modifier.height(with(LocalDensity.current) { height.toDp() }))
     } else {
-        Box(Modifier.onSizeChanged { height = it.height }.graphicsLayer { alpha = shown.value }) { tabs() }
+        Box(
+            Modifier.onSizeChanged { height = it.height }
+                .graphicsLayer {
+                    // They gather and sink a little while they go.
+                    val gone = 1 - shown.value
+                    alpha = shown.value
+                    scaleX = 1 - gone * TABS_GATHER
+                    scaleY = 1 - gone * TABS_GATHER
+                    translationY = gone * TABS_SINK.toPx()
+                },
+        ) { tabs() }
     }
 }
 
@@ -222,10 +240,11 @@ internal fun HiddenTabs(isHidden: Boolean, tabs: @Composable () -> Unit) {
  * can lie over the SOS button.
  */
 @Composable
-private fun Message(text: String, modifier: Modifier) {
+private fun Message(text: String, modifier: Modifier, grown: () -> Float) {
     val bar = LocalBarColors.current
     Row(
         modifier.padding(Space.l).widthIn(max = MaxWidth.action).fillMaxWidth()
+            .growsFrom(Alignment.TopCenter, DpSize(Drop, Drop), MessageRound, grown)
             // Like the tabs, but not see-through, because there is more to read.
             .background(bar.ground.copy(alpha = 1f), MessageShape).border(Line.border, bar.edge, MessageShape)
             .padding(Space.m),
@@ -239,7 +258,27 @@ private fun Message(text: String, modifier: Modifier) {
     }
 }
 
-private val MessageShape = RoundedCornerShape(28.dp)
+private val MessageRound = 28.dp
+private val MessageShape = RoundedCornerShape(MessageRound)
+private val Drop = 44.dp
+
+/**
+ * A message grows out of a small drop and gathers into it again. With new words, the old one gathers first. It is read
+ * only while drawing.
+ */
+@Composable
+private fun grownMessage(isLeaving: Boolean): () -> Float {
+    val part = remember { Animatable(0f) }
+    LaunchedEffect(isLeaving) {
+        val time = if (isLeaving) {
+            tween<Float>(Flow.GATHER, easing = LinearEasing)
+        } else {
+            tween(Flow.OPEN, delayMillis = Flow.CHANGE, easing = LinearEasing)
+        }
+        part.animateTo(if (isLeaving) 0f else 1f, time)
+    }
+    return { part.value }
+}
 
 @ScreenPreviews
 @Composable

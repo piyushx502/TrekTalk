@@ -17,9 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.trektalk.design.R
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.glide
 import kotlinx.coroutines.delay
 
 /** OpenStreetMap allows its name to go by itself after five seconds, but not before. */
@@ -37,7 +37,7 @@ internal fun MapCredit(isReady: Boolean, modifier: Modifier = Modifier) {
         delay(CREDIT_MILLIS)
         isOver = true
     }
-    AnimatedVisibility(isReady && !isOver, modifier, enter = fadeIn(glide()), exit = fadeOut(glide())) {
+    AnimatedVisibility(isReady && !isOver, modifier, enter = fadeIn(Flow.open()), exit = fadeOut(Flow.gather())) {
         val page = LocalPageColors.current
         Text(
             stringResource(R.string.map_credit),

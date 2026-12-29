@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,11 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.HeightPoint
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.SheetColumn
 import com.trektalk.design.components.SosTouch
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.trek.TrekState
@@ -70,19 +71,21 @@ internal fun TrekState.phase(mode: TrackingMode?): TrekPhase {
 }
 
 /**
- * Fades when another phase begins. The size changes at once, because the sheet around it glides to its new height.
+ * The old phase gathers and the new one opens. The size changes at once, because the sheet around it glides to its new
+ * height.
  * [content] must draw what it is given, because the old phase stays for a moment after the state has moved on. What is
  * shown can only be touched while it is the [latest] phase.
  */
 @Composable
 private fun ByPhase(phase: TrekPhase, latest: () -> TrekPhase, content: @Composable PhaseScope.(TrekPhase) -> Unit) {
-    val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val fadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val now by rememberUpdatedState(latest)
     AnimatedContent(
         phase,
         Modifier.fillMaxWidth(),
-        transitionSpec = { fadeIn(fadeIn) togetherWith fadeOut(fadeOut) using SizeTransform { _, _ -> snap() } },
+        transitionSpec = {
+            fadeIn(Flow.open(delay = Flow.CHANGE)) togetherWith fadeOut(Flow.gather()) using
+                SizeTransform { _, _ -> snap() }
+        },
         contentKey = { it::class },
         label = "phase",
     ) { shown ->
@@ -142,9 +145,10 @@ internal fun PhaseContent(
         // A little more room above the main button.
         is TrekPhase.Before -> SheetColumn(Modifier.padding(bottom = 10.dp)) {
             // First, so that it is in sight on a small phone with large text too.
-            checkButton()
+            // The check opens a page, so what goes is not found by screen readers any more.
+            Box(if (isShown) Modifier else Modifier.clearAndSetSemantics { }) { checkButton() }
             GpsLine()
-            if (shown.mode != null) ModeChoice(shown.mode, onMode)
+            if (shown.mode != null) ModeChoice(shown.mode, { mode -> ifStill { onMode(mode) }() })
         }
 
         is TrekPhase.Recording -> SheetColumn {

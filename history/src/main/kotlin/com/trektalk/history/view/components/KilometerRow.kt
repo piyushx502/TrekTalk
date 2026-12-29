@@ -1,7 +1,5 @@
 package com.trektalk.history.view.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +15,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -98,13 +95,11 @@ private fun Kilometer.spoken(): String {
     ).joinToString()
 }
 
-private const val CHOICE_MILLIS = 260
-
 /** One kilometre: its pace on a bar that is longer the faster it was, and how much higher or lower it ended. */
 @Composable
 internal fun KilometerRow(
     kilometer: Kilometer, bar: Float, isChosen: Boolean, onTap: () -> Unit, onOpen: () -> Unit, fold: () -> Fold?,
-    modifier: Modifier = Modifier,
+    ground: () -> Color, modifier: Modifier = Modifier,
 ) {
     val page = LocalPageColors.current
     val spoken = kilometer.spoken()
@@ -115,9 +110,8 @@ internal fun KilometerRow(
         else -> pace
     }
     val figures = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr)
-    val ground by animateColorAsState(if (isChosen) page.tile else page.tile.copy(alpha = 0f), tween(CHOICE_MILLIS))
     FoldingBox(
-        fold, { ground }, 18.dp,
+        fold, ground, 18.dp,
         modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(interactionSource = null, indication = null, onClick = onTap)
             .clearAndSetSemantics {

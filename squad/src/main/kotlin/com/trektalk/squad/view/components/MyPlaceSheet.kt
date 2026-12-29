@@ -7,7 +7,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -40,6 +48,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -52,12 +62,15 @@ import com.trektalk.design.components.mapPicture
 import com.trektalk.design.components.openAppSettings
 import com.trektalk.design.components.openSettings
 import com.trektalk.design.components.placeMark
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.data.chat.PlaceFinder
 import com.trektalk.shared.domain.chat.FoundPlace
 import com.trektalk.shared.domain.chat.PlaceSent
 import com.trektalk.squad.R
+import kotlin.math.hypot
 import kotlinx.coroutines.launch
 
 /** Looks for the place of this phone. */
@@ -79,7 +92,6 @@ private val LowWindow = 600.dp
 
 /** The map shows about a kilometre, or more if the place is not exact. */
 private const val METERS_PER_DP = 3.0
-private const val CHANGE_MILLIS = 460
 
 @Composable
 internal fun MyPlaceSheet(
@@ -231,7 +243,11 @@ private fun WhereIAm(place: FoundPlace?) {
                 MapSquare(it.latitude, it.longitude, meters, maxWidth.value.toInt(), maxHeight.value.toInt())
             },
         )
-        Crossfade(place != null, Modifier.fillMaxSize(), tween(CHANGE_MILLIS), label = "place") { isFound ->
+        val opened = remember { Animatable(0f) }
+        LaunchedEffect(picture != null) {
+            if (picture != null) opened.animateTo(1f, Flow.glideFor(GLIDE_MILLIS)) else opened.snapTo(0f)
+        }
+        Crossfade(place != null, Modifier.fillMaxSize(), Flow.open(), label = "place") { isFound ->
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 when {
                     !isFound -> Text(
@@ -242,7 +258,8 @@ private fun WhereIAm(place: FoundPlace?) {
 
                     picture != null -> Image(
                         picture, null,
-                        Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                        Modifier.fillMaxSize().opensFromMiddle { opened.value },
+                        contentScale = ContentScale.Crop,
                     )
 
                     else -> DrawnMap(Modifier.fillMaxSize())
@@ -252,5 +269,21 @@ private fun WhereIAm(place: FoundPlace?) {
                 }
             }
         }
+    }
+}
+
+/** A circle that grows from the middle until nothing is cut off any more. */
+private data class Circle(val part: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val radius = hypot(size.width, size.height) / 2 * part
+        return Outline.Generic(Path().apply { addOval(Rect(size.center, radius)) })
+    }
+}
+
+private fun Modifier.opensFromMiddle(part: () -> Float): Modifier = graphicsLayer {
+    val now = part()
+    if (now < 1f) {
+        shape = Circle(now)
+        clip = true
     }
 }

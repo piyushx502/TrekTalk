@@ -51,6 +51,8 @@ import com.trektalk.design.theme.glide
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.trek.R
 
+private val CardRadius = 22.dp
+
 /**
  * The two ways to record, as two cards. The chosen one is mint and has a tick. They stand side by side, or below each
  * other if large text leaves no room.
@@ -64,9 +66,13 @@ fun ModeChoice(mode: TrackingMode, onMode: (TrackingMode) -> Unit, modifier: Mod
             onMode(it)
         }
     }
+    val grounds = rememberChoiceGrounds()
     Layout(
-        content = { for (each in TrackingMode.entries) Choice(each, each == mode) { choose(each) } },
-        modifier = modifier.widthIn(max = MaxWidth.action).fillMaxWidth().selectableGroup(),
+        content = {
+            for (each in TrackingMode.entries) Choice(each, each == mode, grounds.place(each)) { choose(each) }
+        },
+        modifier = modifier.widthIn(max = MaxWidth.action).fillMaxWidth().selectableGroup()
+            .choiceGrounds(grounds, mode, CardRadius),
     ) { both, limits ->
         val gap = Space.s.roundToPx()
         val half = (limits.maxWidth - gap) / 2
@@ -95,11 +101,10 @@ internal fun ModeKey(enabled: Boolean, onClick: () -> Unit) = PillButton(
 )
 
 @Composable
-private fun Choice(mode: TrackingMode, isChosen: Boolean, onChoose: () -> Unit) {
+private fun Choice(mode: TrackingMode, isChosen: Boolean, place: Modifier, onChoose: () -> Unit) {
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
     val touches = remember { MutableInteractionSource() }
-    val ground by softly(if (isChosen) page.tile else page.card)
     val detail by softly(if (isChosen) page.content else page.quiet)
     val (short, full) = when (mode) {
         TrackingMode.Endurance -> R.string.endurance_short to R.string.endurance_text
@@ -107,8 +112,8 @@ private fun Choice(mode: TrackingMode, isChosen: Boolean, onChoose: () -> Unit) 
     }
     val explanation = stringResource(full)
     Column(
-        Modifier.selectable(isChosen, touches, indication = null, role = Role.RadioButton, onClick = onChoose)
-            .background(touches.pressedGround(ground), SmallCard)
+        place.selectable(isChosen, touches, indication = null, role = Role.RadioButton, onClick = onChoose)
+            .background(touches.pressedGround(Color.Transparent), SmallCard)
             .heightIn(min = TouchSize.button).padding(horizontal = Space.m, vertical = Space.m),
         Arrangement.spacedBy(3.dp),
     ) {

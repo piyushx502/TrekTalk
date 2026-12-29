@@ -1,6 +1,8 @@
 package com.trektalk.design.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
@@ -42,7 +45,9 @@ private const val PRESSED = 0.14f
 @Composable
 fun InteractionSource.pressedGround(ground: Color, content: Color = LocalPageColors.current.content): Color {
     val isDown by collectIsPressedAsState()
-    return if (isDown) lerp(ground, content, PRESSED) else ground
+    // It is there at once and goes softly.
+    val pressed by animateFloatAsState(if (isDown) 1f else 0f, if (isDown) snap() else Flow.gather(), label = "press")
+    return lerp(ground, content, PRESSED * pressed)
 }
 
 /** A button on a [ground] of its own. */

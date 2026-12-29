@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.smallUnit
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
@@ -54,7 +55,7 @@ internal fun CardHead(
         }
     }
     val number: @Composable (Modifier) -> Unit = {
-        if (figure != null) Text(figure, it, page.quiet, style = type.labelMedium)
+        if (figure != null) FlowSwap(figure, it) { words -> Text(words, color = page.quiet, style = type.labelMedium) }
     }
     if (isLargeText()) {
         Column(modifier.fillMaxWidth().padding(horizontal = Space.xs)) {

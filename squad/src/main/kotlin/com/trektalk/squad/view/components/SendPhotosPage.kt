@@ -1,10 +1,13 @@
 package com.trektalk.squad.view.components
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.isPanelBeside
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -69,9 +75,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val ThumbSize = 64.dp
-private val ThumbShape = RoundedCornerShape(18.dp)
+private val ThumbRadius = 18.dp
+private val ThumbShape = RoundedCornerShape(ThumbRadius)
 private val LargeShape = RoundedCornerShape(28.dp)
-private const val CHANGE_MILLIS = 460
 
 /** The large photo is never lower than this. The rest is scrolled then. */
 private val LeastPhoto = 140.dp
@@ -152,11 +158,20 @@ private fun PhotoAndRest(modifier: Modifier, photo: @Composable () -> Unit, rest
 private fun LargePhoto(draft: PhotoDraft, modifier: Modifier) {
     val description = stringResource(R.string.chat_photo_large)
     val page = LocalPageColors.current
-    Crossfade(
-        draft.ready.getOrNull(draft.shown),
+    AnimatedContent(
+        draft.shown to draft.ready.getOrNull(draft.shown),
         modifier.clip(LargeShape).background(page.chat.photo).semantics { contentDescription = description },
-        tween(CHANGE_MILLIS), label = "large photo",
-    ) { photo ->
+        transitionSpec = {
+            val side = if (targetState.first >= initialState.first) 1 else -1
+            if (initialState.second == null || targetState.first == initialState.first) {
+                fadeIn(Flow.open()) togetherWith fadeOut(Flow.gather())
+            } else {
+                slideInHorizontally(Flow.glideFor(GLIDE_MILLIS)) { it * side } togetherWith
+                    slideOutHorizontally(Flow.glideFor(GLIDE_MILLIS)) { -it * side }
+            }
+        },
+        contentKey = { it.second?.file }, label = "large photo",
+    ) { (_, photo) ->
         Box(Modifier.fillMaxSize(), Alignment.Center) {
             if (photo == null) {
                 Text(
@@ -193,10 +208,21 @@ private fun pictureOf(file: String, side: Dp): ImageBitmap? {
 }
 
 @Composable
-private fun Thumbs(draft: PhotoDraft, onAdd: () -> Unit) = Row(
-    // The ring around the chosen one needs its own room.
-    Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(Space.s),
-) {
+private fun Thumbs(draft: PhotoDraft, onAdd: () -> Unit) {
+    val ring = remember { Ring() }
+    val page = LocalPageColors.current
+    val chosen = if (draft.shown in draft.ready.indices) draft.shown else -1
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).ringHolder(ring, chosen, page.content, ThumbRadius)
+            .selectableGroup(),
+        Arrangement.spacedBy(Space.s),
+    ) {
+        ThumbRow(draft, ring, onAdd)
+    }
+}
+
+@Composable
+private fun ThumbRow(draft: PhotoDraft, ring: Ring, onAdd: () -> Unit) {
     val page = LocalPageColors.current
     draft.ready.forEachIndexed { i, photo ->
         val isShown = i == draft.shown
@@ -204,12 +230,11 @@ private fun Thumbs(draft: PhotoDraft, onAdd: () -> Unit) = Row(
         // Or the next one would show the picture of one that was taken out, until its own is read.
         key(photo.file) {
             Box(
-                Modifier.size(ThumbSize).clip(ThumbShape).background(page.chat.photo)
+                Modifier.size(ThumbSize).ringPlace(ring, i).clip(ThumbShape).background(page.chat.photo)
                     .selectable(isShown, null, indication = null, role = Role.Tab) { draft.shown = i }
                     .semantics { contentDescription = label },
             ) {
                 Picture(pictureOf(photo.file, ThumbSize))
-                if (isShown) Box(Modifier.fillMaxSize().border(3.dp, page.content, ThumbShape))
             }
         }
     }

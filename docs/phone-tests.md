@@ -553,3 +553,14 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 - [ ] Phone B: tap the line. The SOS opens with the map.
 - [ ] Phone A: **I am safe**. The line on both phones is no longer red, and a tap does nothing.
 - [ ] Switch B off, send an SOS from A and end it, then switch B on. The chat has the line, and B does not ring.
+
+## One kind of movement (10 minutes)
+
+- [ ] Tap Squad, History and Profile, there and back, also quickly. The pages glide sideways like the mark. On Squad, the SOS button stands in its place at once.
+- [ ] Open a chat, a trek, Statistics and Settings, and go back halfway. Each page grows out of the place you tapped and goes back into it, without a jump.
+- [ ] Open any sheet and close it halfway. Open the menu of a trek. Choose another tracking mode: the mark flows to it.
+- [ ] In a chat, reply to a message and send one. The strip opens above the field, and the message gets its room at the end.
+- [ ] On Trek, start and finish a short trek. The SOS button never moves.
+- [ ] Hold a squad in the list: a menu grows out of its row. Pin it: the row glides to the top.
+- [ ] In a trek, tap kilometres quickly one after the other. In Settings, move an emergency contact up. In History, open the dates.
+- [ ] Swipe a sheet up and down hard. It never goes past its end.

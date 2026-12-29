@@ -1,7 +1,5 @@
 package com.trektalk.history.view.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.node.Ref
@@ -46,6 +46,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trektalk.design.components.FlowRoomOf
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.LoadingState
 import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.PillButton
@@ -53,7 +55,9 @@ import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.aboveTabs
 import com.trektalk.design.components.find
+import com.trektalk.design.components.flowItem
 import com.trektalk.design.components.formatDistance
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -129,18 +133,28 @@ fun HistoryScreen(
                     PillSign(R.drawable.ic_filter, stringResource(R.string.filter_title), { isChoosing = true })
                 }
             }
-            state.period?.let {
+            FlowRoomOf(state.period) {
                 ChosenPeriod(
                     it, { choose(null) },
                     Modifier.widthIn(max = MaxWidth.list).fillMaxWidth().wrapContentWidth(Alignment.Start)
                         .padding(horizontal = Space.l, vertical = Space.xs),
                 )
             }
-            when {
-                treks == null -> LoadingState(Modifier.aboveTabs())
-                treks.isEmpty() -> NoTreks(onStart)
-                state.shown.isEmpty() -> NoneInTime()
-                else -> TrekLog(state.shown, card, list, screen, onOpen)
+            val now = when {
+                treks == null -> Shown.Loading
+                treks.isEmpty() -> Shown.NoTreks
+                state.shown.isEmpty() -> Shown.NoneInTime
+                else -> Shown.Treks
+            }
+            FlowSwap(now to state.shown, Modifier.fillMaxSize(), key = { it.first }) { (kind, shown) ->
+                Box(Modifier.fillMaxSize().deaf(kind != now)) {
+                    when (kind) {
+                        Shown.Loading -> LoadingState(Modifier.aboveTabs())
+                        Shown.NoTreks -> NoTreks(onStart)
+                        Shown.NoneInTime -> NoneInTime()
+                        Shown.Treks -> TrekLog(shown, card, list, screen, onOpen)
+                    }
+                }
             }
         }
     }
@@ -148,6 +162,20 @@ fun HistoryScreen(
         PeriodSheet(onChoose = ::choose, onDates = { isPicking = true }, onClose = { isChoosing = false })
     }
     if (isPicking) DatesDialog(onChoose = ::choose, onClose = { isPicking = false })
+}
+
+/** What stands below the name of the page. */
+private enum class Shown { Loading, NoTreks, NoneInTime, Treks }
+
+/** What is on its way out cannot be touched. */
+private fun Modifier.deaf(isGone: Boolean): Modifier = if (!isGone) {
+    this
+} else {
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
 }
 
 @Composable
@@ -177,7 +205,7 @@ private fun TrekLog(
     LazyColumn(Modifier.fillMaxSize().aboveTabs(), list, horizontalAlignment = Alignment.CenterHorizontally) {
         months.forEach { month ->
             val key = month.month.toString()
-            stickyHeader(key, MONTH) { MonthHeading(month, list, key, inList) }
+            stickyHeader(key, MONTH) { MonthHeading(month, list, key, flowItem(inList)) }
             items(month.treks, key = { it.trek.id }, contentType = { "trek" }) { trek ->
                 val id = trek.trek.id
                 val place = remember { Ref<LayoutCoordinates>() }
@@ -196,7 +224,7 @@ private fun TrekLog(
                             }
                         }
                     },
-                    inList.padding(bottom = CardGap).onPlaced { place.value = it },
+                    flowItem(inList).padding(bottom = CardGap).onPlaced { place.value = it },
                     fold = { list.layoutInfo.fold(id, gap) },
                     isHidden = { card.hides(id) },
                 )
@@ -211,7 +239,7 @@ private suspend fun LazyListState.unfold(id: Long, gap: Float, hasAnimations: Bo
     val way = if (fold.top > 0f) -fold.top else fold.bottom
     if (abs(way) < 1f) return
     if (hasAnimations) {
-        animateScrollBy(way, tween(UNFOLD_MILLIS, easing = FastOutSlowInEasing))
+        animateScrollBy(way, Flow.glideFor(UNFOLD_MILLIS))
     } else {
         dispatchRawDelta(way)
     }

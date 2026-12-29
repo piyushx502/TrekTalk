@@ -1,7 +1,5 @@
 package com.trektalk.squad.view.components
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.FlowRoomOf
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -34,7 +33,6 @@ import kotlinx.coroutines.delay
 
 /** That a talk was sent is only interesting at this moment. */
 private const val SENT_MILLIS = 5_000L
-private const val GROW_MILLIS = 300
 
 /**
  * Who is talking, and what became of the own talk. It stands just above the tabs, near Talk, so nothing above it moves.
@@ -54,18 +52,19 @@ internal fun VoiceLine(state: VoiceState) {
     val text = voiceText(state, isSentOver)
     Box(
         Modifier.widthIn(max = MaxWidth.list).fillMaxWidth().padding(horizontal = Space.l)
-            .animateContentSize(tween(GROW_MILLIS)).semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        if (text != null) {
+        FlowRoomOf(text) { said ->
             val page = LocalPageColors.current
             Box(
-                Modifier.padding(vertical = Space.s).fillMaxWidth().background(page.tile, RoundedCornerShape(20.dp))
+                Modifier.gone(text == null).padding(vertical = Space.s).fillMaxWidth()
+                    .background(page.tile, RoundedCornerShape(20.dp))
                     .padding(horizontal = 18.dp, vertical = Space.m),
             ) {
                 if (state.speaker == null && state.status == TalkStatus.NotSent) {
-                    ProblemLine(text)
+                    ProblemLine(said)
                 } else {
-                    Text(text, color = page.content, style = MaterialTheme.typography.titleSmall)
+                    Text(said, color = page.content, style = MaterialTheme.typography.titleSmall)
                 }
             }
         }

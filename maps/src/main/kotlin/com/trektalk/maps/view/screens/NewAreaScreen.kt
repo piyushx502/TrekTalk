@@ -48,6 +48,7 @@ import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.ScreenPreviews
+import com.trektalk.design.components.appearsSoftly
 import com.trektalk.design.components.isPanelBeside
 import com.trektalk.design.components.tabRoom
 import com.trektalk.design.theme.LocalPageColors
@@ -139,11 +140,11 @@ internal fun NewAreaScreen(
                     onBounds = { frame -> bounds = frame?.run { Bounds(south, west, north, east) } },
                 )
             },
-            sign = { if (!isTight) BackSign() },
-            title = { if (!isTight) Title(wide) },
+            sign = { if (!isTight) Box(Modifier.appearsSoftly()) { BackSign() } },
+            title = { if (!isTight) Title(wide.appearsSoftly()) },
             body = {
-                if (isHintAbove) Box(wide) { hint() }
-                Column(wide) {
+                if (isHintAbove) Box(wide.appearsSoftly()) { hint() }
+                Column(wide.appearsSoftly()) {
                     // Always in this row, because a field that moves elsewhere loses the keyboard.
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.Bottom) {
                         PageField(
@@ -158,14 +159,15 @@ internal fun NewAreaScreen(
                     NameFirst(isShown = name.isBlank())
                 }
                 if (isTight && !isButtonInRow) checkButton(wide)
-                if (!isHintAbove) Box(wide) { hint() }
+                if (!isHintAbove) Box(wide.appearsSoftly()) { hint() }
                 // The panel covers the lower edge of the map, where the map itself names its source.
                 if (!isBeside) Credits(wide)
             },
             action = {
                 if (!isTight) {
                     checkButton(
-                        Modifier.padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.l).then(wide),
+                        Modifier.padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.l)
+                            .then(wide).appearsSoftly(),
                     )
                 }
             },

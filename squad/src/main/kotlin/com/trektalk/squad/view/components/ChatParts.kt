@@ -1,6 +1,7 @@
 package com.trektalk.squad.view.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.needsRail
 import com.trektalk.design.components.part
 import com.trektalk.design.components.rememberPicture
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.shared.domain.chat.ChatPerson
 import kotlin.math.max
@@ -64,7 +66,12 @@ internal fun ChatKey(
             .clickable(touches, indication = null, role = Role.Button, onClick = onClick)
             .background(if (isDown) lerp(ground, sign, PRESSED) else ground, RoundedCornerShape(size * 0.36f)),
         Alignment.Center,
-    ) { Icon(painterResource(icon), null, Modifier.size(28.dp), tint = sign) }
+    ) {
+        // The sign of a key changes softly, as play does to stop.
+        Crossfade(icon, animationSpec = Flow.open(), label = "sign") {
+            Icon(painterResource(it), null, Modifier.size(28.dp), tint = sign)
+        }
+    }
 }
 
 /** Somebody's picture, or the first letter. The colour differs by person, because two can have the same name. */

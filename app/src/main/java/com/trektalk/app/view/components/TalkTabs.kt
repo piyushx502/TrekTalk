@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.app.R
 import com.trektalk.app.view.navigation.BottomNavOptions
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Space
 import com.trektalk.squad.view.components.MAX_TALK_SECONDS
 import com.trektalk.squad.view.components.TalkKey
@@ -168,7 +168,12 @@ private fun Bar(
     // What is touched is at its new place at once and does not wait for the movement.
     val openTab = selected?.ordinal ?: movement.glide.tab
     val time = rememberTalkTime(talk.look)
-    val look = rememberBarLook(space, names, isSomeoneWaiting)
+    // The dot grows from a point, and goes back into one.
+    val dot = animateFloatAsState(
+        if (isSomeoneWaiting) 1f else 0f, if (isSomeoneWaiting) Flow.open() else Flow.gather(), label = "dot",
+    )
+    val dotPart = remember(dot) { { dot.value } }
+    val look = rememberBarLook(space, names, isSomeoneWaiting, dotPart)
 
     Box(
         Modifier.size(space.width, space.height).drawBehind {
@@ -311,12 +316,13 @@ private fun rememberTalkTime(look: TalkLook): TalkTime {
     var last by remember { mutableStateOf(MAX_TALK_SECONDS) }
     if (seconds != null) last = seconds
     val shown = animateFloatAsState(
-        if (seconds != null) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "talk",
+        if (seconds != null) 1f else 0f, if (seconds != null) Flow.open() else Flow.gather(), label = "talk",
     )
     // It runs towards the next second, so it is full when the time is up.
     val filled = animateFloatAsState(
         if (seconds == null) 0f else 1f - (seconds - 1f) / MAX_TALK_SECONDS,
-        if (seconds == null) tween(0, delayMillis = 200) else tween(1_000, easing = LinearEasing), label = "time",
+        if (seconds == null) tween(0, delayMillis = Flow.GATHER) else tween(1_000, easing = LinearEasing),
+        label = "time",
     )
     return TalkTime(last, { shown.value }, { filled.value })
 }
