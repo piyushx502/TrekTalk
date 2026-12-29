@@ -33,7 +33,6 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.maps.view.navigation.offlineMapScreens
 import com.trektalk.profile.view.navigation.About
-import com.trektalk.profile.view.navigation.ProfileHome
 import com.trektalk.profile.view.navigation.Settings
 import com.trektalk.profile.view.navigation.Statistics
 import com.trektalk.profile.view.navigation.profileScreens
@@ -125,7 +124,6 @@ fun HomeNavGraph(
             }
             profileScreens(
                 squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
-                home = { navController.getBackStackEntry(ProfileHome) },
                 openPoints = {
                     val push by pushViewModel.state.collectAsStateWithLifecycle()
                     rememberChecks(push.push).count { !it.isReady }
