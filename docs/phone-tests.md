@@ -293,7 +293,7 @@ There should be 5 lines, and each should say **yes**. If one says **NO**, send C
 - [ ] Record on one phone, lock it and set it to silent. Send an SOS from the other. The alarm is loud. Tap **I have seen this**. The sender sees your name. Tap **I am safe**.
 - [ ] End the trek on both phones. Hold **SOS** and let go after 3 seconds. A card says that you are not on a trek, and nothing is sent. Then hold it for 5 seconds. The other phone rings. Tap **I am safe**.
 - [ ] Start an SOS in airplane mode. It says **NOT SENT**. Switch airplane mode off. It is sent by itself.
-- [ ] In **Profile**, open **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
+- [ ] In **Profile**, open **Settings**, **Offline maps** and download a map of your area, switch on airplane mode, and look at the map.
 - [ ] Open a trek in **History**, tap **⋯** at the top, then **Export GPX**, and open the file in another map app.
 - [ ] In a trek in **History**, slide a finger along the climb. The height changes and a mark moves along the route on the map.
 - [ ] Look at every tab in dark mode, and once with the phone's largest text. Nothing is cut off and **SOS** is always in sight.
@@ -328,7 +328,7 @@ Both phones need the new version.
 - [ ] Send 5 photos from the gallery.
 - [ ] Turn on airplane mode, send a photo and close the app. Open it and turn airplane mode off. The photo arrives once.
 - [ ] Open a photo in full and save it. Look for the album **TrekTalk** with the squad's name in the gallery. The photo stands there with the day it was sent.
-- [ ] In **Profile**, open **Loading photos** and choose **Only after a tap**. Send a photo from the other phone, and tap it.
+- [ ] In **Profile**, open **Settings**, **Loading photos** and choose **Only after a tap**. Send a photo from the other phone, and tap it.
 - [ ] Send your place, and open it on the other phone. Then try **Open in another map app**.
 - [ ] Leave a test squad that has photos, and save them.
 - [ ] Two weeks later: about a day before the first photos are deleted, a notification says how many, between 9:00 and 21:00. Tap it and save them.
@@ -373,7 +373,7 @@ Both phones need the new version.
 
 - [ ] On **Squad**, **History** and **Profile**, slide to the side. The mark in the bar follows the finger. A short, quick swipe is enough; letting go early goes back.
 - [ ] On **Profile**, slide to the left, also over a button. Nothing opens, because it is the last tab.
-- [ ] Nothing slides on the map, in a chat, on the months in Profile, or while you hold SOS or the microphone. Lists scroll up and down as before.
+- [ ] Nothing slides on the map, in a chat, on the months in Statistics, or while you hold SOS or the microphone. Lists scroll up and down as before.
 
 ## The new tabs (about 15 minutes)
 
@@ -415,15 +415,17 @@ Both phones need the new version.
 ## The new Profile (about 10 minutes)
 
 - [ ] Go through all tabs. Is **Profile** where your thumb expects it?
+- [ ] Look at the mountains in light and in dark mode. Can you read your name and the three numbers in bright sun?
 - [ ] Compare the totals in **Profile** with **History**.
+- [ ] Open **Statistics** and **Settings** and go back, with the arrow and with the swipe of the phone.
 - [ ] Change your name while both phones are in a squad. The other phone shows it within a minute.
-- [ ] Choose **Performance** as the **Tracking mode**, close the app and open it again. The **Trek** tab starts with Performance.
+- [ ] In **Settings**, choose **Performance** as the **Tracking mode**, close the app and open it again. The **Trek** tab starts with Performance.
 - [ ] Try **Always light** and **Always dark** under **Light or dark**. The whole app changes at once, but the map stays light.
-- [ ] Download an area in **Offline maps**, go back to **Profile**, and watch the progress.
+- [ ] Download an area in **Offline maps**, go back to **Settings**, and watch the progress.
 - [ ] Open **Offline maps**, then tap the **Profile** tab. It shows Profile again.
-- [ ] In **Profile**, tap a month. It opens into its days. Slide them, tap one, and go back with the small arrow.
+- [ ] In **Statistics**, tap a month. It opens into its days. Slide them, tap one, and go back with the small arrow.
 - [ ] In **Profile**, tap **Treks**. History opens. Going back leads to Profile.
-- [ ] Tap each of your records. The right trek opens, and the arrow back leads to Profile.
+- [ ] Tap each of your records. The right trek opens, and the arrow back leads to Statistics.
 - [ ] Open **Trek check**, fix a point in Android's settings and come back. The point moves to **Ready** and the bar grows.
 
 ## Notifications while the app is closed (about 30 minutes). Never call 112 as a test
@@ -470,7 +472,7 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 
 ## Ring test, tracking mode, GPS line, splash and widget (about 20 minutes). Never call 112 as a test
 
-- [ ] **Profile**, **Safety**, **Does this phone ring?** opens **Trek check** with the test alarm.
+- [ ] **Profile**, **Settings**, **Does this phone ring?** opens **Trek check** with the test alarm.
 - [ ] Choose **Endurance** as **Tracking mode**: the Trek tab asks nothing before the start. With **Ask every time** it asks again.
 - [ ] During a trek, lock the phone for a few minutes, unlock, **Change tracking mode**, walk on. The route in History has no gap and shows the new mode.
 - [ ] Before a trek, go from indoors to open sky. **Looking for GPS** or **GPS inexact** turns into **GPS ready**, without flickering.

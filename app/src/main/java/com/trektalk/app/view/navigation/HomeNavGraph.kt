@@ -26,7 +26,11 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.maps.view.navigation.offlineMapScreens
 import com.trektalk.profile.view.navigation.About
+import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.profile.view.navigation.Settings
+import com.trektalk.profile.view.navigation.Statistics
 import com.trektalk.profile.view.navigation.profileScreens
+import com.trektalk.profile.view.screens.ProfileWays
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.push.PushViewModel
@@ -99,17 +103,22 @@ fun HomeNavGraph(
         }
         profileScreens(
             squadViewModel, sosViewModel, offlineMapsViewModel, BuildConfig.VERSION_NAME,
+            home = { navController.getBackStackEntry(ProfileHome) },
             openPoints = {
                 val push by pushViewModel.state.collectAsStateWithLifecycle()
                 rememberChecks(push.push).count { !it.isReady }
             },
-            onStart = { navController.open(BottomNavOptions.Trek) },
-            onHistory = { navController.openHistory() },
-            onTrek = { navController.navigate(ProfileTrek(it)) { launchSingleTop = true } },
-            onMaps = { navController.navigate(OfflineMapsHome) { launchSingleTop = true } },
-            onCheck = { navController.navigate(ProfileCheck) { launchSingleTop = true } },
-            onPrivacy = { navController.navigate(Privacy) { launchSingleTop = true } },
-            onAbout = { navController.navigate(About) { launchSingleTop = true } },
+            ProfileWays(
+                onStart = { navController.open(BottomNavOptions.Trek) },
+                onHistory = { navController.openHistory() },
+                onTrek = { navController.navigate(ProfileTrek(it)) { launchSingleTop = true } },
+                onMaps = { navController.navigate(OfflineMapsHome) { launchSingleTop = true } },
+                onCheck = { navController.navigate(ProfileCheck) { launchSingleTop = true } },
+                onPrivacy = { navController.navigate(Privacy) { launchSingleTop = true } },
+                onAbout = { navController.navigate(About) { launchSingleTop = true } },
+                onStatistics = { navController.navigate(Statistics) { launchSingleTop = true } },
+                onSettings = { navController.navigate(Settings) { launchSingleTop = true } },
+            ),
         )
         offlineMapScreens(
             offlineMapsViewModel,

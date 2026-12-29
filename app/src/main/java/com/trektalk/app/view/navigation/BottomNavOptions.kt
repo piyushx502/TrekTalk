@@ -11,6 +11,8 @@ import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
 import com.trektalk.profile.view.navigation.About
 import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.profile.view.navigation.Settings
+import com.trektalk.profile.view.navigation.Statistics
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.Privacy
@@ -44,8 +46,8 @@ enum class BottomNavOptions(
     Profile(
         ProfileHome, R.string.profile, R.drawable.ic_nav_profile_outline, R.drawable.ic_nav_profile_solid,
         setOf(
-            ProfileHome::class, About::class, OfflineMapsHome::class, NewArea::class, ProfileCheck::class,
-            Privacy::class, ProfileTrek::class,
+            ProfileHome::class, Statistics::class, Settings::class, About::class, OfflineMapsHome::class,
+            NewArea::class, ProfileCheck::class, Privacy::class, ProfileTrek::class,
         ),
     ),
     ;
