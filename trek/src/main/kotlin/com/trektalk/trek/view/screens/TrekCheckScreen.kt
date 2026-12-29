@@ -39,6 +39,7 @@ import com.trektalk.design.components.CardPage
 import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.PillBar
 import com.trektalk.design.components.PillButton
+import com.trektalk.design.components.RidgedHead
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
 import com.trektalk.design.components.flowIn
@@ -86,7 +87,9 @@ fun TrekCheckScreen(
 ) {
     val (ready, open) = checks.partition { it.isReady }
     CardPage(stringResource(R.string.trek_check), hasBack = true, list = list) {
-        card(list, "summary", { LocalPageColors.current.head }, CardPadding) { Summary(ready.size, checks.size) }
+        card(list, "summary", { LocalPageColors.current.head }, PaddingValues(0.dp)) {
+            RidgedHead { Summary(ready.size, checks.size) }
+        }
         for (check in open) {
             card(list, "open ${check.title}", padding = CardPadding, glides = true) {
                 OpenPoint(check, onSettings, onAsk)

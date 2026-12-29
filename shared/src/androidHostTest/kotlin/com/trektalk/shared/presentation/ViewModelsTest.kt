@@ -257,6 +257,93 @@ class ViewModelsTest : PhonesTest() {
         assertEquals(listOf("follow SOS", "follow SOS"), commands)
     }
 
+    /** A trek of [count] points that is being recorded. */
+    private fun Phone.records(recorder: TrekRecorder, count: Int): Long {
+        val trek = checkNotNull(recorder.begin(TrackingMode.Endurance))
+        repeat(count) {
+            recorder.add(at(30.0 + it * 0.001).copy(trekId = trek.id, time = trek.startedAt + it * 60_000))
+        }
+        recorder.setRecording(true)
+        return trek.id
+    }
+
+    @Test
+    fun `a finished trek is shown until it is closed, and the start does not flash up before`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
+        val states = show(model.state)
+        val id = asha.records(recorder, 6)
+        seconds(1)
+        val before = states.size
+        model.finish()
+        runCurrent()
+        assertNull("not saved yet", model.state.value.saved)
+        recorder.finish()
+        recorder.setRecording(false)
+        seconds(1)
+        assertEquals(id, model.state.value.saved?.trek?.id)
+        assertEquals(6, model.state.value.saved?.points?.size)
+        assertTrue(states.drop(before).none { it.current == null && it.saved == null })
+        model.closeSaved()
+        runCurrent()
+        assertNull(model.state.value.saved)
+        assertNull(model.state.value.current)
+    }
+
+    @Test
+    fun `an SOS, a new trek and deleting take the card of a finished trek away`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        val treks = asha.treks()
+        val model = TrekViewModel(treks, recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
+        show(model.state)
+        suspend fun finishOne(): Long {
+            val id = asha.records(recorder, 6)
+            seconds(1)
+            model.finish()
+            recorder.finish()
+            recorder.setRecording(false)
+            seconds(1)
+            assertEquals(id, model.state.value.saved?.trek?.id)
+            return id
+        }
+        assertTrue(treks.delete(finishOne()))
+        seconds(1)
+        assertNull("deleted", model.state.value.saved)
+        finishOne()
+        model.start(TrackingMode.Endurance)
+        runCurrent()
+        assertNull("a new trek", model.state.value.saved)
+        finishOne()
+        asha.sos.start()
+        seconds(1)
+        assertNull("SOS", model.state.value.saved)
+        assertTrue(model.state.value.isSosActive)
+    }
+
+    @Test
+    fun `a trek without a position is not saved and gets no card, an interrupted one does`() = runModels {
+        val asha = Phone(this, server(), "Asha")
+        val recorder = asha.recorder()
+        val model = TrekViewModel(asha.treks(), recorder, control, asha.sos, asha.whereabouts(), asha.squads).used()
+        show(model.state)
+        asha.records(recorder, 0)
+        seconds(1)
+        model.finish()
+        recorder.finish()
+        recorder.setRecording(false)
+        seconds(1)
+        assertNull(model.state.value.current)
+        assertNull(model.state.value.saved)
+        val id = asha.records(recorder, 4)
+        recorder.setRecording(false)
+        seconds(1)
+        model.finishInterrupted()
+        seconds(1)
+        assertEquals(id, model.state.value.saved?.trek?.id)
+    }
+
     @Test
     fun `an interrupted trek without a choice gets the one that is made now`() = runModels {
         val asha = Phone(this, server(), "Asha")

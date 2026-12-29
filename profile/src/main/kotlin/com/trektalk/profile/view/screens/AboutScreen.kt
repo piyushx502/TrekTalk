@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
 import com.trektalk.design.components.PageRow
+import com.trektalk.design.components.RidgedHead
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
 import com.trektalk.design.theme.LocalPageColors
@@ -43,11 +44,13 @@ fun AboutScreen(version: String, io: CoroutineDispatcher = Dispatchers.IO) {
     val assets = LocalContext.current.assets
     var showsLicences by rememberSaveable { mutableStateOf(false) }
     CardPage(stringResource(R.string.profile_about_title), hasBack = true, list = list) {
-        card(list, "app", { LocalPageColors.current.head }, PaddingValues(18.dp)) {
-            HeadRow(
-                stringResource(R.string.profile_trektalk), stringResource(R.string.profile_version, version),
-                R.drawable.ic_profile_trek, Modifier.semantics(mergeDescendants = true) { },
-            )
+        card(list, "app", { LocalPageColors.current.head }, PaddingValues(0.dp)) {
+            RidgedHead {
+                HeadRow(
+                    stringResource(R.string.profile_trektalk), stringResource(R.string.profile_version, version),
+                    R.drawable.ic_profile_trek, Modifier.semantics(mergeDescendants = true) { },
+                )
+            }
         }
         card(list, "facts", padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
             Column {

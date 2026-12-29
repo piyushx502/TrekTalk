@@ -154,6 +154,8 @@ class TrekSosPlaceTest(
         "alone" to recording.copy(company = company.copy(chosen = TrekCompany.OnlyMe)),
     )
     private val interrupted = recording.copy(isRecording = false)
+    private val saved =
+        before.copy(saved = trek(hasHeights = true).run { copy(trek.copy(endedAt = System.currentTimeMillis())) })
 
     private var state by mutableStateOf(before)
     private var isAllowed by mutableStateOf(true)
@@ -315,6 +317,8 @@ class TrekSosPlaceTest(
         }
         show(interrupted)
         checkPage("interrupted", place, "Continue", "Finish trek", MY_LOCATION)
+        show(saved)
+        checkPage("saved", place, "Look at this trek", "Close", MY_LOCATION)
         show(before)
         checkPage("before-again", place, "Start trek", MY_LOCATION)
     }
@@ -551,7 +555,11 @@ class TrekWithoutAnimationsTest {
             val first = places()
             for ((next, gone, there) in listOf(
                 Triple(before.copy(current = trek(hasHeights = true), isRecording = true), "Start trek", "Finish trek"),
-                Triple(before, "Finish trek", "Start trek"),
+                Triple(
+                    before.copy(saved = trek(hasHeights = true).run { copy(trek.copy(endedAt = 1)) }), "Finish trek",
+                    "Trek saved",
+                ),
+                Triple(before, "Trek saved", "Start trek"),
             )) {
                 state = next
                 advance(frames = 8)

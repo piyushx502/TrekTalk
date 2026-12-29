@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,6 +113,26 @@ class ContrastTest {
             for (ground in grounds) check("code of an invite", square, ground, TEXT)
         }
         for (color in MapColors.Steepness) check("steepness on the white edge", color, MapColors.Edge, SIGN)
+    }
+
+    @Test
+    fun `the drawings of ridges can be seen at every time of day`() {
+        for (page in listOf(LightPage, DarkPage)) {
+            for (sky in RidgeSky.entries) {
+                val colors = page.ridges(sky)
+                assertEquals(8, colors.ridges.size)
+                check("line of the climb, $sky", colors.line, colors.ridges[4], SIGN)
+                for (ground in colors.ridges.take(4) + colors.sky) check("figure, $sky", colors.figure, ground, SIGN)
+            }
+        }
+    }
+
+    @Test
+    fun `the sky shows when a trek ended`() {
+        val skies = (0..23).groupBy { RidgeSky.at(it) }
+        assertEquals((5..16).toList(), skies[RidgeSky.Day])
+        assertEquals((17..19).toList(), skies[RidgeSky.Evening])
+        assertEquals((0..4) + (20..23), skies[RidgeSky.Night])
     }
 
     @Test
