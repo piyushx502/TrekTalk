@@ -194,19 +194,11 @@ class SosViewModel(
     }
 
     /**
-     * An SOS also records a trek, so that the phone keeps its position and its connection with the screen off.
-     * Needs the location permission. Nobody was chosen for it, so an old choice must not decide who gets the next SOS.
-     * Only a trek that was interrupted goes on with its own.
+     * Keeps measuring the position of an SOS without a trek, also with the screen off. It starts no trek. Needs the
+     * location permission.
      */
-    fun record() {
-        if (recorder.isRecording.value) return
-        viewModelScope.launch {
-            try {
-                if (!recorder.hasUnfinished()) squads?.chooseCompany(null)
-            } finally {
-                control.start(TrackingMode.Endurance)
-            }
-        }
+    fun followPosition() {
+        if (!recorder.isRecording.value) control.followSos()
     }
 
     /** It never leaves this phone. Where it is typed, the app also says that it texts by itself. */

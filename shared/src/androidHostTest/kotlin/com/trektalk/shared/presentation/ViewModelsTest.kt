@@ -74,6 +74,10 @@ class ViewModelsTest : PhonesTest() {
         override fun finish() {
             commands += "finish"
         }
+
+        override fun followSos() {
+            commands += "follow SOS"
+        }
     }
 
     private fun runModels(test: suspend TestScope.() -> Unit) = runTest {
@@ -233,29 +237,24 @@ class ViewModelsTest : PhonesTest() {
         val model = asha.sosModel(recorder)
         show(model.state)
         model.start()
-        model.record()
+        model.followPosition()
         seconds(1)
         assertTrue(model.state.value.shouldCallInstead)
         recorder.setRecording(true)
-        model.record()
-        assertEquals("recording is not started twice", listOf("start Endurance"), commands)
+        model.followPosition()
+        assertEquals("a trek measures the position already", listOf("follow SOS"), commands)
     }
 
     @Test
-    fun `a recording that an SOS starts has no old choice, but an interrupted trek keeps its own`() = runModels {
+    fun `an SOS without a trek starts none, also if one was interrupted`() = runModels {
         val asha = Phone(this, server(), "Asha")
         val recorder = asha.recorder()
         val model = asha.sosModel(recorder)
-        asha.squads.chooseCompany(TrekCompany.OnlyMe) // The trek after it never started.
-        model.record()
-        runCurrent()
-        assertNull(asha.squads.trekCompany.value)
+        model.followPosition()
         recorder.begin(TrackingMode.Endurance)
-        asha.squads.chooseCompany(TrekCompany.OnlyMe)
-        model.record()
+        model.followPosition()
         runCurrent()
-        assertEquals(TrekCompany.OnlyMe, asha.squads.trekCompany.value)
-        assertEquals(listOf("start Endurance", "start Endurance"), commands)
+        assertEquals(listOf("follow SOS", "follow SOS"), commands)
     }
 
     @Test

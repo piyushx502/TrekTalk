@@ -54,7 +54,7 @@ The chat of every squad that got an SOS shows a red line with who needs help, si
 - Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
 - **Settings** has the next five, and also **Privacy** and **About TrekTalk**.
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
-- **Tracking mode** is **Ask every time**, **Endurance** or **Performance**. A recording that an SOS starts is in Endurance.
+- **Tracking mode** is **Ask every time**, **Endurance** or **Performance**. An SOS starts no trek.
 - **Does this phone ring?** opens **Trek check**, where you can send the test alarm.
 - **Light or dark** has **Like the phone**, **Always light** and **Always dark**. The map stays light.
 - **Loading photos** says when photos in your chats are loaded: **Wi-Fi and mobile data**, **Only on Wi-Fi**, or **Only after a tap**. A photo has about 70 KB. Texts, voice messages, places and SOS always load.
@@ -112,7 +112,7 @@ The chat of every squad that got an SOS shows a red line with who needs help, si
 
 The red **SOS** button is at the top right of the **Trek** and **Squad** tabs, and stays there while a sheet is open. If the phone is on its side, it is at the top right of the map.
 
-1. Hold the red **SOS** button until it is full. On a trek this takes 3 seconds. Without a trek it takes 5 seconds, and a card counts them. It is sent at once, and your squad gets a loud alarm and your position. Without a trek, all your squads get it.
+1. Hold the red **SOS** button until it is full. On a trek this takes 3 seconds. Without a trek it takes 5 seconds, and a card counts them. It is sent at once, and your squad gets a loud alarm and your position. Without a trek, all your squads get it. No trek starts: TrekTalk keeps measuring your position until you end the SOS, and saves no track.
 2. Read the status. **NOT SENT, still trying** means that nobody knows yet. **Has seen it** means that a person tapped the button on their phone.
 3. **Call 112** opens the dialler. You press call yourself. TrekTalk never calls by itself.
 4. Your emergency contacts get a text with your position, in every SOS, if you have allowed it. They are texted one right after the other, and the page says for each whether it was sent. With one contact the page says whether it was sent. **Sent** means that your phone company took it, not that it was read. If it was not sent, TrekTalk goes on trying, and you can tap **Text my emergency contact** to send it from your message app.

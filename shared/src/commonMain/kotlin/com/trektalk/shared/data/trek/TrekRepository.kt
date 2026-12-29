@@ -112,10 +112,18 @@ class TrekRepository(
     /** The trek that has not ended, read once. Blocks. */
     fun unfinishedNow(): TrekView? = dao.findUnfinished()?.let { view(it, dao.points(it.id)) }
 
+    /** Measured for an SOS without a trek. Only kept in memory, and only the newest one. */
+    private val sosPosition = MutableStateFlow<TrackPoint?>(null)
+
+    fun setSosPosition(point: TrackPoint?) {
+        sosPosition.value = point
+    }
+
     /** The newest place this phone knows, where it was measured. An SOS sends it. Blocks. */
     fun lastPosition(): TrackPoint? {
         val known = phone.knownPlaces()
-        val gps = listOfNotNull(dao.newestPoint()?.toPoint()?.measured(), known.gps).maxByOrNull { it.time }
+        val own = listOfNotNull(dao.newestPoint()?.toPoint()?.measured(), sosPosition.value)
+        val gps = (own + listOfNotNull(known.gps)).maxByOrNull { it.time }
         val other = known.other
         return if (gps != null && (other == null || other.time - gps.time < GPS_PREFERRED_MILLIS)) gps else other
     }

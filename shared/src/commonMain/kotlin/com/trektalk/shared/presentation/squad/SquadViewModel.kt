@@ -8,6 +8,7 @@ import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.MemberCard
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
+import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.squad.JoinRequest
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.PictureChange
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -44,6 +46,8 @@ data class SquadState(
     val offered: Invite? = null,
     val isBusy: Boolean = false,
     val isRecording: Boolean = false,
+    /** The squads that an SOS of this phone goes to. */
+    val sosRoomIds: Set<String> = emptySet(),
     /** False for the moment until the squads are read. */
     val isKnown: Boolean = true,
 ) {
@@ -67,7 +71,9 @@ sealed interface SquadEffect {
     data class LookSaved(val roomId: String) : SquadEffect
 }
 
-class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorder) : ViewModel() {
+class SquadViewModel(
+    private val squads: SquadRepository?, recorder: TrekRecorder, ownSos: Flow<OwnSos?> = flowOf(null),
+) : ViewModel() {
     private class Asking(
         val name: String,
         val waitingNumber: String?,
@@ -95,7 +101,8 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
                 true, asking.name, summaries, company, talkRoomId, asking.waitingNumber, asking.notice, asking.offered,
                 asking.isBusy, isRecording,
             )
-        }.asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
+        }.combine(ownSos) { state, sos -> state.copy(sosRoomIds = sos?.squads.orEmpty().map { it.roomId }.toSet()) }
+            .asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
     }
 
     fun setName(name: String) {
