@@ -75,6 +75,7 @@ class SquadRepository(
     private val now: () -> Long = ::secondsNow,
     /** Whether the app is on the screen. */
     isVisible: Flow<Boolean> = emptyFlow(),
+    private val ownPicture: StateFlow<ByteArray?> = MutableStateFlow(null),
 ) {
     private class Current(val squad: Squad, val session: SquadSession)
 
@@ -98,13 +99,20 @@ class SquadRepository(
 
     val name: StateFlow<String> = mutableName.asStateFlow()
 
+    /** The members with their pictures. */
+    private val people: Flow<List<Member>> =
+        combine(database.memberDao().observeAll(), database.portraitDao().observeAll()) { members, portraits ->
+            val pictures = portraits.associateBy { it.roomId to it.userId }
+            members.map { it.toMember().copy(picture = pictures[it.roomId to it.userId]?.toPortrait()) }
+        }
+
     /** Every squad with everything a screen shows of it. */
     val summaries: Flow<List<SquadSummary>> = combine(
         joined.flatMapLatest(::sketches),
-        database.memberDao().observeAll(), database.voiceDao().observeAllMissed(), database.squadCardDao().observeAll(),
+        people, database.voiceDao().observeAllMissed(), database.squadCardDao().observeAll(),
         combine(isRecording, trek.company, ::Pair),
     ) { sketches, members, missed, cards, _ ->
-        val people = members.groupBy { it.roomId }
+        val byRoom = members.groupBy { it.roomId }
         val talks = missed.groupBy { it.roomId }
         val looks = cards.associateBy { it.roomId }
         sketches.map { sketch ->
@@ -112,7 +120,7 @@ class SquadRepository(
             val card = looks[roomId]
             sketch.copy(
                 look = card?.toLook() ?: sketch.look,
-                members = people[roomId].orEmpty().map { it.toMember() },
+                members = byRoom[roomId].orEmpty(),
                 missed = talks[roomId].orEmpty(),
                 isPinned = card?.isPinned ?: false,
                 isMuted = card?.isMuted ?: false,
@@ -141,8 +149,8 @@ class SquadRepository(
     }
 
     /** The people on the map. */
-    val members: Flow<List<Member>> = combine(database.memberDao().observeAll(), roomsOnMap) { members, isOnMap ->
-        members.filter { isOnMap(it.roomId) }.map { it.toMember() }
+    val members: Flow<List<Member>> = combine(people, roomsOnMap) { members, isOnMap ->
+        members.filter { isOnMap(it.roomId) }
     }
     val positions: Flow<List<Position>> = combine(database.positionDao().observeAll(), roomsOnMap) { places, isOnMap ->
         places.filter { isOnMap(it.roomId) }.map { it.toPosition() }
@@ -157,6 +165,11 @@ class SquadRepository(
 
     /** The next one follows after [noticeSeen]. */
     val notice: StateFlow<SquadNotice?> = mutableNotice.asStateFlow()
+
+    /** A connected squad's server cannot take pictures yet, so this phone's stays on the phone. */
+    val hasNoPictures: Flow<Boolean> = joined.flatMapLatest { all ->
+        if (all.isEmpty()) flowOf(false) else combine(all.map { it.session.hasNoPictures }) { none -> none.any { it } }
+    }.distinctUntilChanged()
 
     /** All squads this phone is in. */
     val rooms: Flow<List<String>> = joined.map { all -> all.map { it.squad.roomId } }.distinctUntilChanged()
@@ -555,6 +568,7 @@ class SquadRepository(
             database.sosDao().setLeft(squad.roomId)
             database.sosDao().closeCopies(squad.roomId)
             database.memberDao().deleteAll(squad.roomId)
+            database.portraitDao().deleteAll(squad.roomId)
             database.messageDao().clearOutbox(squad.roomId)
             database.voiceDao().deleteAll(squad.roomId)
             database.positionDao().deleteAll(squad.roomId)
@@ -599,7 +613,7 @@ class SquadRepository(
         squad,
         SquadSession(
             squad, server, transport, database, store, io, batteryPercent, listener, now,
-            pace = { pace(squad.roomId) }, urgency,
+            pace = { pace(squad.roomId) }, urgency, ownPicture,
         ),
     )
 

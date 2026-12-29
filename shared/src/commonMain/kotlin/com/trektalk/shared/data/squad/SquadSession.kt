@@ -92,6 +92,7 @@ class SquadSession(
     private val now: () -> Long,
     private val pace: () -> Pace,
     private val urgency: Urgency,
+    ownPicture: StateFlow<ByteArray?>,
 ) {
     /** What was made from one version of the squad key. */
     private inner class Keyed(val version: Int, val squadKey: ByteArray) {
@@ -119,7 +120,8 @@ class SquadSession(
         // One squad in trouble must not keep the photos of all others away.
         onStuck = { mayLoadPhotos.value = true },
     )
-    private val looks = LookKeeper(roomId, server, lock, database, io, urgency, now)
+    private val looks = LookKeeper(roomId, server, lock, database, io, urgency, now, store, ownPicture)
+    val hasNoPictures: StateFlow<Boolean> get() = looks.hasNoPictures
     val photos = StoredPhotos(
         transport.stored(roomId), io, urgency, refresh = ::refresh,
         unlock = { message -> keys.firstNotNullOfOrNull { it.crypto.open(message) } },
@@ -269,7 +271,7 @@ class SquadSession(
             val isRead = catchUp.isSosRead(connection)
             // This phone is heard and hears the others, but does not count as up to date until that was read.
             if (isRead) sosRead() else mutableState.value = LinkState.NoConnection
-            launch { looks.loadPictures() }
+            launch { looks.loadPictures(connection::announceChange) }
             launch {
                 if (!isRead) {
                     catchUp.repeatSos(connection)

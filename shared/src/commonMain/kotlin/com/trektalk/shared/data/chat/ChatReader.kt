@@ -21,6 +21,7 @@ import com.trektalk.shared.domain.chat.SendState
 import com.trektalk.shared.domain.chat.foldForSearch
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.MessageType
+import com.trektalk.shared.domain.squad.Portrait
 import com.trektalk.shared.storage.ChatKind
 import com.trektalk.shared.storage.ChatLine
 import com.trektalk.shared.storage.ChatReactionRow
@@ -80,6 +81,15 @@ internal class ChatReader(
                 members.associate { (it.roomId to it.senderId) to it.name }
         }.distinctUntilChanged()
 
+    /** The pictures of those who are in the squad. Somebody who left has a letter again. */
+    private val pictures: Flow<Map<Pair<String, Long>, Portrait>> =
+        combine(database.portraitDao().observeAll(), database.memberDao().observeAll()) { pictures, members ->
+            val byUser = pictures.associateBy { it.roomId to it.userId }
+            members.mapNotNull { member ->
+                byUser[member.roomId to member.userId]?.toPortrait()?.let { (member.roomId to member.senderId) to it }
+            }.toMap()
+        }.distinctUntilChanged()
+
     private val ticks = flow {
         while (true) {
             emit(Unit)
@@ -104,8 +114,9 @@ internal class ChatReader(
         )
         // Changes of the squads this phone was removed from are among the tables.
         val lost = combine(tables, goneRooms) { _, gone -> gone + dao.leftRooms() }
-        return combine(lost, names, usedUp, loading, ticks) { lost, names, usedUp, loading, _ ->
-            Lines(names, usedUp, loading, lost)
+        val people = combine(names, pictures, ::Pair)
+        return combine(lost, people, usedUp, loading, ticks) { lost, (names, pictures), usedUp, loading, _ ->
+            Lines(names, usedUp, loading, lost, pictures)
         }.conflate()
     }
 
@@ -140,9 +151,9 @@ internal class ChatReader(
     val leftChats: Flow<List<LeftChat>> = photos { now, _ -> dao.leftChats(now) }
 
     fun readBy(roomId: String, id: MessageId): Flow<ReadBy> = combine(
-        database.invalidationTracker.createFlow("chat_receipts", "chat_people", "members"), names,
-    ) { _, names ->
-        val lines = Lines(names, emptySet(), emptySet(), emptySet())
+        database.invalidationTracker.createFlow("chat_receipts", "chat_people", "members"), names, pictures,
+    ) { _, names, pictures ->
+        val lines = Lines(names, emptySet(), emptySet(), emptySet(), pictures)
         val readers = dao.readers(roomId, id)
         val joined = dao.people(roomId).associate { it.senderId to it.joinedAt }
         val time = dao.find(roomId, id)?.time ?: 0
@@ -180,6 +191,7 @@ internal class ChatReader(
         private val loading: Set<Pair<String, MessageId>>,
         /** Squads in which nothing can be loaded or sent any more. */
         private val lost: Set<String>,
+        private val pictures: Map<Pair<String, Long>, Portrait> = emptyMap(),
     ) {
         /** With [most], only the newest ones. */
         fun content(roomId: String, most: Int?): ChatContent = database.inTransaction {
@@ -257,7 +269,10 @@ internal class ChatReader(
         }
 
         fun person(roomId: String, senderId: Long, isMe: Boolean) =
-            ChatPerson(senderId, if (isMe) store.name else names[roomId to senderId].orEmpty(), isMe)
+            ChatPerson(
+                senderId, if (isMe) store.name else names[roomId to senderId].orEmpty(), isMe,
+                pictures[roomId to senderId].takeUnless { isMe },
+            )
 
         private fun body(line: ChatLine): ChatBody {
             val row = line.row

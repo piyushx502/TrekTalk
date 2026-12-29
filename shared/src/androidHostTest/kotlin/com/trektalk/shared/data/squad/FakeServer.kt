@@ -31,6 +31,7 @@ class FakeServer(private val clock: () -> Long) {
         var look: ByteArray? = null
         var picture: ByteArray? = null
         var pictureVersion = 0
+        val portraits = mutableMapOf<String, LockedPortrait>()
         val joinedAt = mutableMapOf<String, Long>()
         val members = linkedMapOf<String, MemberRow>()
         val requests = linkedMapOf<String, RequestRow>()
@@ -83,6 +84,8 @@ class FakeServer(private val clock: () -> Long) {
     /** Like a server on which squad-looks.sql was not run yet. */
     var knowsLooks = true
     var picturesRead = 0
+    var knowsPortraits = true
+    private var portraitVersion = 0L
 
     /** How long a picture is on its way. */
     var pictureDelayMillis = 0L
@@ -271,6 +274,7 @@ class FakeServer(private val clock: () -> Long) {
             check()
             val room = rooms[roomId] ?: return
             room.requests.values.removeAll { it.userId == userId }
+            room.portraits -= userId
             val left = room.members.remove(userId) ?: return
             room.oldKeys -= userId
             val next = room.members.values.firstOrNull {
@@ -313,6 +317,7 @@ class FakeServer(private val clock: () -> Long) {
                         .associate { it.version to it.key }
                 },
                 knowsPhotos,
+                if (knowsPortraits) room.portraits.mapValues { it.value.version } else null,
             )
         }
 
@@ -356,6 +361,7 @@ class FakeServer(private val clock: () -> Long) {
                 throw AppError.Conflict.SquadChanged()
             }
             room.members -= userId
+            room.portraits -= userId
             room.oldKeys -= userId
             changeKey(room, lockedKeys)
         }
@@ -395,6 +401,23 @@ class FakeServer(private val clock: () -> Long) {
             if (picture == null) return
             room.picture = picture.takeIf { it.isNotEmpty() }
             room.pictureVersion++
+        }
+
+        override suspend fun setMyPicture(roomId: String, picture: ByteArray): Long {
+            val room = roomAs(roomId)
+            sent += picture
+            if (picture.isEmpty()) {
+                room.portraits -= userId
+                return 0
+            }
+            room.portraits[userId] = LockedPortrait(++portraitVersion, picture)
+            return portraitVersion
+        }
+
+        override suspend fun memberPicture(roomId: String, userId: String): LockedPortrait? {
+            delay(pictureDelayMillis)
+            picturesRead++
+            return roomAs(roomId).portraits[userId]
         }
 
         override suspend fun picture(roomId: String): LockedPicture? {

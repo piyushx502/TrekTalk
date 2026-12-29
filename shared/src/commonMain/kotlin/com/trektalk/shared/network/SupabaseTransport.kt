@@ -3,6 +3,7 @@ package com.trektalk.shared.network
 import com.trektalk.shared.data.push.PushServer
 import com.trektalk.shared.data.squad.Connection
 import com.trektalk.shared.data.squad.LockedPicture
+import com.trektalk.shared.data.squad.LockedPortrait
 import com.trektalk.shared.data.squad.RequestState
 import com.trektalk.shared.data.squad.SquadInfo
 import com.trektalk.shared.data.squad.SquadMember
@@ -76,6 +77,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -200,6 +202,8 @@ class SupabaseTransport(
                 ?.associate { it.getValue("version").jsonPrimitive.int to decode(it.text("key")) },
             // Missing until photos.sql was run.
             knowsPhotos = state["photos"]?.jsonPrimitive?.booleanOrNull ?: false,
+            // Missing until portraits.sql was run.
+            portraits = state["portraits"]?.jsonObject?.mapValues { it.value.jsonPrimitive.long },
         )
     }
 
@@ -256,6 +260,21 @@ class SupabaseTransport(
         val answer = call("squad_look") { put("p_squad_id", roomId) } as? JsonObject ?: return null
         val picture = answer["picture"]?.jsonPrimitive?.contentOrNull ?: return null
         return LockedPicture(answer.getValue("picture_version").jsonPrimitive.int, decode(picture))
+    }
+
+    override suspend fun setMyPicture(roomId: String, picture: ByteArray): Long = call("set_my_picture") {
+        put("p_squad_id", roomId)
+        put("p_picture", encode(picture))
+    }.jsonPrimitive.long
+
+    override suspend fun memberPicture(roomId: String, userId: String): LockedPortrait? {
+        val answer = call("member_picture") {
+            put("p_squad_id", roomId)
+            put("p_user_id", userId)
+        } as? JsonObject ?: return null
+        return LockedPortrait(
+            answer.getValue("version").jsonPrimitive.long, decode(answer.getValue("picture").jsonPrimitive.content),
+        )
     }
 
     override suspend fun setPushAddress(address: String, muted: List<String>) {

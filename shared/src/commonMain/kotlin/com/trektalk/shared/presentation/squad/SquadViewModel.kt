@@ -2,6 +2,7 @@ package com.trektalk.shared.presentation.squad
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trektalk.shared.data.squad.OwnPicture
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.Watching
 import com.trektalk.shared.data.trek.TrekRecorder
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -46,6 +48,8 @@ data class SquadState(
     val isRecording: Boolean = false,
     /** False for the moment until the squads are read. */
     val isKnown: Boolean = true,
+    /** This phone's own picture. */
+    val ownPicture: ByteArray? = null,
 ) {
     /** The squad of the running trek, or null. */
     val trekSquad: SquadSummary?
@@ -67,7 +71,9 @@ sealed interface SquadEffect {
     data class LookSaved(val roomId: String) : SquadEffect
 }
 
-class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorder) : ViewModel() {
+class SquadViewModel(
+    private val squads: SquadRepository?, recorder: TrekRecorder, picture: OwnPicture? = null,
+) : ViewModel() {
     private class Asking(
         val name: String,
         val waitingNumber: String?,
@@ -95,7 +101,8 @@ class SquadViewModel(private val squads: SquadRepository?, recorder: TrekRecorde
                 true, asking.name, summaries, company, talkRoomId, asking.waitingNumber, asking.notice, asking.offered,
                 asking.isBusy, isRecording,
             )
-        }.asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
+        }.combine(picture?.bytes ?: flowOf(null)) { state, own -> state.copy(ownPicture = own) }
+            .asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)
     }
 
     fun setName(name: String) {
