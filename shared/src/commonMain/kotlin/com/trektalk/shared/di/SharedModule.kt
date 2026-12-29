@@ -19,6 +19,7 @@ import com.trektalk.shared.data.push.SosAlarm
 import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.sos.EmergencyTexts
 import com.trektalk.shared.data.sos.SosCenter
+import com.trektalk.shared.data.squad.OwnPicture
 import com.trektalk.shared.data.squad.SquadListeners
 import com.trektalk.shared.data.squad.SquadMap
 import com.trektalk.shared.data.squad.SquadRepository
@@ -67,6 +68,7 @@ fun sharedModule(config: SharedConfig): Module = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     single { SquadStore(get(), get()) }
     single { AppSettings(get()) }
+    single { OwnPicture(get()) }
     single { get<TrekDatabase>().trekDao() }
 
     single { SoundTurns() }
@@ -144,21 +146,27 @@ fun sharedModule(config: SharedConfig): Module = module {
                 listener = SquadListeners(get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>()),
                 isRecording = get<TrekRecorder>().isRecording,
                 isVisible = get<AppVisibility>().isVisible,
+                ownPicture = get<OwnPicture>().bytes,
             )
         }
     }
 
-    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull()) }
+    screens()
+}
+
+/** One view model for each screen or part of it. */
+private fun Module.screens() {
+    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull(), get()) }
     viewModel { HistoryViewModel(get()) }
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
-    viewModel { SquadViewModel(getOrNull(), get(), get<SosCenter>().own) }
+    viewModel { SquadViewModel(getOrNull(), get(), get(), get<SosCenter>().own) }
     viewModel { VoiceViewModel(get()) }
     viewModel { ChatListViewModel(getOrNull(), getOrNull()) }
     viewModel { ChatViewModel(it.get(), getOrNull(), getOrNull(), get(), get(BACKGROUND), openChat = get()) }
     viewModel { PushViewModel(get(), get()) }
     viewModel { SosViewModel(get(), getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { OfflineMapsViewModel(get(), get()) }
-    viewModel { ProfileViewModel(get(), get()) }
+    viewModel { ProfileViewModel(get(), get(), picture = get(), squads = getOrNull()) }
 }
 
 /** Without a server there are none, but an SOS that is saved on this phone still rings. */

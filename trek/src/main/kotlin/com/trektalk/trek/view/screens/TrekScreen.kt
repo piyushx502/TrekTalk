@@ -202,6 +202,8 @@ fun TrekScreen(
                 onMarker = { if (!SosTouch.isHeld) selected = it },
                 focus = focus,
                 covered = covered,
+                // As usual during an own SOS, because a face says nothing then.
+                ownPicture = seen.ownPicture.takeUnless { seen.isSosActive },
             )
         },
         sheet = {
@@ -280,6 +282,7 @@ private fun Marker.toMapMarker() = MapMarker(
         MarkerLook.Grey -> MapMarkerLook.Grey
         MarkerLook.Sos -> MapMarkerLook.Sos
     },
+    picture?.bytes,
 )
 
 private fun requiredPermissions(): Array<String> = buildList {

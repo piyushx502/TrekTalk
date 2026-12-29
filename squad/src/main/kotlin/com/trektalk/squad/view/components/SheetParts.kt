@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -51,6 +54,7 @@ import com.trektalk.design.components.LocalSheetRoom
 import com.trektalk.design.components.PageSheet
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ProblemLine
+import com.trektalk.design.components.rememberPicture
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
@@ -140,15 +144,21 @@ internal fun CardTitle(text: String) = Text(
 
 /** The first letter of a person. The name stands beside it, so it is silent. */
 @Composable
-internal fun LetterTile(name: String, color: Color = LocalPageColors.current.tile) = Box(
-    Modifier.size(44.dp).background(color, RoundedCornerShape(13.dp)).clearAndSetSemantics { }, Alignment.Center,
+internal fun LetterTile(name: String, color: Color = LocalPageColors.current.tile, picture: ByteArray? = null) = Box(
+    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(color).clearAndSetSemantics { },
+    Alignment.Center,
 ) {
-    // The square does not grow with the phone's text, so the letter does not either.
-    val height = with(LocalDensity.current) { 21.dp.toSp() }
-    Text(
-        firstLetter(name), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
-        fontWeight = FontWeight.Bold,
-    )
+    val image = rememberPicture(picture)
+    if (image != null) {
+        Image(image, null, Modifier.size(44.dp), contentScale = ContentScale.Crop)
+    } else {
+        // The square does not grow with the phone's text, so the letter does not either.
+        val height = with(LocalDensity.current) { 21.dp.toSp() }
+        Text(
+            firstLetter(name), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
+            fontWeight = FontWeight.Bold,
+        )
+    }
 }
 
 /** The first sign as people see it, so that an emoji is not cut in half. */

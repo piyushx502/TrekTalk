@@ -118,4 +118,19 @@
     <string name="profile_open_history">Open History</string>
     <string name="profile_show_year">Show the whole year</string>
     <string name="profile_show_days">Show its days</string>
+    <string name="profile_picture">Your picture</string>
+    <string name="profile_picture_change">Edit your picture</string>
+    <string name="profile_picture_choose">Choose a photo</string>
+    <string name="profile_picture_take">Take a photo</string>
+    <string name="profile_picture_remove">Remove photo</string>
+    <string name="profile_picture_seen">All your squads see this picture.</string>
+    <string name="profile_picture_waiting">Your squads cannot see your picture yet. The server is not ready for pictures.</string>
+    <string name="profile_picture_move">Move the photo</string>
+    <string name="profile_picture_move_hint">Drag the photo. Spread two fingers to enlarge it.</string>
+    <string name="profile_picture_use">Use this photo</string>
+    <string name="profile_picture_other">Another photo</string>
+    <string name="profile_picture_unreadable">This photo cannot be read. Your old picture stays.</string>
+    <string name="profile_camera_missing">No camera app can take the photo.</string>
+    <string name="profile_camera_refused">TrekTalk may not use the camera. You can allow it in the phone\'s settings.</string>
+    <string name="profile_gallery_missing">No app can show your photos.</string>
 </resources>

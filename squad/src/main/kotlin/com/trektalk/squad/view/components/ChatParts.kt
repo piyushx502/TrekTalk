@@ -1,6 +1,7 @@
 package com.trektalk.squad.view.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.needsRail
 import com.trektalk.design.components.part
+import com.trektalk.design.components.rememberPicture
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.shared.domain.chat.ChatPerson
 import kotlin.math.max
@@ -64,7 +67,7 @@ internal fun ChatKey(
     ) { Icon(painterResource(icon), null, Modifier.size(28.dp), tint = sign) }
 }
 
-/** The first letter of somebody. The colour differs by person, because two can have the same name. */
+/** Somebody's picture, or the first letter. The colour differs by person, because two can have the same name. */
 @Composable
 internal fun PersonTile(person: ChatPerson, name: String, size: Dp = 36.dp) {
     val colors = LocalPageColors.current.squads
@@ -73,11 +76,16 @@ internal fun PersonTile(person: ChatPerson, name: String, size: Dp = 36.dp) {
         Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(color).clearAndSetSemantics { },
         Alignment.Center,
     ) {
-        val height = with(LocalDensity.current) { (size / 2).toSp() }
-        Text(
-            firstLetter(name), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
-            fontWeight = FontWeight.Bold,
-        )
+        val image = rememberPicture(person.picture?.bytes)
+        if (image != null) {
+            Image(image, null, Modifier.size(size), contentScale = ContentScale.Crop)
+        } else {
+            val height = with(LocalDensity.current) { (size / 2).toSp() }
+            Text(
+                firstLetter(name), color = LocalPageColors.current.content, fontSize = height, lineHeight = height,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

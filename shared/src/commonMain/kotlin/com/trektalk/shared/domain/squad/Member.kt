@@ -30,4 +30,5 @@ data class Member(
     val role: Role,
     val batteryPercent: Int? = null,
     val lastSeen: Long? = null,
+    val picture: Portrait? = null,
 )

@@ -1,5 +1,6 @@
 package com.trektalk.profile.view.screens
 
+import android.net.Uri
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -24,8 +25,11 @@ import com.trektalk.profile.view.components.ContactsSheet
 import com.trektalk.profile.view.components.NameSheet
 import com.trektalk.profile.view.components.NoTreksCard
 import com.trektalk.profile.view.components.PageTiles
+import com.trektalk.profile.view.components.PictureCrop
+import com.trektalk.profile.view.components.PictureSheet
 import com.trektalk.profile.view.components.SafetyCard
 import com.trektalk.profile.view.components.TrailTop
+import com.trektalk.profile.view.components.rememberPictureSources
 import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.TrekCalendar
@@ -35,6 +39,7 @@ import com.trektalk.shared.domain.trek.TrekTotals
 import com.trektalk.shared.presentation.profile.ProfileViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
+import java.io.File
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Where Profile and its pages lead to. */
@@ -49,6 +54,8 @@ class ProfileWays(
 @Immutable
 class ProfileChanges(
     val onName: (String) -> Unit = {}, val onContacts: (List<SosContact>) -> Unit = {}, val onTexts: () -> Unit = {},
+    /** Null removes it. */
+    val onPicture: (ByteArray?) -> Unit = {},
 )
 
 @Composable
@@ -67,21 +74,23 @@ internal fun ProfileRoute(
     val textsItself by remember(sos) { derivedStateOf { sos.value.textsItself } }
     val contacts by remember(sos) { derivedStateOf { sos.value.contacts } }
     val context = LocalContext.current
-    val changes = remember(squadViewModel, sosViewModel) {
+    val changes = remember(squadViewModel, sosViewModel, viewModel) {
         ProfileChanges(
             squadViewModel::setName, sosViewModel::setContacts,
             onTexts = {
                 if (textAbility == TextAbility.Allowed) context.openAppSettings() else sosViewModel.askToText()
             },
+            onPicture = viewModel::setPicture,
         )
     }
     ProfileScreen(
         state.totals, name, canRename, number, openPoints, ways, changes, textAbility = textAbility,
-        textsItself = textsItself, contacts = contacts,
+        textsItself = textsItself, contacts = contacts, picture = state.picture,
+        isPictureOnlyHere = state.isPictureOnlyHere,
     )
 }
 
-private enum class OpenSheet { Name, Contact }
+private enum class OpenSheet { Name, Contact, Picture }
 
 /** Room around a card with rows, which have a little room of their own. */
 internal val RowPadding = PaddingValues(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 8.dp)
@@ -94,12 +103,38 @@ fun ProfileScreen(
     list: LazyListState = rememberLazyListState(),
     textAbility: TextAbility = TextAbility.Impossible, textsItself: Boolean = false,
     contacts: List<SosContact> = listOf(SosContact(emergencyNumber)).filter { it.number.isNotBlank() },
+    picture: ByteArray? = null, isPictureOnlyHere: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf<OpenSheet?>(null) }
     val hasTreks = totals?.count != 0
+    var cropping by rememberSaveable { mutableStateOf<String?>(null) }
+    val sources = rememberPictureSources { cropping = it }
+    val address = cropping
+    if (address != null) {
+        val done = {
+            deleteCameraPhoto(address)
+            cropping = null
+        }
+        PictureCrop(
+            address,
+            onUse = {
+                changes.onPicture(it)
+                done()
+            },
+            onOther = {
+                open = OpenSheet.Picture
+                done()
+            },
+            onClose = done,
+        )
+        return
+    }
     CardPage(title = null, list = list) {
         item("top", contentType = "top") {
-            TrailTop(name, canRename, onRename = { open = OpenSheet.Name }, totals, hasTreks, ways.onHistory)
+            TrailTop(
+                name, canRename, onRename = { open = OpenSheet.Name }, totals, hasTreks, ways.onHistory, picture,
+                onPicture = { open = OpenSheet.Picture },
+            )
         }
         if (!hasTreks) card(list, "empty") { NoTreksCard(ways.onStart) }
         card(list, "safety", padding = RowPadding) {
@@ -115,8 +150,18 @@ fun ProfileScreen(
     when (open) {
         OpenSheet.Name -> NameSheet(name, changes.onName, close)
         OpenSheet.Contact -> ContactsSheet(contacts, textsItself, changes.onContacts, close)
+        OpenSheet.Picture -> PictureSheet(
+            picture != null, isPictureOnlyHere, sources.onGallery, sources.onCamera,
+            onRemove = { changes.onPicture(null) }, close,
+        )
+
         null -> Unit
     }
+}
+
+/** The camera wrote into a file of the app. A photo from the gallery is not touched. */
+private fun deleteCameraPhoto(address: String) {
+    Uri.parse(address).takeIf { it.scheme == "file" }?.path?.let { File(it).delete() }
 }
 
 @ScreenPreviews

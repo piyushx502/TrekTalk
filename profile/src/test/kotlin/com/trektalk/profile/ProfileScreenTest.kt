@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
+import com.trektalk.design.sampleFaceFile
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.profile.view.components.UNKNOWN
 import com.trektalk.profile.view.components.dayText
@@ -79,7 +80,7 @@ class ProfileScreenTest {
         onAbout = { done += "about" }, onStatistics = { done += "statistics" }, onSettings = { done += "settings" },
     )
 
-    private fun show(canRename: Boolean = true) = rule.setContent {
+    private fun show(canRename: Boolean = true, picture: ByteArray? = null) = rule.setContent {
         TrekTalkTheme {
             ProfileScreen(
                 state.totals, name, canRename, number, openPoints, ways,
@@ -93,8 +94,9 @@ class ProfileScreenTest {
                         number = it.firstOrNull()?.number.orEmpty()
                     },
                     onTexts = { done += "texts" },
+                    onPicture = { done += if (it == null) "no picture" else "picture" },
                 ),
-                textAbility = ability,
+                textAbility = ability, picture = picture,
             )
         }
     }
@@ -330,6 +332,27 @@ class ProfileScreenTest {
     private fun tap(what: String) {
         rule.onNodeWithText(what).performClick()
         rule.waitForIdle()
+    }
+
+    @Test
+    fun `a tap on the letter offers a photo, and nothing to remove`() {
+        show()
+        rule.onNodeWithContentDescription("Edit your picture").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Choose a photo").assertIsDisplayed()
+        rule.onNodeWithText("Take a photo").assertIsDisplayed()
+        rule.onNodeWithText("Remove photo").assertDoesNotExist()
+        rule.onNodeWithText("All your squads see this picture.").assertIsDisplayed()
+        assertEquals(emptyList<String>(), done)
+    }
+
+    @Test
+    fun `a picture can be removed`() {
+        show(picture = sampleFaceFile())
+        rule.onNodeWithContentDescription("Edit your picture").performClick()
+        rule.waitForIdle()
+        tap("Remove photo")
+        assertEquals(listOf("no picture"), done)
     }
 
     @Test
