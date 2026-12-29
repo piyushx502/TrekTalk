@@ -1,6 +1,7 @@
 package com.trektalk.profile.view.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -33,12 +36,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -48,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.rememberPicture
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
@@ -101,10 +107,11 @@ private fun Modifier.landscape(): Modifier {
 @Composable
 internal fun TrailTop(
     name: String, canRename: Boolean, onRename: () -> Unit, totals: TrekTotals?, hasTreks: Boolean,
-    onHistory: () -> Unit,
+    onHistory: () -> Unit, picture: ByteArray? = null, onPicture: () -> Unit = {},
 ) = BoxWithConstraints(Modifier.fillMaxWidth().landscape()) {
     val hasTrail = !isLargeText() && maxWidth < WidestTrail
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Portrait(firstLetter(name), picture, onPicture)
         Owner(name, canRename, onRename)
         when {
             !hasTreks -> Box(Modifier.height(72.dp))
@@ -130,10 +137,9 @@ private fun Owner(name: String, canRename: Boolean, onRename: () -> Unit) {
     val type = MaterialTheme.typography
     Column(
         Modifier.widthIn(max = MaxWidth.text).then(touch)
-            .padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.xs),
+            .padding(start = Space.l, end = Space.l, bottom = Space.xs),
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
     ) {
-        Letter(firstLetter(name))
         Row(Modifier, Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
             Text(
                 if (hasName) name else stringResource(R.string.profile_your_name),
@@ -152,16 +158,41 @@ private fun Owner(name: String, canRename: Boolean, onRename: () -> Unit) {
     }
 }
 
+/** The own picture, or the first letter of the name. The camera in its corner shows that it can be tapped. */
 @Composable
-private fun Letter(letter: String?) {
+private fun Portrait(letter: String?, picture: ByteArray?, onPicture: () -> Unit) {
+    val spoken = stringResource(R.string.profile_picture_change)
+    Box(
+        Modifier.padding(top = Space.l, bottom = 6.dp).semantics { contentDescription = spoken }.clickable(
+            interactionSource = null, indication = null, role = Role.Button, onClick = onPicture,
+        ),
+    ) {
+        Letter(letter, picture)
+        Box(
+            Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(36.dp)
+                .background(LocalPageColors.current.card, RoundedCornerShape(14.dp)),
+            Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_profile_camera), null, Modifier.size(20.dp),
+                LocalPageColors.current.content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Letter(letter: String?, picture: ByteArray?) {
     val sign = LocalBarColors.current
     val shape = RoundedCornerShape(38.dp)
+    val image = rememberPicture(picture)
     Box(
-        Modifier.size(116.dp).background(sign.mark, shape).border(4.dp, LocalPageColors.current.card, shape)
-            .clearAndSetSemantics { },
+        Modifier.size(116.dp).background(sign.mark, shape).clearAndSetSemantics { },
         Alignment.Center,
     ) {
-        if (letter == null) {
+        if (image != null) {
+            Image(image, null, Modifier.size(116.dp).clip(shape), contentScale = ContentScale.Crop)
+        } else if (letter == null) {
             Icon(painterResource(R.drawable.ic_profile_person), null, Modifier.size(64.dp), sign.onMark)
         } else {
             // The square does not grow with the text, so the letter does not either.
@@ -171,6 +202,8 @@ private fun Letter(letter: String?) {
                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = size, lineHeight = size),
             )
         }
+        // Over the picture, so that it has a frame too.
+        Box(Modifier.size(116.dp).border(4.dp, LocalPageColors.current.card, shape))
     }
 }
 

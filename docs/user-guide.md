@@ -51,7 +51,8 @@ The chat of every squad that got an SOS shows a red line with who needs help, si
 
 - At the top is your name in the mountains. The path to it passes the distance of all your treks, their number and your climb. Tap **Treks** to see them all in History. Below are **Safety** and two pages: **Statistics** and **Settings**.
 - **Statistics** has the time of all your treks, the kilometres of each month of this year, and your records. Tap a month to see its days, and slide to see more of them. The small arrow leads back to the year. They count finished treks only, are worked out on this phone and are sent to nobody. Tap a record to open that trek.
-- Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile.
+- Tap the square above your name to choose, take or remove your picture. Move and enlarge the photo until it fits. All your squads see it: on the map in place of your marker, beside your messages and in the list of people. Without a picture, your first letter stands there. During an SOS the red sign stands on the map, without a picture.
+- Tap your name to change it, also while you are in a squad. Phones that are connected show the new name within about a minute. Your squad sees nothing else from Profile but your name and picture.
 - **Settings** has the next five, and also **Privacy** and **About TrekTalk**.
 - **Offline maps** shows your areas and how much space they use. A download goes on when you leave the page.
 - **Tracking mode** is **Ask every time**, **Endurance** or **Performance**. A recording that an SOS starts is in Endurance.

@@ -22,6 +22,8 @@ import com.trektalk.design.Look
 import com.trektalk.design.Pictures
 import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.SheetContent
+import com.trektalk.design.sampleFace
+import com.trektalk.design.sampleFaceFile
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.profile.view.components.AppearanceForm
 import com.trektalk.profile.view.components.ContactList
@@ -31,6 +33,8 @@ import com.trektalk.profile.view.components.ModeForm
 import com.trektalk.profile.view.components.NameForm
 import com.trektalk.profile.view.components.NameProblem
 import com.trektalk.profile.view.components.PhotoForm
+import com.trektalk.profile.view.components.PictureCropPage
+import com.trektalk.profile.view.components.PictureForm
 import com.trektalk.profile.view.screens.AboutScreen
 import com.trektalk.profile.view.screens.ProfileScreen
 import com.trektalk.profile.view.screens.SettingsScreen
@@ -72,6 +76,42 @@ class ProfilePictures : Pictures() {
 
     @Test
     fun light() = page("profile", Look.Light) { Profile() }
+
+    @Composable
+    private fun WithPicture() = ProfileScreen(
+        totals, "Asha", canRename = true, "98000 00000", openPoints = 2, picture = sampleFaceFile(),
+    )
+
+    @Test
+    fun pictureLight() = page("profile-picture", Look.Light) { WithPicture() }
+
+    @Test
+    fun pictureDark() = page("profile-picture", Look.Dark) { WithPicture() }
+
+    @Test
+    fun pictureLargeText() = page("profile-picture", Look.LargeText) { WithPicture() }
+
+    @Composable
+    private fun Crop() = PictureCropPage(sampleFace(), isUnreadable = false, onUse = {}, onOther = {})
+
+    @Test
+    fun cropLight() = page("profile-crop", Look.Light) { Crop() }
+
+    @Test
+    fun cropDark() = page("profile-crop", Look.Dark) { Crop() }
+
+    @Test
+    fun cropLargeText() = page("profile-crop", Look.LargeText) { Crop() }
+
+    @Test
+    fun cropSideways() = page("profile-crop", Look.Sideways) { Crop() }
+
+    @Test
+    fun choices() = page("profile-choices", Look.Light) {
+        SheetContent("Your picture") {
+            PictureForm(hasPicture = true, isOnlyHere = false, {}, {}, {})
+        }
+    }
 
     @Test
     fun dark() = page("profile", Look.Dark) { Profile() }

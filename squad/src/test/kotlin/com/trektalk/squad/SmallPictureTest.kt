@@ -7,8 +7,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.graphics.ImageDecoder
 import androidx.compose.foundation.layout.size
+import com.trektalk.design.components.SMALL_PICTURE_BYTES
 import com.trektalk.shared.domain.squad.MAX_PICTURE_BYTES
-import com.trektalk.squad.view.components.SMALL_PICTURE_BYTES
 import com.trektalk.squad.view.components.smallPicture
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer

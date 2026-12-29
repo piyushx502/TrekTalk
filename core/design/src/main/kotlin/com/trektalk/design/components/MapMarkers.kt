@@ -32,6 +32,8 @@ import org.maplibre.geojson.Point
 private const val MEMBERS = "members"
 private const val DOTS = "member-dots"
 private const val NAMES = "member-names"
+private const val FACES = "member-faces"
+private const val ALARMS = "member-alarms"
 
 /**
  * The markers on the map. The names are drawn by Android itself, so they work in every language and offline
@@ -52,6 +54,19 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             ),
         )
         style.addLayer(
+            SymbolLayer(FACES, MEMBERS).withProperties(
+                iconImage(get("face")), iconAllowOverlap(true), iconIgnorePlacement(true), symbolSortKey(get("order")),
+            ),
+        )
+        // Above the pictures, so that nobody's face covers an SOS.
+        style.addLayer(
+            SymbolLayer(ALARMS, MEMBERS).withProperties(
+                iconImage(get("alarm")), iconRotate(get("bearing")),
+                iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                iconAllowOverlap(true), iconIgnorePlacement(true),
+            ),
+        )
+        style.addLayer(
             SymbolLayer(NAMES, MEMBERS).withProperties(
                 iconImage(get("name")), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                 iconAllowOverlap(true), iconIgnorePlacement(true), symbolSortKey(get("order")),
@@ -65,14 +80,44 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             if (!marker.latitude.isFinite() || !marker.longitude.isFinite()) return@mapNotNull null
             val look = marker.look
             val hasBearing = marker.bearing?.isFinite() == true
-            val dotKey = "dot $look $hasBearing"
-            val nameKey = "name $look ${marker.name}"
-            used += dotKey
+            // One that cannot be read leaves the usual square.
+            val picture = marker.picture?.takeIf { look != MapMarkerLook.Sos }
+            val face = picture?.let { bytes ->
+                val key = "face $look ${bytes.contentHashCode()}"
+                if (key in images) {
+                    key
+                } else {
+                    readPicture(bytes)?.let { read ->
+                        image(key) {
+                            faceImage(
+                                read, density, look.color, isPale = look == MapMarkerLook.Fading,
+                                isGrey = look == MapMarkerLook.Grey,
+                            )
+                        }
+                    }
+                }
+            }
+            val dotKey = when {
+                face == null -> "dot $look $hasBearing"
+                hasBearing -> "pointer $look"
+                else -> null
+            }
+            val gap = if (face == null) DOT_GAP else FACE_GAP
+            val nameKey = "name $look $gap ${marker.name}"
+            used += listOfNotNull(face, dotKey)
             used += nameKey
             Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
                 addStringProperty("id", marker.id.toString())
-                addStringProperty("dot", image(dotKey) { dot(look, hasBearing) })
-                addStringProperty("name", image(nameKey) { name(look, marker.name) })
+                if (face != null) addStringProperty("face", face)
+                if (dotKey != null) {
+                    addStringProperty(
+                        if (look == MapMarkerLook.Sos) "alarm" else "dot",
+                        image(dotKey) {
+                            if (face == null) dot(look, hasBearing) else pointerImage(density, look.color)
+                        },
+                    )
+                }
+                addStringProperty("name", image(nameKey) { name(look, marker.name, gap) })
                 addNumberProperty("bearing", marker.bearing?.takeIf { it.isFinite() } ?: 0f)
                 // Nobody else's marker may cover an SOS.
                 addNumberProperty("order", if (look == MapMarkerLook.Sos) 1 else 0)
@@ -91,7 +136,8 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
         val point = map.projection.toScreenLocation(place)
         val reach = 16 * density
         val area = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
-        return map.queryRenderedFeatures(area, DOTS, NAMES).firstOrNull()?.getStringProperty("id")?.toLongOrNull()
+        val found = map.queryRenderedFeatures(area, DOTS, FACES, ALARMS, NAMES).firstOrNull()
+        return found?.getStringProperty("id")?.toLongOrNull()
     }
 
     private fun image(key: String, draw: () -> Bitmap): String {
@@ -147,7 +193,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
     }
 
     /** White on colour while the position is fresh or an SOS is on, colour on white when it is older. */
-    private fun name(look: MapMarkerLook, name: String): Bitmap {
+    private fun name(look: MapMarkerLook, name: String, room: Int): Bitmap {
         val isFull = look == MapMarkerLook.Fresh || look == MapMarkerLook.Sos
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
         paint.textSize = 14 * density * textScale
@@ -157,7 +203,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
         val line = 2 * density
         val height = paint.fontMetrics.run { descent - ascent } + padding
         val width = paint.measureText(text) + 2 * padding
-        val gap = 19 * density // Room for the dot below.
+        val gap = room * density // Room for what stands below.
         val bitmap = createBitmap(
             ((width + 2 * line).toInt() + 1).coerceAtLeast(1),
             ((height + gap + 2 * line).toInt() + 1).coerceAtLeast(1),
@@ -172,6 +218,8 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
         return bitmap
     }
 }
+
+private const val DOT_GAP = 19
 
 private val EDGE = MapColors.Edge.toArgb()
 
