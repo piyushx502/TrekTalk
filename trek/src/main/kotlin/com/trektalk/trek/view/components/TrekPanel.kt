@@ -36,6 +36,7 @@ import com.trektalk.design.components.SheetColumn
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
@@ -45,7 +46,11 @@ import kotlinx.coroutines.delay
 @Immutable
 internal sealed interface TrekPhase {
     /** The mode to start with, or null if Profile has chosen one, so that nothing is asked here. */
-    data class Before(val mode: TrackingMode?) : TrekPhase
+    data class Before(
+        val mode: TrackingMode?,
+        /** A squad that is on a trek without this phone. */
+        val onTrek: SquadSummary? = null,
+    ) : TrekPhase
 
     data class Recording(
         val mode: TrackingMode,
@@ -62,7 +67,7 @@ internal sealed interface TrekPhase {
 }
 
 internal fun TrekState.phase(mode: TrackingMode?): TrekPhase {
-    val current = current ?: return TrekPhase.Before(mode)
+    val current = current ?: return TrekPhase.Before(mode, company.treksToJoin.firstOrNull())
     if (!isRecording) return TrekPhase.Interrupted
     return TrekPhase.Recording(
         current.trek.mode, current.trek.startedAt, current.stats.distanceMeters, current.stats.elevationGainMeters,
@@ -139,7 +144,8 @@ private fun Modifier.touchedOnlyIf(isCurrent: () -> Boolean) = pointerInput(isCu
 @Composable
 internal fun PhaseContent(
     phase: TrekPhase, latest: () -> TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit,
-    climb: List<HeightPoint>?, onChangeMode: () -> Unit,
+    climb: List<HeightPoint>?, onChangeMode: () -> Unit, now: () -> Long = { 0 }, onJoin: (SquadSummary) -> Unit = {},
+    onWho: () -> Unit = {},
 ) = ByPhase(phase, latest) { shown ->
     when (shown) {
         // A little more room above the main button.
@@ -149,6 +155,8 @@ internal fun PhaseContent(
             Box(if (isShown) Modifier else Modifier.clearAndSetSemantics { }) { checkButton() }
             GpsLine()
             if (shown.mode != null) ModeChoice(shown.mode, { mode -> ifStill { onMode(mode) }() })
+            val squad = shown.onTrek
+            if (squad != null) JoinCard(squad, now, ifStill(onWho), ifStill { onJoin(squad) })
         }
 
         is TrekPhase.Recording -> SheetColumn {

@@ -98,7 +98,17 @@ sealed interface ChatEntry {
 }
 
 /** [Gap] says that older messages are gone, because this phone was offline for too long. */
-enum class EventKind { Joined, Left, TrekStarted, TrekEnded, Gap }
+enum class EventKind {
+    Joined,
+    Left,
+    TrekStarted,
+    TrekJoined,
+    TrekEnded,
+
+    /** There was no news from this person on a trek after this time. */
+    TrekSilent,
+    Gap,
+}
 
 data class ReadBy(val read: List<ChatPerson>, val notYet: List<ChatPerson>)
 

@@ -59,8 +59,11 @@ import com.trektalk.trek.view.components.CompanyContent
 import com.trektalk.trek.view.components.CompanyQuestion
 import com.trektalk.trek.view.components.ContactContent
 import com.trektalk.trek.view.components.FinishContent
+import com.trektalk.trek.view.components.JoinCase
+import com.trektalk.trek.view.components.JoinContent
 import com.trektalk.trek.view.components.LocationOffContent
 import com.trektalk.trek.view.components.TrekCheckKey
+import com.trektalk.trek.view.components.WhoContent
 import com.trektalk.trek.view.components.pushCheck
 import com.trektalk.trek.view.screens.PrivacyScreen
 import com.trektalk.trek.view.screens.TrekCheckScreen
@@ -260,7 +263,7 @@ class TrekPictures : Pictures() {
     }
 
     private fun question(name: String, look: Look, company: Company, question: CompanyQuestion) = sheet(name, look) {
-        CompanyContent(company, 0, question, onCancel = {}, onChoose = {})
+        CompanyContent(company, 0, question, onCancel = {}, onChoose = { _, _ -> })
     }
 
     @Test fun startLight() = question("company-start", Look.Light, together.copy(chosen = null), CompanyQuestion.Start)
@@ -272,6 +275,80 @@ class TrekPictures : Pictures() {
 
     @Test fun startSideways() =
         question("company-start", Look.Sideways, together.copy(chosen = null), CompanyQuestion.Start)
+
+    private val family = withFamily(null)
+    private val running = withFamily(familyTrek(isMine = false))
+    private val onTheirTrek = nothing.copy(
+        current = trek(walk()), isRecording = true, whereabouts = withPeople,
+        company = withFamily(familyTrek(isMine = true), TrekCompany.OneSquad("f")),
+    )
+
+    @Test fun ticksLight() = question("company-ticks", Look.Light, family, CompanyQuestion.Start)
+
+    @Test fun ticksDark() = question("company-ticks", Look.Dark, family, CompanyQuestion.Start)
+
+    @Test fun ticksLarge() = question("company-ticks", Look.LargeText, family, CompanyQuestion.Start)
+
+    @Test fun ticksSideways() = question("company-ticks", Look.Sideways, family, CompanyQuestion.Start)
+
+    @Test fun runningLight() = question("company-running", Look.Light, running, CompanyQuestion.Start)
+
+    @Test fun runningDark() = question("company-running", Look.Dark, running, CompanyQuestion.Start)
+
+    @Test fun runningLarge() = question("company-running", Look.LargeText, running, CompanyQuestion.Start)
+
+    private fun join(name: String, look: Look, case: JoinCase, mode: TrackingMode? = null) = sheet(name, look) {
+        JoinContent(case, running.squads[0], "Sunday hikers", mode, {}, {}, {})
+    }
+
+    @Test fun joinLight() = join("join", Look.Light, JoinCase.Join)
+
+    @Test fun joinDark() = join("join", Look.Dark, JoinCase.Join)
+
+    @Test fun joinLarge() = join("join", Look.LargeText, JoinCase.Join, TrackingMode.Endurance)
+
+    @Test fun joinSideways() = join("join", Look.Sideways, JoinCase.Join, TrackingMode.Endurance)
+
+    @Test fun joinGoesOn() = join("join-goes-on", Look.Light, JoinCase.GoesOn)
+
+    @Test fun joinUnfinished() = join("join-unfinished", Look.Light, JoinCase.Unfinished)
+
+    @Test fun joinOver() = join("join-over", Look.Light, JoinCase.Over)
+
+    private fun who(look: Look) = sheet("who", look) {
+        WhoContent(onTheirTrek.company.squads[0], familyTrek(isMine = true), onTheirTrek, {}, {})
+    }
+
+    @Test fun whoLight() = who(Look.Light)
+
+    @Test fun whoDark() = who(Look.Dark)
+
+    @Test fun whoLarge() = who(Look.LargeText)
+
+    @Test fun togetherLight() = screen("together", onTheirTrek, Look.Light)
+
+    @Test fun togetherDark() = screen("together", onTheirTrek, Look.Dark)
+
+    @Test fun togetherLarge() = screen("together", onTheirTrek, Look.LargeText)
+
+    private val atHome = nothing.copy(company = running, whereabouts = withPeople)
+
+    @Test fun atHomeLight() = screen("at-home", atHome, Look.Light)
+
+    @Test fun atHomeDark() = screen("at-home", atHome, Look.Dark)
+
+    @Test fun atHomeLarge() = screen("at-home", atHome, Look.LargeText)
+
+    @Test fun atHomeSideways() = screen("at-home", atHome, Look.Sideways)
+
+    @Test fun atHomeSmall() = small("at-home", atHome)
+
+    @Test fun atHomeSilent() = screen(
+        "at-home-silent", atHome.copy(company = withFamily(familyTrek(isMine = false, silentSince = 1_000))),
+        Look.Light,
+    )
+
+    @Test fun joining() = asked("joining", atHome.copy(joiningRoomId = "f"), Look.Light, "Not now")
 
     @Test fun changeLight() = question("company-change", Look.Light, together, CompanyQuestion.Change)
 
@@ -444,8 +521,9 @@ private fun RedBar() = Text(
 @Composable
 private fun Trek(state: TrekState, open: Int, isAllowed: Boolean = true, isDenied: Boolean = !isAllowed) = TrekScreen(
     state, isAllowed, isDenied, sosButton = { Sos(it) }, checkButton = { TrekCheckKey(open) {} },
-    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
-    onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {}, background = Dispatchers.Unconfined,
+    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
+    onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
+    background = Dispatchers.Unconfined,
 )
 
 @Composable

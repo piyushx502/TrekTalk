@@ -21,7 +21,7 @@ val MessageType.maxAgeSeconds: Long
 
         MessageType.VoiceClip, MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatReaction,
         MessageType.ChatRead, MessageType.ChatDelete, MessageType.ChatTrek, MessageType.ChatPhoto,
-        MessageType.ChatPlace, MessageType.ChatPhotoData,
+        MessageType.ChatPlace, MessageType.ChatPhotoData, MessageType.TrekStart, MessageType.TrekNote,
         -> KEEP_CHAT_SECONDS
     }
 

@@ -40,6 +40,8 @@ class PhoneNoticeBoardTest {
 
     private fun photos(count: Int, until: Until = Until.Tomorrow) = Notice.Photos("r", "Family", count, until)
 
+    private fun trek(isAsked: Boolean) = Notice.TrekStarts("r", "Family", "Ravi", isAsked)
+
     @Test
     fun `every notification says exactly what the spec says`() {
         val expected = mapOf(
@@ -62,6 +64,9 @@ class PhoneNoticeBoardTest {
             messages(9, "Ravi", "Meera", "Asha", "Tom") to
                 listOf("Family", "9 new messages from Ravi, Meera and 2 others"),
             Notice.WantsToJoin("r", "q", "Meera", "Family") to listOf("Family", "Meera wants to join"),
+            trek(isAsked = true) to listOf("Ravi starts a trek with Family", "Are you coming?"),
+            trek(isAsked = false) to listOf("Family", "Ravi started a trek"),
+            Notice.General.Trek to listOf("A trek starts in one of your squads"),
             Notice.General.Sos to listOf("SOS in one of your squads.", "Open TrekTalk now."),
             Notice.General.Message to listOf("New message in one of your squads"),
             Notice.General.Request to listOf("Somebody wants to join one of your squads"),
@@ -75,7 +80,9 @@ class PhoneNoticeBoardTest {
     @Test
     fun `a locked phone hides who wrote, but never an SOS`() {
         assertEquals(listOf("4 photos are deleted tomorrow."), texts(build(photos(4)).publicVersion))
-        val private = listOf(messages(1, "Ravi"), Notice.WantsToJoin("r", "q", "Meera", "Family"), photos(4))
+        val private = listOf(
+            messages(1, "Ravi"), Notice.WantsToJoin("r", "q", "Meera", "Family"), photos(4), trek(true),
+        )
         for (notice in private) {
             assertEquals(Notification.VISIBILITY_PRIVATE, build(notice).visibility)
         }
@@ -113,6 +120,20 @@ class PhoneNoticeBoardTest {
         assertEquals("Save photos", action.title)
         assertEquals(notification.contentIntent, action.actionIntent)
         assertEquals(Notification.GROUP_ALERT_SUMMARY, build(photos(4), Manner.Quiet).groupAlertBehavior)
+    }
+
+    @Test
+    fun `only who is asked gets the two buttons, and Join only opens the question`() {
+        val asked = build(trek(isAsked = true))
+        assertEquals("messages", asked.channelId)
+        assertEquals("messages", build(Notice.General.Trek).channelId)
+        assertEquals(listOf("Not now", "Join"), asked.actions.map { it.title.toString() })
+        val (no, join) = asked.actions.map { shadowOf(it.actionIntent) }
+        assertTrue(no.isBroadcastIntent)
+        assertTrue(join.isActivityIntent)
+        assertEquals(Tap.JoinTrek("r"), tapOf(join.savedIntent))
+        assertNull(build(trek(isAsked = false)).actions)
+        assertEquals(listOf("A trek starts in one of your squads"), texts(asked.publicVersion))
     }
 
     @Test
@@ -183,6 +204,8 @@ class PhoneNoticeBoardTest {
             messages(1, "Ravi") to Tap.Chat("r"),
             Notice.WantsToJoin("r", "q", "Meera", "Family") to Tap.Details("r"),
             photos(4) to Tap.Photos("r"),
+            trek(true) to Tap.Chat("r"),
+            Notice.General.Trek to Tap.Squads,
             Notice.General.Message to Tap.Squads,
             Notice.General.Request to Tap.Squads,
             Notice.Test to Tap.TestAlarm,

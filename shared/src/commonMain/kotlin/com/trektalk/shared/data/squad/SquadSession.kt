@@ -789,7 +789,7 @@ class SquadSession(
         /** These move the squad up in the list. */
         val SHOWN = setOf(
             MessageType.VoiceClip, MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatTrek,
-            MessageType.ChatPhoto, MessageType.ChatPlace,
+            MessageType.ChatPhoto, MessageType.ChatPlace, MessageType.TrekStart,
         )
     }
 }

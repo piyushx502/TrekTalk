@@ -51,6 +51,7 @@ import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SquadTile
+import com.trektalk.design.components.momentText
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
@@ -59,6 +60,7 @@ import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.domain.chat.SendState
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.squad.SquadSummary
+import com.trektalk.shared.domain.squad.SquadTrek
 import com.trektalk.squad.R
 
 /** The room beside a row, and its picture. A line between two rows begins after the picture. */
@@ -94,7 +96,8 @@ internal fun SquadRow(
     ) {
         SquadTile(name, squad.look.color, squad.look.picture?.bytes, size = PictureSize, radius = PictureRadius)
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            NameLine(name, squad.newCount(preview) > 0, preview?.last?.time, isOnTrek, now)
+            // Who is on it stands below, unless nobody has said so yet.
+            NameLine(name, squad.newCount(preview) > 0, preview?.last?.time, isOnTrek && squad.trek == null, now)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { LastLine(squad, preview, isAllOffline, now) }
                 if (squad.isPinned) SmallSign(R.drawable.ic_squad_pin, stringResource(R.string.squad_is_pinned))
@@ -102,7 +105,26 @@ internal fun SquadRow(
                 val count = squad.newCount(preview)
                 NewCount(count)
             }
+            squad.trek?.let { TrekLine(squad, it) }
         }
+    }
+}
+
+/** That a trek is running, and who is on it. */
+@Composable
+private fun TrekLine(squad: SquadSummary, trek: SquadTrek) = FlowRow(
+    Modifier.padding(top = Space.xs), Arrangement.spacedBy(Space.s), Arrangement.spacedBy(2.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    val silent = trek.silentSince
+    if (silent != null) {
+        ProblemLine(stringResource(DesignR.string.trek_no_news, momentText(silent)))
+    } else {
+        TrekSign(stringResource(DesignR.string.trek_running))
+        Text(
+            squad.walkerNames(trek), color = LocalPageColors.current.quiet, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -118,7 +140,7 @@ private fun NameLine(name: String, isNew: Boolean, time: Long?, isOnTrek: Boolea
             style = type.titleMedium,
         )
     }
-    val sign = @Composable { if (isOnTrek) OnTrek() }
+    val sign = @Composable { if (isOnTrek) TrekSign(stringResource(R.string.squad_on_trek)) }
     val clock = @Composable {
         if (time != null) {
             Text(
@@ -145,10 +167,10 @@ private fun NameLine(name: String, isNew: Boolean, time: Long?, isOnTrek: Boolea
 }
 
 @Composable
-private fun OnTrek() {
+private fun TrekSign(text: String) {
     val page = LocalPageColors.current
     Text(
-        stringResource(R.string.squad_on_trek),
+        text,
         Modifier.background(page.key, RoundedCornerShape(10.dp)).padding(horizontal = Space.s, vertical = 1.dp),
         page.onKey, maxLines = 1, style = MaterialTheme.typography.labelSmall,
     )

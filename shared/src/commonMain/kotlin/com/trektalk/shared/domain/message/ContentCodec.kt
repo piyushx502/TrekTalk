@@ -28,6 +28,9 @@ const val MAX_VOICE_MESSAGE_BYTES =
 
 internal class MalformedContentException(message: String) : Exception(message)
 
+/** More than a squad can have. */
+private const val MAX_ASKED = 255
+
 private const val DEGREE_SCALE = 1e7
 private const val UNKNOWN_SHORT = 0xFFFF
 private const val UNKNOWN_BYTE = 0xFF
@@ -109,6 +112,10 @@ internal fun encodeContent(content: Content): ByteArray {
             out.writeName(content.name)
         }
 
+        is Content.TrekStart -> out.writeStart(content)
+
+        is Content.TrekNote -> out.writeNote(content)
+
         is Content.ChatPhoto -> {
             require(isCaption(content.text)) { "The words are too long" }
             require(isPhoto(content.photo)) { "Not a photo for the chat" }
@@ -181,7 +188,7 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
 
             MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatReaction, MessageType.ChatRead,
             MessageType.ChatDelete, MessageType.ChatTrek, MessageType.ChatPhoto, MessageType.ChatPlace,
-            MessageType.ChatPhotoData,
+            MessageType.ChatPhotoData, MessageType.TrekStart, MessageType.TrekNote,
             -> input.readChat(type)
         }
     } catch (_: EOFException) {
@@ -218,11 +225,22 @@ private fun Buffer.readChat(type: MessageType): Content = when (type) {
         Content.ChatReaction(target, reaction)
     }
 
-    MessageType.ChatRead -> Content.ChatRead(readId(), readInt().toLong() and 0xFFFF_FFFFL)
+    MessageType.ChatRead -> Content.ChatRead(readId(), readTime())
 
     MessageType.ChatDelete -> Content.ChatDelete(readInt(), readInt())
 
     MessageType.ChatTrek -> Content.ChatTrek(readBoolean(), readName())
+
+    MessageType.TrekStart -> {
+        val name = readName()
+        Content.TrekStart(List(readByte().toInt() and 0xFF) { readLong() }.toSet(), name)
+    }
+
+    MessageType.TrekNote -> {
+        val code = readByte()
+        val step = TrekStep.entries.find { it.code == code } ?: throw MalformedContentException("Unknown step")
+        Content.TrekNote(step, readLong(), readTime(), readTime(), readName())
+    }
 
     MessageType.ChatPhoto -> {
         val replyTo = readReply()
@@ -266,7 +284,24 @@ private fun Buffer.writeId(id: MessageId) {
     writeInt(id.seq)
 }
 
+private fun Buffer.readTime(): Long = readInt().toLong() and 0xFFFF_FFFFL
+
 private fun Buffer.readId() = MessageId(readLong(), readInt(), readInt())
+
+private fun Buffer.writeStart(start: Content.TrekStart) {
+    require(start.asked.size <= MAX_ASKED) { "Too many people" }
+    writeName(start.name)
+    writeByte(start.asked.size.toByte())
+    start.asked.forEach(::writeLong)
+}
+
+private fun Buffer.writeNote(note: Content.TrekNote) {
+    writeByte(note.step.code)
+    writeLong(note.starterId)
+    writeInt(note.startedAt.toInt())
+    writeInt(note.since.toInt())
+    writeName(note.name)
+}
 
 private fun Buffer.writeReply(replyTo: MessageId?) {
     writeBoolean(replyTo != null)

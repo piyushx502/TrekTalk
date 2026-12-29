@@ -54,6 +54,9 @@ internal enum class ChatPart {
     Add,
     MyPlace,
 
+    /** Who is on the trek of the squad. */
+    Trek,
+
     /** Photos that are deleted soon. */
     SavePhotos,
 

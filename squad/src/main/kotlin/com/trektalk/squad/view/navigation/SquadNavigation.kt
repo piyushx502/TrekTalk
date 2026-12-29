@@ -37,14 +37,14 @@ data class SquadChat(
 /**
  * The list and the chats that grow out of it. [talk] is the key to talk live. [isTabOpen] tells whether the next screen
  * still belongs to Squad. [onSwitch] goes from one chat to another, and [onLeft] leads back to the list from a chat
- * whose squad is gone. [onSos] shows an SOS that goes on. [glidesIn] tells
- * whether the list comes from the page of another tab.
+ * whose squad is gone. [onSos] shows an SOS that goes on. [onJoinTrek] asks
+ * whether to go on the trek of a squad. [glidesIn] tells whether the list comes from the page of another tab.
  */
 fun NavGraphBuilder.squadScreens(
     viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, card: ChatCard, talk: () -> TalkKey,
     sosButton: @Composable (Modifier) -> Unit, onMessage: (String) -> Unit, onOpen: (SquadChat) -> Unit,
     onSwitch: (roomId: String) -> Unit, onLeft: () -> Unit, isTabOpen: () -> Boolean,
-    onSos: (ChatEntry.Sos) -> Unit, glidesIn: () -> Boolean,
+    onSos: (ChatEntry.Sos) -> Unit, onJoinTrek: (roomId: String) -> Unit, glidesIn: () -> Boolean,
 ) {
     composable<SquadHome> { entry ->
         SquadRoute(
@@ -71,6 +71,7 @@ fun NavGraphBuilder.squadScreens(
             onGone = onLeft,
             // Nothing may cover a button that is held.
             onSos = { if (!SosTouch.isHeld) onSos(it) },
+            onJoinTrek = { if (!SosTouch.isHeld) onJoinTrek(chat.roomId) },
             first = when {
                 chat.savePhotos -> ChatPart.SavePhotos
                 chat.isAboutPeople -> ChatPart.Details

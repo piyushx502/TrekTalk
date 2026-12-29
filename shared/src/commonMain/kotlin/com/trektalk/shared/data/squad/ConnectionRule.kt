@@ -21,6 +21,9 @@ private const val LEAVE_MILLIS = 5_000L
  */
 private const val URGENT_MILLIS = 15 * 60_000L
 
+/** The same for an answer about a trek, which is worth less of the battery. */
+private const val ANSWER_MILLIS = 60_000L
+
 /** The app is on screen, records a trek or follows its own SOS, so Android lets it run. Right from the first value. */
 fun isAppOpen(
     isVisible: Flow<Boolean>, isRecording: Flow<Boolean>, isFollowingSos: Flow<Boolean> = flowOf(false),
@@ -43,21 +46,27 @@ private fun onScreen(isVisible: Flow<Boolean>): Flow<Boolean> = flow {
 
 /**
  * The phone is connected while the app is on screen, a trek is being recorded, or its own SOS is active, and for a
- * while if a message about an SOS still waits. [newestUrgent] is the ID of the newest of those, or null.
+ * while if a message about an SOS still waits. [newestUrgent] is the ID of the newest of those, or null. The same goes
+ * for a [newestAnswer] about a trek, which can be given without opening the app.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 fun shouldConnect(
     isVisible: Flow<Boolean>, isRecording: Flow<Boolean>, ownSos: Flow<OwnSos?>,
-    newestUrgent: Flow<Long?> = flowOf(null),
+    newestUrgent: Flow<Long?> = flowOf(null), newestAnswer: Flow<Long?> = flowOf(null),
 ): Flow<Boolean> {
-    val isUrgentWaiting = newestUrgent.distinctUntilChanged().transformLatest { newest ->
-        emit(newest != null)
-        if (newest != null) {
-            delay(URGENT_MILLIS)
+    val isWaiting = combine(
+        isWaiting(newestUrgent, URGENT_MILLIS), isWaiting(newestAnswer, ANSWER_MILLIS),
+    ) { urgent, answer -> urgent || answer }
+    return combine(onScreen(isVisible), isRecording, ownSos, isWaiting) { visible, recording, own, waiting ->
+        visible || recording || own != null || waiting
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun isWaiting(newest: Flow<Long?>, millis: Long): Flow<Boolean> =
+    newest.distinctUntilChanged().transformLatest { id ->
+        emit(id != null)
+        if (id != null) {
+            delay(millis)
             emit(false)
         }
     }.onStart { emit(false) } // The other reasons must not wait for the storage.
-    return combine(onScreen(isVisible), isRecording, ownSos, isUrgentWaiting) { visible, recording, own, urgent ->
-        visible || recording || own != null || urgent
-    }
-}

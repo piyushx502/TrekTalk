@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.momentText
 import com.trektalk.shared.domain.chat.ChatBody
 import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.chat.ChatPerson
@@ -98,7 +99,13 @@ internal fun ChatEntry.Event.text(): String {
         EventKind.Joined -> about(who, R.string.chat_joined, R.string.chat_you_joined)
         EventKind.Left -> about(who, R.string.chat_left, R.string.chat_you_left)
         EventKind.TrekStarted -> about(who, R.string.chat_trek_started, R.string.chat_you_started)
+        EventKind.TrekJoined -> about(who, R.string.chat_trek_joined, R.string.chat_you_joined_trek)
         EventKind.TrekEnded -> about(who, R.string.chat_trek_ended, R.string.chat_you_ended)
+        EventKind.TrekSilent -> if (who == null) {
+            stringResource(R.string.chat_you_silent, momentText(time))
+        } else {
+            stringResource(R.string.chat_trek_silent, who, momentText(time))
+        }
         EventKind.Gap -> stringResource(R.string.chat_gap)
     }
 }

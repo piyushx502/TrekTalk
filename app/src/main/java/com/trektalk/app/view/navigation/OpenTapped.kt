@@ -28,6 +28,7 @@ private const val READ_MILLIS = 5_000L
 @Composable
 internal fun OpenTapped(
     tap: Tap?, onDone: () -> Unit, navController: NavHostController, squads: SquadViewModel, sos: SosViewModel,
+    onJoinTrek: (roomId: String) -> Unit,
 ) {
     val signals: PushSignals = koinInject()
     val board: NoticeBoard = koinInject()
@@ -57,16 +58,24 @@ internal fun OpenTapped(
                 navController.navigate(TrekCheck) { launchSingleTop = true }
             }
 
-            Tap.TrekTab -> {
-                navController.open(BottomNavOptions.Trek)
-                // The tab comes back as it was left, and the SOS button must be there.
-                navController.popBackStack(TrekHome, inclusive = false)
+            is Tap.JoinTrek -> {
+                // The button in a notification does not close it by itself.
+                board.remove(Notice.TREK + tap.roomId)
+                onJoinTrek(tap.roomId)
             }
+
+            Tap.TrekTab -> navController.openTrekHome()
 
             Tap.App -> Unit
         }
         onDone()
     }
+}
+
+/** The tab comes back as it was left, and the SOS button must be there. */
+internal fun NavHostController.openTrekHome() {
+    open(BottomNavOptions.Trek)
+    popBackStack(TrekHome, inclusive = false)
 }
 
 /** The chat that belongs to a notification, and what is open in it at once. */

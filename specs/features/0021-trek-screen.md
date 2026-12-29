@@ -2,6 +2,8 @@
 
 **Status:** the owner answered the eight style questions on 2026-12-25. On 2026-12-26 the owner moved SOS to the top right and **Show my location** down to the sheet, and then approved this text and the drawings T1 to T22. It is built, and the automatic tests pass. It is not yet tested on real phones.
 
+**Changed on 2026-12-30** by [spec 0034](0034-one-trek-for-the-squad.md): how many are on the trek below the name of the squad, the list of them, and the card with **Join**.
+
 ## What this feature is for
 
 The Trek tab gets the look of History, Squad and Profile. It is the last main tab in the old olive look. Recording, squads and SOS work exactly as before.

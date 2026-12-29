@@ -126,6 +126,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".push.TrekAnswerReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".push.PhotoAlarmReceiver"
             android:exported="false">
             <intent-filter>
