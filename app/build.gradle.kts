@@ -44,6 +44,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+        // As fast as the one for the store, but signed like the test version, so that it can be installed over it
+        // without losing a trek. Only for trying it on a phone, never for the store.
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {

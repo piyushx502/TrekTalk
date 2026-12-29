@@ -136,7 +136,12 @@ internal class BarLook(
 
     fun DrawScope.drawTabs(frame: TabFrame, alpha: Float) {
         container.rewind()
-        frame.shape.outline { x, y -> if (container.isEmpty) container.moveTo(x, y) else container.lineTo(x, y) }
+        // Asking the path itself whether it is empty makes Android 17 copy all of it for each point.
+        var isFirst = true
+        frame.shape.outline { x, y ->
+            if (isFirst) container.moveTo(x, y) else container.lineTo(x, y)
+            isFirst = false
+        }
         container.close()
         space.run { lying { drawPath(container, colors.mark, alpha) } }
         for (tab in closedIcons.indices) drawTab(tab, frame, alpha)
