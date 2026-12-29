@@ -13,6 +13,12 @@ class TrackingServiceControl(private val context: Context) : TrackingControl {
         )
     }
 
+    override fun followSos() {
+        context.startForegroundService(
+            Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_SOS),
+        )
+    }
+
     override fun changeMode(mode: TrackingMode) = tell(
         Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_MODE)
             .putExtra(TrackingService.EXTRA_MODE, mode.name),

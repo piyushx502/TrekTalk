@@ -428,6 +428,14 @@ Both phones need the new version.
 - [ ] Tap each of your records. The right trek opens, and the arrow back leads to Statistics.
 - [ ] Open **Trek check**, fix a point in Android's settings and come back. The point moves to **Ready** and the bar grows.
 
+## SOS without a trek (about 10 minutes, two phones). Tell everybody in the squad before. Never call 112 as a test
+
+- [ ] With no trek running, send an SOS. A notification says **SOS is on**, and the Trek tab still says that no trek is running.
+- [ ] Lock the phone and walk for 3 minutes. The other phone's map follows you.
+- [ ] Tap the notification. The page of your SOS opens.
+- [ ] End the SOS. The notification goes, and **History** has no new trek.
+- [ ] Send an SOS again and start a trek during it. The trek records as usual, and the SOS goes on.
+
 ## Notifications while the app is closed (about 30 minutes). Never call 112 as a test
 
 **First** the server part must be active, and both phones need the new version. Make a new squad with only your two phones. Close TrekTalk by swiping it away, not with **Force stop**.

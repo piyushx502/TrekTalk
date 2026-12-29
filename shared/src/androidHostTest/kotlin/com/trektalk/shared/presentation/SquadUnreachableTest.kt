@@ -41,6 +41,7 @@ class SquadUnreachableTest : PhonesTest() {
         override fun start(mode: TrackingMode) = Unit
         override fun changeMode(mode: TrackingMode) = Unit
         override fun finish() = Unit
+        override fun followSos() = Unit
     }
 
     /** A phone in one squad, and what its Trek screen gets. */

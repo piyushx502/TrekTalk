@@ -25,6 +25,7 @@
     <string name="squad_position_other">You are trekking with another squad. This one does not see your position.</string>
     <string name="squad_position_shared">%1$s sees your position while you record this trek.</string>
     <string name="squad_position_only_me">You are trekking with Only me. No squad sees your position.</string>
+    <string name="squad_position_sos">Your SOS sends this squad your position until you end it. You are not recording a trek.</string>
     <string name="squad_position_off">You are not recording a trek. Your squads cannot see where you are, and with the screen off you hear no live talks. An SOS then depends on notifications and can fail to arrive.</string>
     <string name="squad_waiting">Waiting to be accepted</string>
     <string name="squad_waiting_number">Your number is %1$s. Tell it to the creator if they ask.</string>

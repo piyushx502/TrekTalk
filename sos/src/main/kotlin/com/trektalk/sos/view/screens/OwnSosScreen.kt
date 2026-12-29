@@ -99,7 +99,7 @@ internal fun OwnSosRoute(viewModel: SosViewModel, allState: State<SosState>) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mayLocate = context.hasPreciseLocation() }
     val askForLocation = rememberLocationQuestion {
         mayLocate = context.hasPreciseLocation()
-        if (mayLocate) viewModel.record()
+        if (mayLocate) viewModel.followPosition()
     }
     val actions = OwnActions(
         onCall = context::openDialler,
