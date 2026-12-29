@@ -151,6 +151,7 @@ internal fun DetailsContent(
 internal fun positionText(state: SquadState, roomId: String): String? {
     val trekSquad = state.trekSquad
     return when {
+        !state.isRecording && roomId in state.sosRoomIds -> stringResource(R.string.squad_position_sos)
         !state.isRecording -> stringResource(R.string.squad_position_off)
         trekSquad?.roomId == roomId -> stringResource(R.string.squad_position_shared, trekSquad.name())
         trekSquad != null -> stringResource(R.string.squad_position_other)

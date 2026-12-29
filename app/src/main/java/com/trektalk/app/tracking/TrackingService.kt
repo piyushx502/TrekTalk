@@ -22,21 +22,36 @@ import android.os.SystemClock
 import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
+import com.trektalk.app.push.ownSosIntent
 import com.trektalk.app.push.widgetIntent
 import com.trektalk.app.push.withoutSplashIcon
 import com.trektalk.app.widget.TrekWidgets
 import com.trektalk.design.R as DesignR
 import com.trektalk.shared.data.phone.Motion
+import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.trek.TrekRecorder
+import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
-/** Gives the phone's positions to [TrekRecorder], including while the screen is locked. */
+/**
+ * Gives the phone's positions to [TrekRecorder], including while the screen is locked. During an SOS without a trek it
+ * measures them too, but saves no trek.
+ */
 class TrackingService : Service(), LocationListener {
     private val recorder: TrekRecorder by inject()
     private val widgets: TrekWidgets by inject()
     private val motion: Motion by inject()
+    private val treks: TrekRepository by inject()
+    private val sos: SosCenter by inject()
     private lateinit var locationManager: LocationManager
     private lateinit var wakeLock: PowerManager.WakeLock
     private val thread = HandlerThread("tracking")
@@ -46,6 +61,9 @@ class TrackingService : Service(), LocationListener {
     private var trekId: Long? = null
     private var lastStartId = 0
     private var widgetsDrawnAt = 0L
+    private var isFollowingSos = false
+    private var sosEnd: Job? = null
+    private lateinit var scope: CoroutineScope
 
     @Volatile
     private var destroyed = false
@@ -60,6 +78,7 @@ class TrackingService : Service(), LocationListener {
         )
         thread.start()
         handler = Handler(thread.looper)
+        scope = CoroutineScope(SupervisorJob() + handler.asCoroutineDispatcher())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -87,19 +106,69 @@ class TrackingService : Service(), LocationListener {
             }
             return START_STICKY // A recording must still be started again after Android killed the app.
         }
+        val isForSos = intent?.action == ACTION_SOS
         try {
-            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            val notification = if (isForSos && !recorder.isRecording.value) sosNotification() else notification()
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: RuntimeException) {
             // Newer Android versions may refuse location in the background. The trek stays unfinished
             // in the database, and the app offers to continue it.
             Log.w(TAG, "Could not start recording: ${e::class.simpleName}")
-            notifyInterrupted()
+            notifyInterrupted(isForSos)
             stopSelf()
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java).cancel(INTERRUPTED_NOTIFICATION_ID)
+        if (isForSos) {
+            handler.post { followSos(startId) }
+            // Android gives the same order again after it killed the app. Without it, an interrupted trek would go on.
+            return START_REDELIVER_INTENT
+        }
         handler.post { startRecording(mode, startId) }
         return START_STICKY
+    }
+
+    private fun followSos(startId: Int) {
+        lastStartId = startId
+        if (destroyed || trekId != null) return // A trek measures the position already.
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
+            LocationManager.GPS_PROVIDER !in locationManager.allProviders
+        ) {
+            stopSelf(startId)
+            return
+        }
+        try {
+            keepAwake()
+            isFollowingSos = true
+            recorder.setFollowingSos(true)
+            requestPositions(TrackingMode.Endurance)
+            sosEnd?.cancel()
+            sosEnd = scope.launch {
+                sos.isOn.first { !it }
+                stopFollowingSos()
+                stopSelf(lastStartId) // Does nothing if a newer start is on its way.
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not follow the SOS: ${e::class.simpleName}")
+            stopFollowingSos()
+            notifyInterrupted(isForSos = true)
+            stopSelf(startId)
+        }
+    }
+
+    private fun stopFollowingSos() {
+        if (!isFollowingSos) return
+        isFollowingSos = false
+        recorder.setFollowingSos(false)
+        sosEnd?.cancel()
+        locationManager.removeUpdates(this)
+        treks.setSosPosition(null)
+    }
+
+    private fun keepAwake() {
+        if (wakeLock.isHeld) return
+        @Suppress("WakelockTimeout")
+        wakeLock.acquire()
     }
 
     private fun startRecording(mode: TrackingMode?, startId: Int) {
@@ -108,6 +177,7 @@ class TrackingService : Service(), LocationListener {
         var trek: Trek? = null
         try {
             if (trekId?.let(recorder::isUnfinished) == true) return
+            stopFollowingSos() // From here on the trek measures the position.
             trekId = null
             trek = recorder.begin(mode)
             if (trek == null ||
@@ -122,10 +192,7 @@ class TrackingService : Service(), LocationListener {
                 recorder.setRecording(false)
                 return
             }
-            if (!wakeLock.isHeld) {
-                @Suppress("WakelockTimeout")
-                wakeLock.acquire()
-            }
+            keepAwake()
             trekId = trek.id
             recorder.setRecording(true)
             recorder.setGpsOn(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
@@ -171,6 +238,12 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        if (isFollowingSos) {
+            val point = location.toPoint(0)
+            treks.setSosPosition(point)
+            recorder.shareDuringSos(point)
+            return
+        }
         if (recorder.add(location.toPoint(trekId ?: return), motion.isStill())) {
             if (SystemClock.elapsedRealtime() - widgetsDrawnAt >= WIDGET_MILLIS) drawWidgets()
             return
@@ -197,6 +270,9 @@ class TrackingService : Service(), LocationListener {
 
     override fun onDestroy() {
         destroyed = true
+        scope.cancel()
+        treks.setSosPosition(null)
+        recorder.setFollowingSos(false)
         locationManager.removeUpdates(this)
         motion.stop(this)
         thread.quitSafely()
@@ -215,6 +291,18 @@ class TrackingService : Service(), LocationListener {
         .addAction(openSos())
         .build()
 
+    private fun sosNotification(): Notification = notificationBuilder()
+        .setContentTitle(getString(R.string.sos_on_title))
+        .setContentText(getString(R.string.sos_on_text))
+        .setContentIntent(
+            PendingIntent.getActivity(
+                this, REQUEST_CODE_OWN_SOS, ownSosIntent(this),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, withoutSplashIcon(),
+            ),
+        )
+        .setOngoing(true)
+        .build()
+
     /** Only opens the page with the button, which must still be held. A locked phone asks to be unlocked first. */
     private fun openSos(): Notification.Action {
         val open = PendingIntent.getActivity(
@@ -224,12 +312,16 @@ class TrackingService : Service(), LocationListener {
         return Notification.Action.Builder(null, getString(R.string.widget_sos), open).build()
     }
 
-    private fun notifyInterrupted() {
+    private fun notifyInterrupted(isForSos: Boolean = false) {
         getSystemService(NotificationManager::class.java).notify(
             INTERRUPTED_NOTIFICATION_ID,
             notificationBuilder()
-                .setContentTitle(getString(DesignR.string.interrupted_title))
-                .setContentText(getString(R.string.interrupted_notification))
+                .setContentTitle(
+                    if (isForSos) getString(R.string.sos_on_title) else getString(DesignR.string.interrupted_title),
+                )
+                .setContentText(
+                    getString(if (isForSos) R.string.sos_interrupted_text else R.string.interrupted_notification),
+                )
                 .setAutoCancel(true)
                 .build(),
         )
@@ -255,6 +347,8 @@ class TrackingService : Service(), LocationListener {
         private const val INTERRUPTED_NOTIFICATION_ID = 2
         private const val REQUEST_CODE_OPEN = 1
         private const val REQUEST_CODE_SOS = 2
+        private const val REQUEST_CODE_OWN_SOS = 3
+        const val ACTION_SOS = "com.trektalk.app.SOS"
         const val ACTION_FINISH = "com.trektalk.app.FINISH"
         const val EXTRA_MODE = "mode"
         const val ACTION_MODE = "com.trektalk.app.MODE"

@@ -21,9 +21,12 @@ private const val LEAVE_MILLIS = 5_000L
  */
 private const val URGENT_MILLIS = 15 * 60_000L
 
-/** The app is on screen or records a trek, so Android lets it run. Its first value is already right. */
-fun isAppOpen(isVisible: Flow<Boolean>, isRecording: Flow<Boolean>): Flow<Boolean> =
-    combine(onScreen(isVisible), isRecording) { visible, recording -> visible || recording }.distinctUntilChanged()
+/** The app is on screen, records a trek or follows its own SOS, so Android lets it run. Right from the first value. */
+fun isAppOpen(
+    isVisible: Flow<Boolean>, isRecording: Flow<Boolean>, isFollowingSos: Flow<Boolean> = flowOf(false),
+): Flow<Boolean> = combine(onScreen(isVisible), isRecording, isFollowingSos) { visible, recording, following ->
+    visible || recording || following
+}.distinctUntilChanged()
 
 /** Only leaving takes a while. An app that was never visible, because Android has started it, says so at once. */
 @OptIn(ExperimentalCoroutinesApi::class)

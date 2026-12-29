@@ -159,7 +159,7 @@ private fun Module.screens() {
     viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull(), get()) }
     viewModel { HistoryViewModel(get()) }
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
-    viewModel { SquadViewModel(getOrNull(), get(), get()) }
+    viewModel { SquadViewModel(getOrNull(), get(), get(), get<SosCenter>().own) }
     viewModel { VoiceViewModel(get()) }
     viewModel { ChatListViewModel(getOrNull(), getOrNull()) }
     viewModel { ChatViewModel(it.get(), getOrNull(), getOrNull(), get(), get(BACKGROUND), openChat = get()) }
@@ -178,7 +178,8 @@ private fun Module.notifications() {
         )
     }
     single {
-        val isOpen = isAppOpen(get<AppVisibility>().isVisible, get<TrekRecorder>().isRecording)
+        val recorder = get<TrekRecorder>()
+        val isOpen = isAppOpen(get<AppVisibility>().isVisible, recorder.isRecording, recorder.isFollowingSos)
         SosAlarm(get<SosCenter>().ringing, isOpen, get(), get(), get(), get())
     }
     single {
@@ -188,7 +189,8 @@ private fun Module.notifications() {
         )
     }
     single {
-        val isOpen = isAppOpen(get<AppVisibility>().isVisible, get<TrekRecorder>().isRecording)
+        val recorder = get<TrekRecorder>()
+        val isOpen = isAppOpen(get<AppVisibility>().isVisible, recorder.isRecording, recorder.isFollowingSos)
         PushSignals(get(), getOrNull(), get(), get(), get(), isOpen, get<AppVisibility>().isVisible, get())
     }
 }

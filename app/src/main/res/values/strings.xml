@@ -11,9 +11,12 @@
     <string name="profile">Profile</string>
     <string name="talking">Talking</string>
     <string name="time_left">%1$d s left</string>
-    <string name="recording_channel">Trek recording</string>
+    <string name="recording_channel">Trek recording and your SOS</string>
     <string name="recording_title">Recording your trek</string>
     <string name="recording_text">Tap to open TrekTalk.</string>
+    <string name="sos_on_title">SOS is on</string>
+    <string name="sos_on_text">TrekTalk is sending your position. Tap to open it.</string>
+    <string name="sos_interrupted_text">Open TrekTalk, so that your SOS keeps sending your position.</string>
     <string name="interrupted_notification">Open TrekTalk to continue recording.</string>
     <string name="someone_waiting">Someone is waiting to join</string>
     <string name="sos_channel">SOS from your squad</string>

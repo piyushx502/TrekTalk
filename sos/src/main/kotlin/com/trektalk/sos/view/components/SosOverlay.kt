@@ -26,7 +26,7 @@ fun SosOverlay(viewModel: SosViewModel, onShowMap: (Place) -> Unit) {
     val ownId by remember(state) { derivedStateOf { state.value.own?.sosId } }
     val isOwnShown by remember(state) { derivedStateOf { state.value.isOwnShown } }
     val shownAlert by remember(state) { derivedStateOf { state.value.shownAlert } }
-    ownId?.let { RecordDuringSos(it, onRecord = viewModel::record) }
+    ownId?.let { FollowDuringSos(it, onFollow = viewModel::followPosition) }
     if (isOwnShown) OwnSosRoute(viewModel, state)
     shownAlert?.let { alert ->
         AlertRoute(
@@ -47,13 +47,13 @@ private fun AlertRoute(
     state: State<SosState>, alert: SosAlert, onSeen: () -> Unit, onHide: () -> Unit, onShowMap: (Place) -> Unit,
 ) = AlertScreen(state.value, alert, onSeen, onHide, onShowMap)
 
-/** An SOS also records a trek, so that the phone keeps its position and its connection with the screen off. */
+/** So that the phone keeps its position and its connection with the screen off. */
 @Composable
-private fun RecordDuringSos(sosId: Long, onRecord: () -> Unit) {
+private fun FollowDuringSos(sosId: Long, onFollow: () -> Unit) {
     val context = LocalContext.current
-    fun record() {
-        if (context.hasPreciseLocation()) onRecord()
+    fun follow() {
+        if (context.hasPreciseLocation()) onFollow()
     }
-    LaunchedEffect(sosId) { record() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { record() }
+    LaunchedEffect(sosId) { follow() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { follow() }
 }

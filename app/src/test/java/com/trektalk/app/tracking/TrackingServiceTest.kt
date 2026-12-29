@@ -19,6 +19,7 @@ import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.trek.TrackingMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -79,6 +80,70 @@ class TrackingServiceTest {
         location.time = System.currentTimeMillis()
         Handler(looper()).post { service.onLocationChanged(location) }
         shadowOf(looper()).idle()
+    }
+
+    private fun followSos(startId: Int): Int {
+        val intent = Intent(app, TrackingService::class.java).setAction(TrackingService.ACTION_SOS)
+        val result = service.onStartCommand(intent, 0, startId)
+        shadowOf(looper()).idle()
+        return result
+    }
+
+    /** The storage answers on threads of its own. */
+    private fun waitFor(what: String, isTrue: () -> Boolean) {
+        repeat(500) {
+            shadowOf(looper()).idle()
+            if (isTrue()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError(what)
+    }
+
+    private fun requests() = shadowOf(app.getSystemService(LocationManager::class.java))
+        .getLegacyLocationRequests(LocationManager.GPS_PROVIDER).map { it.intervalMillis }
+
+    @Test
+    fun `an SOS without a trek measures the position, starts no trek and ends with the SOS`() {
+        allowLocation()
+        val sos: SosCenter = GlobalContext.get().get()
+        sos.start()
+        waitFor("saved") { runBlocking { sos.savedOwn.first() } != null }
+        assertEquals("the same order again after a kill", Service.START_REDELIVER_INTENT, followSos(1))
+        arriveAt(32.5)
+        assertEquals(32.5, runBlocking(Dispatchers.IO) { treks.lastPosition() }?.latitude)
+        assertNull(unfinishedId())
+        assertFalse(recorder.isRecording.value)
+        assertTrue(recorder.isFollowingSos.value)
+        assertEquals(listOf(TrackingMode.Endurance.intervalMillis), requests())
+        val shown = shadowOf(service).lastForegroundNotification
+        assertEquals(app.getString(R.string.sos_on_title), shadowOf(shown).contentTitle)
+        shown.contentIntent.send()
+        assertEquals(Tap.OwnSos, tapOf(shadowOf(app).nextStartedActivity))
+        assertFalse(shadowOf(service).isStoppedBySelf)
+
+        sos.end()
+        waitFor("stopped") { shadowOf(service).isStoppedBySelf }
+        assertEquals(emptyList<Long>(), requests())
+        assertFalse(recorder.isFollowingSos.value)
+    }
+
+    @Test
+    fun `a trek that is started during an SOS records as usual`() {
+        allowLocation()
+        val sos: SosCenter = GlobalContext.get().get()
+        sos.start()
+        waitFor("saved") { runBlocking { sos.savedOwn.first() } != null }
+        followSos(1)
+        start(2, TrackingMode.Performance)
+        arriveAt(32.0)
+        assertEquals(1, points(checkNotNull(unfinishedId())))
+        assertTrue(recorder.isRecording.value)
+        assertFalse(recorder.isFollowingSos.value)
+        sos.end()
+        waitFor("ended") { runBlocking { sos.savedOwn.first() } == null }
+        assertFalse("the trek goes on", shadowOf(service).isStoppedBySelf)
+        followSos(3) // Changes nothing during a trek.
+        assertEquals(listOf(TrackingMode.Performance.intervalMillis), requests())
     }
 
     @Test
