@@ -11,14 +11,14 @@ import androidx.room.RoomDatabase
         VoiceMessage::class, PositionEntity::class, OwnSosEntity::class, SosAnswerEntity::class, SosAlertEntity::class,
         OwnSosSquadEntity::class, SquadCard::class, ChatRow::class, ChatSound::class, ChatWords::class,
         ChatReactionRow::class, ChatReceipt::class, ChatDeletion::class, ChatPersonRow::class, ChatRoom::class,
-        ChatPhotoRow::class, ChatPlaceRow::class,
+        ChatPhotoRow::class, ChatPlaceRow::class, SosLineRow::class,
     ],
-    version = 9,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
-        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class TrekDatabase : RoomDatabase() {
@@ -28,6 +28,7 @@ abstract class TrekDatabase : RoomDatabase() {
     abstract fun voiceDao(): VoiceDao
     abstract fun positionDao(): PositionDao
     abstract fun sosDao(): SosDao
+    abstract fun sosLineDao(): SosLineDao
     abstract fun squadCardDao(): SquadCardDao
     abstract fun chatDao(): ChatDao
 }

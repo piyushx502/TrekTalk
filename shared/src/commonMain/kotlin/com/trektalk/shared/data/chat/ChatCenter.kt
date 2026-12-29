@@ -696,6 +696,8 @@ class ChatCenter(
         dao.bringBackReactions(latest, time)
         dao.bringBackDeletions(latest, time)
         dao.deleteOld(time)
+        database.sosLineDao().bringBack(latest, time)
+        database.sosLineDao().deleteOld(time - KEEP_CHAT_SECONDS)
         dao.emptyLeftRooms().forEach(dao::deleteRoom)
         dao.deleteOldReactions(time - KEEP_CHAT_SECONDS)
         dao.deleteOldDeletions(time - KEEP_CHAT_SECONDS)

@@ -10,6 +10,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.growth
+import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.presentation.chat.messageIdOf
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceViewModel
@@ -36,12 +37,13 @@ data class SquadChat(
 /**
  * The list and the chats that grow out of it. [talk] is the key to talk live. [isTabOpen] tells whether the next screen
  * still belongs to Squad. [onSwitch] goes from one chat to another, and [onLeft] leads back to the list from a chat
- * whose squad is gone.
+ * whose squad is gone. [onSos] shows an SOS that goes on.
  */
 fun NavGraphBuilder.squadScreens(
     viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, card: ChatCard, talk: () -> TalkKey,
     sosButton: @Composable (Modifier) -> Unit, onMessage: (String) -> Unit, onOpen: (SquadChat) -> Unit,
     onSwitch: (roomId: String) -> Unit, onLeft: () -> Unit, isTabOpen: () -> Boolean,
+    onSos: (ChatEntry.Sos) -> Unit,
 ) {
     composable<SquadHome> { entry ->
         SquadRoute(
@@ -65,6 +67,8 @@ fun NavGraphBuilder.squadScreens(
             },
             onOpen = onSwitch,
             onGone = onLeft,
+            // Nothing may cover a button that is held.
+            onSos = { if (!SosTouch.isHeld) onSos(it) },
             first = when {
                 chat.savePhotos -> ChatPart.SavePhotos
                 chat.isAboutPeople -> ChatPart.Details

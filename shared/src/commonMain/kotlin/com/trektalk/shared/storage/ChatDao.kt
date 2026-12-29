@@ -435,7 +435,10 @@ interface ChatDao {
     @Query("UPDATE chat_rooms SET knowsMembers = 1 WHERE roomId = :roomId")
     fun setKnowsMembers(roomId: String)
 
-    @Query("SELECT roomId FROM chat_messages UNION SELECT roomId FROM chat_rooms UNION SELECT roomId FROM chat_people")
+    @Query(
+        "SELECT roomId FROM chat_messages UNION SELECT roomId FROM chat_rooms UNION SELECT roomId FROM chat_people " +
+            "UNION SELECT roomId FROM sos_lines",
+    )
     fun roomIds(): List<String>
 
     // Deleting
@@ -472,6 +475,7 @@ interface ChatDao {
         deleteReactions(roomId)
         deleteDeletions(roomId)
         deletePeople(roomId)
+        deleteSosLines(roomId)
         deleteRoomItself(roomId)
     }
 
@@ -483,6 +487,9 @@ interface ChatDao {
 
     @Query("DELETE FROM chat_deletions WHERE roomId = :roomId")
     fun deleteDeletions(roomId: String)
+
+    @Query("DELETE FROM sos_lines WHERE roomId = :roomId")
+    fun deleteSosLines(roomId: String)
 
     @Query("DELETE FROM chat_people WHERE roomId = :roomId")
     fun deletePeople(roomId: String)

@@ -2,6 +2,7 @@ package com.trektalk.shared.storage
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -75,12 +76,105 @@ data class SosAlertEntity(
     val closed: Boolean = false,
     /** The same person in every squad. */
     val userId: String? = null,
+    /** When the oldest message about it was made. 0 for one that version 0.9 or earlier saved. */
+    @ColumnInfo(defaultValue = "0") val startedAt: Long = time,
 ) {
     fun toAlert() = SosAlert(
         roomId, senderId, sosId, name, time, alarmUntil, latitude, longitude, positionTime, batteryPercent,
         seen, endedAt, userId,
     )
 }
+
+/**
+ * What the chat of a squad says about one SOS. It is made from what is saved about the SOS, and stays when that is
+ * deleted. [senderId] is 0 for the own SOS.
+ */
+@Entity(tableName = "sos_lines", primaryKeys = ["roomId", "senderId", "sosId"])
+data class SosLineRow(
+    val roomId: String,
+    val senderId: Long,
+    val sosId: Long,
+    val isMine: Boolean,
+    val name: String?,
+    val startedAt: Long,
+    /** The time of the newest message about it. */
+    val lastAt: Long,
+    /** Null until "I am safe" has arrived. */
+    val endedAt: Long? = null,
+)
+
+/** With [canOpen], the SOS itself is still there and goes on. */
+data class SosLine(@Embedded val row: SosLineRow, val canOpen: Boolean)
+
+/** The lines about SOS in the chats. Functions that do not return a Flow block. */
+@Dao
+interface SosLineDao {
+    /**
+     * If only the end of an SOS arrived, there is nothing to tell. Then it is closed, and its two times are the same.
+     */
+    @Query(
+        "INSERT OR IGNORE INTO sos_lines (roomId, senderId, sosId, isMine, name, startedAt, lastAt, endedAt) " +
+            "SELECT roomId, senderId, sosId, 0, name, CASE startedAt WHEN 0 THEN time ELSE startedAt END, time, " +
+            "endedAt FROM sos_alerts WHERE roomId IN (:rooms) AND time > :after " +
+            "AND NOT (closed = 1 AND alarmUntil = 0 AND endedAt IS NOT NULL AND endedAt = time)",
+    )
+    fun addOthers(rooms: List<String>, after: Long)
+
+    /** Only for the squads that have got it. */
+    @Query(
+        "INSERT OR IGNORE INTO sos_lines (roomId, senderId, sosId, isMine, name, startedAt, lastAt, endedAt) " +
+            "SELECT s.roomId, 0, s.sosId, 1, NULL, o.startedAt, s.sentAt, o.endedAt " +
+            "FROM own_sos_squads s JOIN own_sos o ON o.sosId = s.sosId " +
+            "WHERE s.roomId IN (:rooms) AND s.sentAt IS NOT NULL AND s.`left` = 0 AND o.startedAt > :after",
+    )
+    fun addOwn(rooms: List<String>, after: Long)
+
+    /** Leaves out what stays the same, because every row that is written makes the open chat read all its messages. */
+    @Query(
+        "UPDATE sos_lines SET (name, lastAt, endedAt) = (SELECT COALESCE(a.name, sos_lines.name), a.time, " +
+            "COALESCE(sos_lines.endedAt, a.endedAt) FROM sos_alerts a WHERE $SAME_ALERT) " +
+            "WHERE isMine = 0 AND EXISTS (SELECT 1 FROM sos_alerts a WHERE $SAME_ALERT " +
+            "AND (a.time != lastAt OR (a.name IS NOT NULL AND a.name IS NOT sos_lines.name) " +
+            "OR (a.endedAt IS NOT NULL AND sos_lines.endedAt IS NULL)))",
+    )
+    fun updateOthers()
+
+    /** An own SOS is over as soon as this phone does not send it any more. */
+    @Query(
+        "UPDATE sos_lines SET endedAt = " +
+            "COALESCE((SELECT o.endedAt FROM own_sos o WHERE o.sosId = sos_lines.sosId), :now) " +
+            "WHERE isMine = 1 AND endedAt IS NULL " +
+            "AND sosId NOT IN (SELECT o.sosId FROM own_sos o WHERE o.endedAt IS NULL)",
+    )
+    fun endOwn(now: Long)
+
+    @Transaction
+    fun refresh(rooms: List<String>, after: Long, now: Long) {
+        addOthers(rooms, after)
+        addOwn(rooms, after)
+        updateOthers()
+        endOwn(now)
+    }
+
+    @Query(
+        "SELECT l.*, l.endedAt IS NULL AND CASE l.isMine WHEN 1 " +
+            "THEN EXISTS (SELECT 1 FROM own_sos o WHERE o.sosId = l.sosId AND o.endedAt IS NULL) " +
+            "ELSE EXISTS (SELECT 1 FROM sos_alerts a WHERE a.roomId = l.roomId AND a.senderId = l.senderId " +
+            "AND a.sosId = l.sosId AND a.endedAt IS NULL) END AS canOpen " +
+            "FROM sos_lines l WHERE l.roomId = :roomId AND l.startedAt > :after ORDER BY l.startedAt",
+    )
+    fun lines(roomId: String, after: Long): List<SosLine>
+
+    @Query("DELETE FROM sos_lines WHERE startedAt <= :time")
+    fun deleteOld(time: Long)
+
+    /** Made while a clock was fast. They would stay too long. */
+    @Query("UPDATE sos_lines SET startedAt = :now WHERE startedAt > :latest")
+    fun bringBack(latest: Long, now: Long)
+}
+
+private const val SAME_ALERT =
+    "a.roomId = sos_lines.roomId AND a.senderId = sos_lines.senderId AND a.sosId = sos_lines.sosId"
 
 /** Functions that do not return a Flow block. */
 @Dao
@@ -260,6 +354,10 @@ interface SosDao {
 
     @Query("UPDATE sos_alerts SET closed = 1 WHERE roomId = :roomId AND senderId = :senderId AND sosId = :sosId")
     fun close(roomId: String, senderId: Long, sosId: Long)
+
+    /** It is shown again, because the user wants to see it. */
+    @Query("UPDATE sos_alerts SET closed = 0 WHERE roomId = :roomId AND senderId = :senderId AND sosId = :sosId")
+    fun reopen(roomId: String, senderId: Long, sosId: Long)
 
     /** A person has one SOS at a time. A new one replaces an older one that was never ended. */
     @Query(

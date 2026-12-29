@@ -1,6 +1,6 @@
 # Spec: SOS while TrekTalk is closed, and its line in the chat
 
-**Status:** approved by the owner on 2026-12-28 with all recommendations. The drawing of the line comes first. Not built yet. On 2026-12-28 step 1 of the test did not work and the cause is not known; the owner put that search off. Wishes 8 and 11 of `0024-the-28-wishes.md`. It comes after wish 3 (`0029-smooth-tab-bar.md`).
+**Status:** approved by the owner on 2026-12-28 with all recommendations. Part 1, the two short ways, is built and its automatic tests pass; not yet tried on a phone. Part 2, the line in the chat, is built in look A, the red ground, which the owner chose on 2026-12-29 from the [drawing](https://claude.ai/artifact/Adpkf6CRKnznhToEMayt2q). Its automatic tests pass; not yet tried on a phone. On 2026-12-28 step 1 of the test did not work and the cause is not known; the owner put that search off. Wishes 8 and 11 of `0024-the-28-wishes.md`. It comes after wish 3 (`0029-smooth-tab-bar.md`).
 
 ## What this feature is for
 
@@ -51,6 +51,8 @@ The owner sees a drawing of the line, light and dark, before it is built.
 | The phone was off or had no signal | The line comes as soon as the phone is connected. An old SOS does not ring, as today |
 | The phone was off for more than 2 days | The SOS and its line never come to this phone, as today |
 | "I am safe" never arrives | The line stays red, with the time of the last sign |
+| No sign for more than 2 days | The line stays red. The phone has deleted the place by then, so a tap opens nothing and the arrow is gone |
+| The SOS never reached the server | No chat has a line, because no squad got it |
 | The person has left the squad | The line stays, with the name |
 | The phone does not offer anything when the icon is held | The widget and the app itself still have the SOS button |
 | Notifications are switched off | There is no SOS in the notification. The other ways stay |

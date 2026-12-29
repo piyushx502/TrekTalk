@@ -30,6 +30,10 @@ sealed interface ChatLine {
     }
 
     data class Event(val event: ChatEntry.Event, override val key: String) : ChatLine
+
+    data class Sos(val sos: ChatEntry.Sos) : ChatLine {
+        override val key = "sos ${sos.senderId} ${sos.sosId}"
+    }
 }
 
 /** Where the line with the number of new messages stands. It stays there while the chat is read. */
@@ -71,6 +75,11 @@ internal fun chatLines(entries: List<ChatEntry>, new: NewMark?, zone: TimeZone):
                     }
                     add(ChatLine.Message(entry, isFirst = above != entry.person.key))
                     above = entry.person.key
+                }
+
+                is ChatEntry.Sos -> {
+                    add(ChatLine.Sos(entry))
+                    above = null
                 }
 
                 is ChatEntry.Event -> {
