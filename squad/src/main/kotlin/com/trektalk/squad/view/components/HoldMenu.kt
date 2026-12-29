@@ -3,8 +3,6 @@ package com.trektalk.squad.view.components
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -77,7 +77,6 @@ import com.trektalk.shared.domain.chat.SendState
 import com.trektalk.squad.R
 import kotlin.math.roundToInt
 
-private const val HOLD_MILLIS = 460
 private val PillHeight = 64.dp
 private val Around = 10.dp
 
@@ -123,7 +122,7 @@ internal fun HoldMenu(
     var isClosing by remember { mutableStateOf(false) }
     val gone by rememberUpdatedState(onGone)
     LaunchedEffect(isClosing) {
-        shown.animateTo(if (isClosing) 0f else 1f, tween(HOLD_MILLIS, easing = FastOutSlowInEasing))
+        shown.animateTo(if (isClosing) 0f else 1f, Flow.glideFor(GLIDE_MILLIS))
         if (isClosing) gone()
     }
     val close: (() -> Unit) -> () -> Unit = { action ->

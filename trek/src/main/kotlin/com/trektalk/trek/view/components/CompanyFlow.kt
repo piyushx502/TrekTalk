@@ -3,6 +3,7 @@ package com.trektalk.trek.view.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,12 +39,14 @@ import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.SquadTile
 import com.trektalk.design.components.keptDuringSos
 import com.trektalk.design.components.pressedGently
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
+import kotlinx.coroutines.launch
 
 /** Which question about the company is open. No trek starts before the answers. */
 internal enum class CompanyStep {
@@ -99,36 +103,51 @@ internal fun CompanyQuestions(
     // Outside of the sheet, so that it survives a turn of the phone.
     var typed by rememberSaveable { mutableStateOf("") }
     var typedName by rememberSaveable { mutableStateOf("") }
-    when (step) {
-        CompanyStep.StartContact, CompanyStep.ChangeContact -> PageSheet(null, close, sosButton) { sink ->
-            ContactContent(
-                isStart, typed, { typed = it }, textsItself,
-                onSave = { number ->
-                    // After the sheet is gone, because saving may lead to a question of Android.
-                    sink {
-                        onContact(number)
-                        if (typedName.isNotBlank()) onContactName(typedName.trim())
-                        answer(TrekCompany.OnlyMe)
-                    }
-                },
-                onSkip = { sink { answer(TrekCompany.OnlyMe) } },
-                name = typedName, onName = { typedName = it },
-            )
-        }
-
-        else -> if (isStart && company.squads.isEmpty()) {
-            LaunchedEffect(Unit) { if (hadSquads) close() else choose(TrekCompany.OnlyMe) }
-        } else {
-            val question = when {
-                isStart -> if (isContinuing) CompanyQuestion.Continue else CompanyQuestion.Start
-                company.isLost -> CompanyQuestion.Lost
-                else -> CompanyQuestion.Change
-            }
-            PageSheet(null, close, sosButton) { sink ->
-                CompanyContent(
-                    company, state.whereabouts.now, question, onCancel = { sink {} },
-                    onChoose = { sink { choose(it) } },
-                )
+    val isContact = step == CompanyStep.StartContact || step == CompanyStep.ChangeContact
+    if (!isContact && isStart && company.squads.isEmpty()) {
+        LaunchedEffect(Unit) { if (hadSquads) close() else choose(TrekCompany.OnlyMe) }
+        return
+    }
+    val question = when {
+        isStart -> if (isContinuing) CompanyQuestion.Continue else CompanyQuestion.Start
+        company.isLost -> CompanyQuestion.Lost
+        else -> CompanyQuestion.Change
+    }
+    val scope = rememberCoroutineScope()
+    // One sheet for both questions, so that the second one takes the place of the first.
+    PageSheet(null, close, sosButton) { sink ->
+        GuardedSwap(isContact, Flow.glideFor(Flow.OPEN)) { asksNumber ->
+            Column {
+                if (asksNumber) {
+                    ContactContent(
+                        isStart, typed, { typed = it }, textsItself,
+                        onSave = { number ->
+                            // After the sheet is gone, because saving may lead to a question of Android.
+                            sink {
+                                onContact(number)
+                                if (typedName.isNotBlank()) onContactName(typedName.trim())
+                                answer(TrekCompany.OnlyMe)
+                            }
+                        },
+                        onSkip = { sink { answer(TrekCompany.OnlyMe) } },
+                        name = typedName, onName = { typedName = it },
+                    )
+                } else {
+                    CompanyContent(
+                        company, state.whereabouts.now, question, onCancel = { sink {} },
+                        onChoose = {
+                            if (it == TrekCompany.OnlyMe && !hasContact) {
+                                // The sheet stays. Nothing in it changes while SOS is held.
+                                scope.launch {
+                                    SosTouch.awaitEnd()
+                                    choose(it)
+                                }
+                            } else {
+                                sink { choose(it) }
+                            }
+                        },
+                    )
+                }
             }
         }
     }

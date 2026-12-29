@@ -1,7 +1,5 @@
 package com.trektalk.history.view.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,6 +21,8 @@ import com.trektalk.design.components.Cutout
 import com.trektalk.design.components.Fold
 import com.trektalk.design.components.part
 import com.trektalk.design.components.soft
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.following
 import kotlin.math.abs
 
 /**
@@ -40,10 +40,13 @@ internal class Folding(val list: LazyListState, private val isOn: Boolean) {
         val way = if (fold.top > 0f) -fold.top else fold.bottom
         // The list moves by whole pixels.
         if (abs(way) < 1f) return false
-        list.animateScrollBy(way, tween(UNFOLD_MILLIS, easing = FastOutSlowInEasing))
+        list.animateScrollBy(way, Flow.glideFor(UNFOLD_MILLIS))
         return true
     }
 }
+
+/** The width follows the height a little late, like a liquid. */
+internal val Fold.liquidWidth: Float get() = 0.94f + 0.06f * following(left)
 
 /** What is drawn without a list, and what is not folded. */
 private fun Fold?.orWhole(height: Float) = this ?: Fold(0f, 0f, height)
@@ -52,7 +55,7 @@ private fun Fold?.orWhole(height: Float) = this ?: Fold(0f, 0f, height)
 internal fun Modifier.foldsFlat(fold: () -> Fold?): Modifier = graphicsLayer {
     val now = fold().orWhole(size.height)
     alpha = soft(part(now.left, 0f, 0.5f))
-    scaleX = now.width
+    scaleX = now.liquidWidth
     scaleY = now.left
     transformOrigin = TransformOrigin(0.5f, if (now.isFolded) now.top / (now.top + now.bottom) else 0.5f)
 }
@@ -81,7 +84,7 @@ internal fun FoldingBox(
     Box(
         modifier.graphicsLayer {
             val now = fold().orWhole(size.height)
-            val inset = size.width * (1 - now.width) / 2
+            val inset = size.width * (1 - now.liquidWidth) / 2
             alpha = now.alpha
             shape = Cutout(
                 Rect(inset, now.top, size.width - inset, now.top + now.height), minOf(radius.toPx(), now.height / 2),

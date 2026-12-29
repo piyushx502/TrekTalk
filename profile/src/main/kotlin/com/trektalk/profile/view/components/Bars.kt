@@ -1,7 +1,6 @@
 package com.trektalk.profile.view.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,8 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.trektalk.design.components.part
-import com.trektalk.design.components.soft
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.following
+import com.trektalk.design.theme.leading
 import com.trektalk.profile.R
 
 private const val HIGHEST_BAR = 92f
@@ -54,8 +55,6 @@ private const val LEAST_BAR = 6f
 
 /** So many bars stand beside each other. There are more days than that, so their row can be moved. */
 private const val IN_ROW = 12
-
-private const val CHOICE_MILLIS = 260
 
 /** How high a bar is, in dp. [most] are the metres of the highest one. */
 internal fun barHeight(meters: Double, most: Double): Float =
@@ -118,12 +117,14 @@ internal fun DayBars(
                 ) { onChoose(day) },
                 letterAlpha = { part(opened(), 0.6f, 1f) },
             ) {
-                val way = soft(opened())
+                // It goes to its place first and takes its height a little after, like a liquid.
+                val way = leading(opened())
+                val rise = following(opened())
                 val start = from.middle * list.layoutInfo.viewportSize.width
                 val own = list.startOf(index) + size.width / 2
                 val move = (start - own) * (1 - way) * if (layoutDirection == LayoutDirection.Rtl) -1 else 1
                 drawBar(
-                    size.width / 2 + move, lerp(from.height, barHeight(meters[index], most), way),
+                    size.width / 2 + move, lerp(from.height, barHeight(meters[index], most), rise),
                     lerp(from.color, color.value, way),
                 )
             }
@@ -137,7 +138,7 @@ private fun LazyListState.startOf(index: Int): Int =
 @Composable
 private fun barColor(isChosen: Boolean): State<Color> {
     val page = LocalPageColors.current
-    return animateColorAsState(if (isChosen) page.key else page.bar, tween(CHOICE_MILLIS), label = "bar")
+    return animateColorAsState(if (isChosen) page.key else page.bar, Flow.open(), label = "bar")
 }
 
 /** [middle] is in pixels, and [height] in dp. */

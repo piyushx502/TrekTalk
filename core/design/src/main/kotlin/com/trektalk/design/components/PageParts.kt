@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
@@ -93,7 +93,7 @@ fun PillBar(
     track: Color = LocalPageColors.current.tile,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val progress = animateFloatAsState(part, ProgressIndicatorDefaults.ProgressAnimationSpec, label = "progress")
+    val progress = animateFloatAsState(part, Flow.glideFor(Flow.OPEN), label = "progress")
     Box(
         modifier.fillMaxWidth().height(8.dp).drawBehind {
             val round = CornerRadius(size.height / 2)

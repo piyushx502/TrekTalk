@@ -14,12 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardSign
+import com.trektalk.design.components.FlowRoom
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.PillBar
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ProblemLine
@@ -41,7 +44,7 @@ internal fun AreaCard(area: Area, onResume: () -> Unit, onDelete: () -> Unit, mo
             onDelete,
         )
     }
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {
+    Column(modifier.fillMaxWidth()) {
         if (LocalDensity.current.fontScale < 1.5f) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MapTile(area.bounds)
@@ -54,11 +57,16 @@ internal fun AreaCard(area: Area, onResume: () -> Unit, onDelete: () -> Unit, mo
                 MapTile(area.bounds)
                 sign()
             }
-            About(area, Modifier.fillMaxWidth())
+            About(area, Modifier.fillMaxWidth().padding(top = Space.m))
         }
-        if (area.state == AreaState.Paused) {
+        val isPaused = area.state == AreaState.Paused
+        FlowRoom(isPaused) {
             PillButton(
-                stringResource(R.string.resume), onResume, Modifier.fillMaxWidth(), isQuiet = true,
+                // It does nothing any more while it goes.
+                stringResource(R.string.resume), { if (isPaused) onResume() },
+                Modifier.fillMaxWidth().padding(top = Space.m)
+                    .then(if (isPaused) Modifier else Modifier.clearAndSetSemantics { }),
+                isQuiet = true,
                 description = stringResource(R.string.resume_named, area.name),
             )
         }
@@ -71,23 +79,25 @@ private fun About(area: Area, modifier: Modifier) = Column(
     modifier.semantics(mergeDescendants = true) {
         if (area.state != AreaState.Downloading) liveRegion = LiveRegionMode.Polite
     },
-    Arrangement.spacedBy(Space.xs),
 ) {
     val page = LocalPageColors.current
     Text(area.name, color = page.content, style = MaterialTheme.typography.titleMedium)
     if (area.state == AreaState.TooLarge) {
-        ProblemLine(stringResource(R.string.area_over_limit))
+        ProblemLine(stringResource(R.string.area_over_limit), Modifier.padding(top = Space.xs))
         return@Column
     }
     val style = MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp, lineHeight = 20.sp)
     // If both do not fit in one line, the size goes below.
-    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Text(area.stateText(), Modifier.padding(end = Space.s), page.quiet, style = style)
+    FlowRow(Modifier.fillMaxWidth().padding(top = Space.xs), Arrangement.SpaceBetween) {
+        // The words change over softly, the percentage at once.
+        FlowSwap(area, Modifier.padding(end = Space.s), key = { it.state }) {
+            Text(it.stateText(), color = page.quiet, style = style)
+        }
         Text(megabytes(area.bytes), color = page.content, style = style)
     }
-    if (area.state != AreaState.Complete) {
+    FlowRoom(area.state != AreaState.Complete) {
         PillBar(
-            area.percent / 100f, Modifier.padding(top = Space.xs), isMoving = area.state == AreaState.Downloading,
+            area.percent / 100f, Modifier.padding(top = Space.s), isMoving = area.state == AreaState.Downloading,
         )
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.BusyBar
+import com.trektalk.design.components.FlowRoom
 import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SosOnPage
@@ -94,7 +95,7 @@ private fun ListTitle(isOffline: Boolean) = Column {
     )
     // Always there, so that screen readers notice when the text comes.
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        if (isOffline) ProblemLine(stringResource(R.string.squad_no_connection))
+        FlowRoom(isOffline) { ProblemLine(stringResource(R.string.squad_no_connection)) }
     }
 }
 

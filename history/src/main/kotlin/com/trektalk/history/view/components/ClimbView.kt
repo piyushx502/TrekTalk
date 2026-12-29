@@ -1,8 +1,6 @@
 package com.trektalk.history.view.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +47,7 @@ import com.trektalk.design.components.formatDistance
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.components.part
 import com.trektalk.design.components.soft
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.PageColors
 import com.trektalk.history.R
@@ -200,7 +199,7 @@ private fun ClimbMark(
     val side = remember { Animatable(1f) }
     LaunchedEffect(glide, label, isRtl, room) {
         snapshotFlow { sideOf(if (isRtl) 1 - glide.at else glide.at, width, label.width + room, side.targetValue) }
-            .collectLatest { side.animateTo(it, tween(SIDE_MILLIS, easing = FastOutSlowInEasing)) }
+            .collectLatest { side.animateTo(it, Flow.glideFor(Flow.OPEN)) }
     }
     Spacer(
         modifier.onSizeChanged { width = it.width }.drawWithCache {
@@ -219,7 +218,6 @@ private fun ClimbMark(
     )
 }
 
-private const val SIDE_MILLIS = 240
 private val LabelGap = 16.dp
 private val LabelEdge = 12.dp
 

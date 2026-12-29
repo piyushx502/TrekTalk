@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,6 +43,8 @@ internal class Me(val name: String, val battery: Int? = null, val picture: ByteA
 @Composable
 internal fun PeopleCard(squad: SquadSummary, me: Me, now: () -> Long, onPerson: (Member) -> Unit) = SheetCard {
     CardTitle(stringResource(R.string.squad_people_title))
+    // Who is accepted while the card is open gets room in the list.
+    val known = remember { squad.members.map { it.userId }.toSet() }
     // Null is this phone.
     FirstFew(listOf(null) + squad.members, FIRST_PEOPLE) { member ->
         if (member == null) {
@@ -50,13 +53,15 @@ internal fun PeopleCard(squad: SquadSummary, me: Me, now: () -> Long, onPerson: 
             PersonRow(me.name.ifBlank { you }, shown, ownRoleText(squad.role), me.battery, me.picture, onOpen = null)
         } else {
             key(member.userId) {
-                val silent = member.lastSeen?.let { now() - it }
-                val canOpen = squad.link != LinkState.SquadGone && squad.mayChange(member)
-                PersonRow(
-                    member.name, member.name, roleAndSeen(member.role, silent, squad.isOnline(member, now())),
-                    member.batteryPercent, member.picture?.bytes,
-                    onOpen = if (canOpen) ({ onPerson(member) }) else null,
-                )
+                Arriving(member.userId !in known) {
+                    val silent = member.lastSeen?.let { now() - it }
+                    val canOpen = squad.link != LinkState.SquadGone && squad.mayChange(member)
+                    PersonRow(
+                        member.name, member.name, roleAndSeen(member.role, silent, squad.isOnline(member, now())),
+                        member.batteryPercent, member.picture?.bytes,
+                        onOpen = if (canOpen) ({ onPerson(member) }) else null,
+                    )
+                }
             }
         }
     }

@@ -1,6 +1,11 @@
 package com.trektalk.squad.view.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +23,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -38,9 +47,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SquadTile
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.chat.ChatEntry
@@ -89,7 +100,7 @@ internal fun SquadRow(
                 if (squad.isPinned) SmallSign(R.drawable.ic_squad_pin, stringResource(R.string.squad_is_pinned))
                 if (squad.isMuted) SmallSign(R.drawable.ic_squad_mute, stringResource(R.string.squad_is_muted))
                 val count = squad.newCount(preview)
-                if (count > 0) CountSign(count)
+                NewCount(count)
             }
         }
     }
@@ -224,12 +235,25 @@ private fun SmallSign(@DrawableRes icon: Int, description: String) =
 internal fun CountSign(count: Int, modifier: Modifier = Modifier) {
     val page = LocalPageColors.current
     val spoken = stringResource(R.string.squad_new_count, count)
-    Text(
-        "$count",
+    FlowSwap(
+        count,
         modifier.semantics { contentDescription = spoken }.background(page.key, CircleShape)
             .widthIn(min = 24.dp).padding(horizontal = 7.dp, vertical = 3.dp),
-        page.onKey, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
-    )
+        Alignment.Center,
+    ) {
+        Text("$it", color = page.onKey, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** The sign grows out of a point. While it goes, it keeps its last number. */
+@Composable
+private fun NewCount(count: Int) {
+    var last by remember { mutableIntStateOf(count) }
+    if (count > 0) last = count
+    AnimatedVisibility(
+        count > 0, enter = scaleIn(Flow.glideFor(Flow.OPEN)) + fadeIn(Flow.open()),
+        exit = scaleOut(Flow.glideFor(Flow.GATHER)) + fadeOut(Flow.gather()),
+    ) { CountSign(last) }
 }
 
 /** This phone asked to join a squad and waits. The others compare the [number]. */

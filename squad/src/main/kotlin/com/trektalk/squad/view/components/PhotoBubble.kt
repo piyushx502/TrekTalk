@@ -1,7 +1,6 @@
 package com.trektalk.squad.view.components
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -30,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,11 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.DrawnMap
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.chat.ChatBody
 import com.trektalk.shared.domain.chat.PhotoState
 import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.presentation.chat.key
 import com.trektalk.squad.R
 import kotlin.math.roundToInt
 
@@ -63,7 +65,6 @@ private const val LOWEST = 2f
 
 /** Not lower than what must be written on it before the photo is there. */
 private val LeastHeight = 72.dp
-private const val COMES_MILLIS = 460
 
 /** The width of a photo as a part of its height, as it stands in the chat. */
 internal fun ChatBody.Photo.shape(): Float =
@@ -92,7 +93,8 @@ internal fun PhotoBody(id: MessageId, photo: ChatBody.Photo, ways: MessageWays, 
         ) { PhotoWords(stringResource(if (isGone) R.string.chat_photo_gone else R.string.chat_photo_damaged)) }
 
         else -> Box(
-            area.background(LocalPageColors.current.chat.photo).then(photo.touch(id, ways, onHold))
+            area.onPlaced { if (onHold != null) ways.places[id.key()] = it }
+                .background(LocalPageColors.current.chat.photo).then(photo.touch(id, ways, onHold))
                 .heightIn(min = LeastHeight).aspectRatio(shape, matchHeightConstraintsFirst = false),
             Alignment.Center,
         ) { PhotoOrWords(picture, photo) }
@@ -123,7 +125,7 @@ private fun ChatBody.Photo.loadText() =
 
 @Composable
 private fun PhotoOrWords(picture: ImageBitmap?, photo: ChatBody.Photo) =
-    Crossfade(picture, Modifier.fillMaxSize(), tween(COMES_MILLIS), label = "photo") { shown ->
+    Crossfade(picture, Modifier.fillMaxSize(), Flow.open(), label = "photo") { shown ->
         Box(Modifier.fillMaxSize(), Alignment.Center) {
             when {
                 shown != null -> Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -158,5 +160,8 @@ internal fun PlaceBody(id: MessageId, ways: MessageWays, onHold: (() -> Unit)?, 
             null, indication = null, role = Role.Button, onLongClick = onHold, onClick = { ways.onPlace(id) },
         )
     }
-    DrawnMap(Modifier.fillMaxWidth().height(height).clip(PictureShape).then(touch))
+    DrawnMap(
+        Modifier.fillMaxWidth().height(height).onPlaced { if (onHold != null) ways.places[id.key()] = it }
+            .clip(PictureShape).then(touch),
+    )
 }

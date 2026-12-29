@@ -1,6 +1,8 @@
 package com.trektalk.trek.view.screens
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,10 +36,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.CardPage
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.PillBar
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.components.card
+import com.trektalk.design.components.flowIn
 import com.trektalk.design.components.openSettings
 import com.trektalk.design.theme.LocalBarColors
 import com.trektalk.design.theme.LocalPageColors
@@ -82,11 +88,13 @@ fun TrekCheckScreen(
     CardPage(stringResource(R.string.trek_check), hasBack = true, list = list) {
         card(list, "summary", { LocalPageColors.current.head }, CardPadding) { Summary(ready.size, checks.size) }
         for (check in open) {
-            card(list, "open ${check.title}", padding = CardPadding) { OpenPoint(check, onSettings, onAsk) }
+            card(list, "open ${check.title}", padding = CardPadding, glides = true) {
+                OpenPoint(check, onSettings, onAsk)
+            }
         }
-        if (ready.isNotEmpty()) card(list, "ready", padding = CardPadding) { ReadyPoints(ready) }
-        if (test != null) card(list, "test", padding = CardPadding) { TestAlarmCard(test, onTest) }
-        card(list, "before", padding = CardPadding) { BeforeYouGo(hasAutostart) }
+        if (ready.isNotEmpty()) card(list, "ready", padding = CardPadding, glides = true) { ReadyPoints(ready) }
+        if (test != null) card(list, "test", padding = CardPadding, glides = true) { TestAlarmCard(test, onTest) }
+        card(list, "before", padding = CardPadding, glides = true) { BeforeYouGo(hasAutostart) }
     }
 }
 
@@ -97,11 +105,14 @@ private fun Summary(ready: Int, all: Int) {
     val type = MaterialTheme.typography
     val isDone = ready == all
     Column(Modifier.semantics(mergeDescendants = true) { }, Arrangement.spacedBy(Space.xs)) {
-        if (isDone) {
-            Text(stringResource(R.string.check_all_ready), color = page.onHead, style = type.displaySmall)
-        } else {
-            val words = stringResource(R.string.check_count, ready, all)
-            Text(largeFigure(words, ready.toString(), type.displayMedium), color = page.onHead, style = type.titleLarge)
+        FlowSwap(ready) { count ->
+            if (count == all) {
+                Text(stringResource(R.string.check_all_ready), color = page.onHead, style = type.displaySmall)
+            } else {
+                val words = stringResource(R.string.check_count, count, all)
+                val figure = largeFigure(words, count.toString(), type.displayMedium)
+                Text(figure, color = page.onHead, style = type.titleLarge)
+            }
         }
         Text(
             stringResource(if (isDone) R.string.check_all_ready_text else R.string.check_some_open_text),
@@ -155,18 +166,25 @@ private fun ReadyPoints(checks: List<Check>) = Column(verticalArrangement = Arra
     val sign = LocalBarColors.current
     val state = stringResource(R.string.check_ready)
     CardTitle(state)
+    // A point that becomes ready while the page is open opens its room.
+    val before = remember { checks.map { it.title }.toSet() }
     for (check in checks) {
-        Row(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state },
-            Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(26.dp).background(sign.mark, CircleShape), Alignment.Center) {
-                Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(18.dp), tint = sign.onMark)
+        key(check.title) {
+            val shown = remember { MutableTransitionState(check.title in before).apply { targetState = true } }
+            AnimatedVisibility(shown, enter = flowIn()) {
+                Row(
+                    Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state },
+                    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(26.dp).background(sign.mark, CircleShape), Alignment.Center) {
+                        Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(18.dp), sign.onMark)
+                    }
+                    Text(
+                        stringResource(check.title), color = LocalPageColors.current.content,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
-            Text(
-                stringResource(check.title), color = LocalPageColors.current.content,
-                style = MaterialTheme.typography.bodyLarge,
-            )
         }
     }
 }

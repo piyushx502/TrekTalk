@@ -2,10 +2,10 @@ package com.trektalk.squad.view.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -46,9 +46,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.PillSign
+import com.trektalk.design.components.flowItem
+import com.trektalk.design.components.growsFrom
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -68,6 +73,22 @@ private val Gap = 8.dp
 /** Someone who is this close to the end reads along, so new messages push the others up. */
 private val AtEnd = 48.dp
 
+/** Only one of so many newest lines can have just arrived. */
+private const val NEWEST = 3
+private val SeedSize = DpSize(40.dp, 8.dp)
+
+/** A message that has just arrived grows out of its lower corner. */
+@Composable
+private fun Modifier.opens(line: ChatLine.Message, isNew: Boolean, known: MutableSet<Any>): Modifier {
+    val isArriving = remember(line.key) { known.add(line.key) && isNew }
+    val part = rememberArrival(isArriving)
+    val corner = if (line.message.person.isMe) Alignment.BottomEnd else Alignment.BottomStart
+    return growsFrom(corner, SeedSize, 22.dp, part)
+}
+
+/** The arrow grows out of a drop of this size. */
+private const val DROP = 0.2f
+
 /** Where a message stands after a quote or the search led to it: so much of the page is below it. */
 private const val FOUND_AT = 0.55f
 
@@ -76,8 +97,6 @@ private val NewLineRoom = 56.dp
 
 /** Farther away than this, the page is there at once. Hundreds of messages rushing past would tell nothing. */
 private const val NEAR = 25
-private const val GLIDE_MILLIS = 460
-private const val FOUND_MILLIS = 700
 
 /**
  * Leads to places in the messages. The newest one is the first in the list and stands at the bottom, so nothing moves
@@ -94,8 +113,8 @@ internal class ChatPlace(val list: LazyListState) {
         found.snapTo(0f)
         foundId = id
         go(at, list.layoutInfo.viewportSize.height * FOUND_AT, glides)
-        found.animateTo(1f, tween(FOUND_MILLIS, easing = FastOutSlowInEasing))
-        found.animateTo(0f, tween(FOUND_MILLIS * 2, easing = FastOutSlowInEasing))
+        found.animateTo(1f, Flow.glideFor(Flow.LONGEST))
+        found.animateTo(0f, Flow.glideFor(Flow.LONGEST * 2))
         foundId = null
         return true
     }
@@ -109,7 +128,7 @@ internal class ChatPlace(val list: LazyListState) {
             !glides -> list.scrollToItem(at, -room.toInt())
 
             shown != null -> list.animateScrollBy(
-                shown.offset - room, tween(GLIDE_MILLIS, easing = FastOutSlowInEasing),
+                shown.offset - room, Flow.glideFor(GLIDE_MILLIS),
             )
 
             else -> {
@@ -177,6 +196,8 @@ internal fun ChatMessages(
         if (isPlaced) snapshotFlow { list.newestSeen(lines) }.distinctUntilChanged().collect { seen(it) }
     }
     FollowNew(place, chat.lines)
+    // What is here when the chat opens does not move.
+    val known = remember { chat.lines.mapTo(HashSet<Any>()) { it.key } }
 
     LazyColumn(
         Modifier.fillMaxSize().graphicsLayer { alpha = if (isPlaced) 1f else 0f }, list,
@@ -189,25 +210,30 @@ internal fun ChatMessages(
             shown.size, key = { shown[shown.lastIndex - it].key },
             contentType = { shown[shown.lastIndex - it]::class },
         ) {
-            // As wide as what is written below, which has its edges inside.
-            val wide = Modifier.widthIn(max = MaxWidth.list - Space.l * 2).fillMaxWidth()
-            when (val line = shown[shown.lastIndex - it]) {
-                ChatLine.Start -> MiddleLine(keptText(chat.isServerOld))
+            // A message that arrives gets its room. Nothing moves while the chat opens.
+            Box(if (isPlaced) flowItem() else Modifier, Alignment.Center) {
+                // As wide as what is written below, which has its edges inside.
+                val wide = Modifier.widthIn(max = MaxWidth.list - Space.l * 2).fillMaxWidth()
+                when (val line = shown[shown.lastIndex - it]) {
+                    ChatLine.Start -> MiddleLine(keptText(chat.isServerOld))
 
-                is ChatLine.Day -> MiddleLine(dayText(line.time, now()), isDay = true)
+                    is ChatLine.Day -> MiddleLine(dayText(line.time, now()), isDay = true)
 
-                is ChatLine.New -> NewLine(line.count, wide)
+                    is ChatLine.New -> NewLine(line.count, wide)
 
-                is ChatLine.Event -> MiddleLine(line.event.text())
+                    is ChatLine.Event -> MiddleLine(line.event.text())
 
-                is ChatLine.Sos -> SosLine(line.sos, now, { onSos(line.sos) }, wide)
+                    is ChatLine.Sos -> SosLine(line.sos, now, { onSos(line.sos) }, wide)
 
-                is ChatLine.Message -> {
-                    val id = line.message.id
-                    MessageRow(
-                        line.message, line.isFirst, playing, ways, wide, isHidden = id == hidden,
-                        found = { if (place.foundId == id) place.found.value else 0f },
-                    )
+                    is ChatLine.Message -> {
+                        val id = line.message.id
+                        MessageRow(
+                            line.message, line.isFirst, playing, ways,
+                            wide.opens(line, isNew = isPlaced && it < NEWEST, known),
+                            isHidden = id == hidden,
+                            found = { if (place.foundId == id) place.found.value else 0f },
+                        )
+                    }
                 }
             }
         }
@@ -242,8 +268,11 @@ private fun ToEnd(place: ChatPlace, unread: Int, modifier: Modifier) {
         derivedStateOf { place.list.run { firstVisibleItemIndex > 1 || firstVisibleItemScrollOffset > far } }
     }
     Box(modifier.widthIn(max = MaxWidth.list).fillMaxWidth(), Alignment.BottomEnd) {
-        AnimatedVisibility(isAway, enter = fadeIn(tween(300)), exit = fadeOut(tween(300))) {
-            Box(Modifier.padding(horizontal = Space.l, vertical = Gap)) {
+        AnimatedVisibility(
+            isAway, enter = scaleIn(Flow.glideFor(Flow.OPEN), DROP) + fadeIn(Flow.open()),
+            exit = scaleOut(Flow.glideFor(Flow.GATHER), DROP) + fadeOut(Flow.gather()),
+        ) {
+            Box(Modifier.gone(!isAway).padding(horizontal = Space.l, vertical = Gap)) {
                 val words = if (unread > 0) {
                     stringResource(R.string.chat_to_end_new, unread)
                 } else {

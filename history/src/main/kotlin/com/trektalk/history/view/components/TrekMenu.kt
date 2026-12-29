@@ -1,5 +1,8 @@
 package com.trektalk.history.view.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -34,6 +40,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.trektalk.design.components.PageSheet
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.PillSign
+import com.trektalk.design.components.growsFrom
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.history.R
@@ -46,19 +54,30 @@ private val SignHeight = 52.dp
 internal fun TrekMenu(onExport: (() -> Unit)?, onDelete: (() -> Unit)?) = Box {
     var isOpen by remember { mutableStateOf(false) }
     PillSign(R.drawable.ic_more, stringResource(R.string.more), onClick = { isOpen = true })
-    if (isOpen) {
+    // Even in time, because growsFrom shapes it itself. The menu stays until it has flowed back.
+    val part = remember { Animatable(0f) }
+    LaunchedEffect(isOpen) {
+        val millis = if (isOpen) Flow.OPEN else Flow.GATHER
+        part.animateTo(if (isOpen) 1f else 0f, tween(millis, easing = LinearEasing))
+    }
+    val isShown by remember { derivedStateOf { isOpen || part.value > 0f } }
+    if (isShown) {
         val below = with(LocalDensity.current) { (SignHeight + Space.xs).roundToPx() }
-        Popup(Alignment.TopEnd, IntOffset(0, below), { isOpen = false }, PopupProperties(focusable = true)) {
+        Popup(Alignment.TopEnd, IntOffset(0, below), { isOpen = false }, PopupProperties(focusable = isOpen)) {
             val shape = RoundedCornerShape(24.dp)
             Column(
-                Modifier.width(IntrinsicSize.Max).widthIn(min = 200.dp).shadow(6.dp, shape)
+                Modifier.growsFrom(Alignment.TopEnd, DpSize(SignHeight, SignHeight), 24.dp) { part.value }
+                    .width(IntrinsicSize.Max).widthIn(min = 200.dp).shadow(6.dp, shape)
                     .background(LocalPageColors.current.card, shape).padding(vertical = 6.dp),
             ) {
                 for ((name, choose) in listOf(R.string.export_gpx to onExport, R.string.delete_trek to onDelete)) {
                     if (choose == null) continue
                     MenuRow(stringResource(name)) {
-                        isOpen = false
-                        choose()
+                        // A menu on its way out does nothing.
+                        if (isOpen) {
+                            isOpen = false
+                            choose()
+                        }
                     }
                 }
             }

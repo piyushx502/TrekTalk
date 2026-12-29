@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalResources
 import com.trektalk.shared.data.chat.PlaceFinder
 import com.trektalk.shared.domain.chat.ChatBody
@@ -63,9 +64,14 @@ internal fun chatPage(draft: PhotoDraft, open: ChatEntry.Message?): ChatPage? = 
 internal fun ChatPages(
     page: ChatPage?, drafts: ChatDrafts, squad: String, actions: PhotoActions, now: () -> Long, onAdd: () -> Unit,
     onSave: (suspend (ChatEntry.Message) -> Boolean)?, onReply: ((MessageId) -> Unit)?, onClose: () -> Unit,
+    /** Where the bubble of a message is, so that its page can grow out of it. */
+    from: (MessageId) -> Rect? = { null },
 ) {
     val close = { if (page == ChatPage.Sending) drafts.dropPhotos() else onClose() }
-    OverChat(page, { if (it is ChatPage.Of) it.message.id.key() else "sending" }, close) { shown ->
+    OverChat(
+        page, { if (it is ChatPage.Of) it.message.id.key() else "sending" }, close,
+        isRising = { it == ChatPage.Sending }, from = { (it as? ChatPage.Of)?.let { of -> from(of.message.id) } },
+    ) { shown ->
         when (shown) {
             ChatPage.Sending -> SendPhotosPage(
                 drafts.photos, squad, drafts::takeOut, onAdd, close,

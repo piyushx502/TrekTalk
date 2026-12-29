@@ -381,8 +381,10 @@ internal fun ChatScreen(
     val canSave = photos.actions.onSave != null
     val isReadOnly = left != null
     val canSend = !isReadOnly && squad?.link != LinkState.SquadGone
+    val bubbles = remember { mutableMapOf<String, LayoutCoordinates>() }
     val ways = remember(actions, place, hasSound, photos.actions, isReadOnly, canSend) {
         MessageWays(
+            places = bubbles,
             onHold = onHold@{ message, bubble ->
                 if (isReadOnly && !message.body.canBeKept(canSave)) return@onHold
                 focusManager.clearFocus()
@@ -455,6 +457,10 @@ internal fun ChatScreen(
                         }
                     },
                     onClose = { openKey = null },
+                    from = { id ->
+                        val whole = page.value?.takeIf { it.isAttached }
+                        bubbles[id.key()]?.takeIf { it.isAttached }?.let { whole?.localBoundingBoxOf(it) }
+                    },
                 )
                 val bubble = held
                 val from = remember(bubble) {
