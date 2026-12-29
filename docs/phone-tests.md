@@ -281,6 +281,40 @@ from (values
 
 There should be 5 lines, and each should say **yes**. If one says **NO**, send Claude a picture of it.
 
+## The database file for pictures of people
+
+Do this once, after [the file for the clean-up](#the-database-file-for-the-clean-up). It takes about 3 minutes. It deletes nothing, and older versions of the app keep working. Do it when nobody is on a trek.
+
+1. In Supabase, choose **SQL Editor**, then **New query**.
+2. Open the file `supabase/portraits.sql` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C.
+3. Click into the empty query in Supabase, press Ctrl+V and choose **Run**. If Supabase asks whether to run it, confirm.
+4. It should say **Success**. If there is a red text instead, nothing was changed:
+   - **This file was run before:** that is fine. Go on with step 5.
+   - **The database is busy:** wait a minute and run it again.
+   - Anything else: copy the text and send it to Claude.
+5. Choose **New query** again, paste the text below, and choose **Run**. It only reads.
+
+```sql
+select checked, case when ok then 'yes' else 'NO' end as active
+from (values
+  ('Pictures have their place', to_regclass('public.member_pictures') is not null),
+  ('Phones cannot read it directly', (
+    select relrowsecurity and not has_table_privilege('anon', oid, 'select') and not has_table_privilege('authenticated', oid, 'select')
+    from pg_class where oid = to_regclass('public.member_pictures')
+  )),
+  ('Only signed-in phones can set or fetch a picture', (
+    select count(*) = 2 and not bool_or(has_function_privilege('anon', oid, 'execute'))
+      and bool_and(has_function_privilege('authenticated', oid, 'execute'))
+    from pg_proc where oid in (to_regprocedure('public.set_my_picture(uuid,text)'), to_regprocedure('public.member_picture(uuid,uuid)'))
+  )),
+  ('Phones are told who has one', (
+    select count(*) = 1 from pg_proc where oid = to_regprocedure('public.squad_state(uuid)') and prosrc like '%portraits%'
+  ))
+) as checks (checked, ok);
+```
+
+There should be 4 lines, and each should say **yes**. If one says **NO**, send Claude a picture of it.
+
 ## At home (about 30 minutes)
 
 - [ ] Your old treks are still in **History**.
@@ -427,6 +461,17 @@ Both phones need the new version.
 - [ ] In **Profile**, tap **Treks**. History opens. Going back leads to Profile.
 - [ ] Tap each of your records. The right trek opens, and the arrow back leads to Statistics.
 - [ ] Open **Trek check**, fix a point in Android's settings and come back. The point moves to **Ready** and the bar grows.
+
+## The picture of a person (about 10 minutes, two phones)
+
+First run [the database file for pictures of people](#the-database-file-for-pictures-of-people). Both phones need the new version.
+
+- [ ] In **Profile**, tap the square with your letter. Choose a photo, move it with one finger, enlarge it with two, and tap **Use this photo**. Sliding the photo must not change the tab.
+- [ ] The other phone shows the picture within a minute: in the list of people, beside your messages in the chat, and on the map while you record a trek.
+- [ ] On your own map, your picture stands where your dot was. Turn around: the point moves, the face stays upright.
+- [ ] Choose **Take a photo** and use it.
+- [ ] Choose **Remove photo**. Both phones show the letter again.
+- [ ] In airplane mode, choose a picture. It is on your phone at once, and reaches the other phone after the signal is back.
 
 ## Notifications while the app is closed (about 30 minutes). Never call 112 as a test
 

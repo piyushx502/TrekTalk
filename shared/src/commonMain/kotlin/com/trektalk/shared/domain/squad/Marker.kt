@@ -18,6 +18,8 @@ data class Marker(
     val time: Long,
     val look: MarkerLook,
     val userId: String? = null,
+    /** Never during an SOS, because the red sign must be seen first. */
+    val picture: Portrait? = null,
 )
 
 /** Someone who sent an SOS stays on the map even after they were removed from the squad. */
@@ -27,6 +29,8 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
     val people = members.groupBy { it.userId }.values.map { same -> same.maxBy { places[it.senderId]?.time ?: 0 } }
     val names = people.associate { it.senderId to it.name }
     val bySender = people.associateBy { it.senderId }
+    // It may have arrived in one squad only.
+    val pictures = members.mapNotNull { member -> member.picture?.let { member.userId to it } }.toMap()
     val inDanger = alerts.filter {
         it.endedAt == null && it.latitude != null && it.longitude != null
     }
@@ -49,6 +53,7 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
             place.time,
             look,
             bySender[senderId]?.userId,
+            bySender[senderId]?.userId?.let(pictures::get),
         )
     }
     return others + inDanger.map { (senderId, alert) ->

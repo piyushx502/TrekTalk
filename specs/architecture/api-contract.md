@@ -1,6 +1,6 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in ten files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`, `supabase/clean-up.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all nine files.
+The server is a Supabase project. Its side is in eleven files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`, `supabase/clean-up.sql`, `supabase/portraits.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all eleven files. `portraits.sql` is **not yet on the real project**. It passed on the PC on PGlite. Without it everything works, and a picture stays on its own phone.
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
@@ -50,6 +50,8 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `delete_push_address` | | Anyone | Deletes the caller's address |
 | `send_test_alarm` | | Anyone with an address | Sends a signal of the kind `test` to the caller's own phone |
 | `squad_look` | `p_squad_id` | Members | Answers `look`, `picture` and `picture_version`, or null if nothing was saved |
+| `set_my_picture` | `p_squad_id`, `p_picture` | Members, for themselves | Saves the caller's locked picture and answers its number. An empty text removes it and answers 0 |
+| `member_picture` | `p_squad_id`, `p_user_id` | Members | Answers `picture` and `version` of that member, or null |
 
 `squad_state` answers:
 
@@ -64,13 +66,16 @@ Changes to a squad go only through these functions. Only signed-in users can cal
   "key_due": false,
   "look": "locked name and colour, or null",
   "picture_version": 0,
-  "photos": true
+  "photos": true,
+  "portraits": { "user id": 7 }
 }
 ```
 
 `keys` holds the older squad keys of the caller, the newest first, in the same format as `key`. A phone that was offline while the key changed, even several times, needs them for the messages from before. The list has only keys that were current since this person joined, and each stays for 15 days after it was replaced. Leaving or being removed deletes them, and somebody who comes back starts with an empty list. The list is missing until `chat.sql` was run, and then starts with the key that the next change replaces.
 
 `photos` is always true. It is missing until `photos.sql` was run, so a phone knows by it whether the column `is_photo` exists.
+
+`portraits` has the number of each member's picture. It is missing until `portraits.sql` was run. A number is never used twice, so a phone calls `member_picture` only when it differs from the one it has.
 
 `requests` is always empty for ordinary members. `key_due` is true after somebody left, until the squad has a new key. The first connected phone of the creator or an admin then calls `renew_key`. Versions up to 0.8.0 do not know it.
 
@@ -86,6 +91,7 @@ Changes to a squad go only through these functions. Only signed-in users can cal
 | `squad_members` | `squad_id`, `user_id`, `joined_at`, `role`, `card`, `key_grant` | A phone can read its own rows |
 | `squad_requests` | `id`, `squad_id`, `user_id`, `card`, `created_at` | None |
 | `squad_looks` | `squad_id`, `look`, `picture`, `picture_version` | None |
+| `member_pictures` | `squad_id`, `user_id`, `picture`, `version` | None. A row goes with its member |
 | `squad_old_keys` | `squad_id`, `user_id`, `key_version`, `key_grant`, `replaced_at` | None. `squad_state` gives each member their own |
 | `stored_sizes` | `squad_id`, `sender_id`, `is_written`, `is_photo`, `day`, `bytes` | None. Only the server uses it, for the limits below |
 | `push_addresses` | `user_id`, `address`, `muted`, `renewed_at` | None |
@@ -201,7 +207,7 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 | Phones in a squad | 12 | `accept_request` |
 | Waiting requests in a squad | 10, for 24 hours | `request_join` |
 | Card, key, name with colour | 400 characters each | Table rules |
-| Picture | 24,000 characters, which is 15 KB before it is locked | Table rules |
+| Picture of a squad or a person | 24,000 characters, which is 15 KB before it is locked | Table rules |
 | Length of a stored message | 200,000 characters | `chat.sql` |
 | SOS from one person: types 5 to 7 | 300 an hour | `chat.sql` |
 | Written messages from one person: types 9 and 11 to 16 | 200 an hour | `photos.sql`, before it `chat.sql` without 15 and 16 |

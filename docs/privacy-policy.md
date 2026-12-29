@@ -18,6 +18,7 @@ Photos that you save from a chat go into your phone's gallery. They stay there a
 - Your name, battery level and when you were last online. Every squad you are in gets these. If you change your name while you are in a squad, the others get the new one.
 - Your position, while you record a trek or during your own SOS.
 - What you say while you hold the talk button.
+- Your picture, if you choose one. Every squad you are in gets it. The app first makes it small and removes hidden details.
 - The photos you send in the chat of that squad. The app first makes them smaller and removes hidden details, such as the place and time where they were taken.
 - Your place, if you tap **Send my place** in the chat, with how exact it is and the time. It is where you were at that moment and does not move along.
 - What you write and record in the chat of that squad, your reactions, which messages you have read, and which of your messages you deleted for everyone.
@@ -41,7 +42,7 @@ Messages pass through Supabase. It can see:
 - your internet address,
 - when messages are sent, how large they are, and what kind of message it is, such as an SOS, a talk, a text, a voice message, a photo, a place, a reaction or a note that you have read something.
 
-Everything in a chat, talks and SOS alerts are stored encrypted for 15 days, so that phones without signal can fetch them later. They are deleted within an hour after that. If you delete a message for everyone, the app removes it from the chat on every phone, but its encrypted copy stays on the server until the 15 days are over. Ordinary positions are passed on and not stored. The name, colour and picture of a squad are stored encrypted until they are changed or the squad is deleted. The app also removes hidden details from the picture of a squad. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
+Everything in a chat, talks and SOS alerts are stored encrypted for 15 days, so that phones without signal can fetch them later. They are deleted within an hour after that. If you delete a message for everyone, the app removes it from the chat on every phone, but its encrypted copy stays on the server until the 15 days are over. Ordinary positions are passed on and not stored. The name, colour and picture of a squad are stored encrypted until they are changed or the squad is deleted. The app also removes hidden details from the picture of a squad. Your own picture is stored encrypted for each of your squads until you change or remove it, leave the squad or are removed, or the squad is deleted. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
 
 ## Notifications while the app is closed
 

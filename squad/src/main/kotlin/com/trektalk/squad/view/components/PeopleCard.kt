@@ -36,7 +36,7 @@ private const val FIRST_PEOPLE = 3
 private const val LOW_BATTERY = 20
 
 /** This phone, as the others see it. The [battery] is null if it is not known. */
-internal class Me(val name: String, val battery: Int? = null)
+internal class Me(val name: String, val battery: Int? = null, val picture: ByteArray? = null)
 
 /** Everybody in the squad. A tap on somebody goes to [onPerson], if this phone may change them. */
 @Composable
@@ -47,14 +47,15 @@ internal fun PeopleCard(squad: SquadSummary, me: Me, now: () -> Long, onPerson: 
         if (member == null) {
             val you = stringResource(R.string.squad_you)
             val shown = if (me.name.isBlank()) you else stringResource(R.string.squad_you_named, me.name)
-            PersonRow(me.name.ifBlank { you }, shown, ownRoleText(squad.role), me.battery, onOpen = null)
+            PersonRow(me.name.ifBlank { you }, shown, ownRoleText(squad.role), me.battery, me.picture, onOpen = null)
         } else {
             key(member.userId) {
                 val silent = member.lastSeen?.let { now() - it }
                 val canOpen = squad.link != LinkState.SquadGone && squad.mayChange(member)
                 PersonRow(
                     member.name, member.name, roleAndSeen(member.role, silent, squad.isOnline(member, now())),
-                    member.batteryPercent, onOpen = if (canOpen) ({ onPerson(member) }) else null,
+                    member.batteryPercent, member.picture?.bytes,
+                    onOpen = if (canOpen) ({ onPerson(member) }) else null,
                 )
             }
         }
@@ -75,7 +76,9 @@ private fun Hint(text: String) = Text(
 
 /** One sentence for screen readers. [onOpen] is null if nothing can be changed. */
 @Composable
-private fun PersonRow(name: String, shown: String, detail: String, battery: Int?, onOpen: (() -> Unit)?) = Row(
+private fun PersonRow(
+    name: String, shown: String, detail: String, battery: Int?, picture: ByteArray?, onOpen: (() -> Unit)?,
+) = Row(
     Modifier.fillMaxWidth().then(
         if (onOpen == null) {
             Modifier.semantics(mergeDescendants = true) { }
@@ -90,7 +93,7 @@ private fun PersonRow(name: String, shown: String, detail: String, battery: Int?
 ) {
     val page = LocalPageColors.current
     val isLarge = isTextLarge()
-    LetterTile(name)
+    LetterTile(name, picture = picture)
     Column(Modifier.weight(1f)) {
         Text(shown, color = page.content, style = MaterialTheme.typography.titleSmall)
         Text(detail, color = page.quiet, style = MaterialTheme.typography.bodySmall)

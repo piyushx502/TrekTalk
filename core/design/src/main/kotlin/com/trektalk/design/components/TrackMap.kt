@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.core.graphics.createBitmap
 import com.trektalk.design.R
 import com.trektalk.design.theme.DrawnMapColors
 import com.trektalk.design.theme.GLIDE_MILLIS
@@ -123,7 +124,11 @@ fun TrackMap(
     focus: MapPoint? = null,
     focusZoom: Double = 15.0,
     covered: Covered = Covered(),
-) = TrackMap(points, followPosition, modifier, recenter, markers, onMarker, focus, focusZoom, covered, onReady = { })
+    ownPicture: ByteArray? = null,
+) = TrackMap(
+    points, followPosition, modifier, recenter, markers, onMarker, focus, focusZoom, covered, ownPicture = ownPicture,
+    onReady = { },
+)
 
 /** Calls [onReady] once the map can be used. The sign that names the source is [creditEdge] away from the edges. */
 @Composable
@@ -138,6 +143,7 @@ internal fun TrackMap(
     focusZoom: Double = 15.0,
     covered: Covered = Covered(),
     creditEdge: Dp = Space.m,
+    ownPicture: ByteArray? = null,
     onReady: (MapLibreMap) -> Unit,
 ) {
     val tapped by rememberUpdatedState(onMarker)
@@ -205,6 +211,17 @@ internal fun TrackMap(
 
     LaunchedEffect(layer, markers) { layer?.show(markers) }
 
+    // Read by the next effect, which may switch the own place on.
+    val latestPicture by rememberUpdatedState(ownPicture)
+    var isShown by remember { mutableStateOf(false) }
+    LaunchedEffect(map, style, ownPicture, isShown) {
+        val readyMap = map ?: return@LaunchedEffect
+        val readyStyle = style ?: return@LaunchedEffect
+        if (readyMap.locationComponent.isLocationComponentActivated) {
+            readyMap.locationComponent.showAs(context, readyStyle, latestPicture)
+        }
+    }
+
     val steady = LocalSteadyPlace.current
     LaunchedEffect(map, style, followPosition, recenter, focus, focusZoom) {
         val readyMap = map ?: return@LaunchedEffect
@@ -215,6 +232,7 @@ internal fun TrackMap(
             readyMap.followPhone(
                 context, readyStyle, moveCamera = focus == null, moveMillis = if (hasAnimations) 750L else 0L,
                 steady, covered = { coveredPixels.also { shown = it } },
+                onActivated = { isShown = true },
             )
         } else if (readyMap.locationComponent.isLocationComponentActivated) {
             readyMap.locationComponent.isLocationComponentEnabled = false
@@ -348,17 +366,14 @@ private fun MapLibreMap.makeRoom(covered: CoveredPixels) {
 @SuppressLint("MissingPermission")
 internal suspend fun MapLibreMap.followPhone(
     context: Context, style: Style, moveCamera: Boolean, moveMillis: Long,
-    steady: SteadyPlace? = null, covered: () -> CoveredPixels = { CoveredPixels() },
+    steady: SteadyPlace? = null, covered: () -> CoveredPixels = { CoveredPixels() }, onActivated: () -> Unit = {},
 ) {
     val hasLocation = context.hasPreciseLocation() || context.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
     if (!hasLocation) return
     if (!locationComponent.isLocationComponentActivated) {
         locationComponent.activateLocationComponent(
             LocationComponentActivationOptions.builder(context, style).locationComponentOptions(
-                // The own place has the colour of the own route.
-                LocationComponentOptions.builder(context).foregroundTintColor(MapColors.Trail.toArgb())
-                    .bearingTintColor(MapColors.Trail.toArgb()).accuracyColor(MapColors.Trail.toArgb())
-                    .elevation(0f).build(),
+                ownLook(context).build(),
             ).apply {
                 if (steady != null) {
                     locationEngine(SteadyEngine(LocationEngineDefault.getDefaultLocationEngine(context), steady))
@@ -368,6 +383,7 @@ internal suspend fun MapLibreMap.followPhone(
         locationComponent.stopRoomByHand()
     }
     locationComponent.isLocationComponentEnabled = true
+    onActivated()
     locationComponent.renderMode = RenderMode.COMPASS
     if (moveCamera) {
         // Without a position there is nothing to zoom to, and the map would stay zoomed out.
@@ -390,6 +406,34 @@ internal suspend fun MapLibreMap.followPhone(
     } else {
         locationComponent.cameraMode = CameraMode.NONE
     }
+}
+
+/** The own place has the colour of the own route. */
+private fun ownLook(context: Context) = LocationComponentOptions.builder(context)
+    .accuracyColor(MapColors.Trail.toArgb()).elevation(0f).foregroundTintColor(MapColors.Trail.toArgb())
+    .bearingTintColor(MapColors.Trail.toArgb())
+
+private const val OWN_FACE = "own-face"
+private const val OWN_POINTER = "own-pointer"
+private const val OWN_NOTHING = "own-nothing"
+
+/** With a [picture] it takes the place of the dot. The colours of the dot must not paint over it. */
+private fun LocationComponent.showAs(context: Context, style: Style, picture: ByteArray?) {
+    val face = picture?.let(::readPicture)
+    if (face == null) {
+        applyStyle(ownLook(context).build())
+        return
+    }
+    val density = context.resources.displayMetrics.density
+    val color = MapColors.Trail.toArgb()
+    style.addImage(OWN_FACE, faceImage(face, density, color, isPale = false, isGrey = false))
+    style.addImage(OWN_POINTER, pointerImage(density, color))
+    style.addImage(OWN_NOTHING, createBitmap(1, 1))
+    applyStyle(
+        LocationComponentOptions.builder(context).accuracyColor(color).elevation(0f)
+            .foregroundName(OWN_FACE).foregroundStaleName(OWN_FACE).gpsName(OWN_FACE).bearingName(OWN_POINTER)
+            .backgroundName(OWN_NOTHING).backgroundStaleName(OWN_NOTHING).build(),
+    )
 }
 
 /** Otherwise the map would go on making room under a finger that moves it. */

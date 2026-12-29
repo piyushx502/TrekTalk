@@ -1,6 +1,7 @@
 package com.trektalk.shared.domain.chat
 
 import com.trektalk.shared.domain.message.MessageId
+import com.trektalk.shared.domain.squad.Portrait
 
 const val MAX_CHAT_TEXT = 1_000
 const val MAX_VOICE_MESSAGE_SECONDS = 60
@@ -18,7 +19,7 @@ const val DELETE_FOR_ALL_SECONDS = 24 * 60 * 60L
 enum class Reaction(val code: Byte) { Thumb(1), Heart(2), Smile(3), Sun(4), Flag(5), Warning(6) }
 
 /** Who wrote something. [key] stays the same for a person in a squad and chooses the colour. */
-data class ChatPerson(val key: Long, val name: String, val isMe: Boolean = false)
+data class ChatPerson(val key: Long, val name: String, val isMe: Boolean = false, val picture: Portrait? = null)
 
 /** [Gone] means that the server does not have it any more. */
 enum class PhotoState { NotLoaded, Loading, Here, Gone }

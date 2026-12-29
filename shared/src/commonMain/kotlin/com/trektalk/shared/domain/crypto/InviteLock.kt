@@ -114,6 +114,15 @@ class InviteLock(private val invite: Invite) {
 
     fun openPicture(sealed: ByteArray): ByteArray? = open(lookKey, "picture ${invite.roomId}", sealed)
 
+    /** A member's picture. It fits only this member, so the server cannot give it to another one. */
+    fun sealPortrait(userId: String, picture: ByteArray): ByteArray {
+        require(picture.size in 1..MAX_PICTURE_BYTES)
+        return seal(lookKey, "portrait ${invite.roomId} $userId", picture)
+    }
+
+    fun openPortrait(userId: String, sealed: ByteArray): ByteArray? =
+        open(lookKey, "portrait ${invite.roomId} $userId", sealed)
+
     /** Locks the squad key so that only the phone with [publicKey] can open it. Throws if that key is not valid. */
     fun sealSquadKey(squadKey: ByteArray, version: Int, publicKey: ByteArray): ByteArray {
         val once = PhoneKeys.create()

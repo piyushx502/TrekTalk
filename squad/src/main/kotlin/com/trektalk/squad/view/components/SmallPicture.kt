@@ -1,25 +1,16 @@
 package com.trektalk.squad.view.components
 
-import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.Rect
-import android.os.Build
 import android.util.Size
-import androidx.core.graphics.scale
-import java.io.ByteArrayOutputStream
+import com.trektalk.design.components.SMALL_PICTURE_SIDE
+import com.trektalk.design.components.smallSquare
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-
-/** Pixels of the square, and what is tried if the file is still too large. */
-private val Sides = listOf(256, 192, 128, 96)
-private val Qualities = listOf(82, 70, 58, 45, 30)
-
-/** Below the limit of the server, so that a squad costs nobody much data. */
-internal const val SMALL_PICTURE_BYTES = 12_000
 
 /** No phone takes larger photos. A file that says so is damaged, or made to fill the memory. */
 private const val MOST_PIXELS = 300_000_000L
@@ -31,14 +22,14 @@ private const val MOST_PIXELS = 300_000_000L
 internal suspend fun smallPicture(
     photo: ImageDecoder.Source, work: CoroutineDispatcher = Dispatchers.IO,
 ): ByteArray? = pictureOrNull(work) {
-    shrink(ImageDecoder.decodeBitmap(photo) { decoder, info, _ -> decoder.takeSquare(info.size) })
+    smallSquare(ImageDecoder.decodeBitmap(photo) { decoder, info, _ -> decoder.takeSquare(info.size) })
 }
 
 /** The decoder has already turned the photo as it was held. It keeps only as much as the small square needs. */
 private fun ImageDecoder.takeSquare(size: Size) {
     if (size.width.toLong() * size.height > MOST_PIXELS) throw IOException("too large")
     val shorter = minOf(size.width, size.height)
-    val side = minOf(shorter, Sides.first())
+    val side = minOf(shorter, SMALL_PICTURE_SIDE)
     val scale = side.toFloat() / shorter
     val width = (size.width * scale).roundToInt().coerceAtLeast(side)
     val height = (size.height * scale).roundToInt().coerceAtLeast(side)
@@ -48,23 +39,4 @@ private fun ImageDecoder.takeSquare(size: Size) {
     crop = Rect(left, top, left + side, top + side)
     allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-}
-
-private fun shrink(square: Bitmap): ByteArray? {
-    for (side in Sides) {
-        val image = if (side < square.width) square.scale(side, side) else square
-        for (quality in Qualities) {
-            val bytes = image.toWebP(quality)
-            if (bytes.size <= SMALL_PICTURE_BYTES) return bytes
-        }
-    }
-    return null
-}
-
-private fun Bitmap.toWebP(quality: Int): ByteArray {
-    @Suppress("DEPRECATION") // The new name of the same format needs Android 11.
-    val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-    val out = ByteArrayOutputStream()
-    if (!compress(format, quality, out)) throw IOException("not written")
-    return out.toByteArray()
 }
