@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trektalk.design.components.FlowRoomOf
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.keptDuringSos
@@ -92,6 +93,8 @@ import com.trektalk.squad.view.components.ChatPages
 import com.trektalk.squad.view.components.ChatPart
 import com.trektalk.squad.view.components.ChatPhotos
 import com.trektalk.squad.view.components.ChatPlace
+import com.trektalk.squad.view.components.ChatTrekBar
+import com.trektalk.squad.view.components.ChatTrekSheet
 import com.trektalk.squad.view.components.DeleteContent
 import com.trektalk.squad.view.components.DetailsSheet
 import com.trektalk.squad.view.components.EmptyChat
@@ -101,6 +104,7 @@ import com.trektalk.squad.view.components.HoldWays
 import com.trektalk.squad.view.components.InviteSheet
 import com.trektalk.squad.view.components.LeadStrip
 import com.trektalk.squad.view.components.LocalPhotoPictures
+import com.trektalk.squad.view.components.Me
 import com.trektalk.squad.view.components.MessageWays
 import com.trektalk.squad.view.components.PhotoActions
 import com.trektalk.squad.view.components.PhotoPictures
@@ -172,11 +176,13 @@ internal class ChatActions(
     val onGone: () -> Unit = {},
     /** To the page of an SOS that goes on. */
     val onSos: (ChatEntry.Sos) -> Unit = {},
+    /** To the question whether this phone goes on the trek of the squad. */
+    val onJoinTrek: () -> Unit = {},
 )
 
 private fun actionsOf(
     viewModel: ChatViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onGone: () -> Unit,
-    onSos: (ChatEntry.Sos) -> Unit,
+    onSos: (ChatEntry.Sos) -> Unit, onJoinTrek: () -> Unit,
 ) = ChatActions(
     onSend = viewModel::send,
     onDraft = viewModel::saveDraft,
@@ -206,7 +212,7 @@ internal fun ChatRoute(
     roomId: String, at: MessageId?, growth: ChatGrowth, squadViewModel: SquadViewModel,
     voiceViewModel: VoiceViewModel, talk: () -> TalkKey, sosButton: @Composable (Modifier) -> Unit,
     onMessage: (String) -> Unit, onBack: () -> Unit, onOpen: (String) -> Unit, onGone: () -> Unit,
-    onSos: (ChatEntry.Sos) -> Unit,
+    onSos: (ChatEntry.Sos) -> Unit, onJoinTrek: () -> Unit = {},
     viewModel: ChatViewModel = koinViewModel { parametersOf(roomId) }, first: ChatPart? = null,
 ) {
     val context = LocalContext.current
@@ -215,6 +221,7 @@ internal fun ChatRoute(
     val openOther by rememberUpdatedState(onOpen)
     val gone by rememberUpdatedState(onGone)
     val openSos by rememberUpdatedState(onSos)
+    val joinTrek by rememberUpdatedState(onJoinTrek)
     val state by squadViewModel.state.collectAsStateWithLifecycle()
     val voice by voiceViewModel.state.collectAsStateWithLifecycle()
     val chat by viewModel.state.collectAsStateWithLifecycle()
@@ -249,7 +256,7 @@ internal fun ChatRoute(
         )
     }
     val actions = remember(viewModel) {
-        actionsOf(viewModel, { back() }, { openOther(it) }, { gone() }, { openSos(it) })
+        actionsOf(viewModel, { back() }, { openOther(it) }, { gone() }, { openSos(it) }, { joinTrek() })
     }
     val isTrekSquad = state.trekSquad?.roomId == roomId
     val sounds = ChatSounds({ recording.value }, { playing.value }, voice, waitingIn)
@@ -510,6 +517,15 @@ internal fun ChatScreen(
                     squad, now::longValue, actions.onBack, onDetails = { open(ChatPart.Details, null) },
                     left = left?.name(),
                 )
+                // Below the head, so that SOS stays where it is.
+                FlowRoomOf(squad?.trek.takeIf { squad?.link != LinkState.SquadGone }) { trek ->
+                    if (squad != null) {
+                        ChatTrekBar(
+                            squad, trek, Me(state.name, picture = state.ownPicture),
+                            onWho = { open(ChatPart.Trek, null) }, actions.onJoinTrek,
+                        )
+                    }
+                }
                 if (squad != null) RequestStrip(squad.shownRequests, { open(ChatPart.Details, null) })
                 val soon = photos.soon
                 if (soon != null) {
@@ -673,6 +689,8 @@ private fun ChatSheets(
     when (part) {
         ChatPart.Details ->
             DetailsSheet(roomId, state, ownBattery, news, squadActions, now, sosButton, onClose, saving, onMessage)
+
+        ChatPart.Trek -> ChatTrekSheet(squad, state, news, sosButton, onClose, actions.onJoinTrek)
 
         ChatPart.Invite -> if (squad != null) InviteSheet(squad, news, squadActions, sosButton, onClose)
 

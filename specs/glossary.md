@@ -9,6 +9,7 @@ The words used in the app, the specs and the code. The last column is the name i
 | Trek | One recording, from **Start trek** to **Finish trek** | `Trek` |
 | Position, point | One place saved by GPS, with time and accuracy | `TrackPoint` |
 | Endurance, Performance | Save a position every 12 or every 3 seconds | `TrackingMode` |
+| Trek of the squad | Everybody of one squad who records at the same time. It has no number: each phone works it out from what the people said | `SquadTrek`, `TrekHistory` |
 | Unfinished trek | Being recorded, or interrupted | `TrekRepository.unfinished` |
 | GPX | A common file format for routes, which other map apps can open | `gpx()` |
 
@@ -35,6 +36,9 @@ The words used in the app, the specs and the code. The last column is the name i
 | Message | Something locked that one phone sends to the squad | `Content`, `ReceivedMessage` |
 | Sender number | A random number for one phone in one squad | `senderId` |
 | Report | Every 30 seconds: name and battery | `Content.Presence` |
+| Tick | Whoever has one is asked to come when a trek starts | `asked` |
+| Note about a trek | Started, joined, not coming, finished, or still there | `Content.TrekStart`, `Content.TrekNote` |
+| Sign | "Still on the trek", about every 30 minutes, without a position | `TrekStep.StillHere` |
 | Outbox | Locked messages on this phone that wait to be stored on the server | `OutboxMessage` |
 | Live | Sent to phones that are connected now | `Connection.send` |
 | Stored | Kept on the server for 15 days for phones that were offline | `Connection.store` |

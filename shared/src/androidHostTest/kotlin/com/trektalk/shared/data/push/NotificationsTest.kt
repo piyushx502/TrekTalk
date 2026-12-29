@@ -7,8 +7,10 @@ import com.trektalk.shared.data.squad.isAppOpen
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.storage.ChatKind
 import com.trektalk.shared.storage.ChatRow
+import com.trektalk.shared.storage.Lane
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -678,5 +680,117 @@ class NotificationsTest : PhonesTest() {
         assertEquals(PushSignal(PushKind.SosNews, 5), PushSignal.of(mapOf("kind" to "sos_news", "at" to "5")))
         assertEquals(null, PushSignal.of(mapOf("kind" to "new", "at" to "5")))
         assertEquals(null, PushSignal.of(mapOf("kind" to "sos")))
+    }
+
+    // Treks
+
+    private fun Phone.start(vararg asked: Phone) {
+        squads.chooseCompany(TrekCompany.OneSquad(room()), asked.map { it.store.senderId(room()) }.toSet())
+        isRecording.value = true
+    }
+
+    private fun Phone.finish() {
+        squads.chooseCompany(null)
+        isRecording.value = false
+    }
+
+    private fun question(isAsked: Boolean, name: String = "Asha", room: String) =
+        Notice.TrekStarts(room, "Friends", name, isAsked)
+
+    @Test
+    fun `whoever is asked hears it and the others only see it`() = runTest {
+        val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
+        val bells = listOf(ravi, meera).map { Bell(this, it).also { bell -> bell.close() } }
+        asha.start(ravi)
+        seconds(2)
+        for (bell in bells) bell.signal(PushKind.Trek)
+        seconds(2)
+        assertEquals(question(true, room = ravi.room()) to Manner.Normal, bells[0].board.log.single())
+        assertEquals(question(false, room = ravi.room()) to Manner.Quiet, bells[1].board.log.single())
+        assertEquals(0, bells[0].siren.starts)
+        bells[0].signal(PushKind.Trek)
+        seconds(2)
+        assertEquals("once is enough", 1, bells[0].board.log.size)
+        bells[0].restart()
+        seconds(2)
+        assertEquals("a new start of the app makes no second sound", 1, bells[0].board.sounds())
+    }
+
+    @Test
+    fun `the question goes away when it was answered or the trek is over`() = runTest {
+        val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
+        val (first, second) = listOf(ravi, meera).map { Bell(this, it).also { bell -> bell.close() } }
+        asha.start(ravi, meera)
+        seconds(2)
+        first.signal(PushKind.Trek)
+        second.signal(PushKind.Trek)
+        seconds(2)
+        assertEquals(1, first.texts().size)
+        ravi.treks.notComing(ravi.room())
+        seconds(1)
+        assertEquals(emptyList<Notice>(), first.texts())
+        asha.finish()
+        seconds(2)
+        meera.squads.fetchOnce(listOf(Lane.Written))
+        seconds(1)
+        assertEquals(emptyList<Notice>(), second.texts())
+    }
+
+    @Test
+    fun `a late question is silent and none comes for a trek that is over or a muted squad`() = runTest {
+        val (asha, ravi, meera, dev) = squadOf(server(), "Ravi", "Meera", "Dev")
+        val bells = listOf(ravi, meera, dev).map { Bell(this, it).also { bell -> bell.close() } }
+        dev.squads.setMuted(dev.room(), true)
+        asha.start(ravi, meera, dev)
+        seconds(2)
+        bells[2].signal(PushKind.Trek)
+        seconds(61 * 60)
+        bells[0].signal(PushKind.Trek)
+        seconds(2)
+        assertEquals(listOf(Manner.Quiet), bells[0].board.log.map { it.second })
+        asha.finish()
+        seconds(2)
+        bells[1].signal(PushKind.Trek)
+        seconds(10)
+        assertEquals(0, bells[1].board.log.size)
+        assertEquals(0, bells[2].board.log.size)
+    }
+
+    @Test
+    fun `two who start together ask with one sound`() = runTest {
+        val (asha, ravi, meera) = squadOf(server(), "Ravi", "Meera")
+        val bell = Bell(this, meera).also { it.close() }
+        asha.start(ravi, meera)
+        ravi.start(asha, meera)
+        seconds(2)
+        bell.signal(PushKind.Trek)
+        bell.signal(PushKind.Trek)
+        seconds(3)
+        assertEquals(1, bell.board.sounds())
+        assertEquals(1, bell.texts().size)
+        seconds(60)
+        asha.finish()
+        seconds(1)
+        asha.start(meera)
+        seconds(2)
+        bell.signal(PushKind.Trek)
+        seconds(2)
+        assertEquals("another one within ten minutes is silent", 1, bell.board.sounds())
+    }
+
+    @Test
+    fun `without signal it says silently that there is something`() = runTest {
+        val (asha, ravi) = pair()
+        asha.start(ravi.phone)
+        seconds(2)
+        ravi.phone.server.goOffline()
+        ravi.signal(PushKind.Trek)
+        seconds(12)
+        assertEquals(listOf<Notice>(Notice.General.Trek), ravi.texts())
+        assertEquals(Manner.Quiet, ravi.board.log.single().second)
+        ravi.phone.server.goOnline()
+        ravi.open()
+        seconds(60)
+        assertEquals(listOf<Notice>(question(true, room = asha.room())), ravi.texts())
     }
 }

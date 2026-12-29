@@ -2,6 +2,8 @@
 
 **Status:** the owner approved this text on 2026-12-24, including all five recommendations at the end. The owner approved the drawings S18 to S26 on the same day. Built, and tried on a virtual phone on 2026-12-24, not yet on real phones.
 
+**Changed on 2026-12-30** by [spec 0034](0034-one-trek-for-the-squad.md): the names with ticks when a trek starts, joining a trek that runs already, and the people on the map without an own trek.
+
 **Changes when built:** the words "one squad" in [spec 0003](0003-squads-and-invites.md) and [spec 0004](0004-join-approval.md), and rule 2 of [spec 0014](0014-several-squads-and-safe-sos.md) (which squad a trek belongs to). Drawings: boards S1, S8, S9, S12 and S14, with the SOS button of S16.
 
 ## What this feature is for

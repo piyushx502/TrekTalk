@@ -20,6 +20,10 @@ enum class ChatKind {
     Gap,
     Photo,
     Place,
+    TrekJoined,
+
+    /** There was no news from somebody on a trek for so long that another trek could start. */
+    TrekSilent,
     ;
 
     /** Somebody wrote or said it. The others are the quiet lines in the middle. */

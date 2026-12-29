@@ -136,6 +136,18 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
                 val save = Notification.Action.Builder(null, context.getString(R.string.notice_save_photos), open)
                 builder.setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).addAction(save.build())
             }
+            is Notice.TrekStarts -> {
+                builder.setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true)
+                if (notice.isAsked) {
+                    val join = PendingIntent.getActivity(
+                        context, REQUEST_CODE_OPEN, joinTrekIntent(context, notice.roomId),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, withoutSplashIcon(),
+                    )
+                    val no = TrekAnswerReceiver.notNow(context, notice.roomId)
+                    builder.addAction(action(DesignR.string.trek_not_now, no))
+                    builder.addAction(action(DesignR.string.trek_join, join))
+                }
+            }
             else -> builder.setAutoCancel(true)
         }
         val public = context.publicWordsOf(notice)
@@ -153,8 +165,11 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
         .setContentTitle(words.title)
         .setContentText(words.text)
 
+    private fun action(words: Int, intent: PendingIntent) =
+        Notification.Action.Builder(null, context.getString(words), intent).build()
+
     private fun channelOf(notice: Notice, manner: Manner) = when (notice) {
-        is Notice.Messages, Notice.General.Message -> MESSAGES
+        is Notice.Messages, Notice.General.Message, is Notice.TrekStarts, Notice.General.Trek -> MESSAGES
         is Notice.WantsToJoin, Notice.General.Request -> REQUESTS
         is Notice.Photos -> PHOTOS
         else -> if (manner == Manner.Alarm) SOS_ALARM else SOS

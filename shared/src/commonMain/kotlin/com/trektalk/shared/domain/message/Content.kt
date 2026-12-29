@@ -21,6 +21,8 @@ enum class MessageType(val code: Byte) {
     ChatPhoto(15),
     ChatPlace(16),
     ChatPhotoData(17),
+    TrekStart(18),
+    TrekNote(19),
     ;
 
     companion object {
@@ -31,6 +33,16 @@ enum class MessageType(val code: Byte) {
 enum class Link(internal val bit: Int) {
     Internet(1),
     Radio(2),
+}
+
+/** The numbers are sent, so they must never change. */
+enum class TrekStep(val code: Byte) {
+    Joined(1),
+    NotComing(2),
+    Finished(3),
+
+    /** Sent about every half hour, so that everybody knows when there was the last sign. */
+    StillHere(4),
 }
 
 /** The part of a message that only squad members can read. */
@@ -83,6 +95,20 @@ sealed class Content(val type: MessageType) {
     data class ChatDelete(val session: Int, val seq: Int) : Content(MessageType.ChatDelete)
 
     data class ChatTrek(val isStarted: Boolean, val name: String) : Content(MessageType.ChatTrek)
+
+    /**
+     * The sender starts a trek for the squad. [asked] are the sender IDs of those who are asked to come. Older versions
+     * do not know this one and [TrekNote], so [ChatTrek] is still sent for them.
+     */
+    data class TrekStart(val asked: Set<Long>, val name: String) : Content(MessageType.TrekStart)
+
+    /**
+     * What somebody says about a trek of the squad. It never has a position. [startedAt] and [starterId] say which trek
+     * it is, for people who were accepted after it began, and [since] is when the sender began, or 0 if they did not.
+     */
+    data class TrekNote(
+        val step: TrekStep, val starterId: Long, val startedAt: Long, val since: Long, val name: String,
+    ) : Content(MessageType.TrekNote)
 
     /**
      * Says that there is a photo, and travels like a text. The photo itself is stored before it, so that each phone can

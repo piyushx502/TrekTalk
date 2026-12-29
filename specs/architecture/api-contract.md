@@ -1,6 +1,6 @@
 # How the app talks to the server
 
-The server is a Supabase project. Its side is in eleven files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`, `supabase/clean-up.sql`, `supabase/portraits.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all eleven files. `portraits.sql` is **not yet on the real project**. It passed on the PC on PGlite. Without it everything works, and a picture stays on its own phone.
+The server is a Supabase project. Its side is in twelve files, run once each by the owner in this order: `supabase/setup.sql`, `supabase/join-approval.sql`, `supabase/storage-limits.sql`, `supabase/leaving-and-new-members.sql`, `supabase/indexes-and-checks.sql`, `supabase/squad-looks.sql`, `supabase/chat.sql`, `supabase/notifications.sql`, `supabase/photos.sql`, `supabase/clean-up.sql`, `supabase/portraits.sql`, `supabase/squad-treks.sql`. `indexes-and-checks.sql` and `squad-looks.sql` can also be run the other way round. `notifications.sql` also needs a program in Supabase, `supabase/functions/send-notifications/index.ts`. The app's side is `SupabaseTransport` in `:shared`. This page describes the result of all twelve files. `squad-treks.sql` and the program that belongs to it are **not yet on the real project**. They passed on the PC on PGlite. Without them everything works, but the start of a trek wakes no closed phone, and the notes about a trek count as voice. `portraits.sql` is **not yet on the real project**. It passed on the PC on PGlite. Without it everything works, and a picture stays on its own phone.
 
 > `storage-limits.sql` and `leaving-and-new-members.sql` were run on the real project by the owner and checked there with `SupabaseLiveTest` (2026-12-24). The app works with and without them. It stops without a change if the first three are missing.
 >
@@ -105,6 +105,8 @@ The server stores only a hash of the join secret.
 
 **Stored messages.** The app stores whole talks, SOS, answers to an SOS, the end of an SOS, and everything in a chat. A photo is two messages: first the picture (type 17), then the note with the words (15), which names the `id` of the picture.
 
+**A trek of the squad.** Type 18 is a start, with the sender numbers of those who are asked. Type 19 is a note: joined, not coming, finished, or still there, with who started and when. Neither has a position. A phone on a trek stores "still there" about every 30 minutes. Older versions ignore both types, so type 14, a line for the chat, is still sent for them.
+
 - `id` follows from the content, so sending again after a lost answer cannot store a message twice. The app treats "already there" (error code `23505`) as success.
 - Up to version 0.8.0, reading goes in pages of 50 by position, oldest first, from one minute before the last known time.
 - A message can have up to 200,000 characters. A longer one is refused for good (error code `23514`), and the app drops it.
@@ -140,10 +142,10 @@ The rules are in [spec 0019](../features/0019-notifications.md), and why it is b
 
 | Field | Content |
 |---|---|
-| `kind` | `sos`, `sos_news`, `message`, `request` or `test` |
+| `kind` | `sos`, `sos_news`, `message`, `trek`, `request` or `test` |
 | `at` | Unix seconds when it was stored on the server |
 
-The phone then fetches what is new from the server as always. Google also gets the address, the priority, how long it should keep trying, and for `message` the fixed word `message`, so that it keeps only the newest while a phone is off. Signals of the other kinds never replace each other.
+The phone then fetches what is new from the server as always. Google also gets the address, the priority, how long it should keep trying, and for `message` the fixed word `message`, so that it keeps only the newest while a phone is off. For `trek` it is the word `trek`. Signals of the other kinds never replace each other.
 
 **Who gets what.** This is decided when the signal is sent. The sender never gets one.
 
@@ -153,10 +155,11 @@ The phone then fetches what is new from the server as always. Google also gets t
 | Answer to an SOS (6) | `sos_news` | Only whoever has an SOS going on in this squad |
 | End of an SOS (7) | `sos_news` | All members, also with the squad muted |
 | Text (9), voice message (10), note of a photo (15), place (16) | `message` | Members who did not mute the squad. Messages that are sent together give one signal for each phone |
+| Start of a trek (18) | `trek` | Members who did not mute the squad. The server cannot read who is asked, so each phone decides itself what it shows |
 | Request to join | `request` | The creator and admins, also with the squad muted, if it is not answered yet |
 | `send_test_alarm` | `test` | The caller |
 
-Everything else gives no signal, also the picture of a photo (17). Somebody who joined after something was stored gets none for it, because they cannot read it.
+Everything else gives no signal, also the picture of a photo (17) and the notes about a trek (19). Somebody who joined after something was stored gets none for it, because they cannot read it.
 
 **The repeats of an SOS.** The app stores an SOS again every 30 seconds or more. The server turns this into one signal at once, one every 5 minutes in the first half hour, and then one every half hour. They come with the next stored SOS after that time, so up to 2 minutes later, or longer if the sender has no signal.
 
@@ -210,7 +213,7 @@ The texts in the first column are part of this contract. `SupabaseErrors.kt` is 
 | Picture of a squad or a person | 24,000 characters, which is 15 KB before it is locked | Table rules |
 | Length of a stored message | 200,000 characters | `chat.sql` |
 | SOS from one person: types 5 to 7 | 300 an hour | `chat.sql` |
-| Written messages from one person: types 9 and 11 to 16 | 200 an hour | `photos.sql`, before it `chat.sql` without 15 and 16 |
+| Written messages from one person: types 9, 11 to 16, 18 and 19 | 200 an hour | `squad-treks.sql`, before it `photos.sql` without 18 and 19, before it `chat.sql` without 15 and 16 |
 | Photos from one person: type 17 | 40 an hour | `photos.sql` |
 | Voice from one person: types 4 and 10, and every other type | 60 an hour | `chat.sql` |
 | Squads one person is creator of | 20 | `storage-limits.sql` |

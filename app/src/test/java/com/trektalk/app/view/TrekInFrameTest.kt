@@ -91,8 +91,8 @@ class TrekInFrameTest {
                             .onGloballyPositioned { known = IntRect(it.positionInWindow().round(), it.size) },
                     )
                 },
-                checkButton = {}, onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> },
-                onFinish = {}, onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
+                checkButton = {}, onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> },
+                onFinish = {}, onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
             )
         }
     }

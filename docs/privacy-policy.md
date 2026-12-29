@@ -2,7 +2,7 @@
 
 > **Before publishing:** the owner fills in the two places in [brackets] and puts this text on a public web page.
 
-**Last changed:** 25 December 2026
+**Last changed:** 30 December 2026
 **Responsible:** [your name], [a contact email address for users]
 
 TrekTalk records treks and lets a small group share positions, messages, voice and SOS alerts. It has no accounts, advertising or analytics. Data is not sold.
@@ -22,7 +22,7 @@ Photos that you save from a chat go into your phone's gallery. They stay there a
 - The photos you send in the chat of that squad. The app first makes them smaller and removes hidden details, such as the place and time where they were taken.
 - Your place, if you tap **Send my place** in the chat, with how exact it is and the time. It is where you were at that moment and does not move along.
 - What you write and record in the chat of that squad, your reactions, which messages you have read, and which of your messages you deleted for everyone.
-- In the chat of the squad you trek with, that you started or finished a trek.
+- About a trek with this squad: that you started, joined or finished it, since when you are on it, whom you asked to come, and whether you answered **Not now**. Everybody in the squad sees this, also those who stay at home. While you are on the trek, your phone also tells them about every 30 minutes that it is still there. That note has no position in it. All this is deleted with the chat, after 15 days.
 
 These are encrypted on your phone. Only members of your squad have the key. We and our service provider cannot read them.
 
@@ -40,19 +40,19 @@ Messages pass through Supabase. It can see:
 
 - a random number that stands for your phone, and which squad that number is in,
 - your internet address,
-- when messages are sent, how large they are, and what kind of message it is, such as an SOS, a talk, a text, a voice message, a photo, a place, a reaction or a note that you have read something.
+- when messages are sent, how large they are, and what kind of message it is, such as an SOS, a talk, a text, a voice message, a photo, a place, a reaction, a note that you have read something, or a note about a trek. For a trek, it can tell the start from the other notes. It cannot read who is asked, who comes or what somebody answered.
 
-Everything in a chat, talks and SOS alerts are stored encrypted for 15 days, so that phones without signal can fetch them later. They are deleted within an hour after that. If you delete a message for everyone, the app removes it from the chat on every phone, but its encrypted copy stays on the server until the 15 days are over. Ordinary positions are passed on and not stored. The name, colour and picture of a squad are stored encrypted until they are changed or the squad is deleted. The app also removes hidden details from the picture of a squad. Your own picture is stored encrypted for each of your squads until you change or remove it, leave the squad or are removed, or the squad is deleted. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
+Everything in a chat, notes about a trek, talks and SOS alerts are stored encrypted for 15 days, so that phones without signal can fetch them later. They are deleted within an hour after that. If you delete a message for everyone, the app removes it from the chat on every phone, but its encrypted copy stays on the server until the 15 days are over. Ordinary positions are passed on and not stored. The name, colour and picture of a squad are stored encrypted until they are changed or the squad is deleted. The app also removes hidden details from the picture of a squad. Your own picture is stored encrypted for each of your squads until you change or remove it, leave the squad or are removed, or the squad is deleted. Your encrypted name, as it was when you created the squad or asked to join it, is kept while you are in the squad. Unanswered requests to join are deleted after about a day.
 
 ## Notifications while the app is closed
 
 Our second service provider is Google, with Firebase Cloud Messaging. It is used only while you are in a squad and allow notifications. Google Analytics is not used.
 
-**Google gets** the address it gave your phone, the time, and one of these kinds: SOS, news about an SOS, message, request to join, or test. It never gets names, squads, positions, how many messages there are, or anything from a message, not even in encrypted form. Your phone then fetches the message from Supabase.
+**Google gets** the address it gave your phone, the time, and one of these kinds: SOS, news about an SOS, message, trek, request to join, or test. It never gets names, squads, positions, how many messages there are, or anything from a message, not even in encrypted form. Your phone then fetches the message from Supabase.
 
 **Google can also see** your internet address and some facts about the phone and the app. From signals sent at the same moment it could guess which phones belong together. Google may process this anywhere in the world.
 
-**Supabase stores** the address with your random number, the date, and which of your squads you muted, so that muted messages do not wake your phone. Your squad is not told that you muted it.
+**Supabase stores** the address with your random number, the date, and which of your squads you muted, so that muted messages and treks do not wake your phone. Your squad is not told that you muted it.
 
 **Deletion.** The address is deleted from Supabase when you leave your last squad, when you take the permission back and open the app, when Google says that it is no longer valid, or after 270 days without renewal. The app then also asks Google to delete it. Google may need up to 180 more days for that.
 
@@ -70,7 +70,7 @@ If you tap **Open in another map app** on a place, that app learns the place, an
 | Microphone | Only while you hold the talk button or record a voice message |
 | Camera | Scanning an invite, and opening your phone's camera app when you take a photo for the chat |
 | Start when the phone starts | Only to look on your phone whether photos are deleted soon. Android does not ask you about it |
-| Notifications | The recording notice, SOS, messages, requests to join, and photos that are deleted soon. You can refuse them, and switch each kind off in Android's settings |
+| Notifications | The recording notice, SOS, messages, a trek that somebody starts, requests to join, and photos that are deleted soon. You can refuse them, and switch each kind off in Android's settings |
 | Sending SMS | Only the texts to your emergency contacts during your own SOS, and the ones after it. The app cannot read your messages. You can refuse this and press send yourself |
 
 ## Deleting your data

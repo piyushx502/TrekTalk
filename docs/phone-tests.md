@@ -315,6 +315,67 @@ from (values
 
 There should be 4 lines, and each should say **yes**. If one says **NO**, send Claude a picture of it.
 
+## The database file for one trek for the squad
+
+Do this when Claude says that it is ready. It takes about 10 minutes. It deletes nothing, and older versions of the app keep working. Do it when nobody is on a trek. Without it everything works, except the notification that a trek starts.
+
+**1. The database file**
+
+1. In Supabase, choose **SQL Editor**, then **New query**.
+2. Open the file `supabase/squad-treks.sql` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C.
+3. Click into the empty query in Supabase, press Ctrl+V and choose **Run**. If Supabase asks whether to run it, confirm.
+4. It should say **Success**. If there is a red text instead, nothing was changed:
+   - **This file was run before:** that is fine. Go on with step 5.
+   - **The database is busy:** wait a minute and run it again.
+   - Anything else: copy the text and send it to Claude.
+
+**2. The program**
+
+5. On the left, choose **Edge Functions**, then the function that is there, `dynamic-endpoint`, then **Code**.
+6. Click into the code and press Ctrl+A, then Delete.
+7. Open the file `supabase/functions/send-notifications/index.ts` in the project folder with Notepad. Press Ctrl+A, then Ctrl+C. Click into the empty editor in Supabase and press Ctrl+V.
+8. Choose **Deploy** and wait until it is finished. Do not change the name. Then look in its details: **JWT verification** must still be **off**.
+
+**3. Check it**
+
+9. In **SQL Editor**, choose **New query**, paste the text below, and choose **Run**. It only reads.
+
+```sql
+select checked, case when ok then 'yes' else 'NO' end as active
+from (values
+  ('The start of a trek may wait for sending', (
+    select count(*) = 1 from pg_constraint
+    where conrelid = to_regclass('public.push_queue') and conname = 'push_queue_kind_check'
+      and pg_get_constraintdef(oid) like '%trek%'
+  )),
+  ('Notes about a trek count as written', (
+    select count(*) = 1 from pg_proc where oid = to_regprocedure('public.limit_messages()') and prosrc like '%18, 19%'
+  )),
+  ('The start of a trek wakes phones', (
+    select count(*) = 1 from pg_proc where oid = to_regprocedure('public.push_after_message()') and prosrc like '%''trek''%'
+  )),
+  ('It waits behind an SOS', (
+    select count(*) = 1 from pg_proc where oid = to_regprocedure('public.claim_push()')
+      and prosrc like '%order by kind in (''message'', ''request'', ''trek'')%'
+  ))
+) as checks (checked, ok);
+```
+
+There should be 4 lines, and each should say **yes**. If one says **NO**, send Claude a picture of it. Then tap **Send a test alarm to this phone** in **Trek check** once, to see that the program still works.
+
+## One trek for the squad (about 20 minutes, two phones). Tell everybody in the squad before. Never call 112 as a test
+
+Both phones need the new version.
+
+- [ ] On A, start a trek with the squad and leave the tick. B is asked **Are you coming?** Tap **Join**, then **Join the trek**. Both say **2 on the trek**.
+- [ ] Finish on A. B goes on, and its chat still says **Trek is running**. Finish on B. The bar goes away.
+- [ ] Start again on A and take away the tick for B. B makes no sound. Join from the bar in the chat.
+- [ ] Finish both. Start again on A and tap **Not now** on B. TrekTalk does not open on B, and A shows **Not coming**.
+- [ ] On B, open the **Trek** tab without joining. The card says that the squad is on a trek, and the map shows A.
+- [ ] Finish. Set both phones to flight mode and start a trek with the squad on each. Switch flight mode off. After a minute both show one trek with 2 people.
+- [ ] Watch **SOS** at the top right all the time. It never moves, and nothing covers it.
+- [ ] Finish, then look at **History** on both phones. All treks are there.
+
 ## At home (about 30 minutes)
 
 - [ ] Your old treks are still in **History**.

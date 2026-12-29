@@ -4,6 +4,7 @@ import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.PhoneKeys
 import com.trektalk.shared.domain.crypto.randomBytes
 import com.trektalk.shared.domain.crypto.sha256
+import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.cleaned
@@ -25,6 +26,14 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     var name: String
         get() = settings.text("name").orEmpty()
         set(value) = settings.setText("name", value)
+
+    /** As it fits into a message. */
+    val sentName: String
+        get() {
+            var name = name
+            while (name.encodeToByteArray().size > MAX_NAME_BYTES) name = name.dropLast(1)
+            return name
+        }
 
     /** What the user was not told yet. One line for each: what happened, and the name of the squad if it is known. */
     var notices: List<SquadNotice>
@@ -110,6 +119,11 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
     var trekCompany: TrekCompany?
         get() = company("trekCompany")
         set(value) = setCompany("trekCompany", value)
+
+    /** The sender IDs of those who are asked to come on the trek that starts next. Null asks everybody. */
+    var trekAsked: Set<Long>?
+        get() = settings.text("trekAsked")?.split(",")?.mapNotNull { it.toLongOrNull() }?.toSet()
+        set(value) = settings.setText("trekAsked", value?.joinToString(","), safely = true)
 
     /** What was chosen last, to suggest it for the next trek. */
     var lastCompany: TrekCompany?

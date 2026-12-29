@@ -59,6 +59,8 @@ import com.trektalk.trek.view.components.CompanyKey
 import com.trektalk.trek.view.components.CompanyQuestions
 import com.trektalk.trek.view.components.CompanyStep
 import com.trektalk.trek.view.components.FinishSheet
+import com.trektalk.trek.view.components.JoinSheet
+import com.trektalk.trek.view.components.JoinWays
 import com.trektalk.trek.view.components.LocationOffSheet
 import com.trektalk.trek.view.components.MarkerCard
 import com.trektalk.trek.view.components.ModeSheet
@@ -69,7 +71,9 @@ import com.trektalk.trek.view.components.PhaseContent
 import com.trektalk.trek.view.components.RecordingStrip
 import com.trektalk.trek.view.components.TrekCheckButton
 import com.trektalk.trek.view.components.TrekCheckKey
+import com.trektalk.trek.view.components.TrekKey
 import com.trektalk.trek.view.components.TrekPhase
+import com.trektalk.trek.view.components.WhoSheet
 import com.trektalk.trek.view.components.hasRoomForClimb
 import com.trektalk.trek.view.components.phase
 import com.trektalk.trek.view.components.rememberClimb
@@ -121,12 +125,22 @@ fun TrekRoute(
             locationOff = !isOn
             isOn
         },
-        onStart = { mode, company ->
+        onStart = { mode, company, asked ->
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            viewModel.start(mode, company)
+            viewModel.start(mode, company, asked)
             sosViewModel.trekStarted()
         },
         onCompany = viewModel::changeCompany,
+        joinWays = JoinWays(
+            onAsk = viewModel::askToJoin,
+            onJoin = { roomId, mode ->
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                viewModel.join(roomId, mode)
+                sosViewModel.trekStarted()
+            },
+            onNotComing = viewModel::notComing,
+            onAnswered = viewModel::joinAnswered,
+        ),
         hasContact = hasContact,
         onContact = sosViewModel::setEmergencyNumber,
         onContactName = sosViewModel::nameFirstContact,
@@ -154,10 +168,10 @@ fun TrekScreen(
     onAllow: () -> Unit,
     onSettings: () -> Unit,
     onFollowPhone: () -> Unit,
-    onStart: (TrackingMode, TrekCompany) -> Unit,
+    onStart: (TrackingMode, TrekCompany, asked: Set<Long>?) -> Unit,
     onFinish: () -> Unit,
     onFinishInterrupted: () -> Unit,
-    onCompany: (TrekCompany) -> Unit,
+    onCompany: (TrekCompany, asked: Set<Long>?) -> Unit,
     hasContact: Boolean,
     onContact: (String) -> Unit,
     mayStart: () -> Boolean = { true },
@@ -166,6 +180,7 @@ fun TrekScreen(
     textsItself: Boolean = false,
     onChangeMode: (TrackingMode) -> Unit = {},
     onContactName: (String) -> Unit = {},
+    joinWays: JoinWays = JoinWays(),
     onLook: (Long) -> Unit = {},
     onCloseSaved: () -> Unit = {},
 ) {
@@ -178,6 +193,8 @@ fun TrekScreen(
     var recenter by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var step by rememberSaveable { mutableStateOf(CompanyStep.None) }
+    // The squad whose list of people is open.
+    var who by rememberSaveable { mutableStateOf<String?>(null) }
 
     // While a finger holds SOS, nothing around it may change. Holding it can start a recording, for example. When the
     // finger is lifted, all catches up. Only the questions below follow the state itself, because an SOS closes them.
@@ -231,7 +248,9 @@ fun TrekScreen(
         sheet = {
             PhaseContent(
                 phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb },
-                onChangeMode = { isChangingMode = true }, mountain,
+                onChangeMode = { isChangingMode = true }, mountain, now = { whereabouts.value.now },
+                onJoin = { joinWays.onAsk(it.roomId) },
+                onWho = { who = state.company.treksToJoin.firstOrNull()?.roomId },
             )
         },
         actions = {
@@ -241,7 +260,7 @@ fun TrekScreen(
                     if (mayStart()) {
                         // An unfinished trek goes on with the company it had, if it had one.
                         val old = state.company.chosen.takeIf { phase !is TrekPhase.Before }
-                        if (old == null) step = CompanyStep.Start else onStart(mode, old)
+                        if (old == null) step = CompanyStep.Start else onStart(mode, old, null)
                     }
                 },
                 onFinish = { finishing = state.current?.trek?.id }, onFinishInterrupted,
@@ -256,8 +275,20 @@ fun TrekScreen(
                     CompanyKey(
                         seen.company, canChange = !seen.isSosActive && seen.company.squads.isNotEmpty(),
                         // Not while it makes way for a person's card.
-                        onChange = unlessSosHeld { if (selected == null) step = CompanyStep.Change },
+                        onChange = unlessSosHeld {
+                            val squad = state.company.chosenSquad
+                            when {
+                                selected != null -> Unit
+                                squad?.trek?.isMine == true -> who = squad.roomId
+                                else -> step = CompanyStep.Change
+                            }
+                        },
                     )
+                }
+                val before = (phase as? TrekPhase.Before)?.onTrek
+                val trek = before?.trek
+                if (trek != null) {
+                    TrekKey(before, trek, unlessSosHeld { if (selected == null) who = before.roomId })
                 }
             }
         },
@@ -274,7 +305,38 @@ fun TrekScreen(
 
     CompanyQuestions(
         step, { step = it }, state, isContinuing = state.current != null, hasContact, sosButton,
-        onStart = { onStart(mode, it) }, onCompany, onContact, textsItself, onContactName,
+        onStart = { company, asked -> onStart(mode, company, asked) }, onCompany, onContact, textsItself,
+        onContactName,
+    )
+    // One question at a time. A tapped notification can come while another one is open.
+    val isAsking = step != CompanyStep.None || who != null || isChangingMode || finishing != null
+    LaunchedEffect(state.joiningRoomId) {
+        if (state.joiningRoomId != null) {
+            SosTouch.awaitEnd()
+            step = CompanyStep.None
+            who = null
+            isChangingMode = false
+            finishing = null
+        }
+    }
+    if (!isAsking) {
+        JoinSheet(
+            state, usualMode, sosButton, joinWays, mayStart,
+            onContinue = {
+                val old = state.company.chosen
+                if (old == null) {
+                    joinWays.onAnswered()
+                    step = CompanyStep.Start
+                } else {
+                    onStart(mode, old, null)
+                }
+            },
+            onFinishInterrupted,
+        )
+    }
+    WhoSheet(
+        who, state, sosButton, onClose = { who = null }, onChange = { step = CompanyStep.Change },
+        onJoin = joinWays.onAsk,
     )
     ModeSheet(isChangingMode, state, sosButton, onChangeMode, onClose = { isChangingMode = false })
     FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
@@ -322,8 +384,8 @@ private fun Preview(current: TrekView?, isRecording: Boolean, isGpsOn: Boolean =
         TrekScreen(
             TrekState(current, isRecording, isGpsOn, whereabouts = Whereabouts(0)),
             isAllowed = true, isDenied = false, sosButton = {}, checkButton = { TrekCheckKey(2) {} },
-            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
-            onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
+            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
+            onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
         )
     }
 }

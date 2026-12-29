@@ -153,6 +153,7 @@ abstract class PhonesTest {
         lateinit var sos: SosCenter
         lateinit var texts: EmergencyTexts
         lateinit var chat: ChatCenter
+        lateinit var treks: SquadTreks
 
         /** Where this phone thinks it is. */
         var point: TrackPoint? = null
@@ -182,9 +183,10 @@ abstract class PhonesTest {
                 database, { squads }, store, app, EmptyCoroutineContext, isRecording, FakeLoudness,
                 loadsPhotos(appSettings.photoLoading, isFree), now, { zone },
             )
+            treks = SquadTreks(database, { squads }, store, app, EmptyCoroutineContext, isRecording, now)
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos, chat), isRecording, now, isVisible, ownPicture.bytes,
+                SquadListeners(voice, map, sos, chat, treks), isRecording, now, isVisible, ownPicture.bytes,
             )
         }
 

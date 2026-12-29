@@ -152,7 +152,9 @@ class TrekSosPlaceTest(
         "no-connection" to recording.copy(isSquadUnreachable = true),
         "own-sos" to recording.copy(isSosActive = true),
         "alone" to recording.copy(company = company.copy(chosen = TrekCompany.OnlyMe)),
+        "together" to recording.copy(company = withFamily(familyTrek(isMine = true), TrekCompany.OneSquad("f"))),
     )
+    private val atHome = before.copy(company = withFamily(familyTrek(isMine = false)))
     private val interrupted = recording.copy(isRecording = false)
     private val saved =
         before.copy(saved = trek(hasHeights = true).run { copy(trek.copy(endedAt = System.currentTimeMillis())) })
@@ -202,8 +204,8 @@ class TrekSosPlaceTest(
             Box(beside) {
                 TrekScreen(
                     state, isAllowed, isDenied, sosButton = { Sos(it) }, checkButton = { TrekCheckKey(2) {} },
-                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
-                    onFinishInterrupted = {}, onCompany = {}, hasContact = false, onContact = {},
+                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
+                    onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = false, onContact = {},
                     background = Dispatchers.Unconfined,
                 )
             }
@@ -432,6 +434,29 @@ class TrekSosPlaceTest(
     }
 
     @Test
+    fun `it keeps its place while a squad is on a trek, and over every question about it`() {
+        val place = show()
+        show(atHome)
+        checkPage("at-home", place, "Start trek", MY_LOCATION, "Family. 2 on the trek")
+        show(atHome.copy(company = withFamily(familyTrek(isMine = false, silentSince = 1_000))))
+        checkPage("at-home-silent", place, "Start trek", MY_LOCATION)
+        show(atHome)
+        pressSign("Family. 2 on the trek. Who is on the trek")
+        checkSheet("who-at-home", place)
+        press("Done")
+        press("Start trek")
+        checkSheet("start-while-running", place)
+        pressSign("Close sheet")
+        show(atHome.copy(joiningRoomId = "f"))
+        checkSheet("join", place)
+        show(interrupted.copy(company = atHome.company, joiningRoomId = "f"))
+        checkSheet("join-unfinished", place)
+        show(whileRecording.getValue("together"))
+        pressSign("Trekking with: Family. 3 on the trek. Who is on the trek")
+        checkSheet("who", place)
+    }
+
+    @Test
     fun `it stands still while the page changes and while a sheet rises and sinks`() {
         val place = show()
         rule.mainClock.autoAdvance = false
@@ -439,7 +464,7 @@ class TrekSosPlaceTest(
             rule.mainClock.advanceTimeBy(50)
             assertEquals("$what on $window", setOf(place), buttons().toSet())
         }
-        for (next in listOf(recording, interrupted, recording, before)) {
+        for (next in listOf(recording, interrupted, recording, before, atHome, before)) {
             state = next
             watch("the page")
         }
@@ -522,8 +547,8 @@ class TrekWithoutAnimationsTest {
             TrekScreen(
                 state, isAllowed = true, isDenied = false,
                 sosButton = { Box(it.testTag("SOS").size(TouchSize.sos, TouchSize.sosHeight)) }, checkButton = {},
-                onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _ -> }, onFinish = {},
-                onFinishInterrupted = {}, onCompany = {}, hasContact = true, onContact = {},
+                onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
+                onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
                 background = Dispatchers.Unconfined,
             )
         }

@@ -21,6 +21,9 @@ sealed interface Tap {
 
     /** The chat, with the question to save its photos. */
     data class Photos(val roomId: String) : Tap
+
+    /** The Trek tab, with the question whether to go on the trek of the squad. Nothing is recorded yet. */
+    data class JoinTrek(val roomId: String) : Tap
     data object Squads : Tap
     data object TestAlarm : Tap
 
@@ -44,9 +47,10 @@ private val Notice.tap: Tap
         is Notice.SosOver -> Tap.Alert(key)
         is Notice.SosSeen, Notice.General.OwnSosNews -> Tap.OwnSos
         is Notice.Messages -> Tap.Chat(roomId)
+        is Notice.TrekStarts -> Tap.Chat(roomId)
         is Notice.WantsToJoin -> Tap.Details(roomId)
         is Notice.Photos -> Tap.Photos(roomId)
-        Notice.General.Message, Notice.General.Request -> Tap.Squads
+        Notice.General.Message, Notice.General.Request, Notice.General.Trek -> Tap.Squads
         Notice.General.Sos, Notice.General.SosNews -> Tap.App
         Notice.Test -> Tap.TestAlarm
     }
@@ -59,6 +63,7 @@ fun Notice.intent(context: Context): Intent {
         is Tap.Chat -> "chat" to tap.roomId
         is Tap.Details -> "details" to tap.roomId
         is Tap.Photos -> "photos" to tap.roomId
+        is Tap.JoinTrek -> JOIN_TREK to tap.roomId
         Tap.Squads -> "squads" to null
         Tap.TestAlarm -> "test" to null
         Tap.TrekTab -> WIDGET_TREK to null
@@ -68,6 +73,14 @@ fun Notice.intent(context: Context): Intent {
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         .putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ABOUT, about)
 }
+
+private const val JOIN_TREK = "join-trek"
+
+/** For the button Join. It only opens the question. */
+fun joinTrekIntent(context: Context, roomId: String): Intent =
+    Intent(context, MainActivity::class.java).setIdentifier("$JOIN_TREK $roomId")
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        .putExtra(EXTRA_KIND, JOIN_TREK).putExtra(EXTRA_ABOUT, roomId)
 
 /** For the notification of an SOS without a trek: the page of the own SOS. */
 fun ownSosIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setIdentifier("own-sos")
@@ -109,6 +122,7 @@ fun tapOf(intent: Intent): Tap? {
         "chat" -> about?.let(Tap::Chat)
         "details" -> about?.let(Tap::Details)
         "photos" -> about?.let(Tap::Photos)
+        JOIN_TREK -> about?.let(Tap::JoinTrek)
         "squads" -> Tap.Squads
         "test" -> Tap.TestAlarm
         WIDGET_TREK, WIDGET_SOS -> Tap.TrekTab

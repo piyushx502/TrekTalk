@@ -64,11 +64,19 @@ sealed interface Notice {
         override val tag get() = "$REQUEST$roomId $requestId"
     }
 
+    /** Somebody has started a trek with a squad. With [isAsked], this person was asked to come. */
+    data class TrekStarts(
+        override val roomId: String, val squad: String?, val name: String?, val isAsked: Boolean,
+    ) : Notice {
+        override val tag get() = TREK + roomId
+    }
+
     /** What is known before the phone has fetched anything. */
     enum class General : Notice {
         Sos,
         Message,
         Request,
+        Trek,
         OwnSosNews,
 
         /** Somebody else is safe, or a phone does not know what else it can be. */
@@ -88,6 +96,7 @@ sealed interface Notice {
         const val MESSAGES = "messages "
         const val REQUEST = "request "
         const val PHOTOS = "photos "
+        const val TREK = "trek "
     }
 }
 
