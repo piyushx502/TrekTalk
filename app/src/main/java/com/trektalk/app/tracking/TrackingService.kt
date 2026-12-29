@@ -22,6 +22,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
+import com.trektalk.app.push.widgetIntent
 import com.trektalk.app.push.withoutSplashIcon
 import com.trektalk.app.widget.TrekWidgets
 import com.trektalk.design.R as DesignR
@@ -211,7 +212,17 @@ class TrackingService : Service(), LocationListener {
         .setContentTitle(getString(R.string.recording_title))
         .setContentText(getString(R.string.recording_text))
         .setOngoing(true)
+        .addAction(openSos())
         .build()
+
+    /** Only opens the page with the button, which must still be held. A locked phone asks to be unlocked first. */
+    private fun openSos(): Notification.Action {
+        val open = PendingIntent.getActivity(
+            this, REQUEST_CODE_SOS, widgetIntent(this, isSos = true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, withoutSplashIcon(),
+        )
+        return Notification.Action.Builder(null, getString(R.string.widget_sos), open).build()
+    }
 
     private fun notifyInterrupted() {
         getSystemService(NotificationManager::class.java).notify(
@@ -243,6 +254,7 @@ class TrackingService : Service(), LocationListener {
         private const val NOTIFICATION_ID = 1
         private const val INTERRUPTED_NOTIFICATION_ID = 2
         private const val REQUEST_CODE_OPEN = 1
+        private const val REQUEST_CODE_SOS = 2
         const val ACTION_FINISH = "com.trektalk.app.FINISH"
         const val EXTRA_MODE = "mode"
         const val ACTION_MODE = "com.trektalk.app.MODE"

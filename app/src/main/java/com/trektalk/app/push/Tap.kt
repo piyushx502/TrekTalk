@@ -24,7 +24,10 @@ sealed interface Tap {
     data object Squads : Tap
     data object TestAlarm : Tap
 
-    /** From the widget: the Trek tab, with the SOS button. It only opens the page. */
+    /**
+     * From the widget, the notification of a trek or the held icon: the Trek tab, with the SOS button. It only opens
+     * the page.
+     */
     data object TrekTab : Tap
 
     /** An SOS that is not known yet appears by itself. */
@@ -76,9 +79,14 @@ fun withoutSplashIcon(): Bundle? {
 }
 
 private const val WIDGET_TREK = "trek"
+
+/** Also in xml/shortcuts.xml, for the held icon. */
 private const val WIDGET_SOS = "sos"
 
-/** For the widget. Its SOS leads to the same page as Start trek, where the SOS button has to be held. */
+/**
+ * For the widget and the notification of a trek. The SOS leads to the same page as Start trek, where the SOS button has
+ * to be held.
+ */
 fun widgetIntent(context: Context, isSos: Boolean): Intent {
     val kind = if (isSos) WIDGET_SOS else WIDGET_TREK
     return Intent(context, MainActivity::class.java).setIdentifier("widget-$kind")

@@ -104,7 +104,7 @@ internal fun ChatEntry.Event.text(): String {
 }
 
 @Composable
-private fun about(who: String?, @StringRes other: Int, @StringRes own: Int): String =
+internal fun about(who: String?, @StringRes other: Int, @StringRes own: Int): String =
     if (who == null) stringResource(own) else stringResource(other, who)
 
 /** A message in one line, as in the list, in a quote and in the answer that is being written. */

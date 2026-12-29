@@ -53,6 +53,7 @@ import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.data.chat.Playing
+import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.presentation.chat.ChatLine
 import com.trektalk.shared.presentation.chat.ChatState
@@ -151,7 +152,7 @@ internal fun rememberChatPlace(): ChatPlace {
 @Composable
 internal fun ChatMessages(
     chat: ChatState, place: ChatPlace, at: MessageId?, hidden: MessageId?, playing: () -> Playing?, now: () -> Long,
-    ways: MessageWays, onVisible: (MessageId?) -> Unit, modifier: Modifier = Modifier,
+    ways: MessageWays, onVisible: (MessageId?) -> Unit, onSos: (ChatEntry.Sos) -> Unit, modifier: Modifier = Modifier,
 ) = Box(modifier.fillMaxSize(), Alignment.BottomCenter) {
     val list = place.list
     val lines by rememberUpdatedState(chat.lines)
@@ -198,6 +199,8 @@ internal fun ChatMessages(
                 is ChatLine.New -> NewLine(line.count, wide)
 
                 is ChatLine.Event -> MiddleLine(line.event.text())
+
+                is ChatLine.Sos -> SosLine(line.sos, now, { onSos(line.sos) }, wide)
 
                 is ChatLine.Message -> {
                     val id = line.message.id

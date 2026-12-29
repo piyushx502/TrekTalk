@@ -170,10 +170,13 @@ internal class ChatActions(
     val onOpen: (String) -> Unit = {},
     /** The squad is gone, or this phone is no longer in it. */
     val onGone: () -> Unit = {},
+    /** To the page of an SOS that goes on. */
+    val onSos: (ChatEntry.Sos) -> Unit = {},
 )
 
 private fun actionsOf(
     viewModel: ChatViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onGone: () -> Unit,
+    onSos: (ChatEntry.Sos) -> Unit,
 ) = ChatActions(
     onSend = viewModel::send,
     onDraft = viewModel::saveDraft,
@@ -194,6 +197,7 @@ private fun actionsOf(
     onBack = onBack,
     onOpen = onOpen,
     onGone = onGone,
+    onSos = onSos,
 )
 
 /** The chat of one squad. [at] is the message that the search found, or null. */
@@ -202,6 +206,7 @@ internal fun ChatRoute(
     roomId: String, at: MessageId?, growth: ChatGrowth, squadViewModel: SquadViewModel,
     voiceViewModel: VoiceViewModel, talk: () -> TalkKey, sosButton: @Composable (Modifier) -> Unit,
     onMessage: (String) -> Unit, onBack: () -> Unit, onOpen: (String) -> Unit, onGone: () -> Unit,
+    onSos: (ChatEntry.Sos) -> Unit,
     viewModel: ChatViewModel = koinViewModel { parametersOf(roomId) }, first: ChatPart? = null,
 ) {
     val context = LocalContext.current
@@ -209,6 +214,7 @@ internal fun ChatRoute(
     val back by rememberUpdatedState(onBack)
     val openOther by rememberUpdatedState(onOpen)
     val gone by rememberUpdatedState(onGone)
+    val openSos by rememberUpdatedState(onSos)
     val state by squadViewModel.state.collectAsStateWithLifecycle()
     val voice by voiceViewModel.state.collectAsStateWithLifecycle()
     val chat by viewModel.state.collectAsStateWithLifecycle()
@@ -242,7 +248,9 @@ internal fun ChatRoute(
             onDetails = { detailsOf = it },
         )
     }
-    val actions = remember(viewModel) { actionsOf(viewModel, { back() }, { openOther(it) }, { gone() }) }
+    val actions = remember(viewModel) {
+        actionsOf(viewModel, { back() }, { openOther(it) }, { gone() }, { openSos(it) })
+    }
     val isTrekSquad = state.trekSquad?.roomId == roomId
     val sounds = ChatSounds({ recording.value }, { playing.value }, voice, waitingIn)
     ChatScreen(
@@ -515,6 +523,7 @@ internal fun ChatScreen(
                     } else if (chat.isKnown) {
                         ChatMessages(
                             chat, place, at, held?.id, sounds.playing, now::longValue, ways, actions.onVisible,
+                            actions.onSos,
                         )
                     }
                 }

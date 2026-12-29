@@ -10,6 +10,7 @@ import com.trektalk.shared.data.squad.SquadStore
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.data.squad.WhereaboutsSource
 import com.trektalk.shared.data.trek.TrekRecorder
+import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.sos.ContactText
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
@@ -176,6 +177,12 @@ class SosViewModel(
 
     fun open(alert: SosAlert?) {
         choices.update { it.copy(opened = alert) }
+    }
+
+    /** From its line in a chat. It only shows the SOS and never starts one. */
+    fun open(line: ChatEntry.Sos) {
+        if (line.name == null) return openOwn()
+        viewModelScope.launch { sos.reopen(line.roomId, line.senderId, line.sosId)?.let(::open) }
     }
 
     fun hideOwn() {
