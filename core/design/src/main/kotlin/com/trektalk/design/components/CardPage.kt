@@ -96,25 +96,29 @@ fun CardPage(
 
 /**
  * A card of a [CardPage]. [color] is null for something that has no ground of its own. Its content stays where the
- * list has put it and fades at the line, because a large card would otherwise move under the finger.
+ * list has put it and fades at the line, because a large card would otherwise move under the finger. One that can come
+ * and go [glides], and the others make way for it.
  */
 fun LazyListScope.card(
     list: LazyListState, key: String, color: (@Composable () -> Color)? = { LocalPageColors.current.card },
     padding: PaddingValues = PaddingValues(Space.l), onClick: (() -> Unit)? = null, clickLabel: String? = null,
-    content: @Composable BoxScope.() -> Unit,
+    glides: Boolean = false, content: @Composable BoxScope.() -> Unit,
 ) = item(key, contentType = "card") {
     val gap = with(LocalDensity.current) { Gap.toPx() }
     FoldingCard(
         { list.layoutInfo.foldAt(key, gap, topLine = 0f) }, color?.invoke() ?: Color.Transparent,
-        Modifier.widthIn(max = MaxWidth.list).fillMaxWidth().padding(start = Space.l, end = Space.l, bottom = Gap),
+        (if (glides) flowItem() else Modifier).widthIn(max = MaxWidth.list).fillMaxWidth()
+            .padding(start = Space.l, end = Space.l, bottom = Gap),
         padding, Radius, onClick, clickLabel, content,
     )
 }
 
 /** Words between the cards, which do not fold. */
-fun LazyListScope.plain(key: String, content: @Composable BoxScope.() -> Unit) = item(key, contentType = "plain") {
+fun LazyListScope.plain(
+    key: String, glides: Boolean = false, content: @Composable BoxScope.() -> Unit,
+) = item(key, contentType = "plain") {
     Box(
-        Modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
+        (if (glides) flowItem() else Modifier).widthIn(max = MaxWidth.list).fillMaxWidth()
             .padding(start = Space.l + Space.xs, end = Space.l + Space.xs, bottom = Gap),
         content = content,
     )

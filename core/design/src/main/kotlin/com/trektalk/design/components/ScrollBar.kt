@@ -1,9 +1,13 @@
 package com.trektalk.design.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -14,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Line
 import com.trektalk.design.theme.Space
 
@@ -25,11 +30,16 @@ import com.trektalk.design.theme.Space
 @Composable
 fun Modifier.scrollsVisibly(
     color: Color, outside: Dp = 0.dp, state: ScrollState = rememberScrollState(), ends: Dp = 0.dp,
-): Modifier =
-    drawWithContent {
+): Modifier {
+    // They fade softly in and out. All of this is read only while drawing, or while it changes.
+    val isHiding by remember(state) { derivedStateOf { state.maxValue in 1 until Int.MAX_VALUE } }
+    val isCut by remember(state) { derivedStateOf { isHiding && state.canScrollForward } }
+    val bar = animateFloatAsState(if (isHiding) 1f else 0f, if (isHiding) Flow.open() else Flow.gather(), label = "bar")
+    val cut = animateFloatAsState(if (isCut) 1f else 0f, if (isCut) Flow.open() else Flow.gather(), label = "cut")
+    return drawWithContent {
         drawContent()
         // Before the first layout, the largest value is not known.
-        if (state.maxValue in 1 until Int.MAX_VALUE) {
+        if (bar.value > 0f && state.maxValue < Int.MAX_VALUE) {
             val width = Space.xs.toPx()
             val end = ends.toPx()
             val room = (size.height - 2 * end).coerceAtLeast(0f)
@@ -38,14 +48,15 @@ fun Modifier.scrollsVisibly(
             drawRoundRect(
                 color,
                 Offset(mirrored(x, width), end + state.value * part),
-                Size(width, size.height * part), CornerRadius(width / 2),
+                Size(width, size.height * part), CornerRadius(width / 2), alpha = bar.value,
             )
-            if (state.canScrollForward) {
+            if (cut.value > 0f) {
                 val line = Line.rule.toPx()
-                drawRect(color, Offset(0f, size.height - line), Size(size.width, line))
+                drawRect(color, Offset(0f, size.height - line), Size(size.width, line), alpha = cut.value)
             }
         }
     }.verticalScroll(state)
+}
 
 /** Mirrors a place where people read from right to left. */
 private fun DrawScope.mirrored(x: Float, width: Float): Float =

@@ -1,9 +1,5 @@
 package com.trektalk.squad.view.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.FlowRoom
 import com.trektalk.design.components.LocalSheetRoom
 import com.trektalk.design.components.PageSheet
 import com.trektalk.design.components.PillButton
@@ -191,8 +188,6 @@ internal fun Answers(quiet: Answer, main: Answer, modifier: Modifier = Modifier,
     }
 }
 
-private const val FOLD_MILLIS = 460
-
 /** The first [few] of something, and a line that brings out the rest. */
 @Composable
 internal fun <T> FirstFew(all: List<T>, few: Int, row: @Composable (T) -> Unit) {
@@ -202,9 +197,7 @@ internal fun <T> FirstFew(all: List<T>, few: Int, row: @Composable (T) -> Unit) 
     val first = if (canFold) few else all.size
     for (one in all.take(first)) row(one)
     if (!canFold) return
-    AnimatedVisibility(
-        isOpen, enter = expandVertically(tween(FOLD_MILLIS)), exit = shrinkVertically(tween(FOLD_MILLIS)),
-    ) { Column { for (one in all.drop(first)) row(one) } }
+    FlowRoom(isOpen) { Staying(!isOpen) { Column { for (one in all.drop(first)) row(one) } } }
     val words = if (isOpen) {
         stringResource(R.string.squad_show_less)
     } else {

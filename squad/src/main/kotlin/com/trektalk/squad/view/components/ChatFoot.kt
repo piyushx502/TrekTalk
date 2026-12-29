@@ -1,7 +1,6 @@
 package com.trektalk.squad.view.components
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.FlowRoomOf
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -52,7 +53,6 @@ import kotlinx.coroutines.flow.onStart
 /** A window this low has no room for the field and the live key below each other. */
 private val LowWindow = 480.dp
 private val LiveHeight = 60.dp
-private const val CHANGE_MILLIS = 300
 
 /** What can be done below the messages. */
 internal class WriteWays(
@@ -88,9 +88,11 @@ internal fun ChatFoot(
     Column(
         modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
             .padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.m),
-        Arrangement.spacedBy(Space.m),
     ) {
-        if (reply != null) ReplyStrip(reply, ways.onStopReply)
+        // Its room below is inside, so that it opens and closes with it.
+        FlowRoomOf(reply) {
+            Staying(reply == null, Modifier.padding(bottom = Space.m)) { ReplyStrip(it, ways.onStopReply) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) {
                 if (isWaiting) {
@@ -101,7 +103,7 @@ internal fun ChatFoot(
             }
             if (live != null && isLow) LiveKey(live, canTalk, Modifier.widthIn(max = 260.dp))
         }
-        if (live != null && !isLow) LiveKey(live, canTalk, Modifier.fillMaxWidth())
+        if (live != null && !isLow) LiveKey(live, canTalk, Modifier.padding(top = Space.m).fillMaxWidth())
     }
 }
 
@@ -157,11 +159,14 @@ private fun WriteRow(
                 onSend = record.onSend,
             )
         }
-        Crossfade(text.text.isNotBlank() && !isHeld, animationSpec = tween(CHANGE_MILLIS), label = "send") { canSend ->
-            if (canSend) {
-                ChatKey(R.drawable.ic_chat_send, stringResource(R.string.chat_send), ways.onSend)
-            } else {
-                RecordKey(slide, isHeld, isSoundFree, held)
+        Crossfade(text.text.isNotBlank() && !isHeld, animationSpec = Flow.open(), label = "send") { canSend ->
+            // The key that goes cannot be pressed any more.
+            Staying(canSend != (text.text.isNotBlank() && !isHeld)) {
+                if (canSend) {
+                    ChatKey(R.drawable.ic_chat_send, stringResource(R.string.chat_send), ways.onSend)
+                } else {
+                    RecordKey(slide, isHeld, isSoundFree, held)
+                }
             }
         }
         // It lies over the messages and takes no room, so nothing moves under the finger.

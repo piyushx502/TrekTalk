@@ -5,12 +5,17 @@ import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,17 +23,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -37,14 +45,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.trektalk.design.components.CardPage
 import com.trektalk.design.components.PillButton
+import com.trektalk.design.components.growsFrom
 import com.trektalk.design.components.plain
 import com.trektalk.design.components.smallSquare
+import com.trektalk.design.theme.Flow
+import com.trektalk.design.theme.GLIDE_MILLIS
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
@@ -126,7 +138,18 @@ internal fun PictureCrop(address: String, onUse: (ByteArray) -> Unit, onOther: (
         }
     }
     BackHandler(onBack = onClose)
-    PictureCropPage(opened?.photo, isUnreadable = opened != null && opened?.photo == null, onUse, onOther)
+    // The page rises from below, once. A turn of the phone does not bring it up again.
+    var hasRisen by rememberSaveable { mutableStateOf(false) }
+    val rise = remember { Animatable(if (hasRisen) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        rise.animateTo(1f, Flow.glideFor(GLIDE_MILLIS))
+        hasRisen = true
+    }
+    Box(Modifier.fillMaxSize().background(LocalPageColors.current.ground)) {
+        Box(Modifier.graphicsLayer { translationY = (1 - rise.value) * size.height }) {
+            PictureCropPage(opened?.photo, isUnreadable = opened != null && opened?.photo == null, onUse, onOther)
+        }
+    }
 }
 
 @Composable
@@ -138,6 +161,12 @@ internal fun PictureCropPage(photo: Bitmap?, isUnreadable: Boolean, onUse: (Byte
     val page = LocalPageColors.current
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val side = min(320.dp, window * 0.42f)
+    // The square opens once there is something to see in it. Even in time, because growsFrom shapes it itself.
+    val circle = remember { Animatable(0f) }
+    val hasSomething = photo != null || isUnreadable
+    LaunchedEffect(hasSomething) {
+        if (hasSomething) circle.animateTo(1f, tween(Flow.OPEN, easing = LinearEasing))
+    }
     CardPage(
         stringResource(R.string.profile_picture_move), hasBack = true,
         below = {
@@ -179,13 +208,15 @@ internal fun PictureCropPage(photo: Bitmap?, isUnreadable: Boolean, onUse: (Byte
             Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m), Alignment.CenterHorizontally) {
                 val spoken = stringResource(R.string.profile_picture_move_hint)
                 Box(
-                    Modifier.size(side).clip(RoundedCornerShape(side * 0.33f)).semantics {
-                        contentDescription = spoken
-                    }.pointerInput(photo) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            framing = framing?.moved(pan.x / size.width, pan.y / size.height, zoom)
-                        }
-                    },
+                    Modifier.size(side)
+                        .growsFrom(Alignment.Center, DpSize(Space.l, Space.l), side * 0.33f) { circle.value }
+                        .clip(RoundedCornerShape(side * 0.33f)).semantics {
+                            contentDescription = spoken
+                        }.pointerInput(photo) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                framing = framing?.moved(pan.x / size.width, pan.y / size.height, zoom)
+                            }
+                        },
                 ) {
                     val image = remember(photo) { photo?.asImageBitmap() }
                     Canvas(Modifier.size(side)) {

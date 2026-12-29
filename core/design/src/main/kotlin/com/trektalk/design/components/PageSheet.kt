@@ -1,6 +1,7 @@
 package com.trektalk.design.components
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,9 +30,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
@@ -96,10 +100,30 @@ fun PageSheet(
         ) { inside() }
     } else {
         ModalBottomSheet(
-            onDismissRequest = { finish({}, {}) }, sheetState = sheet, sheetMaxWidth = MaxWidth.text,
+            onDismissRequest = { finish({}, {}) }, Modifier.opensWide(sheet), sheetState = sheet,
+            sheetMaxWidth = MaxWidth.text,
             sheetGesturesEnabled = canDrag, shape = SheetShape,
             containerColor = page.ground, contentColor = page.content, dragHandle = { SheetHandle() },
         ) { SheetWithMessages { inside() } }
+    }
+}
+
+/** How much of its width a sheet keeps on each side until it arrives. */
+private val Narrow = 7.dp
+
+/** It opens to the edges shortly before it is there. */
+private const val OPENS_AFTER = 230
+
+/** A sheet rises a little narrower, opens to the edges when it arrives, and gathers again when it sinks. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Modifier.opensWide(sheet: SheetState): Modifier {
+    val isUp = sheet.targetValue != SheetValue.Hidden
+    val open = animateFloatAsState(
+        if (isUp) 1f else 0f, if (isUp) Flow.open(delay = OPENS_AFTER) else Flow.gather(), label = "wide",
+    )
+    return graphicsLayer {
+        if (size.width > 0) scaleX = 1 - 2 * Narrow.toPx() / size.width * (1 - open.value)
     }
 }
 

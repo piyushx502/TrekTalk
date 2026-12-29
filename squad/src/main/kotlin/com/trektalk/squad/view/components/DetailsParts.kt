@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.trektalk.design.components.FlowRoom
 import com.trektalk.design.components.PillSign
 import com.trektalk.design.components.ProblemLine
 import com.trektalk.design.components.SquadTile
@@ -131,14 +133,27 @@ internal class DetailsWays(
 internal fun DetailsContent(
     squad: SquadSummary, me: Me, position: String?, isBusy: Boolean, now: () -> Long, ways: DetailsWays,
 ) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    when (squad.link) {
-        LinkState.SquadGone -> ProblemLine(stringResource(R.string.squad_gone_text), Modifier.padding(Space.xs))
-        LinkState.NoConnection -> ProblemLine(stringResource(R.string.squad_no_connection), Modifier.padding(Space.xs))
-        else -> Unit
+    FlowRoom(squad.link == LinkState.SquadGone) {
+        ProblemLine(stringResource(R.string.squad_gone_text), Modifier.padding(Space.xs))
     }
-    for (request in squad.shownRequests) {
+    FlowRoom(squad.link == LinkState.NoConnection) {
+        ProblemLine(stringResource(R.string.squad_no_connection), Modifier.padding(Space.xs))
+    }
+    // An answered request is kept until its card has closed. It cannot be answered again.
+    val waiting = squad.shownRequests
+    val seen = remember { mutableMapOf<Any, JoinRequest>() }
+    for (request in waiting) seen[request.id] = request
+    for (request in seen.values.toList()) {
         key(request.id) {
-            RequestCard(request, isBusy, { ways.onAccept(request) }, { ways.onDecline(request) })
+            val isThere = waiting.any { it.id == request.id }
+            FlowRoom(isThere) {
+                Staying(!isThere) {
+                    RequestCard(
+                        request, isBusy, { if (isThere) ways.onAccept(request) },
+                        { if (isThere) ways.onDecline(request) },
+                    )
+                }
+            }
         }
     }
     PeopleCard(squad, me, now, ways.onPerson)

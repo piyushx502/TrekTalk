@@ -1,5 +1,10 @@
 package com.trektalk.squad.view.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,12 +34,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,7 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.ProblemLine
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.design.theme.TouchSize
@@ -89,6 +99,8 @@ internal class MessageWays(
     val onLoad: (MessageId) -> Unit = {},
     /** Opens a place on the map. */
     val onPlace: (MessageId) -> Unit = {},
+    /** Where the photo or the map of a message is, by the key of its ID. A page grows out of there. */
+    val places: MutableMap<String, LayoutCoordinates> = mutableMapOf(),
     /** Null in a chat that nothing can be sent to. */
     val onTryAgain: ((MessageId) -> Unit)? = {},
     /** Null there too. The whole chat goes at once. */
@@ -126,16 +138,15 @@ internal fun MessageRow(
             ) {
                 Box {
                     val place = remember { Ref<LayoutCoordinates>() }
-                    Column {
+                    // A deleted message gathers to its short line.
+                    Column(Modifier.animateContentSize(Flow.glideFor(Flow.OPEN))) {
                         Bubble(message, isFirst, playing, Modifier.onPlaced { place.value = it }, ways) {
                             place.value?.takeIf { it.isAttached }?.let { ways.onHold(message, it) }
                         }
                         if (message.reactions.isNotEmpty()) Spacer(Modifier.height(BelowBubble))
                     }
-                    if (message.reactions.isNotEmpty()) {
-                        Reactions(message.reactions, Modifier.align(Alignment.BottomEnd)) {
-                            ways.onReactions(message.id)
-                        }
+                    GrowingReactions(message.reactions, Modifier.align(Alignment.BottomEnd)) {
+                        ways.onReactions(message.id)
                     }
                 }
             }
@@ -288,8 +299,7 @@ private fun ColumnScope.Foot(message: ChatEntry.Message, modifier: Modifier) {
                 color = page.quiet, style = style,
             )
             when (state) {
-                SendState.Sent -> Ticks(isRead = false)
-                SendState.Read -> Ticks(isRead = true)
+                SendState.Sent, SendState.Read -> FlowSwap(state == SendState.Read) { Ticks(isRead = it) }
                 else -> Unit
             }
         }
@@ -367,15 +377,28 @@ private fun VoiceBody(
     }
 }
 
+/** The sign grows out of the lower edge of the bubble. While it goes, it keeps what it showed. */
+@Composable
+private fun GrowingReactions(reactions: List<ReactionCount>, modifier: Modifier, onOpen: () -> Unit) {
+    var last by remember { mutableStateOf(reactions) }
+    val isThere = reactions.isNotEmpty()
+    if (isThere) last = reactions
+    AnimatedVisibility(
+        isThere, modifier,
+        scaleIn(Flow.glideFor(Flow.OPEN), transformOrigin = TransformOrigin(0.5f, 0f)) + fadeIn(Flow.open()),
+        fadeOut(Flow.gather()),
+    ) { Staying(!isThere) { Reactions(last) { if (isThere) onOpen() } } }
+}
+
 /** All reactions share one sign below the bubble. A tap tells who gave them. */
 @Composable
-private fun Reactions(reactions: List<ReactionCount>, modifier: Modifier, onOpen: () -> Unit) {
+private fun Reactions(reactions: List<ReactionCount>, onOpen: () -> Unit) {
     val page = LocalPageColors.current
     val spoken = reactions.map {
         stringResource(R.string.chat_reaction_from, stringResource(it.reaction.label), names(it.people))
     }.joinToString()
     Box(
-        modifier.padding(end = Space.m).heightIn(min = TouchSize.least)
+        Modifier.padding(end = Space.m).heightIn(min = TouchSize.least)
             .semantics(mergeDescendants = true) { contentDescription = spoken }.clickable(
                 null, indication = null, onClickLabel = stringResource(R.string.chat_who_reacted), role = Role.Button,
                 onClick = onOpen,

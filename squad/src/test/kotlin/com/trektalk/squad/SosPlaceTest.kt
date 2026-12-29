@@ -205,9 +205,16 @@ class SosPlaceTest(
     @Test
     fun `it keeps its place over what a held row offers`() {
         show()
+        val before = buttons()
         rule.onNode(hasText(LONG_NAME) and hasClickAction()).performSemanticsAction(SemanticsActions.OnLongClick)
         rule.waitForIdle()
-        check("options")
+        picture("options")
+        // It is a menu on the page and no window of its own, so the page's button is the only one and stays put.
+        assertEquals(1, before.size)
+        assertEquals("options on $window", before, buttons())
+        val pane = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNode()
+        assertFalse("options cover it on $window", pane.boundsInWindow.overlaps(before.first()))
+        assertTrue("options have room on $window", pane.size.height > 100 * pane.layoutInfo.density.density)
     }
 
     @Test

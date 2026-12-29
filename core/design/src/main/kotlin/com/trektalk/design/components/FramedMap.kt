@@ -63,8 +63,10 @@ fun FramedMap(start: MapPoint?, onBounds: (FrameBounds?) -> Unit, modifier: Modi
             modifier = Modifier.fillMaxSize(), creditEdge = FRAME_INSET + Space.m,
         )
         // The white line around the green one keeps the frame visible on woods. It is drawn first, or it would hide it.
-        Box(Modifier.fillMaxSize().padding(FRAME_INSET - 2.dp).border(7.dp, MapColors.Edge))
-        Box(Modifier.fillMaxSize().padding(FRAME_INSET).border(3.dp, MapColors.Frame))
+        Box(Modifier.fillMaxSize().appearsSoftly()) {
+            Box(Modifier.fillMaxSize().padding(FRAME_INSET - 2.dp).border(7.dp, MapColors.Edge))
+            Box(Modifier.fillMaxSize().padding(FRAME_INSET).border(3.dp, MapColors.Frame))
+        }
     }
 }
 

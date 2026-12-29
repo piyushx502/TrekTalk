@@ -78,7 +78,10 @@ private fun TextMeasurer.line(text: String, style: TextStyle, fit: Float) =
     measure(text, style.copy(fontSize = style.fontSize * fit, lineHeight = style.lineHeight * fit), softWrap = false)
 
 @Composable
-internal fun rememberBarLook(space: BarSpace, names: TabNames, isSomeoneWaiting: Boolean): BarLook {
+internal fun rememberBarLook(
+    space: BarSpace, names: TabNames, isSomeoneWaiting: Boolean,
+    dot: () -> Float = { if (isSomeoneWaiting) 1f else 0f },
+): BarLook {
     val colors = LocalBarColors.current
     val measurer = rememberTextMeasurer()
     val closedIcons = BottomNavOptions.entries.map { painterResource(it.icon) }
@@ -91,10 +94,10 @@ internal fun rememberBarLook(space: BarSpace, names: TabNames, isSomeoneWaiting:
     val outline = remember(space.length) { barOutline(space.length) }
     return remember(
         space, names, colors, isSomeoneWaiting, measurer, closedIcons, openIcons, microphone, join,
-        talking, timeLeft, timeStyle, outline,
+        talking, timeLeft, timeStyle, outline, dot,
     ) {
         BarLook(
-            space, names, colors, isSomeoneWaiting, measurer, closedIcons, openIcons, microphone, join,
+            space, names, colors, dot, measurer, closedIcons, openIcons, microphone, join,
             talking, timeLeft, timeStyle, outline,
         )
     }
@@ -114,7 +117,7 @@ internal class BarLook(
     private val space: BarSpace,
     private val names: TabNames,
     private val colors: BarColors,
-    private val isSomeoneWaiting: Boolean,
+    private val dot: () -> Float,
     private val measurer: TextMeasurer,
     private val closedIcons: List<Painter>,
     private val openIcons: List<Painter>,
@@ -159,9 +162,10 @@ internal class BarLook(
             // The solid icon comes before the outline goes, so that it never looks thinner on the way.
             icon(closedIcons[tab], size, color, alpha * (1 - soft((open - 0.35f) / 0.4f)))
             icon(openIcons[tab], size, color, alpha * soft(open * 2))
-            if (isSomeoneWaiting && tab == BottomNavOptions.Squad.ordinal) {
-                val dot = lerp(colors.mark, colors.onMark, frame.onContainer[tab])
-                drawCircle(dot, DOT / 2 * px, Offset(21 + DOT / 2, -2 + DOT / 2) * px, alpha)
+            val grown = if (tab == BottomNavOptions.Squad.ordinal) dot() else 0f
+            if (grown > 0) {
+                val fill = lerp(colors.mark, colors.onMark, frame.onContainer[tab])
+                drawCircle(fill, DOT / 2 * px * grown, Offset(21 + DOT / 2, -2 + DOT / 2) * px, alpha)
             }
         }
         if (hasName && open > 0) drawName(tab, frame, middle, color, alpha * soft((open - 0.1f) / 0.8f))

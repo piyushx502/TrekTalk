@@ -1,7 +1,6 @@
 package com.trektalk.history.view.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,6 +65,7 @@ import com.trektalk.design.components.formatDuration
 import com.trektalk.design.components.formatElevation
 import com.trektalk.design.components.mapPicture
 import com.trektalk.design.components.smallUnit
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.design.theme.Space
@@ -116,7 +116,7 @@ internal fun TrekCard(
         modifier.fillMaxWidth()
             .graphicsLayer {
                 val now = fold() ?: Fold(0f, 0f, size.height)
-                val inset = size.width * (1 - now.width) / 2
+                val inset = size.width * (1 - now.liquidWidth) / 2
                 alpha = if (isHidden()) 0f else now.alpha
                 shape = Cutout(
                     Rect(inset, now.top, size.width - inset, now.top + now.height),
@@ -147,8 +147,8 @@ internal fun CardFace(
     val summary = trek.summary
     val picture = if (hasTile) trek.picture() else null
     // A picture that was already there does not fade in again.
-    val pictured by animateFloatAsState(if (picture == null) 0f else 1f, tween(300), label = "picture")
-    val known by animateFloatAsState(if (summary == null) 0f else 1f, tween(300), label = "known")
+    val pictured by animateFloatAsState(if (picture == null) 0f else 1f, Flow.open(), label = "picture")
+    val known by animateFloatAsState(if (summary == null) 0f else 1f, Flow.open(), label = "known")
     val ahead = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val start = TransformOrigin(if (ahead > 0f) 0f else 1f, 0.5f)
 
@@ -163,7 +163,7 @@ internal fun CardFace(
                 val now = fold()
                 alpha = now.contentAlpha
                 translationY = now.shift
-                translationX = ahead * size.width * (1 - now.width) / 2
+                translationX = ahead * size.width * (1 - now.liquidWidth) / 2
             }
             .padding(Space.m),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
@@ -230,7 +230,7 @@ internal fun CardFace(
             painterResource(DesignR.drawable.ic_chevron), null,
             Modifier.size(20.dp).graphicsLayer {
                 // The card is narrower at both sides, and the row has already moved by one of them.
-                translationX = -ahead * width * (1 - fold().width)
+                translationX = -ahead * width * (1 - fold().liquidWidth)
             },
             tint = page.quiet,
         )

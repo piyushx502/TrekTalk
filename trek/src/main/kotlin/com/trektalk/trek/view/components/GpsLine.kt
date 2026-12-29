@@ -12,6 +12,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,16 +72,26 @@ internal fun GpsLine(modifier: Modifier = Modifier) {
     if (shown == null && !isCompassPoor) return
     val page = LocalPageColors.current
     val style = MaterialTheme.typography.bodySmall
-    Column(modifier.fillMaxWidth().padding(horizontal = Space.xs), Arrangement.spacedBy(Space.xs)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
+        // New words make way for the old ones. Only the meters change at once. The sheet glides to the new height.
         if (shown != null) {
-            val words = when (shown) {
-                GpsSignal.Looking -> stringResource(R.string.gps_looking)
-                is GpsSignal.Inexact -> stringResource(R.string.gps_inexact, shown.meters)
-                is GpsSignal.Ready -> stringResource(R.string.gps_ready, shown.meters)
+            GuardedSwap(shown, snap(), key = { it::class }) { each ->
+                val words = when (each) {
+                    GpsSignal.Looking -> stringResource(R.string.gps_looking)
+                    is GpsSignal.Inexact -> stringResource(R.string.gps_inexact, each.meters)
+                    is GpsSignal.Ready -> stringResource(R.string.gps_ready, each.meters)
+                }
+                Text(words, color = if (each is GpsSignal.Ready) page.content else page.quiet, style = style)
             }
-            Text(words, color = if (shown is GpsSignal.Ready) page.content else page.quiet, style = style)
         }
-        if (isCompassPoor) Text(stringResource(R.string.compass_inexact), color = page.quiet, style = style)
+        GuardedSwap(isCompassPoor, snap()) { isPoor ->
+            if (isPoor) {
+                Text(
+                    stringResource(R.string.compass_inexact), Modifier.padding(top = Space.xs), page.quiet,
+                    style = style,
+                )
+            }
+        }
     }
 }
 

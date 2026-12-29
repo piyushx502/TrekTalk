@@ -2,10 +2,12 @@ package com.trektalk.squad.view.screens
 
 import android.os.BatteryManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -16,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -24,25 +27,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.EmptyState
+import com.trektalk.design.components.FlowSwap
 import com.trektalk.design.components.OpenCard
 import com.trektalk.design.components.aboveTabs
 import com.trektalk.design.components.keptDuringSos
+import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MaxWidth
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.chat.ChatHit
 import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.squad.LinkState
+import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.presentation.chat.ChatListState
 import com.trektalk.shared.presentation.chat.ChatListViewModel
 import com.trektalk.shared.presentation.chat.SavePhotosViewModel
@@ -58,20 +68,22 @@ import com.trektalk.squad.view.components.AddSheet
 import com.trektalk.squad.view.components.ChatCard
 import com.trektalk.squad.view.components.ChatSearch
 import com.trektalk.squad.view.components.CreateContent
+import com.trektalk.squad.view.components.FirstSquad
 import com.trektalk.squad.view.components.FoundList
 import com.trektalk.squad.view.components.HitCard
 import com.trektalk.squad.view.components.HitRadius
-import com.trektalk.squad.view.components.InviteSheet
+import com.trektalk.squad.view.components.InviteContent
 import com.trektalk.squad.view.components.JoinContent
 import com.trektalk.squad.view.components.ListWays
 import com.trektalk.squad.view.components.NoSquad
-import com.trektalk.squad.view.components.RowOptions
+import com.trektalk.squad.view.components.RowMenu
 import com.trektalk.squad.view.components.SheetHead
 import com.trektalk.squad.view.components.SquadHead
 import com.trektalk.squad.view.components.SquadList
 import com.trektalk.squad.view.components.SquadNews
 import com.trektalk.squad.view.components.SquadRow
 import com.trektalk.squad.view.components.SquadSheet
+import com.trektalk.squad.view.components.Staying
 import com.trektalk.squad.view.components.VoiceLine
 import com.trektalk.squad.view.components.freshColor
 import com.trektalk.squad.view.components.name
@@ -85,7 +97,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun SquadRoute(
     viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, sosButton: @Composable (Modifier) -> Unit,
-    onMessage: (String) -> Unit, card: ChatCard, onOpen: (SquadChat) -> Unit,
+    onMessage: (String) -> Unit, card: ChatCard, onOpen: (SquadChat) -> Unit, glidesIn: () -> Boolean,
     listViewModel: ChatListViewModel = koinViewModel(), photosViewModel: SavePhotosViewModel = savePhotosViewModel(),
 ) {
     val context = LocalContext.current
@@ -111,7 +123,7 @@ internal fun SquadRoute(
             if (from != null) card.open(chat, from, viewModel, listViewModel, roomId, hit, now::longValue)
             onOpen(chat)
         },
-        squadNews, card = card.place, left = left.orEmpty(),
+        squadNews, card = card.place, left = left.orEmpty(), glidesIn = glidesIn,
     )
 }
 
@@ -169,6 +181,7 @@ internal fun SquadScreen(
     list: LazyListState = rememberLazyListState(),
     /** Squads that this phone was removed from, whose chats can still be read. */
     left: List<LeftChat> = emptyList(),
+    glidesIn: () -> Boolean = { false },
 ) {
     val page = LocalPageColors.current
     if (!state.isSetUp) {
@@ -193,6 +206,9 @@ internal fun SquadScreen(
     val search = ChatSearch(searched.takeIf { !isEmpty }, { searched = it }, wantsFocus)
     LaunchedEffect(search.text) { actions.onSearch(search.text.orEmpty()) }
     BackHandler(search.text != null) { searched = null }
+    // Where the held row ends, on the list.
+    val area = remember { Ref<LayoutCoordinates>() }
+    var below by rememberSaveable { mutableFloatStateOf(0f) }
     val whole = remember { Ref<LayoutCoordinates>() }
     val open: (String, ChatHit?, LayoutCoordinates?) -> Unit = { roomId, hit, place ->
         val from = place?.takeIf { it.isAttached }
@@ -208,40 +224,55 @@ internal fun SquadScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SquadHead(state.isOffline, state.isBusy, search, sosButton)
-            Box(Modifier.weight(1f), Alignment.TopCenter) {
+            Box(Modifier.weight(1f).glidesIn(glidesIn).onPlaced { area.value = it }, Alignment.TopCenter) {
                 val text = search.text
                 if (!state.isKnown) {
                     // Nothing for a moment, or everybody would be told at every start that they have no squad.
-                } else if (isEmpty) {
-                    NoSquad(state.isBusy, onCreate = { add(AddSheet.Create) }, onJoin = { add(AddSheet.Join) })
-                } else if (text != null) {
-                    FoundList(
-                        text, chats.found, state.squads, now::longValue, rememberLazyListState(),
-                        onOpen = { hit, place -> open(hit.roomId, hit, place) },
-                        isHidden = { card.hides(SquadChat(it.roomId, it.message.id.key())) },
-                    )
                 } else {
-                    SquadList(
-                        state, chats, state.isOffline, list, now::longValue,
-                        ListWays(
-                            onOpen = { roomId, place -> open(roomId, null, place) },
-                            onOptions = {
-                                news.clear()
-                                optionsOf = it
-                            },
-                            onSearch = {
-                                wantsFocus = true
-                                searched = ""
-                            },
-                            onTakeBack = actions.onCancelRequest,
-                            isHidden = { card.hides(SquadChat(it)) },
-                        ),
-                        left,
-                    )
-                    Box(Modifier.widthIn(max = MaxWidth.list).fillMaxSize(), Alignment.BottomEnd) {
-                        AddButton({ add(AddSheet.Choose) }, Modifier.padding(Space.l))
+                    FirstSquad(
+                        isEmpty,
+                        empty = {
+                            NoSquad(state.isBusy, onCreate = { add(AddSheet.Create) }, onJoin = { add(AddSheet.Join) })
+                        },
+                    ) {
+                        if (text != null) {
+                            FoundList(
+                                text, chats.found, state.squads, now::longValue, rememberLazyListState(),
+                                onOpen = { hit, place -> open(hit.roomId, hit, place) },
+                                isHidden = { card.hides(SquadChat(it.roomId, it.message.id.key())) },
+                            )
+                        } else {
+                            SquadList(
+                                state, chats, state.isOffline, list, now::longValue,
+                                ListWays(
+                                    onOpen = { roomId, place -> open(roomId, null, place) },
+                                    onOptions = { roomId, row ->
+                                        news.clear()
+                                        val whole = area.value?.takeIf { it.isAttached }
+                                        val box = row?.takeIf { it.isAttached }?.let { whole?.localBoundingBoxOf(it) }
+                                        below = box?.bottom ?: 0f
+                                        optionsOf = roomId
+                                    },
+                                    onSearch = {
+                                        wantsFocus = true
+                                        searched = ""
+                                    },
+                                    onTakeBack = actions.onCancelRequest,
+                                    isHidden = { card.hides(SquadChat(it)) },
+                                ),
+                                left,
+                            )
+                            Box(Modifier.widthIn(max = MaxWidth.list).fillMaxSize(), Alignment.BottomEnd) {
+                                AddButton({ add(AddSheet.Choose) }, Modifier.padding(Space.l))
+                            }
+                        }
                     }
                 }
+                // Nothing that happens to a squad may take the menu away under a finger on the SOS button.
+                RowMenu(
+                    keptDuringSos(state).squad(optionsOf), below, { optionsOf = null }, actions.onPinned,
+                    actions.onMuted,
+                )
             }
             VoiceLine(voice)
         }
@@ -249,60 +280,96 @@ internal fun SquadScreen(
 
     // Nothing that happens to a squad may take a sheet away from under a finger on its SOS button.
     val sheetState = keptDuringSos(state)
-    val options = sheetState.squad(optionsOf)
-    if (options != null) {
-        SquadSheet(news, { optionsOf = null }, sosButton, head = { SheetHead(options.name()) }) {
-            RowOptions(
-                options, { actions.onPinned(options.roomId, it) }, { actions.onMuted(options.roomId, it) },
-            )
-        }
-    }
     AddSheets(adding, { adding = it }, sheetState, news, actions, sosButton)
-    // After the sheet with the name has sunk.
-    val created = sheetState.squad(news.created)
-    if (created != null && adding == null) {
-        InviteSheet(created, news, actions, sosButton) { news.created = null }
-    }
 }
 
-/** The plus button, and what follows from it. */
+/**
+ * From another tab, the list glides in below the head. The SOS button in the head stands in its place at once, so the
+ * page itself does not move.
+ */
+@Composable
+private fun Modifier.glidesIn(isWanted: () -> Boolean): Modifier {
+    val away = remember { Animatable(if (isWanted()) 1f else 0f) }
+    val width = LocalWindowInfo.current.containerDpSize.width
+    LaunchedEffect(away) { away.animateTo(0f, Flow.glide(width)) }
+    val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1 else -1
+    return graphicsLayer { translationX = away.value * size.width * side }
+}
+
+/** The steps of the one sheet behind the plus button. */
+private enum class AddStep { Choose, Create, Join, Invite }
+
+/**
+ * The plus button, and what follows from it. It is one sheet, whose height flows while its words change. After a squad
+ * was made, it shows the code of that squad.
+ */
 @Composable
 private fun AddSheets(
     open: AddSheet?, onOpen: (AddSheet?) -> Unit, state: SquadState, news: SquadNews, actions: SquadActions,
     sosButton: @Composable (Modifier) -> Unit,
 ) {
-    val close = { onOpen(null) }
-    when (open) {
-        AddSheet.Choose -> SquadSheet(
-            news, close, sosButton, head = { SheetHead(stringResource(R.string.squad_another)) },
-        ) { sink ->
-            AddContent(
-                state.isBusy, onCreate = { sink { onOpen(AddSheet.Create) } },
-                onJoin = { sink { onOpen(AddSheet.Join) } },
-            )
-        }
+    val created = state.squad(news.created)
+    val step = when {
+        created != null -> AddStep.Invite
+        open == AddSheet.Choose -> AddStep.Choose
+        open == AddSheet.Create -> AddStep.Create
+        open == AddSheet.Join -> AddStep.Join
+        else -> return
+    }
+    val close = {
+        onOpen(null)
+        if (step == AddStep.Invite) news.created = null
+    }
+    SquadSheet(news, close, sosButton, head = { FlowSwap(step) { AddHead(it, created) } }) { sink ->
+        FlowSwap(step) { shown ->
+            Staying(shown != step) {
+                Column(Modifier.fillMaxWidth()) {
+                    when (shown) {
+                        AddStep.Choose -> AddContent(
+                            state.isBusy, onCreate = { if (step == shown) onOpen(AddSheet.Create) },
+                            onJoin = { if (step == shown) onOpen(AddSheet.Join) },
+                        )
 
-        AddSheet.Create -> SquadSheet(
-            news, close, sosButton, head = { SheetHead(stringResource(R.string.squad_create)) },
-        ) { sink ->
-            LaunchedEffect(news.created) { if (news.created != null) sink {} }
-            // A second tap while the sheet sinks would make a second squad.
-            val isBusy = state.isBusy || news.created != null
-            CreateContent(state.name.isBlank(), freshColor(state.squads), isBusy) { ownName, name, color ->
-                if (ownName != null) actions.onName(ownName)
-                actions.onCreate(name, color)
+                        AddStep.Create -> {
+                            // A second tap before the code is there would make a second squad.
+                            val isBusy = state.isBusy || news.created != null
+                            CreateContent(
+                                state.name.isBlank(), freshColor(state.squads), isBusy,
+                            ) { ownName, name, color ->
+                                if (step == shown) {
+                                    if (ownName != null) actions.onName(ownName)
+                                    actions.onCreate(name, color)
+                                }
+                            }
+                        }
+
+                        AddStep.Join -> {
+                            // The question whether to ask lies over everything, so this sheet is no longer needed.
+                            LaunchedEffect(state.offered) { if (state.offered != null) sink {} }
+                            val refused = stringResource(R.string.squad_camera_refused)
+                            JoinContent(actions.onInviteText, onCameraRefused = { actions.onProblem(refused) })
+                        }
+
+                        AddStep.Invite -> if (created != null) {
+                            InviteContent(created.invite, actions.onShareInvite, onDone = { sink {} })
+                        }
+                    }
+                }
             }
         }
-
-        AddSheet.Join -> SquadSheet(
-            news, close, sosButton, head = { SheetHead(stringResource(R.string.squad_join)) },
-        ) { sink ->
-            // The question whether to ask lies over everything, so this sheet is no longer needed.
-            LaunchedEffect(state.offered) { if (state.offered != null) sink {} }
-            val refused = stringResource(R.string.squad_camera_refused)
-            JoinContent(actions.onInviteText, onCameraRefused = { actions.onProblem(refused) })
-        }
-
-        null -> Unit
     }
+}
+
+@Composable
+private fun AddHead(step: AddStep, created: SquadSummary?) = when (step) {
+    AddStep.Choose -> SheetHead(stringResource(R.string.squad_another))
+
+    AddStep.Create -> SheetHead(stringResource(R.string.squad_create))
+
+    AddStep.Join -> SheetHead(stringResource(R.string.squad_join))
+
+    AddStep.Invite -> SheetHead(
+        stringResource(R.string.squad_invite_to, created?.name().orEmpty()),
+        stringResource(R.string.squad_invite_scan),
+    )
 }
