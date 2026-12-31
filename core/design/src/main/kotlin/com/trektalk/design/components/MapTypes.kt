@@ -18,7 +18,7 @@ data class MapMarker(
     val longitude: Double,
     val bearing: Float?,
     val look: MapMarkerLook,
-    /** A small square image file. It takes the place of the square, except during an SOS. */
+    /** A small square image file. It takes the place of the first letter, except during an SOS. */
     val picture: ByteArray? = null,
 )
 

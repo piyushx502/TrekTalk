@@ -320,7 +320,6 @@ internal suspend fun MapLibreMap.followPhone(
     if (!locationComponent.isLocationComponentActivated) locationComponent.activate(context, style, steady)
     locationComponent.isLocationComponentEnabled = true
     onActivated()
-    locationComponent.renderMode = RenderMode.COMPASS
     if (!moveCamera) {
         locationComponent.cameraMode = CameraMode.NONE
         return
@@ -339,6 +338,9 @@ private fun LocationComponent.activate(context: Context, style: Style, steady: S
         options.locationEngine(SteadyEngine(LocationEngineDefault.getDefaultLocationEngine(context), steady))
     }
     activateLocationComponent(options.build())
+    // The direction comes with the first position, and goes when none has come for a while.
+    renderMode = RenderMode.NORMAL
+    addOnLocationStaleListener { isOld -> renderMode = if (isOld) RenderMode.NORMAL else RenderMode.COMPASS }
     stopRoomByHand()
 }
 
@@ -362,6 +364,7 @@ private fun ownLook(context: Context) = LocationComponentOptions.builder(context
     .bearingTintColor(MapColors.Trail.toArgb())
 
 private const val OWN_FACE = "own-face"
+private const val OWN_OLD_FACE = "own-old-face"
 private const val OWN_POINTER = "own-pointer"
 private const val OWN_NOTHING = "own-nothing"
 
@@ -375,11 +378,12 @@ private fun LocationComponent.showAs(context: Context, style: Style, picture: By
     val density = context.resources.displayMetrics.density
     val color = MapColors.Trail.toArgb()
     style.addImage(OWN_FACE, faceImage(face, density, color, isPale = false, isGrey = false))
+    style.addImage(OWN_OLD_FACE, faceImage(face, density, color, isPale = true, isGrey = false))
     style.addImage(OWN_POINTER, pointerImage(density, color))
     style.addImage(OWN_NOTHING, createBitmap(1, 1))
     applyStyle(
         LocationComponentOptions.builder(context).accuracyColor(color).elevation(0f)
-            .foregroundName(OWN_FACE).foregroundStaleName(OWN_FACE).gpsName(OWN_FACE).bearingName(OWN_POINTER)
+            .foregroundName(OWN_FACE).foregroundStaleName(OWN_OLD_FACE).gpsName(OWN_FACE).bearingName(OWN_POINTER)
             .backgroundName(OWN_NOTHING).backgroundStaleName(OWN_NOTHING).build(),
     )
 }

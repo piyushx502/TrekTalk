@@ -4,6 +4,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -142,8 +143,8 @@ private fun Portrait(letter: String?, picture: ByteArray?, onPicture: () -> Unit
     ) {
         Letter(letter, picture)
         Box(
-            Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(36.dp)
-                .background(page.card, RoundedCornerShape(14.dp)),
+            Modifier.align(Alignment.BottomEnd).size(36.dp)
+                .background(page.card, CircleShape),
             Alignment.Center,
         ) {
             Icon(painterResource(R.drawable.ic_profile_camera), null, Modifier.size(20.dp), page.content)
@@ -154,24 +155,23 @@ private fun Portrait(letter: String?, picture: ByteArray?, onPicture: () -> Unit
 @Composable
 private fun Letter(letter: String?, picture: ByteArray?) {
     val sign = LocalBarColors.current
-    val shape = RoundedCornerShape(38.dp)
     val image = rememberPicture(picture)
-    // A picture that comes while the page is there opens in the square.
+    // A picture that comes while the page is there opens in the circle.
     val hadNone = remember { picture == null }
     Box(
-        Modifier.size(116.dp).background(sign.mark, shape).clearAndSetSemantics { },
+        Modifier.size(116.dp).background(sign.mark, CircleShape).clearAndSetSemantics { },
         Alignment.Center,
     ) {
         FlowSwap(image to letter, alignment = Alignment.Center) { (picture, first) ->
             if (picture != null) {
                 val part = remember { Animatable(if (hadNone) 0f else 1f) }
                 LaunchedEffect(Unit) { part.animateTo(1f, tween(Flow.OPEN, easing = LinearEasing)) }
-                val opening = Modifier.growsFrom(Alignment.Center, DpSize(Space.l, Space.l), 38.dp) { part.value }
-                Image(picture, null, opening.size(116.dp).clip(shape), contentScale = ContentScale.Crop)
+                val opening = Modifier.growsFrom(Alignment.Center, DpSize(Space.l, Space.l), 58.dp) { part.value }
+                Image(picture, null, opening.size(116.dp).clip(CircleShape), contentScale = ContentScale.Crop)
             } else if (first == null) {
                 Icon(painterResource(R.drawable.ic_profile_person), null, Modifier.size(64.dp), sign.onMark)
             } else {
-                // The square does not grow with the text, so the letter does not either.
+                // The circle does not grow with the text, so the letter does not either.
                 val size = with(LocalDensity.current) { 60.dp.toSp() }
                 Text(
                     first, color = sign.onMark, maxLines = 1, softWrap = false,
@@ -180,7 +180,7 @@ private fun Letter(letter: String?, picture: ByteArray?) {
             }
         }
         // Over the picture, so that it has a frame too.
-        Box(Modifier.size(116.dp).border(4.dp, LocalPageColors.current.card, shape))
+        Box(Modifier.size(116.dp).border(4.dp, LocalPageColors.current.card, CircleShape))
     }
 }
 

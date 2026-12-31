@@ -71,15 +71,14 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             if (!marker.latitude.isFinite() || !marker.longitude.isFinite()) return@mapNotNull null
             val look = marker.look
             val hasBearing = marker.bearing?.isFinite() == true
-            // One that cannot be read leaves the usual square.
-            val picture = marker.picture?.takeIf { look != MapMarkerLook.Sos }
-            val face = picture?.let { framed(it, look) }
+            // In an SOS, the red sign takes the place of the face.
+            val face = if (look == MapMarkerLook.Sos) null else face(marker)
             val dotKey = when {
-                face == null -> "dot $look $hasBearing"
+                face == null -> "sos $hasBearing"
                 hasBearing -> "pointer $look"
                 else -> null
             }
-            val gap = if (face == null) DOT_GAP else FACE_GAP
+            val gap = if (face == null) SOS_GAP else FACE_GAP
             val nameKey = "name $look $gap ${marker.name}"
             used += listOfNotNull(face, dotKey)
             used += nameKey
@@ -90,7 +89,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
                     addStringProperty(
                         if (look == MapMarkerLook.Sos) "alarm" else "dot",
                         image(dotKey) {
-                            if (face == null) dot(look, hasBearing) else pointerImage(density, look.color)
+                            if (face == null) sosSign(hasBearing) else pointerImage(density, look.color)
                         },
                     )
                 }
@@ -121,6 +120,15 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
         return key
     }
 
+    /** The key of somebody's picture. Without one, or if it cannot be read, that of the first letter. */
+    private fun face(marker: MapMarker): String {
+        val look = marker.look
+        marker.picture?.let { framed(it, look) }?.let { return it }
+        return image("letter $look ${firstLetter(marker.name)}") {
+            letterImage(marker.name, density, look.color, isFull = look == MapMarkerLook.Fresh)
+        }
+    }
+
     /** The key of a framed picture. Null if the file cannot be read. */
     private fun framed(file: ByteArray, look: MapMarkerLook): String? {
         val key = "face $look ${file.contentHashCode()}"
@@ -131,24 +139,14 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
         return image(key) { faceImage(picture, density, look.color, isPale, isGrey) }
     }
 
-    /**
-     * A square, with a point at the top if the direction is known. It is full while the position is fresh, and a frame
-     * when it is older, so that the colour is not the only sign. Only an SOS is round. It is larger, too, and has an
-     * exclamation mark.
-     */
-    private fun dot(look: MapMarkerLook, hasBearing: Boolean): Bitmap {
+    /** A red circle with an exclamation mark, and a point at the top if the direction is known. */
+    private fun sosSign(hasBearing: Boolean): Bitmap {
         val size = 36 * density
         val bitmap = createBitmap(size.toInt().coerceAtLeast(1), size.toInt().coerceAtLeast(1))
         val canvas = Canvas(bitmap)
         val middle = size / 2
-        val radius = (if (look == MapMarkerLook.Sos) 11 else 8) * density
-        val shape = Path().apply {
-            if (look == MapMarkerLook.Sos) {
-                addCircle(middle, middle, radius, Path.Direction.CW)
-            } else {
-                addRect(middle - radius, middle - radius, middle + radius, middle + radius, Path.Direction.CW)
-            }
-        }
+        val radius = 11 * density
+        val shape = Path().apply { addCircle(middle, middle, radius, Path.Direction.CW) }
         if (hasBearing) {
             val point = Path().apply {
                 moveTo(middle, 1.5f * density)
@@ -161,20 +159,10 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.strokeJoin = Paint.Join.ROUND
         canvas.drawPath(shape, paint.line(EDGE, 3 * density))
-        canvas.drawPath(shape, paint.fill(look.color))
-        when (look) {
-            MapMarkerLook.Fresh -> Unit
-            MapMarkerLook.Fading, MapMarkerLook.Grey -> {
-                val inner = radius - 3 * density
-                paint.fill(EDGE)
-                canvas.drawRect(middle - inner, middle - inner, middle + inner, middle + inner, paint)
-            }
-            MapMarkerLook.Sos -> {
-                paint.fill(EDGE)
-                canvas.drawRect(middle - density, middle - 6 * density, middle + density, middle + 2 * density, paint)
-                canvas.drawCircle(middle, middle + 5 * density, 1.4f * density, paint)
-            }
-        }
+        canvas.drawPath(shape, paint.fill(SosRed.toArgb()))
+        paint.fill(EDGE)
+        canvas.drawRect(middle - density, middle - 6 * density, middle + density, middle + 2 * density, paint)
+        canvas.drawCircle(middle, middle + 5 * density, 1.4f * density, paint)
         return bitmap
     }
 
@@ -205,7 +193,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
     }
 }
 
-private const val DOT_GAP = 19
+private const val SOS_GAP = 19
 
 private val EDGE = MapColors.Edge.toArgb()
 

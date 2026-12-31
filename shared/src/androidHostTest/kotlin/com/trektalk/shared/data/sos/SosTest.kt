@@ -546,6 +546,7 @@ class SosTest : PhonesTest() {
         assertEquals(30.6, ravi.markers().single().latitude, 1e-6)
         seconds(125)
         assertEquals(MarkerLook.Fading, ravi.markers().single().look)
+        assertEquals(null, ravi.markers().single().bearing)
         seconds(500)
         assertEquals(MarkerLook.Grey, ravi.markers().single().look)
 

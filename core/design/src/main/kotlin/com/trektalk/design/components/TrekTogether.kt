@@ -75,11 +75,10 @@ fun onTrekText(names: List<String>): String = pluralStringResource(R.plurals.are
 /** A few pictures that lie a little over each other. They are silent, because the names stand beside them. */
 @Composable
 fun Faces(faces: List<Face>, modifier: Modifier = Modifier, size: Dp = 36.dp, edge: Color) {
-    val shape = RoundedCornerShape(size * 0.34f)
     Row(modifier.clearAndSetSemantics { }, Arrangement.spacedBy(-size * 0.25f)) {
         for (face in faces.take(MOST_FACES)) {
-            SquadTile(
-                face.name, face.color, face.picture, Modifier.border(2.dp, edge, shape).padding(1.dp), size,
+            FaceTile(
+                face.name, face.color, face.picture, Modifier.border(2.dp, edge, CircleShape).padding(1.dp), size,
             )
         }
     }
@@ -158,7 +157,7 @@ private fun WalkerRow(walker: Walker) {
             .padding(vertical = Space.s),
         Arrangement.spacedBy(Space.m), Alignment.CenterVertically,
     ) {
-        SquadTile(name, walker.face.color, walker.face.picture, size = 44.dp)
+        FaceTile(name, walker.face.color, walker.face.picture)
         // The status goes below the name if there is no room beside it.
         FlowRow(
             Modifier.weight(1f), Arrangement.SpaceBetween, Arrangement.spacedBy(Space.xs),

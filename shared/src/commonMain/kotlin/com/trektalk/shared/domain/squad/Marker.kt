@@ -13,6 +13,7 @@ data class Marker(
     val name: String,
     val latitude: Double,
     val longitude: Double,
+    /** Null if it is not known, or if the place is no longer fresh. */
     val bearing: Float?,
     val batteryPercent: Int?,
     val time: Long,
@@ -61,8 +62,10 @@ private fun usualMarker(member: Member, place: Position, picture: Portrait?, now
         age >= FADE_SECONDS -> MarkerLook.Fading
         else -> MarkerLook.Fresh
     }
+    // Somebody who was not heard from may have turned since then.
+    val bearing = place.bearing.takeIf { look == MarkerLook.Fresh }
     return Marker(
-        member.senderId, member.name, place.latitude, place.longitude, place.bearing, place.batteryPercent, place.time,
+        member.senderId, member.name, place.latitude, place.longitude, bearing, place.batteryPercent, place.time,
         look, member.userId, picture,
     )
 }
