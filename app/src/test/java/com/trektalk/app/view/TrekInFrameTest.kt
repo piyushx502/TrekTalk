@@ -2,45 +2,27 @@ package com.trektalk.app.view
 
 import android.app.Application
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.round
-import androidx.compose.ui.unit.toRect
+import androidx.compose.ui.unit.*
 import com.trektalk.app.view.components.AppFrame
 import com.trektalk.app.view.components.behindClock
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.trek.TrekState
+import com.trektalk.trek.view.components.NoTrekActions
+import com.trektalk.trek.view.components.TrekUser
 import com.trektalk.trek.view.screens.TrekScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -84,15 +66,14 @@ class TrekInFrameTest {
     ) {
         Box(Modifier.behindClock(), propagateMinConstraints = true) {
             TrekScreen(
-                state, isAllowed, isDenied = false,
+                state, TrekUser(isAllowed, isDenied = false, hasContact = true), NoTrekActions,
                 sosButton = { button ->
                     Box(
                         button.testTag("SOS").size(TouchSize.sos, TouchSize.sosHeight)
                             .onGloballyPositioned { known = IntRect(it.positionInWindow().round(), it.size) },
                     )
                 },
-                checkButton = {}, onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> },
-                onFinish = {}, onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
+                checkButton = {},
             )
         }
     }

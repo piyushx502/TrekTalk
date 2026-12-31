@@ -10,9 +10,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import com.trektalk.app.di.appModule
 import com.trektalk.app.map.PhoneOfflineMaps
-import com.trektalk.app.push.PendingTap
-import com.trektalk.app.push.Tap
-import com.trektalk.app.push.intent
+import com.trektalk.app.push.*
 import com.trektalk.app.sos.TextResultReceiver
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.push.Notice
@@ -21,12 +19,8 @@ import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.data.voice.Voice
-import com.trektalk.shared.di.SharedConfig
-import com.trektalk.shared.di.androidSharedModule
-import com.trektalk.shared.di.sharedModule
-import com.trektalk.shared.domain.maps.Area
-import com.trektalk.shared.domain.maps.Bounds
-import com.trektalk.shared.domain.maps.expectedBytes
+import com.trektalk.shared.di.*
+import com.trektalk.shared.domain.maps.*
 import com.trektalk.shared.presentation.chat.ChatListViewModel
 import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.history.HistoryViewModel
@@ -53,14 +47,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.annotation.KoinInternalApi
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
+import org.koin.core.context.*
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.*
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 

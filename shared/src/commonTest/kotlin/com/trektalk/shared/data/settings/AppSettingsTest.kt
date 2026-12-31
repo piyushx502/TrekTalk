@@ -2,9 +2,7 @@ package com.trektalk.shared.data.settings
 
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.storage.LocalSettings
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.*
 
 class AppSettingsTest {
     private class Kept : LocalSettings {

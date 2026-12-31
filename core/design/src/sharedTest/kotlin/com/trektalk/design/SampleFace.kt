@@ -1,10 +1,6 @@
 package com.trektalk.design
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.*
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 

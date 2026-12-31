@@ -1,9 +1,7 @@
 package com.trektalk.shared.data.squad
 
 import com.trektalk.shared.domain.squad.TrekCompany
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 /** Remembers who the trek is shared with, also after the app was closed. */
 class TrekSquad(private val store: SquadStore) {

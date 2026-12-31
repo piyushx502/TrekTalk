@@ -1,10 +1,6 @@
 package com.trektalk.design.components
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
+import android.graphics.*
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.ui.graphics.toArgb
@@ -47,17 +43,12 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
     init {
         style.addSource(GeoJsonSource(MEMBERS))
         style.addLayer(
-            SymbolLayer(DOTS, MEMBERS).withProperties(
-                iconImage(get("dot")), iconRotate(get("bearing")),
-                iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                iconAllowOverlap(true), iconIgnorePlacement(true), symbolSortKey(get("order")),
+            pictureLayer(
+                DOTS, MEMBERS, iconImage(get("dot")), iconRotate(get("bearing")),
+                iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), symbolSortKey(get("order")),
             ),
         )
-        style.addLayer(
-            SymbolLayer(FACES, MEMBERS).withProperties(
-                iconImage(get("face")), iconAllowOverlap(true), iconIgnorePlacement(true), symbolSortKey(get("order")),
-            ),
-        )
+        style.addLayer(pictureLayer(FACES, MEMBERS, iconImage(get("face")), symbolSortKey(get("order"))))
         // Above the pictures, so that nobody's face covers an SOS.
         style.addLayer(
             SymbolLayer(ALARMS, MEMBERS).withProperties(
@@ -67,9 +58,9 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             ),
         )
         style.addLayer(
-            SymbolLayer(NAMES, MEMBERS).withProperties(
-                iconImage(get("name")), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
-                iconAllowOverlap(true), iconIgnorePlacement(true), symbolSortKey(get("order")),
+            pictureLayer(
+                NAMES, MEMBERS, iconImage(get("name")), iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                symbolSortKey(get("order")),
             ),
         )
     }
@@ -82,21 +73,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             val hasBearing = marker.bearing?.isFinite() == true
             // One that cannot be read leaves the usual square.
             val picture = marker.picture?.takeIf { look != MapMarkerLook.Sos }
-            val face = picture?.let { bytes ->
-                val key = "face $look ${bytes.contentHashCode()}"
-                if (key in images) {
-                    key
-                } else {
-                    readPicture(bytes)?.let { read ->
-                        image(key) {
-                            faceImage(
-                                read, density, look.color, isPale = look == MapMarkerLook.Fading,
-                                isGrey = look == MapMarkerLook.Grey,
-                            )
-                        }
-                    }
-                }
-            }
+            val face = picture?.let { framed(it, look) }
             val dotKey = when {
                 face == null -> "dot $look $hasBearing"
                 hasBearing -> "pointer $look"
@@ -124,8 +101,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             }
         }
         style.getSourceAs<GeoJsonSource>(MEMBERS)?.setGeoJson(FeatureCollection.fromFeatures(features))
-        val stale = images - used
-        for (old in stale) {
+        for (old in images - used) {
             style.removeImage(old)
             images.remove(old)
         }
@@ -143,6 +119,16 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
     private fun image(key: String, draw: () -> Bitmap): String {
         if (images.add(key)) style.addImage(key, draw())
         return key
+    }
+
+    /** The key of a framed picture. Null if the file cannot be read. */
+    private fun framed(file: ByteArray, look: MapMarkerLook): String? {
+        val key = "face $look ${file.contentHashCode()}"
+        if (key in images) return key
+        val picture = readPicture(file) ?: return null
+        val isPale = look == MapMarkerLook.Fading
+        val isGrey = look == MapMarkerLook.Grey
+        return image(key) { faceImage(picture, density, look.color, isPale, isGrey) }
     }
 
     /**

@@ -10,11 +10,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -47,8 +43,8 @@ private fun Context.checks(push: PushState): List<Check> {
         ),
         Check(R.string.check_location, hasPreciseLocation(), R.string.check_location_advice, app),
         Check(
-            R.string.check_location_on, getSystemService(LocationManager::class.java).isLocationEnabled,
-            R.string.check_location_on_advice, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS),
+            R.string.check_location_on, isLocationOn(), R.string.check_location_on_advice,
+            Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS),
         ),
         // The line about SOS already says the same.
         Check(
@@ -60,6 +56,8 @@ private fun Context.checks(push: PushState): List<Check> {
         ),
     )
 }
+
+internal fun Context.isLocationOn(): Boolean = getSystemService(LocationManager::class.java).isLocationEnabled
 
 /** Looks again each time the app comes back from Android's settings. */
 @Composable

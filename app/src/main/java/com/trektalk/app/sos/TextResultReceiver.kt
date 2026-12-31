@@ -2,15 +2,11 @@ package com.trektalk.app.sos
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.net.Uri
 import android.telephony.SmsManager
 import com.trektalk.shared.data.sos.EmergencyTexts
-import com.trektalk.shared.domain.sos.TextKind
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextTicket
+import com.trektalk.shared.domain.sos.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent

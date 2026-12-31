@@ -3,7 +3,6 @@ package com.trektalk.profile.view.components
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,16 +10,11 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.trektalk.design.components.hasPermission
 import com.trektalk.profile.R
 import java.io.File
 import java.io.IOException
@@ -74,9 +68,8 @@ internal fun rememberPictureSources(onPhoto: (String) -> Unit): PictureSources {
     return remember(context) {
         PictureSources(
             onCamera = {
-                val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
-                val isAllowed = permission == PackageManager.PERMISSION_GRANTED
-                if (isAllowed) taken() else allow.launch(Manifest.permission.CAMERA)
+                val camera = Manifest.permission.CAMERA
+                if (context.hasPermission(camera)) taken() else allow.launch(camera)
             },
             onGallery = {
                 try {

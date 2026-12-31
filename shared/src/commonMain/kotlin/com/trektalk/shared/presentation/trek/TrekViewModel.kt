@@ -4,36 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.phone.TrackingControl
 import com.trektalk.shared.data.sos.SosCenter
-import com.trektalk.shared.data.squad.OwnPicture
-import com.trektalk.shared.data.squad.SquadRepository
-import com.trektalk.shared.data.squad.SquadTreks
-import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.data.squad.WhereaboutsSource
+import com.trektalk.shared.data.squad.*
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.maps.Place
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.asState
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.scan
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 /** A shorter gap is usual on a trek, and the phone connects again by itself. */
 private const val UNREACHABLE_SECONDS = 10L

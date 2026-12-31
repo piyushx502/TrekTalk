@@ -1,20 +1,14 @@
 package com.trektalk.app.tracking
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationManager
-import android.app.Service
+import android.app.*
 import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Looper
-import com.trektalk.app.R
-import com.trektalk.app.StartedByTest
+import android.os.*
+import com.trektalk.app.*
 import com.trektalk.app.push.Tap
 import com.trektalk.app.push.tapOf
-import com.trektalk.app.stopApp
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
@@ -32,9 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.*
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 

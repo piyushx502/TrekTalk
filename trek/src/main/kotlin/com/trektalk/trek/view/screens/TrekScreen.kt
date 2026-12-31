@@ -1,22 +1,12 @@
 package com.trektalk.trek.view.screens
 
 import android.Manifest
-import android.location.LocationManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -29,56 +19,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.MapAndSheet
-import com.trektalk.design.components.MapMarker
-import com.trektalk.design.components.MapMarkerLook
-import com.trektalk.design.components.MapPoint
-import com.trektalk.design.components.PillSign
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.SheetSlide
-import com.trektalk.design.components.SosTouch
-import com.trektalk.design.components.TrackMap
-import com.trektalk.design.components.hasPreciseLocation
-import com.trektalk.design.components.keptDuringSos
-import com.trektalk.design.components.openAppSettings
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
 import com.trektalk.shared.domain.squad.MarkerLook
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.shared.presentation.trek.TrekViewModel
 import com.trektalk.trek.R
-import com.trektalk.trek.view.components.CompanyKey
-import com.trektalk.trek.view.components.CompanyQuestions
-import com.trektalk.trek.view.components.CompanyStep
-import com.trektalk.trek.view.components.FinishSheet
-import com.trektalk.trek.view.components.JoinSheet
-import com.trektalk.trek.view.components.JoinWays
-import com.trektalk.trek.view.components.LocationOffSheet
-import com.trektalk.trek.view.components.MarkerCard
-import com.trektalk.trek.view.components.ModeSheet
-import com.trektalk.trek.view.components.PermissionExplanation
-import com.trektalk.trek.view.components.PersonSlot
-import com.trektalk.trek.view.components.PhaseActions
-import com.trektalk.trek.view.components.PhaseContent
-import com.trektalk.trek.view.components.RecordingStrip
-import com.trektalk.trek.view.components.TrekCheckButton
-import com.trektalk.trek.view.components.TrekCheckKey
-import com.trektalk.trek.view.components.TrekKey
-import com.trektalk.trek.view.components.TrekPhase
-import com.trektalk.trek.view.components.WhoSheet
-import com.trektalk.trek.view.components.hasRoomForClimb
-import com.trektalk.trek.view.components.phase
-import com.trektalk.trek.view.components.rememberClimb
-import com.trektalk.trek.view.components.rememberMountain
-import com.trektalk.trek.view.components.sinkingGround
+import com.trektalk.trek.view.components.*
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 
@@ -95,106 +47,81 @@ fun TrekRoute(
     // The state changes every second, because it has a clock.
     val hasContact by remember(sos) { derivedStateOf { sos.value.emergencyNumber.isNotEmpty() } }
     val textsItself by remember(sos) { derivedStateOf { sos.value.textsItself } }
+    // Notifications are asked for together with the location.
+    val location = rememberLocationAccess(onAnswered = pushViewModel::look)
+    var locationOff by remember { mutableStateOf(false) }
+
+    TrekScreen(
+        state,
+        TrekUser(location.isAllowed, location.isDenied, hasContact, textsItself, usualMode),
+        TrekActions(
+            onAllow = location.ask,
+            onSettings = context::openAppSettings,
+            onFollowPhone = viewModel::followPhone,
+            mayStart = {
+                locationOff = !context.isLocationOn()
+                !locationOff
+            },
+            onStart = { mode, company, asked ->
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                viewModel.start(mode, company, asked)
+                sosViewModel.trekStarted()
+            },
+            onCompany = viewModel::changeCompany,
+            onChangeMode = viewModel::changeMode,
+            onFinish = viewModel::finish,
+            onFinishInterrupted = viewModel::finishInterrupted,
+            onLook = {
+                onTrek(it)
+                viewModel.closeSaved()
+            },
+            onCloseSaved = viewModel::closeSaved,
+            onContact = sosViewModel::setEmergencyNumber,
+            onContactName = sosViewModel::nameFirstContact,
+            join = JoinWays(
+                onAsk = viewModel::askToJoin,
+                onJoin = { roomId, mode ->
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    viewModel.join(roomId, mode)
+                    sosViewModel.trekStarted()
+                },
+                onNotComing = viewModel::notComing,
+                onAnswered = viewModel::joinAnswered,
+            ),
+        ),
+        sosButton, checkButton = { TrekCheckButton(push.push, onCheck) },
+    )
+    LocationOffSheet(
+        location.isAllowed && locationOff, state.isSosActive, sosButton, onClose = { locationOff = false },
+    )
+}
+
+/** Whether the app may know the location. [ask] opens the question of Android. */
+private class LocationAccess(val isAllowed: Boolean, val isDenied: Boolean, val ask: () -> Unit)
+
+@Composable
+private fun rememberLocationAccess(onAnswered: () -> Unit): LocationAccess {
+    val context = LocalContext.current
     var allowed by remember { mutableStateOf(context.hasPreciseLocation()) }
     var denied by rememberSaveable { mutableStateOf(false) }
-    var locationOff by remember { mutableStateOf(false) }
 
     // The permission can also be changed in Android's settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = context.hasPreciseLocation() }
 
-    val permissionRequest = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
+    val question = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         allowed = context.hasPreciseLocation()
         denied = !allowed
-        // Notifications were asked for together with the location.
-        pushViewModel.look()
+        onAnswered()
     }
-
-    TrekScreen(
-        state = state,
-        isAllowed = allowed,
-        isDenied = denied,
-        sosButton = sosButton,
-        checkButton = { TrekCheckButton(push.push, onCheck) },
-        onAllow = { permissionRequest.launch(requiredPermissions()) },
-        onSettings = context::openAppSettings,
-        onFollowPhone = viewModel::followPhone,
-        mayStart = {
-            val isOn = context.getSystemService(LocationManager::class.java).isLocationEnabled
-            locationOff = !isOn
-            isOn
-        },
-        onStart = { mode, company, asked ->
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            viewModel.start(mode, company, asked)
-            sosViewModel.trekStarted()
-        },
-        onCompany = viewModel::changeCompany,
-        joinWays = JoinWays(
-            onAsk = viewModel::askToJoin,
-            onJoin = { roomId, mode ->
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                viewModel.join(roomId, mode)
-                sosViewModel.trekStarted()
-            },
-            onNotComing = viewModel::notComing,
-            onAnswered = viewModel::joinAnswered,
-        ),
-        hasContact = hasContact,
-        onContact = sosViewModel::setEmergencyNumber,
-        onContactName = sosViewModel::nameFirstContact,
-        textsItself = textsItself,
-        onFinish = viewModel::finish,
-        onFinishInterrupted = viewModel::finishInterrupted,
-        usualMode = usualMode,
-        onChangeMode = viewModel::changeMode,
-        onLook = {
-            onTrek(it)
-            viewModel.closeSaved()
-        },
-        onCloseSaved = viewModel::closeSaved,
-    )
-    LocationOffSheet(allowed && locationOff, state.isSosActive, sosButton, onClose = { locationOff = false })
+    return LocationAccess(allowed, denied) { question.launch(requiredPermissions()) }
 }
 
 @Composable
 fun TrekScreen(
-    state: TrekState,
-    isAllowed: Boolean,
-    isDenied: Boolean,
-    sosButton: @Composable (Modifier) -> Unit,
-    checkButton: @Composable () -> Unit,
-    onAllow: () -> Unit,
-    onSettings: () -> Unit,
-    onFollowPhone: () -> Unit,
-    onStart: (TrackingMode, TrekCompany, asked: Set<Long>?) -> Unit,
-    onFinish: () -> Unit,
-    onFinishInterrupted: () -> Unit,
-    onCompany: (TrekCompany, asked: Set<Long>?) -> Unit,
-    hasContact: Boolean,
-    onContact: (String) -> Unit,
-    mayStart: () -> Boolean = { true },
-    usualMode: TrackingMode? = null,
-    background: CoroutineContext = Dispatchers.Default,
-    textsItself: Boolean = false,
-    onChangeMode: (TrackingMode) -> Unit = {},
-    onContactName: (String) -> Unit = {},
-    joinWays: JoinWays = JoinWays(),
-    onLook: (Long) -> Unit = {},
-    onCloseSaved: () -> Unit = {},
+    state: TrekState, user: TrekUser, actions: TrekActions, sosButton: @Composable (Modifier) -> Unit,
+    checkButton: @Composable () -> Unit, background: CoroutineContext = Dispatchers.Default,
 ) {
-    // Null until a mode is chosen here, which is asked without a usual one and counts for one trek only.
-    var chosen by rememberSaveable { mutableStateOf<TrackingMode?>(null) }
-    val mode = usualMode ?: chosen ?: TrackingMode.Endurance
-    val asked = mode.takeIf { usualMode == null }
-    // The trek that the question about finishing is for.
-    var finishing by rememberSaveable { mutableStateOf<Long?>(null) }
-    var recenter by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
-    var step by rememberSaveable { mutableStateOf(CompanyStep.None) }
-    // The squad whose list of people is open.
-    var who by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = rememberTrekOpen()
 
     // While a finger holds SOS, nothing around it may change. Holding it can start a recording, for example. When the
     // finger is lifted, all catches up. Only the questions below follow the state itself, because an SOS closes them.
@@ -205,141 +132,162 @@ fun TrekScreen(
     val placedSos: @Composable (Modifier) -> Unit = { place ->
         sosButton(place.onGloballyPositioned { sosPlace[0] = it.boundsInRoot() })
     }
-    if (!keptDuringSos(isAllowed)) {
+    if (!keptDuringSos(user.isAllowed)) {
         refused[0] = true
-        PermissionExplanation(placedSos, keptDuringSos(isDenied), unlessSosHeld(onAllow), unlessSosHeld(onSettings))
+        // It belongs to a trek that is measured, so it must not come back by itself later.
+        LaunchedEffect(Unit) { open.isChangingMode = false }
+        PermissionExplanation(
+            placedSos, keptDuringSos(user.isDenied), unlessSosHeld(actions.onAllow), unlessSosHeld(actions.onSettings),
+        )
         return
     }
+    TrekPage(
+        state, seen, user, open, actions, placedSos, checkButton, background,
+        Modifier.sinkingGround({ refused[0].also { refused[0] = false } }) { sosPlace[0] },
+    )
+    TrekQuestions(state, user, open, actions, sosButton)
+}
 
+/** The map, and the trek in the sheet over it. [seen] is the [state] that stands still while a finger holds SOS. */
+@Composable
+private fun TrekPage(
+    state: TrekState, seen: TrekState, user: TrekUser, open: TrekOpen, actions: TrekActions,
+    sosButton: @Composable (Modifier) -> Unit, checkButton: @Composable () -> Unit, background: CoroutineContext,
+    modifier: Modifier,
+) {
+    val mode = open.mode(user)
+    val asked = mode.takeIf { user.usualMode == null }
     val phase = seen.phase(asked)
     // Another finger could press a button that no longer fits.
     val latest by rememberUpdatedState(state.phase(asked))
     val isRecording = phase is TrekPhase.Recording
-    LaunchedEffect(isRecording) { if (isRecording) chosen = null }
+    LaunchedEffect(isRecording) { if (isRecording) open.chosenMode = null }
     // Pushed down, so that the map is free.
-    var isChangingMode by rememberSaveable { mutableStateOf(false) }
     var isSmall by rememberSaveable(seen.current?.trek?.id) { mutableStateOf(false) }
+    // It changes every second. As a state, only the card that shows it is drawn again.
+    val whereabouts = rememberUpdatedState(seen.whereabouts)
+    val hasClimb = hasRoomForClimb()
+    val climb = rememberClimb(if (isRecording && hasClimb) seen.current?.points else null, background)
+    val mountain = rememberMountain(seen.saved.takeIf { phase is TrekPhase.Saved }, background)
+    val onStart: () -> Unit = {
+        if (actions.mayStart()) {
+            // An unfinished trek goes on with the company it had, if it had one.
+            val old = state.company.chosen.takeIf { phase !is TrekPhase.Before }
+            if (old == null) open.step = CompanyStep.Start else actions.onStart(mode, old, null)
+        }
+    }
+
+    MapAndSheet(
+        modifier = modifier,
+        map = { covered ->
+            PeopleMap(seen, covered, open.recenter) { if (!SosTouch.isHeld) open.selected = it }
+        },
+        sheet = {
+            PhaseContent(
+                phase, { latest }, open, actions, checkButton, climb.takeIf { hasClimb }, mountain,
+                now = { whereabouts.value.now },
+            )
+        },
+        actions = {
+            PhaseActions(phase, { latest }, actions, onStart, onFinish = { open.finishing = state.current?.trek?.id })
+        },
+        sosButton = sosButton,
+        slide = (phase as? TrekPhase.Recording)?.let { SheetSlide(isSmall, { isSmall = it }) { RecordingStrip(it) } },
+        start = { SquadSign(state, seen, phase, whereabouts, open) },
+        sign = {
+            PillSign(
+                DesignR.drawable.ic_my_location, stringResource(R.string.my_location),
+                onClick = {
+                    actions.onFollowPhone()
+                    open.recenter++
+                },
+            )
+        },
+    )
+}
+
+/** The own way and the people of the squad. */
+@Composable
+private fun PeopleMap(seen: TrekState, covered: Covered, recenter: Int, onMarker: (Long?) -> Unit) {
     val points = seen.current?.points
     val trail = remember(points) { points.orEmpty().map { MapPoint(it.latitude, it.longitude) } }
     val members = seen.whereabouts.markers
     val markers = remember(members) { members.map { it.toMapMarker() } }
     val focus = seen.focus?.let { MapPoint(it.latitude, it.longitude) }
-    // It changes every second. As a state, only the card that shows it is drawn again.
-    val whereabouts = rememberUpdatedState(seen.whereabouts)
-    val hasClimb = hasRoomForClimb()
-    val climb = rememberClimb(if (isRecording && hasClimb) points else null, background)
-    val mountain = rememberMountain(seen.saved.takeIf { phase is TrekPhase.Saved }, background)
-
-    MapAndSheet(
-        modifier = Modifier.sinkingGround({ refused[0].also { refused[0] = false } }) { sosPlace[0] },
-        map = { covered ->
-            TrackMap(
-                points = trail,
-                followPosition = true,
-                recenter = recenter,
-                markers = markers,
-                onMarker = { if (!SosTouch.isHeld) selected = it },
-                focus = focus,
-                covered = covered,
-                // As usual during an own SOS, because a face says nothing then.
-                ownPicture = seen.ownPicture.takeUnless { seen.isSosActive },
-            )
-        },
-        sheet = {
-            PhaseContent(
-                phase, { latest }, onMode = { chosen = it }, checkButton, climb.takeIf { hasClimb },
-                onChangeMode = { isChangingMode = true }, mountain, now = { whereabouts.value.now },
-                onJoin = { joinWays.onAsk(it.roomId) },
-                onWho = { who = state.company.treksToJoin.firstOrNull()?.roomId },
-            )
-        },
-        actions = {
-            PhaseActions(
-                phase, { latest },
-                onStart = {
-                    if (mayStart()) {
-                        // An unfinished trek goes on with the company it had, if it had one.
-                        val old = state.company.chosen.takeIf { phase !is TrekPhase.Before }
-                        if (old == null) step = CompanyStep.Start else onStart(mode, old, null)
-                    }
-                },
-                onFinish = { finishing = state.current?.trek?.id }, onFinishInterrupted,
-                onLook, onCloseSaved,
-            )
-        },
-        sosButton = placedSos,
-        slide = (phase as? TrekPhase.Recording)?.let { SheetSlide(isSmall, { isSmall = it }) { RecordingStrip(it) } },
-        start = {
-            PersonOr(whereabouts, selected, onClose = unlessSosHeld { selected = null }) {
-                if (isRecording && seen.company.isKnown) {
-                    CompanyKey(
-                        seen.company, canChange = !seen.isSosActive && seen.company.squads.isNotEmpty(),
-                        // Not while it makes way for a person's card.
-                        onChange = unlessSosHeld {
-                            val squad = state.company.chosenSquad
-                            when {
-                                selected != null -> Unit
-                                squad?.trek?.isMine == true -> who = squad.roomId
-                                else -> step = CompanyStep.Change
-                            }
-                        },
-                    )
-                }
-                val before = (phase as? TrekPhase.Before)?.onTrek
-                val trek = before?.trek
-                if (trek != null) {
-                    TrekKey(before, trek, unlessSosHeld { if (selected == null) who = before.roomId })
-                }
-            }
-        },
-        sign = {
-            PillSign(
-                DesignR.drawable.ic_my_location, stringResource(R.string.my_location),
-                onClick = {
-                    onFollowPhone()
-                    recenter++
-                },
-            )
-        },
+    TrackMap(
+        points = trail,
+        followPosition = true,
+        recenter = recenter,
+        markers = markers,
+        onMarker = onMarker,
+        focus = focus,
+        covered = covered,
+        // As usual during an own SOS, because a face says nothing then.
+        ownPicture = seen.ownPicture.takeUnless { seen.isSosActive },
     )
+}
 
-    CompanyQuestions(
-        step, { step = it }, state, isContinuing = state.current != null, hasContact, sosButton,
-        onStart = { company, asked -> onStart(mode, company, asked) }, onCompany, onContact, textsItself,
-        onContactName,
-    )
-    // One question at a time. A tapped notification can come while another one is open.
-    val isAsking = step != CompanyStep.None || who != null || isChangingMode || finishing != null
+/** The squad of the trek, above the map. */
+@Composable
+private fun SquadSign(
+    state: TrekState, seen: TrekState, phase: TrekPhase, whereabouts: State<Whereabouts>, open: TrekOpen,
+) = PersonOr(whereabouts, open.selected, onClose = unlessSosHeld { open.selected = null }) {
+    if (phase is TrekPhase.Recording && seen.company.isKnown) {
+        CompanyKey(
+            seen.company, canChange = !seen.isSosActive && seen.company.squads.isNotEmpty(),
+            // Not while it makes way for a person's card.
+            onChange = unlessSosHeld {
+                val squad = state.company.chosenSquad
+                when {
+                    open.selected != null -> Unit
+                    squad?.trek?.isMine == true -> open.who = squad.roomId
+                    else -> open.step = CompanyStep.Change
+                }
+            },
+        )
+    }
+    val before = (phase as? TrekPhase.Before)?.onTrek
+    val trek = before?.trek
+    if (trek != null) {
+        TrekKey(before, trek, unlessSosHeld { if (open.selected == null) open.who = before.roomId })
+    }
+}
+
+/** One question at a time. They follow the state itself, because an SOS closes them. */
+@Composable
+private fun TrekQuestions(
+    state: TrekState, user: TrekUser, open: TrekOpen, actions: TrekActions, sosButton: @Composable (Modifier) -> Unit,
+) {
+    CompanyQuestions(state, user, open, actions, sosButton)
+    // A tapped notification can come while another question is open.
     LaunchedEffect(state.joiningRoomId) {
         if (state.joiningRoomId != null) {
             SosTouch.awaitEnd()
-            step = CompanyStep.None
-            who = null
-            isChangingMode = false
-            finishing = null
+            open.closeQuestions()
         }
     }
-    if (!isAsking) {
+    if (!open.isAsking) {
         JoinSheet(
-            state, usualMode, sosButton, joinWays, mayStart,
+            state, user.usualMode, actions, sosButton,
             onContinue = {
                 val old = state.company.chosen
                 if (old == null) {
-                    joinWays.onAnswered()
-                    step = CompanyStep.Start
+                    actions.join.onAnswered()
+                    open.step = CompanyStep.Start
                 } else {
-                    onStart(mode, old, null)
+                    actions.onStart(open.mode(user), old, null)
                 }
             },
-            onFinishInterrupted,
         )
     }
     WhoSheet(
-        who, state, sosButton, onClose = { who = null }, onChange = { step = CompanyStep.Change },
-        onJoin = joinWays.onAsk,
+        open.who, state, sosButton, onClose = { open.who = null }, onChange = { open.step = CompanyStep.Change },
+        onJoin = actions.join.onAsk,
     )
-    ModeSheet(isChangingMode, state, sosButton, onChangeMode, onClose = { isChangingMode = false })
-    FinishSheet(finishing, state, sosButton, onFinish, onClose = { finishing = null })
+    ModeSheet(
+        open.isChangingMode, state, sosButton, actions.onChangeMode, onClose = { open.isChangingMode = false },
+    )
+    FinishSheet(open.finishing, state, sosButton, actions.onFinish, onClose = { open.finishing = null })
 }
 
 /**
@@ -383,9 +331,8 @@ private fun Preview(current: TrekView?, isRecording: Boolean, isGpsOn: Boolean =
     Surface {
         TrekScreen(
             TrekState(current, isRecording, isGpsOn, whereabouts = Whereabouts(0)),
-            isAllowed = true, isDenied = false, sosButton = {}, checkButton = { TrekCheckKey(2) {} },
-            onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
-            onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
+            TrekUser(isAllowed = true, isDenied = false, hasContact = true), NoTrekActions,
+            sosButton = {}, checkButton = { TrekCheckKey(2) {} },
         )
     }
 }

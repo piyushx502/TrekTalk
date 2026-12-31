@@ -1,17 +1,11 @@
 package com.trektalk.app.push
 
-import android.app.job.JobInfo
-import android.app.job.JobParameters
-import android.app.job.JobScheduler
-import android.app.job.JobService
+import android.app.job.*
 import android.content.ComponentName
 import android.content.Context
 import com.trektalk.shared.data.push.PushAddress
 import com.trektalk.shared.data.push.RENEW_SECONDS
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import org.koin.android.ext.android.inject
 
 /** Renews the address about once a week if nobody opens the app. Whether it is due, [PushAddress] decides. */

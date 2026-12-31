@@ -1,16 +1,11 @@
 package com.trektalk.app.sos
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioTrack
+import android.media.*
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.sin
+import kotlin.math.*
 
 /** Makes the noise for the SOS of others. Call from the main thread. */
 class SosRinger(context: Context) {

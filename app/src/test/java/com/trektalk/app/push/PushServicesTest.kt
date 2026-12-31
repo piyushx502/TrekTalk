@@ -11,11 +11,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.RemoteMessage
 import com.trektalk.app.StartedByTest
 import com.trektalk.app.stopApp
-import com.trektalk.shared.data.push.Manner
-import com.trektalk.shared.data.push.Notice
-import com.trektalk.shared.data.push.NoticeBoard
-import com.trektalk.shared.data.push.PhotoAlarm
-import com.trektalk.shared.data.push.Siren
+import com.trektalk.shared.data.push.*
 import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,9 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.*
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 

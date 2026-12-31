@@ -1,61 +1,17 @@
 package com.trektalk.shared.data.squad
 
-import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.crypto.InviteLock
-import com.trektalk.shared.domain.crypto.MemberCard
-import com.trektalk.shared.domain.crypto.PhoneKeys
-import com.trektalk.shared.domain.crypto.createSquadKey
+import com.trektalk.shared.domain.crypto.*
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.secondsNow
-import com.trektalk.shared.domain.squad.JoinAttempt
-import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Notice
-import com.trektalk.shared.domain.squad.PictureChange
-import com.trektalk.shared.domain.squad.Position
-import com.trektalk.shared.domain.squad.Squad
-import com.trektalk.shared.domain.squad.SquadNotice
-import com.trektalk.shared.domain.squad.SquadProblem
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.squad.cleanSquadName
-import com.trektalk.shared.domain.squad.ordered
-import com.trektalk.shared.domain.squad.squadTitle
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.network.AppError
-import com.trektalk.shared.storage.Lane
-import com.trektalk.shared.storage.SquadCard
-import com.trektalk.shared.storage.SquadCardDao
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.storage.*
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.updateAndGet
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 private const val REQUEST_LASTS_SECONDS = 24 * 60 * 60L
 
@@ -108,8 +64,8 @@ class SquadRepository(
 
     /** Every squad with everything a screen shows of it. */
     val summaries: Flow<List<SquadSummary>> = combine(
-        joined.flatMapLatest(::sketches),
-        people, database.voiceDao().observeAllMissed(), database.squadCardDao().observeAll(),
+        ofEverySquad(::sketch).map { it.values }, people, database.voiceDao().observeAllMissed(),
+        database.squadCardDao().observeAll(),
         combine(isRecording, trek.company, runningTreks(database, store, now)) { _, _, treks -> treks },
     ) { sketches, members, missed, cards, treks ->
         val byRoom = members.groupBy { it.roomId }
@@ -130,19 +86,26 @@ class SquadRepository(
         }.ordered(shownTrekRoomId)
     }.distinctUntilChanged()
 
-    private fun sketches(all: List<Current>): Flow<List<SquadSummary>> =
-        if (all.isEmpty()) flowOf(emptyList()) else combine(all.map(::sketch)) { it.toList() }
+    /** What [look] finds in each squad, by roomId. */
+    private fun <T> ofEverySquad(look: (Current) -> Flow<T>): Flow<Map<String, T>> = joined.flatMapLatest { all ->
+        if (all.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            combine(all.map { one -> look(one).map { one.squad.roomId to it } }) { it.toMap() }
+        }
+    }
 
     private fun sketch(current: Current): Flow<SquadSummary> = current.session.run {
-        combine(state, role, requests) { link, role, requests ->
-            SquadSummary(current.squad.roomId, current.squad.invite, link = link, role = role, requests = requests)
+        combine(state, role, knownRequests) { link, role, requests ->
+            SquadSummary(
+                current.squad.roomId, current.squad.invite, link = link, role = role, requests = requests.orEmpty(),
+            )
         }
     }
 
     /** The connection to one squad. Null as long as this phone is not in it. */
-    fun link(roomId: String): Flow<LinkState?> = joined.flatMapLatest { all ->
-        all.find { it.squad.roomId == roomId }?.session?.state ?: flowOf<LinkState?>(null)
-    }.distinctUntilChanged()
+    fun link(roomId: String): Flow<LinkState?> =
+        ofEverySquad { it.session.state }.map { it[roomId] }.distinctUntilChanged()
 
     /** The squads whose people are on the map: the one of the trek, or without a trek all of them. */
     private val roomsOnMap: Flow<(String) -> Boolean> = combine(isRecording, trek.company) { recording, company ->
@@ -168,22 +131,16 @@ class SquadRepository(
     val notice: StateFlow<SquadNotice?> = mutableNotice.asStateFlow()
 
     /** A connected squad's server cannot take pictures yet, so this phone's stays on the phone. */
-    val hasNoPictures: Flow<Boolean> = joined.flatMapLatest { all ->
-        if (all.isEmpty()) flowOf(false) else combine(all.map { it.session.hasNoPictures }) { none -> none.any { it } }
-    }.distinctUntilChanged()
+    val hasNoPictures: Flow<Boolean> =
+        ofEverySquad { it.session.hasNoPictures }.map { true in it.values }.distinctUntilChanged()
 
     /** All squads this phone is in. */
     val rooms: Flow<List<String>> = joined.map { all -> all.map { it.squad.roomId } }.distinctUntilChanged()
     val roomIds: List<String> get() = joined.value.map { it.squad.roomId }
 
     /** Those that were deleted on the server, until the user leaves them. */
-    val goneRooms: Flow<Set<String>> = joined.flatMapLatest { all ->
-        if (all.isEmpty()) {
-            flowOf(emptySet())
-        } else {
-            combine(all.map { it.session.state }) { all.map { it.squad.roomId }.toSet() - all.living().toSet() }
-        }
-    }.distinctUntilChanged()
+    val goneRooms: Flow<Set<String>> = ofEverySquad { it.session.state }
+        .map { links -> links.filterValues { it == LinkState.SquadGone }.keys }.distinctUntilChanged()
 
     /** Without those that were deleted on the server. Only these can get an SOS. */
     val livingRooms: Flow<List<String>> = joined.flatMapLatest { all ->
@@ -309,12 +266,8 @@ class SquadRepository(
     }
 
     /** Changes what everyone in the squad sees. */
-    suspend fun setLook(roomId: String, name: String, color: Int, picture: PictureChange): SquadProblem? {
-        val problem = inSquad(roomId, otherwise = SquadProblem.LookNotSaved) {
-            it.setLook(cleanSquadName(name), color, picture)
-        }
-        return problem
-    }
+    suspend fun setLook(roomId: String, name: String, color: Int, picture: PictureChange): SquadProblem? =
+        inSquad(roomId, otherwise = SquadProblem.LookNotSaved) { it.setLook(cleanSquadName(name), color, picture) }
 
     suspend fun setPinned(roomId: String, isPinned: Boolean) = changeCard(roomId) { setPinned(roomId, isPinned) }
     suspend fun setMuted(roomId: String, isMuted: Boolean) = changeCard(roomId) { setMuted(roomId, isMuted) }
@@ -395,15 +348,9 @@ class SquadRepository(
     }
 
     /** Who waits to join, by roomId. A squad is missing until the server was asked about it. */
-    val knownRequests: Flow<Map<String, List<JoinRequest>>> = joined.flatMapLatest { all ->
-        if (all.isEmpty()) {
-            flowOf(emptyMap())
-        } else {
-            combine(all.map { it.session.knownRequests }) { found ->
-                all.indices.mapNotNull { i -> found[i]?.let { all[i].squad.roomId to it } }.toMap()
-            }
-        }
-    }.distinctUntilChanged()
+    val knownRequests: Flow<Map<String, List<JoinRequest>>> = ofEverySquad { it.session.knownRequests }
+        .map { all -> all.mapNotNull { (roomId, requests) -> requests?.let { roomId to it } }.toMap() }
+        .distinctUntilChanged()
 
     private fun session(roomId: String) = joined.value.find { it.squad.roomId == roomId }?.session
 
@@ -428,15 +375,9 @@ class SquadRepository(
      * The connected squads, once all of them have read everything that is more urgent than photos. A squad without a
      * connection does not hold up the others.
      */
-    val roomsReadyForPhotos: Flow<Set<String>> = joined.flatMapLatest { all ->
-        if (all.isEmpty()) {
-            flowOf(emptySet())
-        } else {
-            combine(all.map { it.session.isReadyForPhotos }) { ready ->
-                val connected = all.indices.filter { ready[it] != null }
-                if (connected.all { ready[it] == true }) connected.map { all[it].squad.roomId }.toSet() else emptySet()
-            }
-        }
+    val roomsReadyForPhotos: Flow<Set<String>> = ofEverySquad { it.session.isReadyForPhotos }.map { all ->
+        val connected = all.filterValues { it != null }
+        if (false in connected.values) emptySet<String>() else connected.keys
     }.distinctUntilChanged()
 
     private suspend fun inSquad(
@@ -596,25 +537,25 @@ class SquadRepository(
     private suspend fun tellServer(rooms: Set<String>) {
         var pause = 1L
         for (roomId in rooms) {
-            while (true) {
-                val done = serverLock.withLock {
-                    try {
-                        // Skip it if the phone has asked to join this squad again in the meantime.
-                        if (roomId in store.leaving) server.leave(roomId)
-                        withContext(io) { store.leaving -= roomId }
-                        true
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        false
-                    }
-                }
-                if (done) break
+            while (!isTold(roomId)) {
                 delay(pause * 1000)
                 pause = (pause * 2).coerceAtMost(16)
             }
         }
         leaving.value = store.leaving
+    }
+
+    private suspend fun isTold(roomId: String): Boolean = serverLock.withLock {
+        try {
+            // Skip it if the phone has asked to join this squad again in the meantime.
+            if (roomId in store.leaving) server.leave(roomId)
+            withContext(io) { store.leaving -= roomId }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun start(squad: Squad) = Current(

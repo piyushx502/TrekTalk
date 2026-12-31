@@ -8,13 +8,7 @@ import com.trektalk.shared.domain.chat.ChatPreview
 import com.trektalk.shared.presentation.asState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.*
 
 /** [hits] are for these [words]. Null until the first search is done. */
 data class FoundMessages(val words: String, val hits: List<ChatHit>)

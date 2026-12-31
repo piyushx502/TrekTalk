@@ -1,13 +1,15 @@
 package com.trektalk.design.components
 
+import android.icu.text.DateFormat as PhoneDateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.em
 import com.trektalk.design.R
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
 import java.util.Locale
 
 fun formatDistance(meters: Double): String = String.format(Locale.getDefault(), "%.2f km", meters / 1000)
@@ -38,6 +40,16 @@ fun formatMegabytes(bytes: Long): String = when {
     bytes <= 0 -> "0 MB"
     bytes < 1_000_000 -> "< 1 MB"
     else -> String.format(Locale.getDefault(), "%,.0f MB", bytes / 1e6)
+}
+
+/** A date in the order of the phone's language. [parts] are letters such as yMMM. */
+fun dateText(time: Long, parts: String): String =
+    PhoneDateFormat.getInstanceForSkeleton(parts, Locale.getDefault()).format(Date(time))
+
+/** Such as Sunday, October 11. The year only if it is another one than [now]. */
+fun weekdayText(time: Long, now: LocalDate = LocalDate.now()): String {
+    val year = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).year
+    return dateText(time, if (year == now.year) "MMMMEEEEd" else "yMMMMEEEEd")
 }
 
 /** How long ago something was. */

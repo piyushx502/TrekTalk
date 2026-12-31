@@ -1,22 +1,10 @@
 package com.trektalk.trek.view.components
 
 import android.content.Intent
-import android.location.LocationManager
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -25,11 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.keptDuringSos
-import com.trektalk.design.components.openSettings
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.trek.TrekState
@@ -122,7 +106,7 @@ internal fun LocationOffSheet(
     if (!isAsked) return
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (context.getSystemService(LocationManager::class.java).isLocationEnabled) onClose()
+        if (context.isLocationOn()) onClose()
     }
     if (isSosActive) {
         LaunchedEffect(Unit) { onClose() }
@@ -147,10 +131,7 @@ internal fun LocationOffContent(onSettings: () -> Unit, onCancel: () -> Unit) = 
 private fun Answers(
     text: String, confirm: String, dismiss: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
 ) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {
-    Text(
-        text, Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s, bottom = Space.s),
-        LocalPageColors.current.quiet, style = MaterialTheme.typography.bodyLarge,
-    )
+    QuietText(text, Modifier.padding(horizontal = Space.xs, vertical = Space.s), MaterialTheme.typography.bodyLarge)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m), Arrangement.spacedBy(Space.m)) {
         PillButton(confirm, onConfirm, Modifier.weight(1f))
         PillButton(dismiss, onDismiss, Modifier.weight(1f), isQuiet = true)

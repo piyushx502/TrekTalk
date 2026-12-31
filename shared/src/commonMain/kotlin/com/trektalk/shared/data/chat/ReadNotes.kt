@@ -2,16 +2,11 @@ package com.trektalk.shared.data.chat
 
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.storage.ChatRow
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.storage.*
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The others are told what was read at most this often, because it reaches every phone and uses up the free limit. */
 private const val READ_NOTE_SECONDS = 10L
@@ -35,28 +30,28 @@ internal class ReadNotes(
 ) {
     private val dao = database.chatDao()
     private val noteTimes = ArrayDeque<Long>()
+    private val lastTold = mutableMapOf<String, Long>()
+    private val waiting = mutableSetOf<String>()
 
     suspend fun run() {
-        val lastTold = mutableMapOf<String, Long>()
-        val waiting = mutableSetOf<String>()
         dao.observeReadDue().distinctUntilChanged().collect { rooms ->
-            for (roomId in rooms) {
-                if (roomId in waiting) continue
-                scope.launch {
-                    while (waiting.add(roomId)) {
-                        val pause = noteSeconds()
-                        val since = lastTold[roomId]?.let { now() - it } ?: pause
-                        // A clock that was set back must not hold it up for long.
-                        delay((pause - since).coerceIn(0, pause) * 1000)
-                        lastTold[roomId] = now()
-                        noteTimes += now()
-                        tell(roomId)
-                        // Before it looks again, so that nothing read at this moment is forgotten.
-                        waiting -= roomId
-                        if (withContext(io) { dao.room(roomId) }?.isReadDue != true) break
-                    }
-                }
-            }
+            for (roomId in rooms - waiting) scope.launch { tellInTime(roomId) }
+        }
+    }
+
+    /** Again and again, until everything that was read in this squad is told. */
+    private suspend fun tellInTime(roomId: String) {
+        while (waiting.add(roomId)) {
+            val pause = noteSeconds()
+            val since = lastTold[roomId]?.let { now() - it } ?: pause
+            // A clock that was set back must not hold it up for long.
+            delay((pause - since).coerceIn(0, pause) * 1000)
+            lastTold[roomId] = now()
+            noteTimes += now()
+            tell(roomId)
+            // Before it looks again, so that nothing read at this moment is forgotten.
+            waiting -= roomId
+            if (withContext(io) { dao.room(roomId) }?.isReadDue != true) break
         }
     }
 

@@ -1,19 +1,8 @@
 package com.trektalk.profile.view.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -23,29 +12,17 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 import androidx.compose.ui.util.lerp
 import com.trektalk.design.components.part
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.following
-import com.trektalk.design.theme.leading
+import com.trektalk.design.theme.*
 import com.trektalk.profile.R
 
 private const val HIGHEST_BAR = 92f
@@ -66,28 +43,21 @@ internal class MonthBar(val middle: Float, val height: Float, val color: Color)
 /** The months of one year. [opened] is how far one of them has opened into its days, from 0 to 1. */
 @Composable
 internal fun MonthBars(
-    meters: List<Double>, marked: Int, name: @Composable (Int) -> String, opened: () -> Float,
-    onOpen: ((Int) -> Unit)?,
+    meters: List<Double>, marked: Int, name: @Composable (Int) -> String, opened: () -> Float, canOpen: Boolean,
+    onOpen: (Int) -> Unit,
 ) {
     val most = meters.maxOrNull() ?: 0.0
+    val fading = { 1 - part(opened(), 0f, 0.4f) }
     Row(Modifier.fillMaxWidth()) {
         meters.forEachIndexed { month, value ->
-            val spoken = name(month)
             val color = barColor(month == marked)
-            val touch = if (onOpen == null) {
-                Modifier
-            } else {
-                Modifier.clickable(
-                    interactionSource = null, indication = null, role = Role.Button,
-                    onClickLabel = stringResource(R.string.profile_show_days),
-                ) { onOpen(month) }
-            }
+            val label = stringResource(R.string.profile_show_days)
+            val touch = if (canOpen) Modifier.tap(label) { onOpen(month) } else Modifier
             BarColumn(
-                monthLetter(month), spoken, month == marked, Modifier.weight(1f).then(touch),
-                letterAlpha = { 1 - part(opened(), 0f, 0.4f) },
+                monthLetter(month), name(month), month == marked, Modifier.weight(1f).then(touch), fading,
             ) {
                 // The marked one is the one that opens. From then on, the days stand in its place.
-                val alpha = if (month == marked && opened() > 0f) 0f else 1 - part(opened(), 0f, 0.4f)
+                val alpha = if (month == marked && opened() > 0f) 0f else fading()
                 drawBar(size.width / 2, barHeight(value, most), color.value.copy(alpha = alpha))
             }
         }
@@ -108,10 +78,9 @@ internal fun DayBars(
     LazyRow(Modifier.fillMaxWidth().selectableGroup(), list) {
         items(meters.size) { index ->
             val day = index + 1
-            val spoken = name(day)
             val color = barColor(day == chosen)
             BarColumn(
-                numberText(day), spoken, day == chosen,
+                numberText(day), name(day), day == chosen,
                 Modifier.width(wide).selectable(
                     day == chosen, interactionSource = null, indication = null, role = Role.RadioButton,
                 ) { onChoose(day) },

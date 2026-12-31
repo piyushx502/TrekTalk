@@ -1,36 +1,18 @@
 package com.trektalk.profile.view.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.FlowSwap
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.GLIDE_MILLIS
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.theme.*
 import com.trektalk.profile.R
-import com.trektalk.shared.domain.trek.TrekCalendar
-import com.trektalk.shared.domain.trek.emptyCalendar
+import com.trektalk.shared.domain.trek.*
 import java.time.LocalDate
 
 private const val MONTHS = 12
@@ -83,69 +65,92 @@ internal fun YearCard(calendar: TrekCalendar?) {
     val isYearShown by remember { derivedStateOf { !isOpen || opened.value < 1f } }
     BackHandler(isOpen) { isOpen = false }
 
-    @Composable
-    fun total(name: String, meters: Double, unknown: String) = stringResource(
-        R.string.profile_month_total, name, if (calendar == null) unknown else kilometersText(meters),
-    )
-    val unknown = stringResource(R.string.profile_not_known)
+    val notKnown = stringResource(R.string.profile_not_known)
+    // A dash is only for the eye. A screen reader says in words that a number is not known.
+    val seen = { meters: Double -> if (calendar == null) UNKNOWN else kilometersText(meters) }
+    val heard = { meters: Double -> if (calendar == null) notKnown else kilometersText(meters) }
     val year = years[safeMarked / MONTHS]
     val month = safeMarked % MONTHS
     val safeDay = day.coerceIn(1, year.dayMeters[month].size)
     Column {
         val head = if (isOpen) MONTH_HEAD else pager.currentPage.coerceIn(years.indices)
-        FlowSwap(head, Modifier.fillMaxWidth()) { shownHead ->
-            if (shownHead == MONTH_HEAD) {
-                CardHead(
-                    monthAndYear(year.year, month), onBack = { isOpen = false },
-                    figure = total(shortDay(year.year, month, safeDay), year.dayMeters[month][safeDay - 1], UNKNOWN),
-                )
+        FlowSwap(head, Modifier.fillMaxWidth()) {
+            if (it == MONTH_HEAD) {
+                MonthHead(year, month, safeDay, seen, onBack = { isOpen = false })
             } else {
-                val seen = years[shownHead.coerceIn(years.indices)]
-                CardHead(
-                    stringResource(
-                        R.string.profile_year_total, seen.year.toString(),
-                        if (calendar == null) UNKNOWN else kilometersText(seen.meters),
-                    ),
-                    figure = if (seen == year) total(monthName(month), year.monthMeters[month], UNKNOWN) else null,
-                )
+                val shownYear = years[it.coerceIn(years.indices)]
+                YearHead(shownYear, month.takeIf { shownYear == year }, seen)
             }
         }
         Box(Modifier.padding(top = 10.dp)) {
             if (isYearShown) {
-                HorizontalPager(
-                    pager, userScrollEnabled = years.size > 1 && !isOpen,
-                    flingBehavior = PagerDefaults.flingBehavior(
-                        pager, snapAnimationSpec = Flow.glideFor(GLIDE_MILLIS),
-                    ),
-                ) { page ->
-                    val first = page * MONTHS
-                    MonthBars(
-                        years[page].monthMeters, marked = safeMarked - first,
-                        name = { total(monthName(it), years[page].monthMeters[it], unknown) },
-                        opened = { opened.value },
-                        onOpen = { chosen: Int ->
-                            wasMarked = safeMarked == first + chosen
-                            marked = first + chosen
-                            isOpen = true
-                        }.takeIf { calendar != null && !isOpen },
-                    )
-                }
+                YearPager(
+                    years, safeMarked, pager, heard, { opened.value }, canSlide = years.size > 1 && !isOpen,
+                    canOpen = calendar != null && !isOpen,
+                    onOpen = {
+                        wasMarked = safeMarked == it
+                        marked = it
+                        isOpen = true
+                    },
+                )
             }
             if (areDaysShown) {
-                val page = LocalPageColors.current
-                key(safeMarked) {
-                    DayBars(
-                        year.dayMeters[month], safeDay,
-                        name = { total(longDay(year.year, month, it), year.dayMeters[month][it - 1], unknown) },
-                        from = MonthBar(
-                            (month + 0.5f) / MONTHS,
-                            barHeight(year.monthMeters[month], year.monthMeters.maxOrNull() ?: 0.0),
-                            if (wasMarked) page.key else page.bar,
-                        ),
-                        opened = { opened.value }, onChoose = { day = it },
-                    )
-                }
+                key(safeMarked) { MonthDays(year, month, safeDay, wasMarked, heard, { opened.value }) { day = it } }
             }
         }
     }
+}
+
+/** Such as December: 14.2 km. */
+@Composable
+private fun named(name: String, kilometers: String) = stringResource(R.string.profile_month_total, name, kilometers)
+
+/** The name of the open month, which leads back to the year, and the kilometres of the chosen [day]. */
+@Composable
+private fun MonthHead(year: TrekYear, month: Int, day: Int, seen: (Double) -> String, onBack: () -> Unit) = CardHead(
+    monthAndYear(year.year, month),
+    figure = named(shortDay(year.year, month, day), seen(year.dayMeters[month][day - 1])), onBack = onBack,
+)
+
+/** The kilometres of the year and of its marked [month], which is null if that belongs to another year. */
+@Composable
+private fun YearHead(year: TrekYear, month: Int?, seen: (Double) -> String) = CardHead(
+    stringResource(R.string.profile_year_total, year.year.toString(), seen(year.meters)),
+    figure = month?.let { named(monthName(it), seen(year.monthMeters[it])) },
+)
+
+/** The months of each year. [marked] and the month that [onOpen] gets are counted from January of the first year. */
+@Composable
+private fun YearPager(
+    years: List<TrekYear>, marked: Int, pager: PagerState, heard: (Double) -> String, opened: () -> Float,
+    canSlide: Boolean, canOpen: Boolean, onOpen: (Int) -> Unit,
+) = HorizontalPager(
+    pager, userScrollEnabled = canSlide,
+    flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = Flow.glideFor(GLIDE_MILLIS)),
+) { page ->
+    val first = page * MONTHS
+    val meters = years[page].monthMeters
+    MonthBars(
+        meters, marked - first, name = { named(monthName(it), heard(meters[it])) }, opened, canOpen,
+        onOpen = { onOpen(first + it) },
+    )
+}
+
+/** The days of one month, which come out of its bar. */
+@Composable
+private fun MonthDays(
+    year: TrekYear, month: Int, chosen: Int, wasMarked: Boolean, heard: (Double) -> String, opened: () -> Float,
+    onChoose: (Int) -> Unit,
+) {
+    val page = LocalPageColors.current
+    val days = year.dayMeters[month]
+    val bar = MonthBar(
+        middle = (month + 0.5f) / MONTHS,
+        height = barHeight(year.monthMeters[month], year.monthMeters.maxOrNull() ?: 0.0),
+        color = if (wasMarked) page.key else page.bar,
+    )
+    DayBars(
+        days, chosen, name = { named(longDay(year.year, month, it), heard(days[it - 1])) }, from = bar, opened,
+        onChoose,
+    )
 }

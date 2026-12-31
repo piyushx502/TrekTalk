@@ -1,27 +1,25 @@
 package com.trektalk.squad
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import com.trektalk.shared.domain.chat.ChatBody
-import com.trektalk.shared.domain.chat.ChatEntry
-import com.trektalk.shared.domain.chat.ChatHit
-import com.trektalk.shared.domain.chat.ChatPerson
-import com.trektalk.shared.domain.chat.ChatPreview
-import com.trektalk.shared.domain.chat.EventKind
-import com.trektalk.shared.domain.chat.PhotoState
-import com.trektalk.shared.domain.chat.PhotoToSave
-import com.trektalk.shared.domain.chat.Quote
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.chat.ReactionCount
-import com.trektalk.shared.domain.chat.SendState
+import android.graphics.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import com.trektalk.shared.data.chat.PlaceFinder
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.presentation.chat.ChatLine
-import com.trektalk.shared.presentation.chat.ChatListState
-import com.trektalk.shared.presentation.chat.ChatState
-import com.trektalk.shared.presentation.chat.FoundMessages
-import com.trektalk.squad.view.components.PhotoPictures
+import com.trektalk.shared.presentation.chat.*
+import com.trektalk.shared.presentation.squad.SquadState
+import com.trektalk.squad.view.components.SquadNews
+import com.trektalk.squad.view.components.chat.*
+import com.trektalk.squad.view.components.chat.ChatPhotos as RealChatPhotos
+import com.trektalk.squad.view.components.chat.PhotoActions as RealPhotoActions
+import com.trektalk.squad.view.components.photos.*
+import com.trektalk.squad.view.components.photos.PlaceSearch as RealPlaceSearch
+import com.trektalk.squad.view.components.talk.RecordWays
+import com.trektalk.squad.view.components.talk.TalkKey
+import com.trektalk.squad.view.screens.*
+import com.trektalk.squad.view.screens.ChatActions as RealChatActions
+import com.trektalk.squad.view.screens.ChatScreen as RealChatScreen
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.ZoneId
@@ -215,3 +213,50 @@ internal fun scenes() = PhotoPictures(
 )
 
 internal fun toSave(seq: Int, time: Long) = PhotoToSave(idOf(seq), time, isHere = true)
+
+// In the app, every button of a chat has to be named. A test names only those that it is about, so these have the name
+// of the real ones and a default for everything else.
+
+internal fun ChatActions(
+    onSend: (String) -> Unit = {}, onDraft: (String, Boolean) -> Unit = { _, _ -> },
+    onReply: (MessageId?) -> Unit = {}, onTryAgain: (MessageId) -> Unit = {},
+    onReact: (MessageId, Reaction?) -> Unit = { _, _ -> }, onDeleteForMe: (MessageId) -> Unit = {},
+    onDeleteForAll: (MessageId) -> Unit = {}, onPlayOrStop: (MessageId) -> Unit = {},
+    onLookAt: (MessageId?) -> Unit = {}, onOnScreen: (Boolean) -> Unit = {}, onVisible: (MessageId?) -> Unit = {},
+    onRecord: (Boolean) -> Unit = {}, record: RecordWays = RecordWays({}, {}, {}, {}, {}), onBack: () -> Unit = {},
+    onOpen: (String) -> Unit = {}, onGone: () -> Unit = {}, onSos: (ChatEntry.Sos) -> Unit = {},
+    onJoinTrek: () -> Unit = {},
+) = RealChatActions(
+    MessageActions(onTryAgain, onReact, onDeleteForMe, onDeleteForAll, onPlayOrStop), onSend, onDraft, onReply,
+    onLookAt, onOnScreen, onVisible, onRecord, record, onBack, onOpen, onGone, onSos, onJoinTrek,
+)
+
+internal fun PhotoActions(
+    pictures: PhotoPictures = PhotoPictures(),
+    onSendPhotos: suspend (List<OutgoingPhoto>, String, String) -> PhotosSent =
+        { _, _, _ -> PhotosSent(emptyList()) },
+    onSendPlace: suspend (FoundPlace, String, String) -> PlaceSent = { _, _, _ -> PlaceSent.Sent },
+    onLoad: (MessageId) -> Unit = {}, onSave: (suspend (ChatEntry.Message, String) -> Boolean?)? = null,
+    findPlace: suspend () -> PlaceFinder.Result = { PlaceFinder.Result.NotFound },
+) = RealPhotoActions(pictures, onSendPhotos, onSendPlace, onLoad, onSave, findPlace)
+
+internal fun PlaceSearch(
+    found: PlaceFinder.Result? = null, look: () -> Unit = {}, lookAgain: () -> Unit = {}, stop: () -> Unit = {},
+) = RealPlaceSearch(found, look, lookAgain, stop)
+
+internal fun ChatPhotos(
+    actions: RealPhotoActions = PhotoActions(), saving: SaveWays = SaveWays(), search: RealPlaceSearch = PlaceSearch(),
+    soon: ExpiringPhotos? = null, left: LeftChat? = null, isLeftKnown: Boolean = true,
+) = RealChatPhotos(actions, saving, search, soon, left, isLeftKnown)
+
+@Composable
+internal fun ChatScreen(
+    roomId: String, state: SquadState, chat: ChatState, sounds: ChatSounds, readBy: ReadBy?,
+    squadActions: SquadActions, actions: RealChatActions, sosButton: @Composable (Modifier) -> Unit,
+    onMessage: (String) -> Unit, talk: TalkKey? = null, at: MessageId? = null, growth: ChatGrowth = ChatGrowth(),
+    news: SquadNews = remember { SquadNews() }, place: ChatPlace = rememberChatPlace(), first: ChatPart? = null,
+    photos: RealChatPhotos = ChatPhotos(), drafts: ChatDrafts = chatDrafts(roomId),
+) = RealChatScreen(
+    ChatData(roomId, state, chat, sounds, readBy, photos, ownBattery = null, talk), actions, squadActions, news,
+    ChatStart(at, first, growth), sosButton, onMessage, place, drafts,
+)

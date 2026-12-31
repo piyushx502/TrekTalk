@@ -1,8 +1,6 @@
 package com.trektalk.app.push
 
-import android.app.Application
-import android.app.Notification
-import android.app.NotificationManager
+import android.app.*
 import android.content.Intent
 import android.media.AudioAttributes
 import com.trektalk.shared.data.push.Manner

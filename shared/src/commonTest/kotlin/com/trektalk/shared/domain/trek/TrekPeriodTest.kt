@@ -2,10 +2,7 @@ package com.trektalk.shared.domain.trek
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
+import kotlinx.datetime.*
 
 class TrekPeriodTest {
     private val zone = TimeZone.of("Asia/Kolkata")

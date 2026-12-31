@@ -1,25 +1,13 @@
 package com.trektalk.trek.view.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
@@ -27,14 +15,8 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.CardSign
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.agoText
-import com.trektalk.design.components.formatAway
-import com.trektalk.design.components.scrollsVisibly
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.squad.Marker
 import com.trektalk.shared.domain.squad.MarkerLook
@@ -105,20 +87,24 @@ fun MarkerCard(marker: Marker, whereabouts: Whereabouts, onClose: () -> Unit, mo
                     style = (if (isLarge) type.bodyMedium else type.bodyLarge).copy(lineBreak = LineBreak.Heading),
                 )
             }
-            FlowRow(Modifier.fillMaxWidth().padding(end = Space.m), Arrangement.SpaceBetween) {
-                Text(
-                    stringResource(R.string.seen_ago, agoText(whereabouts.now - marker.time)),
-                    Modifier.padding(end = Space.l), page.quiet, style = type.bodyMedium,
-                )
-                marker.batteryPercent?.let { percent ->
-                    val isLow = percent <= LOW_BATTERY
-                    Text(
-                        stringResource(if (isLow) R.string.seen_battery_low else DesignR.string.battery, percent),
-                        color = if (isLow) MaterialTheme.colorScheme.error else page.quiet, style = type.bodyMedium,
-                    )
-                }
-            }
+            LastSeen(marker, whereabouts.now)
         }
+    }
+}
+
+/** How long ago they were seen, and how full their battery was then. */
+@Composable
+private fun LastSeen(marker: Marker, now: Long) = FlowRow(
+    Modifier.fillMaxWidth().padding(end = Space.m), Arrangement.SpaceBetween,
+) {
+    val style = MaterialTheme.typography.bodyMedium
+    QuietText(stringResource(R.string.seen_ago, agoText(now - marker.time)), Modifier.padding(end = Space.l), style)
+    val percent = marker.batteryPercent ?: return@FlowRow
+    if (percent <= LOW_BATTERY) {
+        val amber = MaterialTheme.colorScheme.error
+        Text(stringResource(R.string.seen_battery_low, percent), color = amber, style = style)
+    } else {
+        QuietText(stringResource(DesignR.string.battery, percent), style = style)
     }
 }
 

@@ -2,21 +2,12 @@ package com.trektalk.shared.data.sos
 
 import com.trektalk.shared.data.phone.FakeTextSender
 import com.trektalk.shared.data.squad.PhonesTest
-import com.trektalk.shared.domain.sos.EmergencyText
-import com.trektalk.shared.domain.sos.TextKind
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextReadiness
-import com.trektalk.shared.domain.sos.TextStatus
-import com.trektalk.shared.domain.sos.TextTicket
-import com.trektalk.shared.domain.sos.dialable
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.shared.domain.squad.TrekCompany
 import com.trektalk.shared.storage.OwnSosEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

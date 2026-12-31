@@ -1,22 +1,11 @@
 package com.trektalk.shared.data.squad
 
-import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.crypto.PhoneKeys
-import com.trektalk.shared.domain.crypto.randomBytes
-import com.trektalk.shared.domain.crypto.sha256
+import com.trektalk.shared.domain.crypto.*
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.sos.SosContact
-import com.trektalk.shared.domain.sos.cleaned
-import com.trektalk.shared.domain.sos.withFirst
-import com.trektalk.shared.domain.squad.JoinAttempt
-import com.trektalk.shared.domain.squad.Notice
-import com.trektalk.shared.domain.squad.Squad
-import com.trektalk.shared.domain.squad.SquadNotice
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.storage.Lane
-import com.trektalk.shared.storage.LocalSettings
-import com.trektalk.shared.storage.SecretBox
+import com.trektalk.shared.domain.sos.*
+import com.trektalk.shared.domain.squad.*
+import com.trektalk.shared.storage.*
 import kotlin.io.encoding.Base64
 import kotlinx.io.Buffer
 import kotlinx.serialization.json.Json
@@ -95,9 +84,7 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
 
     /** Also for new keys of the same squad. */
     fun save(squad: Squad) {
-        val keys = squad.squadKeys.entries.joinToString(",") { (version, key) ->
-            "$version:${Base64.encode(key)}"
-        }
+        val keys = squad.squadKeys.entries.joinToString(",") { (version, key) -> "$version:${Base64.encode(key)}" }
         val locked = lockLines(squad.invite.toLink(), squad.phoneKeys.toText(), keys)
         settings.setText(nameFor(squad.roomId), locked, safely = true)
         if (squad.roomId !in rooms) rooms += squad.roomId
@@ -160,9 +147,7 @@ class SquadStore(private val settings: LocalSettings, private val secrets: Secre
         }
         set(value) = settings.setText(
             "attempt",
-            value?.let {
-                lockLines(it.invite.toLink(), it.phoneKeys.toText(), it.askedAt.toString())
-            },
+            value?.let { lockLines(it.invite.toLink(), it.phoneKeys.toText(), it.askedAt.toString()) },
             safely = true,
         )
 

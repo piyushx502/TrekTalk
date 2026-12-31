@@ -1,10 +1,6 @@
 package com.trektalk.design.theme
 
-import androidx.compose.animation.core.AnimationVector
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.TwoWayConverter
-import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
+import androidx.compose.animation.core.*
 import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp

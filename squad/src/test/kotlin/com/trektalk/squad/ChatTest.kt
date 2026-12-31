@@ -3,76 +3,32 @@ package com.trektalk.squad
 import android.Manifest
 import android.app.Application
 import android.view.View
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.center
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.down
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.moveBy
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.up
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.chat.Recording
-import com.trektalk.shared.domain.chat.ChatBody
-import com.trektalk.shared.domain.chat.Quote
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.chat.ReactionCount
-import com.trektalk.shared.domain.chat.ReadBy
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.presentation.chat.ChatState
 import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.voice.VoiceState
-import com.trektalk.squad.view.components.ChatPlace
-import com.trektalk.squad.view.components.RecordWays
-import com.trektalk.squad.view.components.ReplyPull
-import com.trektalk.squad.view.components.fitting
-import com.trektalk.squad.view.components.markWords
-import com.trektalk.squad.view.components.rememberChatPlace
-import com.trektalk.squad.view.screens.ChatActions
-import com.trektalk.squad.view.screens.ChatScreen
-import com.trektalk.squad.view.screens.ChatSounds
-import com.trektalk.squad.view.screens.SquadActions
-import com.trektalk.squad.view.screens.actionsOf
+import com.trektalk.squad.view.components.*
+import com.trektalk.squad.view.components.chat.*
+import com.trektalk.squad.view.components.list.markWords
+import com.trektalk.squad.view.components.talk.RecordWays
+import com.trektalk.squad.view.components.talk.Slide
+import com.trektalk.squad.view.screens.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -357,6 +313,17 @@ class ChatTest {
         assertTrue("reply 4" in done)
         hold("Live talk")
         rule.onNodeWithText("Copy").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu goes with its message, and the chat behind it can be read again`() {
+        show()
+        hold("Path is wet")
+        rule.onNodeWithText("Copy").assertIsDisplayed()
+        chat = chatOf(entries.filter { it.id != idOf(4) })
+        rule.waitForIdle()
+        rule.onNodeWithText("Copy").assertDoesNotExist()
+        bubble("Yes, five minutes").assertExists()
     }
 
     /** Pulls the message by so much, past the slop that only begins the movement. */

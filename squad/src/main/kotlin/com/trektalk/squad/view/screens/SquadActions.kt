@@ -1,8 +1,6 @@
 package com.trektalk.squad.view.screens
 
-import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.PictureChange
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.squad.view.components.SquadNews
 
@@ -29,46 +27,31 @@ internal class SquadActions(
     val onSearch: (String) -> Unit = {},
 )
 
-/** A new try takes away what the sheets still say about the last one. */
 internal fun actionsOf(
     viewModel: SquadViewModel, news: SquadNews, onShareInvite: (String) -> Unit,
     onMessage: (String) -> Unit, onDetails: (String?) -> Unit = {}, onSearch: (String) -> Unit = {},
-) = SquadActions(
-    onName = viewModel::setName,
-    onCreate = { name, color ->
+): SquadActions {
+    /** A new try takes away what the sheets still say about the last one. */
+    fun newTry(action: () -> Unit) {
         news.clear()
-        viewModel.create(name, color)
-    },
-    onInviteText = {
-        news.clear()
-        viewModel.offerInvite(it)
-    },
-    onShareInvite = onShareInvite,
-    onCancelRequest = viewModel::cancelRequest,
-    onAccept = { roomId, request ->
-        news.clear()
-        viewModel.accept(roomId, request)
-    },
-    onDecline = { roomId, request ->
-        news.clear()
-        viewModel.decline(roomId, request)
-    },
-    onRemove = {
-        news.clear()
-        viewModel.remove(it)
-    },
-    onSetAdmin = { member, isAdmin ->
-        news.clear()
-        viewModel.setAdmin(member, isAdmin)
-    },
-    onLook = { roomId, name, color, picture ->
-        news.clear()
-        viewModel.setLook(roomId, name, color, picture)
-    },
-    onMuted = viewModel::setMuted,
-    onPinned = viewModel::setPinned,
-    onLeave = viewModel::leave,
-    onProblem = { if (!news.tell(it)) onMessage(it) },
-    onDetails = onDetails,
-    onSearch = onSearch,
-)
+        action()
+    }
+    return SquadActions(
+        onName = viewModel::setName,
+        onCreate = { name, color -> newTry { viewModel.create(name, color) } },
+        onInviteText = { newTry { viewModel.offerInvite(it) } },
+        onShareInvite = onShareInvite,
+        onCancelRequest = viewModel::cancelRequest,
+        onAccept = { roomId, request -> newTry { viewModel.accept(roomId, request) } },
+        onDecline = { roomId, request -> newTry { viewModel.decline(roomId, request) } },
+        onRemove = { newTry { viewModel.remove(it) } },
+        onSetAdmin = { member, isAdmin -> newTry { viewModel.setAdmin(member, isAdmin) } },
+        onLook = { roomId, name, color, picture -> newTry { viewModel.setLook(roomId, name, color, picture) } },
+        onMuted = viewModel::setMuted,
+        onPinned = viewModel::setPinned,
+        onLeave = viewModel::leave,
+        onProblem = { if (!news.tell(it)) onMessage(it) },
+        onDetails = onDetails,
+        onSearch = onSearch,
+    )
+}

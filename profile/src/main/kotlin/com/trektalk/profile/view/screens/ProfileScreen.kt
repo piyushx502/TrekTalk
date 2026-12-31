@@ -4,40 +4,20 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trektalk.design.components.CardPage
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.card
-import com.trektalk.design.components.openAppSettings
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.TrekTalkTheme
-import com.trektalk.profile.view.components.ContactsSheet
-import com.trektalk.profile.view.components.NameSheet
-import com.trektalk.profile.view.components.NoTreksCard
-import com.trektalk.profile.view.components.PageTiles
-import com.trektalk.profile.view.components.PictureCrop
-import com.trektalk.profile.view.components.PictureSheet
-import com.trektalk.profile.view.components.SafetyCard
-import com.trektalk.profile.view.components.TrailTop
-import com.trektalk.profile.view.components.rememberPictureSources
+import com.trektalk.profile.view.components.*
 import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextAbility
-import com.trektalk.shared.domain.trek.TrekCalendar
-import com.trektalk.shared.domain.trek.TrekRecord
-import com.trektalk.shared.domain.trek.TrekSums
-import com.trektalk.shared.domain.trek.TrekTotals
+import com.trektalk.shared.domain.trek.*
+import com.trektalk.shared.presentation.profile.ProfileState
 import com.trektalk.shared.presentation.profile.ProfileViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -50,6 +30,13 @@ class ProfileWays(
     val onStart: () -> Unit = {}, val onHistory: () -> Unit = {}, val onTrek: (Long) -> Unit = {},
     val onMaps: () -> Unit = {}, val onCheck: () -> Unit = {}, val onPrivacy: () -> Unit = {},
     val onAbout: () -> Unit = {}, val onStatistics: () -> Unit = {}, val onSettings: () -> Unit = {},
+)
+
+/** Whose phone this is. The first of the [contacts] is texted first. */
+@Immutable
+data class ProfileOwner(
+    val name: String = "", val canRename: Boolean = true, val contacts: List<SosContact> = emptyList(),
+    val textAbility: TextAbility = TextAbility.Impossible, val textsItself: Boolean = false,
 )
 
 /** What can be changed on the page. */
@@ -68,28 +55,27 @@ internal fun ProfileRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Both of these change all the time for reasons that do not matter here.
     val squad = squadViewModel.state.collectAsStateWithLifecycle()
-    val name by remember(squad) { derivedStateOf { squad.value.name } }
-    val canRename by remember(squad) { derivedStateOf { squad.value.isSetUp } }
     val sos = sosViewModel.state.collectAsStateWithLifecycle()
-    val number by remember(sos) { derivedStateOf { sos.value.emergencyNumber } }
-    val textAbility by remember(sos) { derivedStateOf { sos.value.textAbility } }
-    val textsItself by remember(sos) { derivedStateOf { sos.value.textsItself } }
-    val contacts by remember(sos) { derivedStateOf { sos.value.contacts } }
+    val owner by remember(squad, sos) {
+        derivedStateOf {
+            ProfileOwner(
+                squad.value.name, squad.value.isSetUp, sos.value.contacts, sos.value.textAbility,
+                sos.value.textsItself,
+            )
+        }
+    }
     val context = LocalContext.current
     val changes = remember(squadViewModel, sosViewModel, viewModel) {
         ProfileChanges(
             squadViewModel::setName, sosViewModel::setContacts,
             onTexts = {
-                if (textAbility == TextAbility.Allowed) context.openAppSettings() else sosViewModel.askToText()
+                val isAllowed = sos.value.textAbility == TextAbility.Allowed
+                if (isAllowed) context.openAppSettings() else sosViewModel.askToText()
             },
             onPicture = viewModel::setPicture,
         )
     }
-    ProfileScreen(
-        state.totals, name, canRename, number, openPoints, ways, changes, textAbility = textAbility,
-        textsItself = textsItself, contacts = contacts, picture = state.picture,
-        isPictureOnlyHere = state.isPictureOnlyHere,
-    )
+    ProfileScreen(state, owner, openPoints, ways, changes)
 }
 
 /**
@@ -105,18 +91,13 @@ private enum class OpenSheet { Name, Contact, Picture }
 /** Room around a card with rows, which have a little room of their own. */
 internal val RowPadding = PaddingValues(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 8.dp)
 
-/** [openPoints] is how much the trek check still asks for. [totals] is null until the treks are loaded. */
+/** [openPoints] is how much the trek check still asks for. */
 @Composable
 fun ProfileScreen(
-    totals: TrekTotals?, name: String, canRename: Boolean, emergencyNumber: String, openPoints: Int,
-    ways: ProfileWays = ProfileWays(), changes: ProfileChanges = ProfileChanges(),
-    list: LazyListState = rememberLazyListState(),
-    textAbility: TextAbility = TextAbility.Impossible, textsItself: Boolean = false,
-    contacts: List<SosContact> = listOf(SosContact(emergencyNumber)).filter { it.number.isNotBlank() },
-    picture: ByteArray? = null, isPictureOnlyHere: Boolean = false,
+    state: ProfileState, owner: ProfileOwner, openPoints: Int, ways: ProfileWays = ProfileWays(),
+    changes: ProfileChanges = ProfileChanges(), list: LazyListState = rememberLazyListState(),
 ) {
     var open by rememberSaveable { mutableStateOf<OpenSheet?>(null) }
-    val hasTreks = totals?.count != 0
     var cropping by rememberSaveable { mutableStateOf<String?>(null) }
     val sources = rememberPictureSources { cropping = it }
     val address = cropping
@@ -142,15 +123,14 @@ fun ProfileScreen(
     CardPage(title = null, list = list) {
         item("top", contentType = "top") {
             TrailTop(
-                name, canRename, onRename = { open = OpenSheet.Name }, totals, hasTreks, ways.onHistory, picture,
+                state.totals, owner, state.picture, onRename = { open = OpenSheet.Name }, ways.onHistory,
                 onPicture = { open = OpenSheet.Picture },
             )
         }
-        if (!hasTreks) card(list, "empty") { NoTreksCard(ways.onStart) }
+        if (state.totals?.count == 0) card(list, "empty") { NoTreksCard(ways.onStart) }
         card(list, "safety", padding = RowPadding) {
             SafetyCard(
-                emergencyNumber, openPoints, onContact = { open = OpenSheet.Contact }, ways.onCheck,
-                textAbility, changes.onTexts, contacts.firstOrNull()?.name.orEmpty(), contacts.size - 1,
+                owner, openPoints, onContact = { open = OpenSheet.Contact }, ways.onCheck, changes.onTexts,
             )
         }
         // The tiles are cards themselves.
@@ -158,10 +138,10 @@ fun ProfileScreen(
     }
     val close = { open = null }
     when (open) {
-        OpenSheet.Name -> NameSheet(name, changes.onName, close)
-        OpenSheet.Contact -> ContactsSheet(contacts, textsItself, changes.onContacts, close)
+        OpenSheet.Name -> NameSheet(owner.name, changes.onName, close)
+        OpenSheet.Contact -> ContactsSheet(owner.contacts, owner.textsItself, changes.onContacts, close)
         OpenSheet.Picture -> PictureSheet(
-            picture != null, isPictureOnlyHere, sources.onGallery, sources.onCamera,
+            state.picture != null, state.isPictureOnlyHere, sources.onGallery, sources.onCamera,
             onRemove = { changes.onPicture(null) }, close,
         )
 
@@ -179,11 +159,12 @@ private fun deleteCameraPhoto(address: String) {
 private fun ProfilePreview() = TrekTalkTheme {
     val day = TrekRecord(18_400.0, 1_791_700_000_000, trekId = 1)
     val sums = TrekSums(214_300.0, 8_420.0, day, day, day, TrekCalendar(emptyList(), month = 11, day = 24))
-    ProfileScreen(TrekTotals(23, 222_000_000, sums), "Asha", canRename = true, "98000 00000", openPoints = 2)
+    val owner = ProfileOwner("Asha", contacts = listOf(SosContact("98000 00000")))
+    ProfileScreen(ProfileState(TrekTotals(23, 222_000_000, sums)), owner, openPoints = 2)
 }
 
 @ScreenPreviews
 @Composable
 private fun EmptyProfilePreview() = TrekTalkTheme {
-    ProfileScreen(TrekTotals(0, 0, null), "", canRename = true, "", openPoints = 1)
+    ProfileScreen(ProfileState(TrekTotals(0, 0, null)), ProfileOwner(), openPoints = 1)
 }

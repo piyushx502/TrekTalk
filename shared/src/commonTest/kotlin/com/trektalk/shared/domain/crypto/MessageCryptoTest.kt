@@ -1,11 +1,7 @@
 package com.trektalk.shared.domain.crypto
 
 import com.trektalk.shared.domain.message.MessageType
-import kotlin.test.Test
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
+import kotlin.test.*
 
 class MessageCryptoTest {
     private fun String.hex() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

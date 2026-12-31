@@ -2,34 +2,24 @@ package com.trektalk.app.voice
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.AudioTrack
-import android.media.MediaRecorder
-import android.media.audiofx.AudioEffect
-import android.media.audiofx.AutomaticGainControl
-import android.media.audiofx.NoiseSuppressor
+import android.media.*
+import android.media.audiofx.*
 import com.trektalk.shared.data.voice.Loudspeaker
 import com.trektalk.shared.data.voice.Microphone
 import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.voice.LoudnessMeter
 import java.io.IOException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.*
 
 private fun AudioManager.isInCall() = mode != AudioManager.MODE_NORMAL && mode != AudioManager.MODE_RINGTONE
 
+/** 16-bit sound with one [channel], as the codec wants it. */
+private fun soundFormat(rate: Int, channel: Int) = AudioFormat.Builder().setSampleRate(rate).setChannelMask(channel)
+    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
+
+@SuppressLint("MissingPermission") // The button asks for it first.
 class PhoneMicrophone(context: Context) : Microphone {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val meter = LoudnessMeter()
@@ -39,13 +29,8 @@ class PhoneMicrophone(context: Context) : Microphone {
 
     override fun level() = level
 
-    @SuppressLint("MissingPermission") // The button asks for it first.
     override fun record(keepGoing: () -> Boolean): Flow<OpusPacket> = flow {
-        val format = AudioFormat.Builder().setSampleRate(RECORD_RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
-        val smallest = AudioRecord.getMinBufferSize(RECORD_RATE, format.channelMask, format.encoding)
-        val recorder = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC).setAudioFormat(format)
-            .setBufferSizeInBytes(maxOf(smallest, RECORD_PACKET_BYTES * 10)).build()
+        val recorder = openMicrophone()
         val effects = mutableListOf<AudioEffect>()
         try {
             if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(recorder.audioSessionId)?.let(effects::add)
@@ -59,12 +44,7 @@ class PhoneMicrophone(context: Context) : Microphone {
                 val sound = ByteArray(RECORD_PACKET_BYTES)
                 while (keepGoing() && !audio.isInCall()) {
                     currentCoroutineContext().ensureActive()
-                    var filled = 0
-                    while (filled < sound.size) {
-                        val count = recorder.read(sound, filled, sound.size - filled)
-                        if (count <= 0) throw IOException("Microphone stopped")
-                        filled += count
-                    }
+                    recorder.fill(sound)
                     sound.forEachSample(meter::add)
                     level = meter.take()
                     encoder.encode(sound).forEach { emit(it) }
@@ -77,6 +57,23 @@ class PhoneMicrophone(context: Context) : Microphone {
             recorder.release()
         }
     }.flowOn(Dispatchers.IO).buffer(Channel.BUFFERED)
+
+    private fun openMicrophone(): AudioRecord {
+        val format = soundFormat(RECORD_RATE, AudioFormat.CHANNEL_IN_MONO)
+        val smallest = AudioRecord.getMinBufferSize(RECORD_RATE, format.channelMask, format.encoding)
+        return AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC).setAudioFormat(format)
+            .setBufferSizeInBytes(maxOf(smallest, RECORD_PACKET_BYTES * 10)).build()
+    }
+
+    /** Waits until [sound] is full. */
+    private fun AudioRecord.fill(sound: ByteArray) {
+        var filled = 0
+        while (filled < sound.size) {
+            val count = read(sound, filled, sound.size - filled)
+            if (count <= 0) throw IOException("Microphone stopped")
+            filled += count
+        }
+    }
 }
 
 /** Lowers music while a talk plays. */
@@ -105,8 +102,7 @@ class PhoneLoudspeaker(context: Context) : Loudspeaker {
         var track: AudioTrack? = null
         var decoder: OpusDecoder? = null
         try {
-            val format = AudioFormat.Builder().setSampleRate(PLAY_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
+            val format = soundFormat(PLAY_RATE, AudioFormat.CHANNEL_OUT_MONO)
             val smallest = AudioTrack.getMinBufferSize(PLAY_RATE, format.channelMask, format.encoding)
             // A short buffer, because a track starts only once its buffer is full.
             track = AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format)

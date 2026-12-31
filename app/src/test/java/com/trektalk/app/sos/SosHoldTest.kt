@@ -2,11 +2,7 @@ package com.trektalk.app.sos
 
 import android.os.Looper
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.trektalk.app.StartedByTest
 import com.trektalk.app.stopApp

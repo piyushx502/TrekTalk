@@ -13,12 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import com.trektalk.design.InApp
-import com.trektalk.design.Look
-import com.trektalk.design.Pictures
+import androidx.compose.ui.unit.*
+import com.trektalk.design.*
 import com.trektalk.design.theme.SosRed
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.trek.view.components.PermissionExplanation

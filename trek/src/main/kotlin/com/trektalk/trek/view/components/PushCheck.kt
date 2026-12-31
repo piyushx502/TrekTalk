@@ -5,18 +5,14 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
+import com.trektalk.design.components.MainText
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
@@ -70,9 +66,8 @@ internal fun TestAlarmCard(test: TestAlarm, onTest: () -> Unit) = Column(
         TestAlarm.Failed -> R.string.test_alarm_failed
     }
     if (result != null) {
-        Text(
-            stringResource(result), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, page.content,
-            style = type.bodyLarge,
+        MainText(
+            stringResource(result), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge,
         )
     }
     PillButton(stringResource(R.string.test_alarm_send), onTest, Modifier.fillMaxWidth())

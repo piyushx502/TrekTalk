@@ -2,40 +2,22 @@ package com.trektalk.design.components
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import androidx.core.graphics.createBitmap
 import com.trektalk.design.R
 import com.trektalk.design.theme.DrawnMapColors
@@ -46,11 +28,8 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
-import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
-import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Point
 
@@ -82,9 +61,8 @@ fun PlaceMap(latitude: Double, longitude: Double, modifier: Modifier = Modifier)
     val description = stringResource(R.string.map)
     var ready by remember { mutableStateOf<Pair<MapLibreMap, Style>?>(null) }
     Box(modifier.background(DrawnMapColors.Land).clipToBounds().semantics { contentDescription = description }) {
-        val isDrawing = LocalInspectionMode.current
         // The real map cannot be drawn in a preview.
-        if (!isDrawing) RealMap(latitude, longitude) { map, style -> ready = map to style }
+        if (!LocalInspectionMode.current) RealMap(latitude, longitude) { map, style -> ready = map to style }
         MapCredit(ready != null, Modifier.align(Alignment.BottomStart).padding(Space.s))
         if (ready == null) {
             Box(Modifier.fillMaxSize().drawBehind { placeMark(Offset(size.width / 2, size.height / 2)) })
@@ -103,18 +81,10 @@ private fun RealMap(latitude: Double, longitude: Double, onReady: (MapLibreMap, 
     val shown by rememberUpdatedState(onReady)
     // It fades together with its page.
     MapSurface(Modifier.fillMaxSize(), canMove = true) { map, style ->
-        map.uiSettings.isRotateGesturesEnabled = false
-        map.uiSettings.isTiltGesturesEnabled = false
-        map.uiSettings.isLogoEnabled = false
-        map.uiSettings.isAttributionEnabled = false
+        map.keepPlain()
         style.addImage(PLACE, markImage(density))
         style.addSource(GeoJsonSource(PLACE, Point.fromLngLat(longitude, latitude)))
-        style.addLayer(
-            SymbolLayer(PLACE, PLACE).withProperties(
-                iconImage(PLACE), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true),
-                iconIgnorePlacement(true),
-            ),
-        )
+        style.addLayer(pictureLayer(PLACE, PLACE, iconImage(PLACE), iconAnchor(Property.ICON_ANCHOR_BOTTOM)))
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(latitude, longitude), ZOOM))
         shown(map, style)
     }

@@ -1,54 +1,17 @@
 package com.trektalk.shared.data.chat
 
 import com.trektalk.shared.data.squad.SquadStore
-import com.trektalk.shared.domain.chat.ChatBody
-import com.trektalk.shared.domain.chat.ChatContent
-import com.trektalk.shared.domain.chat.ChatEntry
-import com.trektalk.shared.domain.chat.ChatHit
-import com.trektalk.shared.domain.chat.ChatPerson
-import com.trektalk.shared.domain.chat.ChatPreview
-import com.trektalk.shared.domain.chat.DELETE_FOR_ALL_SECONDS
-import com.trektalk.shared.domain.chat.EventKind
-import com.trektalk.shared.domain.chat.ExpiringPhotos
-import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.chat.LeftChat
-import com.trektalk.shared.domain.chat.PhotoState
-import com.trektalk.shared.domain.chat.Quote
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.chat.ReactionCount
-import com.trektalk.shared.domain.chat.ReadBy
-import com.trektalk.shared.domain.chat.SendState
-import com.trektalk.shared.domain.chat.foldForSearch
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.MessageType
 import com.trektalk.shared.domain.squad.Portrait
-import com.trektalk.shared.storage.ChatKind
-import com.trektalk.shared.storage.ChatLine
-import com.trektalk.shared.storage.ChatReactionRow
-import com.trektalk.shared.storage.ChatRow
-import com.trektalk.shared.storage.ChatState
-import com.trektalk.shared.storage.Heard
-import com.trektalk.shared.storage.Lane
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.storage.*
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.*
 
 /** A long chat shows this many of its newest messages first, and all of them a moment later. */
 private const val FIRST_LINES = 200
@@ -286,13 +249,7 @@ internal class ChatReader(
                 row.kind == ChatKind.Text -> ChatBody.Text(row.text.orEmpty())
 
                 photo != null -> ChatBody.Photo(
-                    row.text.orEmpty(), photo.width, photo.height, photo.bytes,
-                    state = when {
-                        photo.isHere -> PhotoState.Here
-                        photo.isGone || row.roomId in lost -> PhotoState.Gone
-                        (row.roomId to row.id) in loading -> PhotoState.Loading
-                        else -> PhotoState.NotLoaded
-                    },
+                    row.text.orEmpty(), photo.width, photo.height, photo.bytes, stateOf(photo, row),
                 )
 
                 place != null ->
@@ -306,6 +263,13 @@ internal class ChatReader(
                     isMissing = !line.hasSound,
                 )
             }
+        }
+
+        private fun stateOf(photo: PhotoLine, row: ChatRow): PhotoState = when {
+            photo.isHere -> PhotoState.Here
+            photo.isGone || row.roomId in lost -> PhotoState.Gone
+            (row.roomId to row.id) in loading -> PhotoState.Loading
+            else -> PhotoState.NotLoaded
         }
 
         private fun quote(id: MessageId, original: ChatLine?): Quote {

@@ -1,13 +1,8 @@
 package com.trektalk.trek
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -20,18 +15,10 @@ import com.trektalk.design.components.PillButton
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.MapColors
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.squad.Marker
-import com.trektalk.shared.domain.squad.MarkerLook
-import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.trek.view.components.CompanyKey
-import com.trektalk.trek.view.components.FinishButton
-import com.trektalk.trek.view.components.InterruptedText
-import com.trektalk.trek.view.components.MarkerCard
-import com.trektalk.trek.view.components.RecordingFigures
-import com.trektalk.trek.view.components.RecordingStatus
-import com.trektalk.trek.view.components.RecordingTiles
+import com.trektalk.trek.view.components.*
 import org.junit.Test
 
 /** The parts of a running trek without the screen around them. */

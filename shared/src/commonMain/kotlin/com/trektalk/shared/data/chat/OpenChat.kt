@@ -1,9 +1,6 @@
 package com.trektalk.shared.data.chat
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 
 /** Which chat the user is looking at. What arrives there needs no notification. */
 class OpenChat {

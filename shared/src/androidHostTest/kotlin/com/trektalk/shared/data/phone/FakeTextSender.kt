@@ -1,9 +1,6 @@
 package com.trektalk.shared.data.phone
 
-import com.trektalk.shared.domain.sos.EmergencyText
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextReadiness
-import com.trektalk.shared.domain.sos.TextTicket
+import com.trektalk.shared.domain.sos.*
 
 /** Stands in for the SIM card and the phone company. It only writes down what it was given. */
 class FakeTextSender : TextSender {

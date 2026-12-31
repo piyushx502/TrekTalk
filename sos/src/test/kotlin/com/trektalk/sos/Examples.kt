@@ -1,11 +1,7 @@
 package com.trektalk.sos
 
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.sos.OwnSos
-import com.trektalk.shared.domain.sos.SosAlert
-import com.trektalk.shared.domain.sos.SosAnswer
-import com.trektalk.shared.domain.sos.SosSquad
-import com.trektalk.shared.domain.sos.TextStatus
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.view.screens.OwnActions

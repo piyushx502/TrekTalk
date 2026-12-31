@@ -2,9 +2,7 @@ package com.trektalk.history
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import com.trektalk.history.view.components.PlaceGlide
-import com.trektalk.history.view.components.labelCorner
-import com.trektalk.history.view.components.sideOf
+import com.trektalk.history.view.components.*
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

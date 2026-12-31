@@ -1,48 +1,22 @@
 package com.trektalk.design.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.GLIDE_MILLIS
-import com.trektalk.design.theme.flowing
+import androidx.compose.ui.unit.*
+import com.trektalk.design.theme.*
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** Room opens, then what comes appears in it. */
@@ -134,22 +108,11 @@ fun Modifier.flowMark(mark: FlowMark, chosen: Any?, color: Color, radius: Dp): M
         }
         if (place == null) return@LaunchedEffect
         val goals = listOf(place.left, place.top, place.right, place.bottom)
-        val isMoving = edges.any { it.isRunning }
-        if (last == null || (last == chosen && !isMoving)) {
+        if (last == null || (last == chosen && edges.none { it.isRunning })) {
             // It was not there before, or the choices themselves have moved.
             edges.forEachIndexed { i, edge -> edge.snapTo(goals[i]) }
         } else {
-            val ways = goals.mapIndexed { i, goal -> abs(goal - edges[i].value) }
-            val across = maxOf(ways[0], ways[2])
-            val down = maxOf(ways[1], ways[3])
-            edges.forEachIndexed { i, edge ->
-                val way = with(density) { (if (i % 2 == 0) across else down).toDp() }
-                val isForward = goals[i] > edge.value
-                // The side in front goes first.
-                val isBehind = if (i < 2) isForward else !isForward
-                val lag = if (isBehind) (Flow.time(way) * REAR).toInt() else 0
-                launch { edge.animateTo(goals[i], Flow.glide(way, lag)) }
-            }
+            glideEdges(edges, goals, density)
         }
         last = chosen
         if (shown.value < 1f) shown.animateTo(1f, Flow.open())
@@ -167,24 +130,35 @@ fun Modifier.flowMark(mark: FlowMark, chosen: Any?, color: Color, radius: Dp): M
 private const val EDGES = 4
 private const val REAR = 0.3f
 
+/** Moves the left, upper, right and lower edge of a mark. The side in front goes first. */
+private fun CoroutineScope.glideEdges(
+    edges: List<Animatable<Float, AnimationVector1D>>, goals: List<Float>, density: Density,
+) {
+    val ways = goals.mapIndexed { i, goal -> abs(goal - edges[i].value) }
+    val across = maxOf(ways[0], ways[2])
+    val down = maxOf(ways[1], ways[3])
+    edges.forEachIndexed { i, edge ->
+        val way = with(density) { (if (i % 2 == 0) across else down).toDp() }
+        val isForward = goals[i] > edge.value
+        val isBehind = if (i < 2) isForward else !isForward
+        val lag = if (isBehind) (Flow.time(way) * REAR).toInt() else 0
+        launch { edge.animateTo(goals[i], Flow.glide(way, lag)) }
+    }
+}
+
 /**
  * Something that lies over the page and grows out of a [small] place at its own [corner], such as a menu out of its
  * button. [part] goes from 0 to 1, evenly in time, and is read only while drawing.
  */
 fun Modifier.growsFrom(corner: Alignment, small: DpSize, radius: Dp, part: () -> Float): Modifier = composed {
     val direction = LocalLayoutDirection.current
-    graphicsLayer { cutOut(corner, small, radius, part(), direction) }
-}
-
-private fun GraphicsLayerScope.cutOut(
-    corner: Alignment, small: DpSize, radius: Dp, now: Float, direction: LayoutDirection,
-) {
-    alpha = if (now <= 0f) 0f else 1f
-    if (now < 1f) {
-        val whole = Rect(Offset.Zero, size)
+    graphicsLayer {
+        val now = part()
+        alpha = if (now <= 0f) 0f else 1f
+        if (now >= 1f) return@graphicsLayer
         val seed = Size(small.width.toPx().coerceAtMost(size.width), small.height.toPx().coerceAtMost(size.height))
         val at = corner.align(seed.rounded(), size.rounded(), direction)
-        val box = flowing(Rect(Offset(at.x.toFloat(), at.y.toFloat()), seed), whole, now)
+        val box = flowing(Rect(Offset(at.x.toFloat(), at.y.toFloat()), seed), Rect(Offset.Zero, size), now)
         shape = Cutout(box, minOf(radius.toPx(), box.minDimension / 2))
         clip = true
     }

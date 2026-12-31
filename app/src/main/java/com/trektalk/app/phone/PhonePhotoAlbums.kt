@@ -1,9 +1,7 @@
 package com.trektalk.app.phone
 
 import android.annotation.SuppressLint
-import android.content.ContentResolver
-import android.content.ContentValues
-import android.content.Context
+import android.content.*
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
@@ -34,11 +32,10 @@ class PhonePhotoAlbums(private val context: Context, private val io: CoroutineCo
         val dated = withDate(jpeg, time)
         ensureActive()
         // From here on nothing waits, so the entry is either finished or taken back.
-        attempt { insert(album, time) }?.let { uri ->
-            val isSaved = attempt { write(uri, dated) } == true
-            if (!isSaved) attempt { resolver.delete(uri, null, null) }
-            uri.toString().takeIf { isSaved }
-        }
+        val uri = attempt { insert(album, time) } ?: return@withContext null
+        val isSaved = attempt { write(uri, dated) } == true
+        if (!isSaved) attempt { resolver.delete(uri, null, null) }
+        uri.toString().takeIf { isSaved }
     }
 
     private fun insert(album: String, time: Long): Uri? {
@@ -69,9 +66,8 @@ class PhonePhotoAlbums(private val context: Context, private val io: CoroutineCo
      */
     @SuppressLint("ExifInterface") // Its security bugs are in versions of Android older than ours.
     private fun withDate(jpeg: ByteArray, time: Long): ByteArray {
-        var file: File? = null
-        return attempt {
-            val copy = File.createTempFile("photo", ".jpg", context.cacheDir).also { file = it }
+        val copy = attempt { File.createTempFile("photo", ".jpg", context.cacheDir) } ?: return jpeg
+        val dated = attempt {
             copy.writeBytes(jpeg)
             val date = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss", Locale.ROOT).format(local(time))
             ExifInterface(copy.path).apply {
@@ -83,7 +79,9 @@ class PhonePhotoAlbums(private val context: Context, private val io: CoroutineCo
                 saveAttributes()
             }
             copy.readBytes()
-        }.also { file?.delete() } ?: jpeg
+        }
+        copy.delete()
+        return dated ?: jpeg
     }
 
     private fun local(time: Long) = Instant.ofEpochSecond(time).atZone(ZoneId.systemDefault())

@@ -1,11 +1,7 @@
 package com.trektalk.shared.di
 
 import androidx.room.Room
-import com.trektalk.shared.storage.KeystoreSecretBox
-import com.trektalk.shared.storage.LocalSettings
-import com.trektalk.shared.storage.SecretBox
-import com.trektalk.shared.storage.SharedPreferencesSettings
-import com.trektalk.shared.storage.TrekDatabase
+import com.trektalk.shared.storage.*
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlin.coroutines.CoroutineContext

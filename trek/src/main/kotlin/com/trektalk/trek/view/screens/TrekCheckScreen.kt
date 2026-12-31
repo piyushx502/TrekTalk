@@ -4,63 +4,30 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.CardPage
-import com.trektalk.design.components.FlowSwap
-import com.trektalk.design.components.PillBar
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.RidgedHead
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.card
-import com.trektalk.design.components.flowIn
-import com.trektalk.design.components.openSettings
-import com.trektalk.design.theme.LocalBarColors
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TrekTalkTheme
-import com.trektalk.design.theme.head
-import com.trektalk.design.theme.onHead
-import com.trektalk.design.theme.quietOnHead
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.shared.data.push.PushState
 import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.push.TestAlarm
 import com.trektalk.trek.R
-import com.trektalk.trek.view.components.Check
-import com.trektalk.trek.view.components.TestAlarmCard
-import com.trektalk.trek.view.components.canTest
-import com.trektalk.trek.view.components.largeFigure
-import com.trektalk.trek.view.components.needsAutostart
-import com.trektalk.trek.view.components.rememberChecks
+import com.trektalk.trek.view.components.*
 
 @Composable
 fun TrekCheckRoute(viewModel: PushViewModel) {
@@ -159,9 +126,8 @@ private fun OpenPoint(check: Check, onSettings: (Intent) -> Unit, onAsk: () -> U
 }
 
 @Composable
-private fun CardTitle(text: String) = Text(
-    text, Modifier.semantics { heading() }, LocalPageColors.current.content,
-    style = MaterialTheme.typography.titleMedium,
+private fun CardTitle(text: String) = MainText(
+    text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
 )
 
 @Composable
@@ -182,10 +148,7 @@ private fun ReadyPoints(checks: List<Check>) = Column(verticalArrangement = Arra
                     Box(Modifier.size(26.dp).background(sign.mark, CircleShape), Alignment.Center) {
                         Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(18.dp), sign.onMark)
                     }
-                    Text(
-                        stringResource(check.title), color = LocalPageColors.current.content,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    MainText(stringResource(check.title), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

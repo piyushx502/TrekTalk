@@ -1,23 +1,14 @@
 package com.trektalk.design.components
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.LayoutDirection
 
 /** How high it was after so many metres of the way. */
@@ -60,28 +51,36 @@ fun Modifier.choosesPlace(
                 }
                 if (nearest != current) choose(nearest)
             }
-            fun slideTo(x: Float) {
-                slide(part(x))
-                chooseAt(x)
-            }
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                if (first != null) {
-                    try {
-                        slideTo(first.position.x)
-                        horizontalDrag(first.id) {
-                            slideTo(it.position.x)
-                            it.consume()
-                        }
-                    } finally {
-                        slide(null)
-                    }
-                } else if (currentEvent.changes.none { it.isConsumed }) {
-                    chooseAt(down.position.x)
-                }
-            }
+            tapOrSlide(
+                onTap = { chooseAt(it) },
+                onSlide = {
+                    slide(part(it))
+                    chooseAt(it)
+                },
+                onSlideEnd = { slide(null) },
+            )
         }
+}
+
+/** Says where a finger taps or slides to the side. Sliding up or down is left to the page, which scrolls. */
+private suspend fun PointerInputScope.tapOrSlide(
+    onTap: (Float) -> Unit, onSlide: (Float) -> Unit, onSlideEnd: () -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown()
+    val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+    if (first != null) {
+        try {
+            onSlide(first.position.x)
+            horizontalDrag(first.id) {
+                onSlide(it.position.x)
+                it.consume()
+            }
+        } finally {
+            onSlideEnd()
+        }
+    } else if (currentEvent.changes.none { it.isConsumed }) {
+        onTap(down.position.x)
+    }
 }
 
 /** The place that is nearest to so many [meters] of the way. */

@@ -3,18 +3,11 @@ package com.trektalk.shared.presentation.voice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.voice.Voice
-import com.trektalk.shared.domain.voice.MissedTalk
-import com.trektalk.shared.domain.voice.Speaker
-import com.trektalk.shared.domain.voice.TalkId
-import com.trektalk.shared.domain.voice.TalkStatus
+import com.trektalk.shared.domain.voice.*
 import com.trektalk.shared.presentation.asState
 import com.trektalk.shared.presentation.collectFailures
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 data class VoiceState(

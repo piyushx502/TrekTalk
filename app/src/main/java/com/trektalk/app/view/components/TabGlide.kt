@@ -1,11 +1,6 @@
 package com.trektalk.app.view.components
 
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /** How many times longer the whole movement takes on the screen than the times in this file. */
 internal const val SLOWNESS = 1.5f

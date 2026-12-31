@@ -100,6 +100,8 @@ They have the look of the tabs. The reasons are in the specs of [the list of tre
 
 ## Shared parts
 
+Use these before building a new part. What a second feature needs moves here instead of being copied. The [code map](../architecture/code-map.md) says which file each part is in.
+
 | Part | What it shows |
 |---|---|
 | `TrekTalkTheme` | Colours, text styles, shapes and movement. Wraps the whole app |

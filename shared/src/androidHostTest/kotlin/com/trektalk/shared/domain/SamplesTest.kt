@@ -1,22 +1,8 @@
 package com.trektalk.shared.domain
 
-import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.crypto.InviteLock
-import com.trektalk.shared.domain.crypto.MessageCrypto
-import com.trektalk.shared.domain.crypto.PhoneKeys
-import com.trektalk.shared.domain.crypto.storedMessageId
-import com.trektalk.shared.domain.message.AcceptedMessages
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.Link
-import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.message.MessageReceiver
-import com.trektalk.shared.domain.message.OpusPacket
-import com.trektalk.shared.domain.message.PhotoNote
-import com.trektalk.shared.domain.message.ReceiveResult
-import com.trektalk.shared.domain.message.ReceivedMessage
-import kotlin.test.Test
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
+import com.trektalk.shared.domain.crypto.*
+import com.trektalk.shared.domain.message.*
+import kotlin.test.*
 
 /**
  * Made by version 0.8.0, and the photos and places by the first version with them. Every later version must still open

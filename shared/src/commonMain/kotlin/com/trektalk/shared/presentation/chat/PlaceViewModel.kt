@@ -6,17 +6,9 @@ import com.trektalk.shared.data.chat.PlaceFinder
 import com.trektalk.shared.domain.chat.FoundPlace
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.trek.metersBetween
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlin.math.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 /** The chat takes no place older than a minute, so a newer one is looked for a little before that. */
 private const val REFRESH_SECONDS = 40L
@@ -37,15 +29,14 @@ class PlaceViewModel(
         if (looking?.isActive == true) return
         mutableFound.value = null
         looking = viewModelScope.launch {
-            do {
+            while (true) {
                 val result = finder?.find() ?: PlaceFinder.Result.NotFound
                 mutableFound.value = result
-                if (result is PlaceFinder.Result.Found) {
-                    // The phone may give the same place again for a while.
-                    val left = result.place.time + REFRESH_SECONDS - now()
-                    delay(left.coerceIn(LEAST_WAIT_SECONDS, REFRESH_SECONDS) * 1000)
-                }
-            } while (result is PlaceFinder.Result.Found)
+                if (result !is PlaceFinder.Result.Found) break
+                // The phone may give the same place again for a while.
+                val left = result.place.time + REFRESH_SECONDS - now()
+                delay(left.coerceIn(LEAST_WAIT_SECONDS, REFRESH_SECONDS) * 1000)
+            }
         }
     }
 

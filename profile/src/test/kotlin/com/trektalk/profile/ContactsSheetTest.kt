@@ -2,23 +2,14 @@ package com.trektalk.profile
 
 import android.app.Activity
 import android.app.Application
-import android.content.ContentProvider
-import android.content.ContentValues
-import android.content.Intent
+import android.content.*
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.trektalk.design.components.PickPhoneNumber
 import com.trektalk.design.components.pickedContact

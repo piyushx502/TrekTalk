@@ -1,35 +1,20 @@
 package com.trektalk.profile.view.screens
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trektalk.design.components.CardPage
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.card
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.profile.R
-import com.trektalk.profile.view.components.AppearanceSheet
-import com.trektalk.profile.view.components.MapsCard
-import com.trektalk.profile.view.components.ModeSheet
-import com.trektalk.profile.view.components.PhotoSheet
-import com.trektalk.profile.view.components.SettingsCard
+import com.trektalk.profile.view.components.*
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
-import com.trektalk.shared.domain.maps.Area
-import com.trektalk.shared.domain.maps.AreaState
-import com.trektalk.shared.domain.maps.Place
+import com.trektalk.shared.domain.maps.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.maps.OfflineMapsState
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
@@ -74,9 +59,8 @@ fun SettingsScreen(
         ) { MapsCard(maps) }
         card(list, "settings", padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
             SettingsCard(
-                state.usualMode, state.appearance, state.photoLoading, version,
-                onMode = { open = SettingsSheet.Mode }, onAppearance = { open = SettingsSheet.Appearance },
-                onPhotos = { open = SettingsSheet.Photos }, ways,
+                state, version, onMode = { open = SettingsSheet.Mode },
+                onAppearance = { open = SettingsSheet.Appearance }, onPhotos = { open = SettingsSheet.Photos }, ways,
             )
         }
     }

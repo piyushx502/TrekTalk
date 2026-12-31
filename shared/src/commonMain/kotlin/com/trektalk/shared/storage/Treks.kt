@@ -1,12 +1,7 @@
 package com.trektalk.shared.storage
 
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.PrimaryKey
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
+import androidx.room.*
+import com.trektalk.shared.domain.trek.*
 
 @Entity(tableName = "treks")
 data class TrekEntity(

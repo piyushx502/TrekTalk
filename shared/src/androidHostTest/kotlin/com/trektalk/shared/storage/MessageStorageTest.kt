@@ -3,11 +3,7 @@ package com.trektalk.shared.storage
 import android.app.Application
 import androidx.room.Room
 import com.trektalk.shared.domain.crypto.MessageCrypto
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MessageReceiver
-import com.trektalk.shared.domain.message.MessageSender
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.ReceiveResult
+import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import java.io.File
 import kotlinx.coroutines.flow.first

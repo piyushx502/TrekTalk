@@ -35,26 +35,8 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
         it.endedAt == null && it.latitude != null && it.longitude != null
     }
         .associateBy { alert -> people.find { it.userId == alert.userId }?.senderId ?: alert.senderId }
-    val others = (names.keys - inDanger.keys).mapNotNull { senderId ->
-        val place = places[senderId] ?: return@mapNotNull null
-        val age = now - place.time
-        val look = when {
-            age >= GREY_SECONDS -> MarkerLook.Grey
-            age >= FADE_SECONDS -> MarkerLook.Fading
-            else -> MarkerLook.Fresh
-        }
-        Marker(
-            senderId,
-            names.getValue(senderId),
-            place.latitude,
-            place.longitude,
-            place.bearing,
-            place.batteryPercent,
-            place.time,
-            look,
-            bySender[senderId]?.userId,
-            bySender[senderId]?.userId?.let(pictures::get),
-        )
+    val others = bySender.values.filter { it.senderId !in inDanger }.mapNotNull { member ->
+        places[member.senderId]?.let { usualMarker(member, it, pictures[member.userId], now) }
     }
     return others + inDanger.map { (senderId, alert) ->
         val place = places[senderId]?.takeIf { it.time > (alert.positionTime ?: 0) }
@@ -70,4 +52,17 @@ fun markers(positions: List<Position>, members: List<Member>, alerts: List<SosAl
             alert.userId ?: bySender[senderId]?.userId,
         )
     }
+}
+
+private fun usualMarker(member: Member, place: Position, picture: Portrait?, now: Long): Marker {
+    val age = now - place.time
+    val look = when {
+        age >= GREY_SECONDS -> MarkerLook.Grey
+        age >= FADE_SECONDS -> MarkerLook.Fading
+        else -> MarkerLook.Fresh
+    }
+    return Marker(
+        member.senderId, member.name, place.latitude, place.longitude, place.bearing, place.batteryPercent, place.time,
+        look, member.userId, picture,
+    )
 }

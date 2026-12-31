@@ -1,55 +1,26 @@
 package com.trektalk.history.view.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import com.trektalk.design.components.HeightPoint
-import com.trektalk.design.components.choosesPlace
-import com.trektalk.design.components.formatDistance
-import com.trektalk.design.components.formatElevation
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.unit.*
+import com.trektalk.design.components.*
 import com.trektalk.design.components.part
-import com.trektalk.design.components.soft
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.PageColors
+import com.trektalk.design.theme.*
 import com.trektalk.history.R
 import com.trektalk.shared.domain.trek.ClimbPoint
 import com.trektalk.shared.domain.trek.Slope
@@ -63,7 +34,7 @@ private const val LEAST_RANGE_METERS = 80.0
 internal fun ClimbPoint.text(): String =
     stringResource(R.string.place_spoken, formatElevation(altitude), formatDistance(meters), clockText(time))
 
-/** The lines of the climb, already as large as they are drawn. */
+/** The lines of a climb with some length, already as large as they are drawn. */
 private class ClimbShape(scope: CacheDrawScope, private val climb: List<ClimbPoint>) {
     private val width = scope.size.width
     private val isRtl = scope.layoutDirection == LayoutDirection.Rtl
@@ -75,10 +46,10 @@ private class ClimbShape(scope: CacheDrawScope, private val climb: List<ClimbPoi
     private val first = with(scope) { 14.dp.toPx() }
     private val last = with(scope) { size.height - 16.dp.toPx() }
 
-    fun x(meters: Double): Float =
-        (if (end > 0.0) meters / end * width else 0.0).toFloat().let { if (isRtl) width - it else it }
-
-    fun place(point: ClimbPoint) = place(point.meters, point.altitude)
+    fun x(meters: Double): Float {
+        val x = (meters / end * width).toFloat()
+        return if (isRtl) width - x else x
+    }
 
     private fun place(meters: Double, altitude: Double) =
         Offset(x(meters), (last - (last - first) * (altitude - least) / range).toFloat())
@@ -87,20 +58,21 @@ private class ClimbShape(scope: CacheDrawScope, private val climb: List<ClimbPoi
     fun place(part: Float): Offset {
         val meters = part * end
         val next = climb.binarySearchBy(meters) { it.meters }.let { if (it >= 0) it else -it - 1 }
-        if (next !in 1..climb.lastIndex) return place(climb[next.coerceIn(0, climb.lastIndex)])
+        if (next !in 1..climb.lastIndex) {
+            val edge = climb[next.coerceIn(0, climb.lastIndex)]
+            return place(edge.meters, edge.altitude)
+        }
         val from = climb[next - 1]
         val to = climb[next]
         val along = (meters - from.meters) / (to.meters - from.meters)
         return place(meters, from.altitude + (to.altitude - from.altitude) * along)
     }
 
-    val line = Path().apply {
-        climb.forEachIndexed { i, point -> place(point).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }
-    }
+    val line = lineThrough(climb.map { place(it.meters, it.altitude) })
     val ground = Path().apply {
         addPath(line)
-        lineTo(place(climb.last()).x, scope.size.height)
-        lineTo(place(climb.first()).x, scope.size.height)
+        lineTo(x(end), scope.size.height)
+        lineTo(x(climb.first().meters), scope.size.height)
         close()
     }
 }
@@ -128,15 +100,14 @@ internal fun ClimbView(
     climb: List<ClimbPoint>, slopes: List<Slope>, chosen: Int?, glide: PlaceGlide, onChoose: (Int) -> Unit,
     onSlide: (Float?) -> Unit, drawn: () -> Float, above: () -> Float, height: Dp, modifier: Modifier = Modifier,
 ) {
-    val page = LocalPageColors.current
     if (climb.size < 2 || climb.last().meters <= 0.0) return
+    val page = LocalPageColors.current
     val heights = remember(climb) { climb.map { HeightPoint(it.meters, it.altitude) } }
-    val description = remember(climb) { climb.maxOf { it.altitude } to climb.minOf { it.altitude } }.let {
-        stringResource(R.string.climb_chart, formatElevation(it.first), formatElevation(it.second))
-    }
+    val highest = remember(climb) { climb.maxOf { it.altitude } }
+    val lowest = remember(climb) { climb.minOf { it.altitude } }
+    val description = stringResource(R.string.climb_chart, formatElevation(highest), formatElevation(lowest))
     val point = chosen?.let(climb::getOrNull)
     val chosenText = point?.text()
-    val label = rememberLabel(point, page)
     Box(
         modifier.fillMaxWidth().height(height)
             .semantics {
@@ -152,20 +123,22 @@ internal fun ClimbView(
                 val stroke = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 onDrawBehind {
                     val until = drawn() * climb.last().meters
-                    for (slope in slopes) {
-                        if (slope.from >= until) break
-                        val a = shape.x(slope.from)
-                        val b = shape.x(minOf(slope.to, until))
-                        val kind = slope.steepness.ordinal
-                        clipRect(minOf(a, b), -size.height, maxOf(a, b), size.height) {
-                            drawPath(shape.ground, page.steepGround[kind])
-                            drawPath(shape.line, page.steepness[kind], style = stroke)
-                        }
-                    }
+                    slopes.takeWhile { it.from < until }.forEach { drawSlope(it, until, shape, stroke, page) }
                 }
             },
         )
-        ClimbMark(climb, glide, label, above, Modifier.matchParentSize())
+        ClimbMark(climb, glide, rememberLabel(point, page), above, Modifier.matchParentSize())
+    }
+}
+
+/** One piece of the climb in its colour, as far as it is there already. */
+private fun DrawScope.drawSlope(slope: Slope, until: Double, shape: ClimbShape, stroke: Stroke, page: PageColors) {
+    val a = shape.x(slope.from)
+    val b = shape.x(minOf(slope.to, until))
+    val kind = slope.steepness.ordinal
+    clipRect(minOf(a, b), -size.height, maxOf(a, b), size.height) {
+        drawPath(shape.ground, page.steepGround[kind])
+        drawPath(shape.line, page.steepness[kind], style = stroke)
     }
 }
 
@@ -173,8 +146,10 @@ internal fun ClimbView(
 @Composable
 private fun rememberLabel(point: ClimbPoint?, page: PageColors): PlaceLabel {
     val measurer = rememberTextMeasurer()
-    val large = MaterialTheme.typography.titleSmall.copy(color = page.onKey, fontFeatureSettings = "tnum")
-    val small = MaterialTheme.typography.bodySmall.copy(color = page.onKey, fontFeatureSettings = "tnum")
+    // Every digit is as wide as the others.
+    val figures = TextStyle(color = page.onKey, fontFeatureSettings = "tnum")
+    val large = MaterialTheme.typography.titleSmall.merge(figures)
+    val small = MaterialTheme.typography.bodySmall.merge(figures)
     val label = remember(large, small) { PlaceLabel() }
     if (point != null) {
         val high = stringResource(R.string.place_high, formatElevation(point.altitude))

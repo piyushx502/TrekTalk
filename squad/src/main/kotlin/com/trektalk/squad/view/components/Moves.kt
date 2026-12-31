@@ -1,50 +1,24 @@
 package com.trektalk.squad.view.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.flowIn
+import com.trektalk.design.components.leaving
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.GLIDE_MILLIS
-
-/** What is on its way out takes no touch, and a screen reader does not find it. */
-internal fun Modifier.gone(isGone: Boolean): Modifier = if (!isGone) {
-    this
-} else {
-    clearAndSetSemantics { }.pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-        }
-    }
-}
 
 /** Gives what is new in a column its room. What was there before is simply there. */
 @Composable
@@ -59,6 +33,21 @@ internal fun rememberArrival(isNew: Boolean): () -> Float {
     val part = remember { Animatable(if (isNew) 0f else 1f) }
     LaunchedEffect(part) { part.animateTo(1f, tween(GLIDE_MILLIS, easing = LinearEasing)) }
     return remember(part) { { part.value } }
+}
+
+/** The newest [value], or while there is none the one before. It is for what can still be seen while it goes away. */
+@Composable
+internal fun <T : Any> lastOf(value: T?): T? {
+    val last = remember { Ref<T>() }
+    if (value != null) last.value = value
+    return last.value
+}
+
+/** Where [part] stands on this. Null if one of the two is not on the screen. */
+internal fun LayoutCoordinates?.boxOf(part: LayoutCoordinates?, clipBounds: Boolean = true): Rect? {
+    if (this == null || part == null) return null
+    if (!isAttached || !part.isAttached) return null
+    return localBoundingBoxOf(part, clipBounds)
 }
 
 /** The ring around the chosen one of several of the same size, which glides to the next. */
@@ -80,8 +69,7 @@ internal class Ring {
     }
 
     private fun measure(key: Int, at: LayoutCoordinates) {
-        val whole = holder?.takeIf { it.isAttached && at.isAttached } ?: return
-        places[key] = whole.localBoundingBoxOf(at, clipBounds = false)
+        places[key] = holder.boxOf(at, clipBounds = false) ?: return
     }
 }
 
@@ -119,4 +107,4 @@ internal fun Modifier.ringHolder(ring: Ring, chosen: Int, color: Color, radius: 
 /** A box that lets what is in it be touched and read only while it stays. */
 @Composable
 internal fun Staying(isGone: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Box(modifier.gone(isGone), propagateMinConstraints = true) { content() }
+    Box(modifier.leaving(isGone), propagateMinConstraints = true) { content() }

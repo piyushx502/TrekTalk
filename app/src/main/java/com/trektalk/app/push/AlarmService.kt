@@ -4,9 +4,7 @@ import android.app.Notification
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.Build
-import android.os.IBinder
-import android.os.PowerManager
+import android.os.*
 import com.trektalk.shared.data.push.CLOSED_ALARM_SECONDS
 import org.koin.android.ext.android.inject
 

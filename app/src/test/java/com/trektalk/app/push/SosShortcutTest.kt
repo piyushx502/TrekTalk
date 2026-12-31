@@ -2,9 +2,7 @@ package com.trektalk.app.push
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import com.trektalk.app.MainActivity
-import com.trektalk.app.StartedByTest
-import com.trektalk.app.stopApp
+import com.trektalk.app.*
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -1,10 +1,6 @@
 package com.trektalk.shared.storage
 
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
+import androidx.room.*
 import com.trektalk.shared.domain.voice.MissedTalk
 import com.trektalk.shared.domain.voice.RecordingState
 import kotlinx.coroutines.flow.Flow
@@ -22,24 +18,19 @@ class VoiceMessage(
     val state: RecordingState,
 )
 
+/** The talks that are listed, without their sound. */
+private const val MISSED = "SELECT roomId, senderId, talkId, name, time, lengthMillis, state FROM voice_messages " +
+    "WHERE state IN ('New', 'Played')"
+
 @Dao
 interface VoiceDao {
-    @Query(
-        "SELECT roomId, senderId, talkId, name, time, lengthMillis, state FROM voice_messages " +
-            "WHERE roomId = :roomId AND state IN ('New', 'Played') ORDER BY time DESC, talkId",
-    )
+    @Query("$MISSED AND roomId = :roomId ORDER BY time DESC, talkId")
     fun observeMissed(roomId: String): Flow<List<MissedTalk>>
 
-    @Query(
-        "SELECT roomId, senderId, talkId, name, time, lengthMillis, state FROM voice_messages " +
-            "WHERE state IN ('New', 'Played') ORDER BY time DESC, talkId",
-    )
+    @Query("$MISSED ORDER BY time DESC, talkId")
     fun observeAllMissed(): Flow<List<MissedTalk>>
 
-    @Query(
-        "SELECT roomId, senderId, talkId, name, time, lengthMillis, state FROM voice_messages " +
-            "WHERE state IN ('New', 'Played')",
-    )
+    @Query(MISSED)
     fun missed(): List<MissedTalk>
 
     /** Does nothing if the talk is already known. */

@@ -1,12 +1,6 @@
 package com.trektalk.history
 
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.summary
-import com.trektalk.shared.domain.trek.trackStats
+import com.trektalk.shared.domain.trek.*
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.sin

@@ -1,9 +1,6 @@
 package com.trektalk.squad.view.components
 
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 
 /**
  * What became of something the user did, for the sheets. They lie over the place where the app shows its messages, so

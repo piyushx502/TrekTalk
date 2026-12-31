@@ -2,29 +2,16 @@ package com.trektalk.app.tracking
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.app.Service
+import android.app.*
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Bundle
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.IBinder
-import android.os.PowerManager
-import android.os.SystemClock
+import android.location.*
+import android.os.*
 import android.util.Log
 import com.trektalk.app.MainActivity
 import com.trektalk.app.R
-import com.trektalk.app.push.ownSosIntent
-import com.trektalk.app.push.widgetIntent
-import com.trektalk.app.push.withoutSplashIcon
+import com.trektalk.app.push.*
 import com.trektalk.app.widget.TrekWidgets
 import com.trektalk.design.R as DesignR
 import com.trektalk.shared.data.phone.Motion
@@ -33,13 +20,9 @@ import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.Trek
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.*
 import kotlinx.coroutines.android.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 /**
@@ -83,22 +66,13 @@ class TrackingService : Service(), LocationListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_FINISH) {
-            handler.post {
-                try {
-                    locationManager.removeUpdates(this)
-                    trekId = null
-                    recorder.finish()
-                } catch (e: RuntimeException) {
-                    Log.w(TAG, "Could not finish recording: ${e::class.simpleName}")
-                } finally {
-                    stopSelf(startId) // Does nothing if a new trek was started meanwhile.
-                }
-            }
+            handler.post { finishRecording(startId) }
             return START_NOT_STICKY
         }
 
         // A null intent means Android restarted the service after killing the app.
-        val mode = intent?.getStringExtra(EXTRA_MODE)?.let { name -> TrackingMode.entries.find { it.name == name } }
+        val modeName = intent?.getStringExtra(EXTRA_MODE)
+        val mode = TrackingMode.entries.find { it.name == modeName }
         if (intent?.action == ACTION_MODE) {
             handler.post {
                 lastStartId = startId
@@ -126,6 +100,18 @@ class TrackingService : Service(), LocationListener {
         }
         handler.post { startRecording(mode, startId) }
         return START_STICKY
+    }
+
+    private fun finishRecording(startId: Int) {
+        try {
+            locationManager.removeUpdates(this)
+            trekId = null
+            recorder.finish()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not finish recording: ${e::class.simpleName}")
+        } finally {
+            stopSelf(startId) // Does nothing if a new trek was started meanwhile.
+        }
     }
 
     private fun followSos(startId: Int) {
@@ -225,8 +211,10 @@ class TrackingService : Service(), LocationListener {
             stopSelf(startId) // Nothing is recorded, so the service has no reason to stay.
             return
         }
+        if (mode == null) return
         try {
-            requestPositions(recorder.changeMode(mode ?: return)?.mode ?: return)
+            val trek = recorder.changeMode(mode) ?: return
+            requestPositions(trek.mode)
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not change the mode: ${e::class.simpleName}")
         }

@@ -56,8 +56,7 @@ private const val HOLD_METERS = 75.0
 
 /** Whether [point] is only another measurement of the same [place]. */
 internal fun isWobble(place: TrackPoint, point: TrackPoint): Boolean =
-    metersBetween(place.latitude, place.longitude, point.latitude, point.longitude) <=
-        maxOf(HOLD_METERS, 2.0 * (point.accuracy ?: 0f))
+    metersBetween(place, point) <= maxOf(HOLD_METERS, 2.0 * (point.accuracy ?: 0f))
 
 /** Keeps the place of a phone that is still, until a much more exact one is measured. */
 class Hold {

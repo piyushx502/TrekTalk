@@ -5,52 +5,28 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.view.components.Check
+import com.trektalk.trek.view.components.NoTrekActions
+import com.trektalk.trek.view.components.TrekUser
 import com.trektalk.trek.view.screens.TrekCheckScreen
 import com.trektalk.trek.view.screens.TrekScreen
 import kotlinx.coroutines.Dispatchers
-import org.junit.After
+import org.junit.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -97,17 +73,15 @@ class TrekScreenTest {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             TrekTalkTheme {
                 TrekScreen(
-                    state, isAllowed, isDenied = !isAllowed, sosButton,
-                    checkButton = { TextButton({ checks++ }) { Text("Check") } },
-                    onAllow = { asked += "allow" }, onSettings = { asked += "settings" }, onFollowPhone = {},
-                    onStart = { mode, _, _ -> started += mode },
-                    onFinish = { finished++ }, onFinishInterrupted = { finished++ }, onCompany = { _, _ -> },
-                    hasContact = true, onContact = {},
-                    usualMode = usualMode,
+                    state, TrekUser(isAllowed, isDenied = !isAllowed, hasContact = true, usualMode = usualMode),
+                    NoTrekActions.copy(
+                        onAllow = { asked += "allow" }, onSettings = { asked += "settings" },
+                        onStart = { mode, _, _ -> started += mode },
+                        onFinish = { finished++ }, onFinishInterrupted = { finished++ },
+                        onChangeMode = { changed += it }, onLook = { looked += it }, onCloseSaved = { closed++ },
+                    ),
+                    sosButton, checkButton = { TextButton({ checks++ }) { Text("Check") } },
                     background = Dispatchers.Unconfined,
-                    onChangeMode = { changed += it },
-                    onLook = { looked += it },
-                    onCloseSaved = { closed++ },
                 )
             }
         }

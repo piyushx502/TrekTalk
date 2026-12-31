@@ -1,54 +1,24 @@
 package com.trektalk.profile
 
 import android.app.Application
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHasNoClickAction
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
+import com.trektalk.design.components.weekdayText
 import com.trektalk.design.sampleFaceFile
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.profile.view.components.UNKNOWN
-import com.trektalk.profile.view.components.dayText
-import com.trektalk.profile.view.screens.AboutScreen
-import com.trektalk.profile.view.screens.ProfileChanges
-import com.trektalk.profile.view.screens.ProfileScreen
-import com.trektalk.profile.view.screens.ProfileWays
-import com.trektalk.profile.view.screens.SettingsChanges
-import com.trektalk.profile.view.screens.SettingsScreen
-import com.trektalk.profile.view.screens.StatisticsScreen
+import com.trektalk.profile.view.screens.*
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
+import com.trektalk.shared.domain.sos.SosContact
 import com.trektalk.shared.domain.sos.TextAbility
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.TrekCalendar
-import com.trektalk.shared.domain.trek.TrekTotals
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.maps.OfflineMapsState
 import com.trektalk.shared.presentation.profile.ProfileState
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +38,7 @@ class ProfileScreenTest {
 
     private var state by mutableStateOf(ProfileState(totals))
     private var name by mutableStateOf("Asha")
-    private var number by mutableStateOf("98000 00000")
+    private var contacts by mutableStateOf(listOf(SosContact("98000 00000")))
     private var maps by mutableStateOf(OfflineMapsState(areas))
     private var openPoints by mutableStateOf(2)
     private var ability by mutableStateOf(TextAbility.NotAllowed)
@@ -83,7 +53,7 @@ class ProfileScreenTest {
     private fun show(canRename: Boolean = true, picture: ByteArray? = null) = rule.setContent {
         TrekTalkTheme {
             ProfileScreen(
-                state.totals, name, canRename, number, openPoints, ways,
+                state.copy(picture = picture), ProfileOwner(name, canRename, contacts, ability), openPoints, ways,
                 ProfileChanges(
                     onName = {
                         done += "name $it"
@@ -91,12 +61,11 @@ class ProfileScreenTest {
                     },
                     onContacts = {
                         done += "contacts " + it.joinToString { contact -> contact.number }
-                        number = it.firstOrNull()?.number.orEmpty()
+                        contacts = it
                     },
                     onTexts = { done += "texts" },
                     onPicture = { done += if (it == null) "no picture" else "picture" },
                 ),
-                textAbility = ability, picture = picture,
             )
         }
     }
@@ -140,9 +109,9 @@ class ProfileScreenTest {
     fun `the time and the records stand on the page Statistics`() {
         showStatistics()
         find(both("Time on all your treks", "61:40 h") and hasContentDescription("61 hours, 40 minutes"))
-        find(both("Longest trek", "18.4 km") and hasText(dayText(longest.startedAt)))
+        find(both("Longest trek", "18.4 km") and hasText(weekdayText(longest.startedAt)))
         find(both("Most climb", "1,140 m"))
-        find(both("Highest place", "2,875 m") and hasText(dayText(highest.startedAt)))
+        find(both("Highest place", "2,875 m") and hasText(weekdayText(highest.startedAt)))
     }
 
     @Test
@@ -175,7 +144,7 @@ class ProfileScreenTest {
     fun `with large text the places stand below each other`() {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
-                TrekTalkTheme { ProfileScreen(totals, "Asha", canRename = true, "", openPoints = 0) }
+                TrekTalkTheme { ProfileScreen(ProfileState(totals), ProfileOwner("Asha"), openPoints = 0) }
             }
         }
         expectApart(listOf(hasText("Asha"), hasText("214.3 km"), both("Treks", "23"), hasText("8,420 m")))
@@ -429,7 +398,7 @@ class ProfileScreenTest {
         ability = TextAbility.Impossible
         rule.onNodeWithText("Text during an SOS").assertDoesNotExist()
         ability = TextAbility.Allowed
-        number = ""
+        contacts = emptyList()
         rule.onNodeWithText("Text during an SOS").assertDoesNotExist()
     }
 

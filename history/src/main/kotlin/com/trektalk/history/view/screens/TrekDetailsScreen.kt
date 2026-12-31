@@ -1,42 +1,18 @@
 package com.trektalk.history.view.screens
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -44,77 +20,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.LoadingState
-import com.trektalk.design.components.MapPoint
-import com.trektalk.design.components.PillSign
-import com.trektalk.design.components.RouteLook
-import com.trektalk.design.components.RouteMap
-import com.trektalk.design.components.RouteOnMap
-import com.trektalk.design.components.RoutePiece
-import com.trektalk.design.components.RouteTop
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.find
-import com.trektalk.design.components.formatElevation
+import com.trektalk.design.components.*
 import com.trektalk.design.components.part
-import com.trektalk.design.components.soft
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MapColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
-import com.trektalk.design.theme.TrekTalkTheme
-import com.trektalk.design.theme.areAnimationsOn
+import com.trektalk.design.theme.*
 import com.trektalk.history.R
-import com.trektalk.history.view.components.DeleteTrekSheet
-import com.trektalk.history.view.components.DetailsActions
-import com.trektalk.history.view.components.Folding
-import com.trektalk.history.view.components.KILOMETERS
-import com.trektalk.history.view.components.LOOK_MILLIS
-import com.trektalk.history.view.components.MapTop
-import com.trektalk.history.view.components.Marked
-import com.trektalk.history.view.components.Opening
-import com.trektalk.history.view.components.PlaceGlide
-import com.trektalk.history.view.components.SheetState
-import com.trektalk.history.view.components.SheetStop
-import com.trektalk.history.view.components.TrekDetailsList
-import com.trektalk.history.view.components.TrekHead
-import com.trektalk.history.view.components.TrekMenu
-import com.trektalk.history.view.components.TrekPage
-import com.trektalk.history.view.components.kilometerKey
-import com.trektalk.history.view.components.movesSheet
-import com.trektalk.history.view.components.noticesTaps
-import com.trektalk.history.view.components.rememberOpening
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.TrekWay
-import com.trektalk.shared.domain.trek.summary
-import com.trektalk.shared.domain.trek.way
-import com.trektalk.shared.presentation.history.TrekDetailsEffect
-import com.trektalk.shared.presentation.history.TrekDetailsState
-import com.trektalk.shared.presentation.history.TrekDetailsViewModel
+import com.trektalk.history.view.components.*
+import com.trektalk.shared.domain.trek.*
+import com.trektalk.shared.presentation.history.*
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -126,9 +49,7 @@ fun TrekDetailsRoute(
     part: () -> Float,
     onBack: (() -> Unit)? = null,
     onDeleted: () -> Unit = {},
-    viewModel: TrekDetailsViewModel = koinViewModel {
-        parametersOf(trekId)
-    },
+    viewModel: TrekDetailsViewModel = koinViewModel { parametersOf(trekId) },
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -149,7 +70,8 @@ fun TrekDetailsRoute(
         }
     }
     TrekDetailsScreen(
-        state, onExport = viewModel::export, onDelete = viewModel::delete, from = from, part = part, onBack = onBack,
+        state, onExport = viewModel::export, onDelete = viewModel::delete, from = from, part = part,
+        onBack = { close() },
     )
 }
 
@@ -160,13 +82,10 @@ fun TrekDetailsScreen(
     from: Rect? = null, part: () -> Float = { 1f },
     place: SheetState = rememberSaveable(saver = SheetState.Saver) { SheetState() },
     list: LazyListState = rememberLazyListState(), opening: Opening = rememberOpening(),
-    onBack: (() -> Unit)? = null, onDelete: () -> Unit = {},
+    onBack: () -> Unit = {}, onDelete: () -> Unit = {},
 ) {
     val view = state.view
-    val computedTrek by produceState<FinishedTrek?>(state.preview, state.preview, view, background) {
-        value = state.preview ?: view?.let { withContext(background) { FinishedTrek(it.trek, it.summary()) } }
-    }
-    val trek = state.preview ?: computedTrek
+    val trek = rememberTrek(state, background)
     val known = rememberWay(view, background)
     val way = known?.way
     val route = known?.route?.takeIf { view != null }
@@ -179,68 +98,32 @@ fun TrekDetailsScreen(
     val isReady by rememberUpdatedState(isMapShown && way != null)
     LaunchedEffect(opening) { opening.play(isOpen = { at() >= 1f }, isReady = { isReady }) }
 
-    var marked by rememberSaveable(stateSaver = MarkedSaver) { mutableStateOf(Marked()) }
-    // Exactly where a finger is on the climb. Nothing here is read by the page itself, only while drawing.
-    var slide by remember { mutableStateOf<Float?>(null) }
-    var isNear by remember { mutableStateOf(false) }
-    fun share(meters: Double) = way?.part(meters) ?: 0f
-    fun placed() = marked.place?.let { way?.climb?.getOrNull(it) }?.let { share(it.meters) }
-    val glide = remember(way) { PlaceGlide(placed()) }
-    LaunchedEffect(glide, hasAnimations) {
-        // Once the finger has left, the mark goes to the place that the words are about.
-        glide.follow(hasAnimations, isHeld = { slide != null }) { slide ?: placed() }
-    }
-    LaunchedEffect(Unit) {
-        // The map stays close for a moment after the finger has left the climb.
-        snapshotFlow { Triple(marked, slide != null, isNear) }.collectLatest { (_, isHeld, isClose) ->
-            if (isClose && !isHeld) {
-                delay(LOOK_MILLIS)
-                isNear = false
-            }
-        }
-    }
+    val marks = rememberSaveable(saver = TrekMarks.Saver) { TrekMarks() }
+    val glide = rememberGlide(way, marks, hasAnimations)
+    LaunchedEffect(marks) { marks.leavesPlace() }
     LaunchedEffect(opening, glide) { opening.lead { glide.mark != null } }
     val roomAbove = with(LocalDensity.current) { MapTop.toPx() }
     val look = {
-        val kilometer = marked.kilometer?.let { way?.kilometers?.getOrNull(it) }
         RouteLook(
             drawn = opening.drawn, mark = opening.mark(glide.mark),
             // After a tap, the map goes back to the whole route while the rest is still drawn.
-            isFollowed = isNear || opening.isRunning && !opening.isHurried && marked == Marked(),
-            part = kilometer?.let { share(it.from)..share(it.to) },
-            top = roomAbove, covered = place.covered, sheet = place.height,
+            isFollowed = marks.isNear || opening.isRunning && !opening.isHurried && marks.isEmpty,
+            part = way?.partOf(marks.kilometer), top = roomAbove, covered = place.covered, sheet = place.height,
         )
     }
-    val actions = DetailsActions(
-        onPlace = {
-            marked = Marked(place = it)
-            isNear = true
-        },
-        onSlide = { slide = it },
-        onKilometer = {
-            val isNew = marked.kilometer != it
-            marked = if (isNew) Marked(kilometer = it) else Marked()
-            isNear = false
-            if (isNew) place.follow(scope.launch { showBelowMap(it, place, list, hasAnimations) })
-        },
-    )
-    var isAskingToDelete by rememberSaveable { mutableStateOf(false) }
-    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val onKilometer = { index: Int ->
+        if (marks.chooseKilometer(index)) {
+            place.follow(scope.launch { showBelowMap(index, place, list, hasAnimations) })
+        }
+    }
     CompositionLocalProvider(LocalContentColor provides LocalPageColors.current.content) {
         TrekPage(
             trek, from, part, loaded = { loaded }, place,
             map = { isBeside ->
+                // A map can only be given its signs once.
                 if (route != null) {
-                    // A map can only be given its signs once.
                     key(route) {
-                        RouteMap(
-                            route, look, Modifier.fillMaxSize(), isSourceAtStart = isBeside,
-                            onTap = {
-                                marked = Marked()
-                                isNear = false
-                            },
-                            onShown = { isMapShown = true },
-                        )
+                        RouteMap(route, look, Modifier.fillMaxSize(), isBeside, marks::clear) { isMapShown = true }
                     }
                 }
             },
@@ -249,32 +132,51 @@ fun TrekDetailsScreen(
                 if (trek == null) {
                     LoadingState(Modifier.height(TouchSize.sos))
                 } else {
-                    TrekDetailsList(trek, view, way, { marked }, glide, actions, folding, drawn = { opening.drawn })
+                    TrekDetailsList(trek, view, way, marks, glide, folding, { opening.drawn }, onKilometer)
                 }
             },
-            back = {
-                PillSign(
-                    DesignR.drawable.ic_back, stringResource(DesignR.string.back),
-                    onClick = { onBack?.invoke() ?: dispatcher?.onBackPressed() },
-                )
-            },
-            more = {
-                if (view != null) {
-                    TrekMenu(
-                        onExport = onExport.takeIf { view.points.isNotEmpty() },
-                        // A trek that is not over cannot be deleted.
-                        onDelete = { isAskingToDelete = true }.takeIf { view.trek.endedAt != null },
-                    )
-                }
-            },
+            back = { PillSign(DesignR.drawable.ic_back, stringResource(DesignR.string.back), onBack) },
+            more = { if (view != null) MenuOf(view, onExport, onDelete) },
             // A finger that slides lets the opening go on.
             Modifier.noticesTaps(remember(opening) { opening::skip }),
         )
     }
-    if (isAskingToDelete) DeleteTrekSheet(onDelete, onClose = { isAskingToDelete = false })
 }
 
-private val MarkedSaver = listSaver<Marked, Int?>({ listOf(it.place, it.kilometer) }, { Marked(it[0], it[1]) })
+/** Asks first before the trek is deleted. */
+@Composable
+private fun MenuOf(view: TrekView, onExport: () -> Unit, onDelete: () -> Unit) {
+    var isAskingToDelete by rememberSaveable { mutableStateOf(false) }
+    TrekMenu(
+        onExport = onExport.takeIf { view.points.isNotEmpty() },
+        // A trek that is not over cannot be deleted.
+        onDelete = { isAskingToDelete = true }.takeIf { view.trek.endedAt != null },
+    )
+    if (isAskingToDelete) {
+        DeleteSheet(stringResource(R.string.delete_trek_question), onDelete, onClose = { isAskingToDelete = false })
+    }
+}
+
+/** What the list already knew, or what is worked out from the points in the [background]. */
+@Composable
+private fun rememberTrek(state: TrekDetailsState, background: CoroutineContext): FinishedTrek? {
+    val (view, preview) = state
+    val trek by produceState(preview, preview, view, background) {
+        value = preview ?: view?.let { withContext(background) { FinishedTrek(it.trek, it.summary()) } }
+    }
+    return preview ?: trek
+}
+
+/** The mark on the climb. It follows a finger, and once that has left, it goes to the place the words are about. */
+@Composable
+private fun rememberGlide(way: TrekWay?, marks: TrekMarks, hasAnimations: Boolean): PlaceGlide {
+    fun chosen() = marks.place?.let { way?.climb?.getOrNull(it) }?.let { way?.part(it.meters) }
+    val glide = remember(way) { PlaceGlide(chosen()) }
+    LaunchedEffect(glide, hasAnimations) {
+        glide.follow(hasAnimations, isHeld = { marks.slide != null }) { marks.slide ?: chosen() }
+    }
+    return glide
+}
 
 /** Both come together, so that the map and the climb belong to the same points. */
 private class KnownWay(val way: TrekWay, val route: RouteOnMap)
@@ -295,6 +197,12 @@ private fun rememberWay(view: TrekView?, background: CoroutineContext): KnownWay
 
 /** How much of the way so many [meters] are, from 0 to 1. */
 private fun TrekWay.part(meters: Double) = if (this.meters > 0) (meters / this.meters).toFloat() else 0f
+
+/** Where a kilometre begins and ends on the way. */
+private fun TrekWay.partOf(kilometer: Int?): ClosedFloatingPointRange<Float>? {
+    val chosen = kilometer?.let(kilometers::getOrNull) ?: return null
+    return part(chosen.from)..part(chosen.to)
+}
 
 /** The route as the map shows it. Without heights it has one colour. */
 private fun TrekView.route(way: TrekWay, colors: List<Color>): RouteOnMap {
@@ -317,7 +225,8 @@ private suspend fun showBelowMap(
     index: Int, place: SheetState, list: LazyListState, hasAnimations: Boolean,
 ) = coroutineScope {
     val sheet = launch {
-        if (place.height > 0f && place.position != MIDDLE) place.moveTo(SheetStop.Middle, animate = hasAnimations)
+        val isElsewhere = place.height > 0f && place.position != SheetStop.Middle.position
+        if (isElsewhere) place.moveTo(SheetStop.Middle, animate = hasAnimations)
     }
     val info = list.layoutInfo
     val row = info.find(kilometerKey(index)) ?: return@coroutineScope
@@ -343,9 +252,6 @@ private suspend fun showBelowMap(
     }
 }
 
-/** The place of a sheet that rests in the middle. */
-private const val MIDDLE = 1f
-
 private const val SHOW_MILLIS = 600
 
 /** The [trek] itself always stays in sight and moves the sheet. */
@@ -365,6 +271,12 @@ private fun ColumnScope.Handle(place: SheetState) {
     val color = LocalPageColors.current.quiet
     val hasAnimations = areAnimationsOn()
     fun move(stop: SheetStop) = place.follow(scope.launch { place.moveTo(stop, animate = hasAnimations) })
+
+    // It offers only a stop where the sheet does not already stand.
+    fun action(name: String, stop: SheetStop) = CustomAccessibilityAction(name) {
+        move(stop)
+        true
+    }.takeIf { place.stop != stop }
     val details = stringResource(R.string.details)
     val moreMap = stringResource(R.string.more_map)
     val moreDetails = stringResource(R.string.more_details)
@@ -373,16 +285,7 @@ private fun ColumnScope.Handle(place: SheetState) {
             .clickable(interactionSource = null, indication = null) { move(place.next) }
             .semantics {
                 contentDescription = details
-                customActions = listOfNotNull(
-                    CustomAccessibilityAction(moreMap) {
-                        move(SheetStop.Low)
-                        true
-                    }.takeIf { place.stop != SheetStop.Low },
-                    CustomAccessibilityAction(moreDetails) {
-                        move(SheetStop.High)
-                        true
-                    }.takeIf { place.stop != SheetStop.High },
-                )
+                customActions = listOfNotNull(action(moreMap, SheetStop.Low), action(moreDetails, SheetStop.High))
             },
         Alignment.Center,
     ) { Box(Modifier.size(40.dp, 5.dp).background(color.copy(alpha = 0.55f), CircleShape)) }
@@ -392,19 +295,7 @@ private const val GPX_KEEP_MILLIS = 60 * 60 * 1000L
 
 private suspend fun Context.shareGpx(name: String, text: String) {
     val safeName = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifEmpty { "trek" }
-    val file = withContext(Dispatchers.IO) {
-        try {
-            val folder = File(cacheDir, "gpx")
-            if (!folder.exists() && !folder.mkdirs()) return@withContext null
-            val cutoff = System.currentTimeMillis() - GPX_KEEP_MILLIS
-            folder.listFiles()?.forEach { old -> if (old.lastModified() < cutoff) old.delete() }
-            val target = File(folder, "$safeName-${System.currentTimeMillis()}.gpx")
-            if (!target.canonicalPath.startsWith(folder.canonicalPath + File.separator)) return@withContext null
-            target.apply { writeText(text) }
-        } catch (_: IOException) {
-            null
-        }
-    } ?: return
+    val file = withContext(Dispatchers.IO) { writeGpx(safeName, text) } ?: return
     try {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         val send = Intent(Intent.ACTION_SEND).setType("application/gpx+xml")
@@ -416,6 +307,22 @@ private suspend fun Context.shareGpx(name: String, text: String) {
         // No app on this phone can share a file.
     } catch (_: IllegalArgumentException) {
         // FileProvider could not resolve the temporary file.
+    }
+}
+
+/** Writes the file for another app, and deletes old ones. Null if it cannot be written. Blocks while it works. */
+private fun Context.writeGpx(name: String, text: String): File? {
+    try {
+        val folder = File(cacheDir, "gpx")
+        if (!folder.exists() && !folder.mkdirs()) return null
+        val now = System.currentTimeMillis()
+        folder.listFiles()?.filter { it.lastModified() < now - GPX_KEEP_MILLIS }?.forEach { it.delete() }
+        val file = File(folder, "$name-$now.gpx")
+        if (!file.canonicalPath.startsWith(folder.canonicalPath + File.separator)) return null
+        file.writeText(text)
+        return file
+    } catch (_: IOException) {
+        return null
     }
 }
 

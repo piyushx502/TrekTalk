@@ -3,6 +3,7 @@ package com.trektalk.shared.presentation.chat
 import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.trek.dayOf
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 /** What stands below each other in a chat. Each has a [key] of its own, so that nothing jumps when others come. */
@@ -56,8 +57,8 @@ fun messageIdOf(key: String?): MessageId? {
 internal fun chatLines(entries: List<ChatEntry>, new: NewMark?, zone: TimeZone): List<ChatLine> =
     buildList(entries.size + 16) {
         add(ChatLine.Start)
-        var day: Any? = null
-        // The person of the message just above.
+        var day: LocalDate? = null
+        // The person of the message just above, or null if something else is there.
         var above: Long? = null
         val events = mutableMapOf<String, Int>()
         for (entry in entries) {
@@ -74,22 +75,18 @@ internal fun chatLines(entries: List<ChatEntry>, new: NewMark?, zone: TimeZone):
                         above = null
                     }
                     add(ChatLine.Message(entry, isFirst = above != entry.person.key))
-                    above = entry.person.key
                 }
 
-                is ChatEntry.Sos -> {
-                    add(ChatLine.Sos(entry))
-                    above = null
-                }
+                is ChatEntry.Sos -> add(ChatLine.Sos(entry))
 
                 is ChatEntry.Event -> {
                     // Two people with the same name can join in the same second.
                     val key = "event ${entry.time} ${entry.kind} ${entry.name}"
-                    val count = events.getOrElse(key) { 0 }
+                    val count = events[key] ?: 0
                     events[key] = count + 1
                     add(ChatLine.Event(entry, "$key $count"))
-                    above = null
                 }
             }
+            above = (entry as? ChatEntry.Message)?.person?.key
         }
     }

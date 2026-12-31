@@ -5,10 +5,7 @@ import android.app.PendingIntent
 import android.location.Location
 import android.os.Looper
 import androidx.compose.runtime.staticCompositionLocalOf
-import org.maplibre.android.location.engine.LocationEngine
-import org.maplibre.android.location.engine.LocationEngineCallback
-import org.maplibre.android.location.engine.LocationEngineRequest
-import org.maplibre.android.location.engine.LocationEngineResult
+import org.maplibre.android.location.engine.*
 
 /** Holds the own place on the map while the phone is still. */
 interface SteadyPlace {
