@@ -4,26 +4,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,21 +19,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.*
 import com.trektalk.design.R as DesignR
 import com.trektalk.design.components.PillButton
 import com.trektalk.design.components.pressedGround
-import com.trektalk.design.theme.Line
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
-import com.trektalk.design.theme.glide
+import com.trektalk.design.theme.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.trek.R
 
@@ -130,14 +107,15 @@ private fun Choice(mode: TrackingMode, isChosen: Boolean, place: Modifier, onCho
 
 /** It grows with the text. Colours alone would not tell everybody which card is chosen. */
 @Composable
-private fun TickBox(isChosen: Boolean) {
+internal fun TickBox(
+    isChosen: Boolean, side: Dp = with(LocalDensity.current) { 20.sp.toDp() }, modifier: Modifier = Modifier,
+) {
     val page = LocalPageColors.current
-    val side = with(LocalDensity.current) { 20.sp.toDp() }
     val shape = RoundedCornerShape(percent = 30)
     val fill by softly(if (isChosen) page.key else page.key.copy(alpha = 0f))
     val edge by softly(if (isChosen) page.key else page.content)
     val tick by softly(if (isChosen) page.onKey else page.onKey.copy(alpha = 0f))
-    Box(Modifier.size(side).background(fill, shape).border(Line.strong, edge, shape), Alignment.Center) {
+    Box(modifier.size(side).background(fill, shape).border(Line.strong, edge, shape), Alignment.Center) {
         Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(side * 0.75f), tint = tick)
     }
 }

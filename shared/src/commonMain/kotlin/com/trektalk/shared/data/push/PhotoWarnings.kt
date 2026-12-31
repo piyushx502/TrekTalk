@@ -5,12 +5,7 @@ import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.squad.SquadSummary
 import com.trektalk.shared.storage.LocalSettings
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -69,7 +64,7 @@ class PhotoWarnings(
         val shown = board.shown().filter { it.startsWith(Notice.PHOTOS) }
         // Whoever was removed from a squad is asked by the app itself.
         val photos = found.photos.filter { it.count > 0 && it.deleteAt > time && it.roomId in found.squads }
-        val told = settings.texts(TOLD).associate { it.substringAfter(' ') to it.substringBefore(' ').toLong() }
+        val told = settings.times(TOLD)
         val nowTold = mutableSetOf<String>()
         for (one in photos) {
             val squad = found.squads.getValue(one.roomId)
@@ -104,7 +99,7 @@ class PhotoWarnings(
 
     private fun remember(told: Map<String, Long>, nowTold: Set<String>, time: Long) {
         val all = (told + nowTold.associateWith { time }).filterValues { time - it < KEEP_SECONDS }
-        if (all != told) settings.setTexts(TOLD, all.map { (roomId, at) -> "$at $roomId" }.toSet())
+        if (all != told) settings.setTimes(TOLD, all)
     }
 
     private companion object {

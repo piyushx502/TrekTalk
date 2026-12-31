@@ -1,21 +1,7 @@
 package com.trektalk.sos.view.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -32,11 +18,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.trektalk.design.components.isPanelBeside
 import com.trektalk.design.components.scrollsVisibly
-import com.trektalk.design.theme.Line
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.SosRed
-import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.*
 import com.trektalk.sos.view.util.SosDialogWindow
 
 /** How much room a page about an SOS has. */

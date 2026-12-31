@@ -1,9 +1,6 @@
 package com.trektalk.shared.domain.trek
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class StillnessTest {
     private val stillness = Stillness()

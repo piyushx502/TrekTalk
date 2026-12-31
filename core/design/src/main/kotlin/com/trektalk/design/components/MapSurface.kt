@@ -1,23 +1,15 @@
 package com.trektalk.design.components
 
 import android.view.View
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapLibreMapOptions
-import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.Style
+import org.maplibre.android.maps.*
 
 /**
  * An empty map that lives as long as its screen. [onStyle] is called once, when things can be drawn on it. Android
@@ -31,7 +23,6 @@ internal fun MapSurface(
     // downloaded areas.
     val styleUrl = LocalMapStyle.current
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
         // Screen readers get our own description and the people. The credits inside can still be reached.
         val options = MapLibreMapOptions.createFromAttributes(context).textureMode(canMove)
@@ -44,46 +35,14 @@ internal fun MapSurface(
         onDispose { mapView.onDestroy() }
     }
 
-    DisposableEffect(lifecycle, mapView) {
-        var started = false
-        var resumed = false
-        fun pause() {
-            if (resumed) mapView.onPause()
-            resumed = false
-        }
-        fun stop() {
-            if (started) mapView.onStop()
-            started = false
-        }
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            mapView.onStart()
-            started = true
-        }
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            mapView.onResume()
-            resumed = true
-        }
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> {
-                    if (!started) mapView.onStart()
-                    started = true
-                }
-                Lifecycle.Event.ON_RESUME -> {
-                    if (!resumed) mapView.onResume()
-                    resumed = true
-                }
-                Lifecycle.Event.ON_PAUSE -> pause()
-                Lifecycle.Event.ON_STOP -> stop()
-                else -> Unit
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose {
-            lifecycle.removeObserver(observer)
-            pause()
-            stop()
-        }
+    // In this order, so that the map is paused before it is stopped, and stopped before it is destroyed.
+    LifecycleStartEffect(mapView) {
+        mapView.onStart()
+        onStopOrDispose { mapView.onStop() }
+    }
+    LifecycleResumeEffect(mapView) {
+        mapView.onResume()
+        onPauseOrDispose { mapView.onPause() }
     }
 
     DisposableEffect(mapView, styleUrl) {
@@ -96,4 +55,12 @@ internal fun MapSurface(
         onDispose { disposed = true }
     }
     AndroidView(factory = { mapView }, modifier = modifier)
+}
+
+/** North stays at the top, and nothing but the map is drawn. The page itself names the source. */
+internal fun MapLibreMap.keepPlain() = uiSettings.run {
+    isLogoEnabled = false
+    isAttributionEnabled = false
+    isRotateGesturesEnabled = false
+    isTiltGesturesEnabled = false
 }

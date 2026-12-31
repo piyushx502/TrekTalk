@@ -4,21 +4,13 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.trektalk.app.R
 import com.trektalk.design.R as DesignR
-import com.trektalk.history.view.navigation.HistoryHome
-import com.trektalk.history.view.navigation.ProfileTrek
-import com.trektalk.history.view.navigation.TrekDetails
+import com.trektalk.history.view.navigation.*
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
-import com.trektalk.profile.view.navigation.About
-import com.trektalk.profile.view.navigation.ProfileHome
-import com.trektalk.profile.view.navigation.Settings
-import com.trektalk.profile.view.navigation.Statistics
+import com.trektalk.profile.view.navigation.*
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
-import com.trektalk.trek.view.navigation.Privacy
-import com.trektalk.trek.view.navigation.ProfileCheck
-import com.trektalk.trek.view.navigation.TrekCheck
-import com.trektalk.trek.view.navigation.TrekHome
+import com.trektalk.trek.view.navigation.*
 import kotlin.reflect.KClass
 
 /**

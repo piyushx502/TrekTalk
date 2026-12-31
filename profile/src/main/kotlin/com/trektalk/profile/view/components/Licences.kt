@@ -3,14 +3,12 @@ package com.trektalk.profile.view.components
 import android.content.res.AssetManager
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
 import java.io.IOException
@@ -41,17 +39,13 @@ internal fun LicencesSheet(licences: List<Licence>, onClose: () -> Unit) =
 
 @Composable
 internal fun LicenceTexts(licences: List<Licence>) {
-    val page = LocalPageColors.current
     for (licence in licences) {
-        Text(
+        MainText(
             licence.name,
             Modifier.padding(start = Space.xs, end = Space.xs, top = Space.l, bottom = Space.s)
                 .semantics { heading() },
-            page.content, style = MaterialTheme.typography.titleMedium,
+            MaterialTheme.typography.titleMedium,
         )
-        Text(
-            licence.text, Modifier.padding(horizontal = Space.xs), page.quiet,
-            style = MaterialTheme.typography.bodySmall,
-        )
+        QuietText(licence.text, Modifier.padding(horizontal = Space.xs))
     }
 }

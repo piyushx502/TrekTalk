@@ -1,16 +1,8 @@
 package com.trektalk.trek.view.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,11 +12,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.Chevron
 import com.trektalk.design.components.pressedGently
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.*
 import com.trektalk.shared.data.push.PushState
 import com.trektalk.trek.R
 
@@ -58,6 +48,6 @@ internal fun TrekCheckKey(open: Int, onClick: () -> Unit) {
             if (isReady) stringResource(R.string.trek_check_ready) else stringResource(R.string.trek_check_open, open),
             Modifier.weight(1f), page.content, style = MaterialTheme.typography.titleSmall,
         )
-        Icon(painterResource(DesignR.drawable.ic_chevron), null, Modifier.size(sign), tint = page.quiet)
+        Chevron(sign, page.quiet)
     }
 }

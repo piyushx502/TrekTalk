@@ -1,9 +1,6 @@
 package com.trektalk.shared.domain.trek
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class TrekSummaryTest {
     private fun point(latitude: Double, longitude: Double, second: Int, altitude: Double? = null) =

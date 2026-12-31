@@ -1,9 +1,6 @@
 package com.trektalk.design.components
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import kotlin.math.exp
 
 /** Which share of its way something goes in a step, if it always goes the same share in the same time. */

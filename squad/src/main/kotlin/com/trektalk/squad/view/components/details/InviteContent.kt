@@ -1,0 +1,65 @@
+package com.trektalk.squad.view.components.details
+
+import android.content.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.trektalk.design.components.SheetHead
+import com.trektalk.design.components.SheetText
+import com.trektalk.design.theme.Space
+import com.trektalk.shared.domain.crypto.Invite
+import com.trektalk.squad.R
+import com.trektalk.squad.view.components.*
+
+/** As large as the sheet allows: the larger the code, the farther away it can be read. */
+private val CodeSize = 334.dp
+
+@Composable
+internal fun InviteHead(squad: String) =
+    SheetHead(stringResource(R.string.squad_invite_to, squad), stringResource(R.string.squad_invite_scan))
+
+@Composable
+internal fun InviteContent(invite: Invite, onShare: (link: String) -> Unit, onDone: () -> Unit) {
+    val link = remember(invite) { invite.toLink() }
+    val height = LocalWindowInfo.current.containerDpSize.height
+    val code = @Composable { modifier: Modifier ->
+        MountainCode(link, stringResource(R.string.squad_invite_code), modifier.aspectRatio(1f))
+    }
+    val answers = @Composable { modifier: Modifier ->
+        Answers(
+            Answer(stringResource(R.string.squad_invite_done), onClick = onDone),
+            Answer(
+                stringResource(R.string.squad_invite_share_short), stringResource(R.string.squad_invite_share),
+            ) { onShare(link) },
+            modifier,
+        )
+    }
+    if (height < 480.dp) {
+        // The whole code must be in sight, or no camera can read it.
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.CenterVertically) {
+            code(Modifier.width((height - 190.dp).coerceIn(150.dp, CodeSize)))
+            answers(Modifier.weight(1f))
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            code(Modifier.widthIn(max = CodeSize).fillMaxWidth())
+            answers(Modifier.padding(top = Space.l))
+        }
+    }
+    SheetText(stringResource(R.string.squad_invite_warning), Modifier.padding(top = 14.dp))
+}
+
+internal fun Context.shareInvite(link: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, getString(R.string.squad_share_text, link))
+    try {
+        startActivity(Intent.createChooser(send, null))
+    } catch (_: ActivityNotFoundException) {
+        // No app on this phone can share text.
+    }
+}

@@ -1,12 +1,8 @@
 package com.trektalk.shared.data.squad
 
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.ReceivedMessage
+import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.storage.OutboxMessage
-import com.trektalk.shared.storage.PositionEntity
-import com.trektalk.shared.storage.TrekDatabase
+import com.trektalk.shared.storage.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -70,9 +66,6 @@ class SquadMap(
             ),
         )
     }
-
-    override fun sent(message: OutboxMessage) = Unit
-    override fun notSent(type: MessageType) = Unit
 }
 
 internal fun TrackPoint.toLocation(batteryPercent: Int?) =

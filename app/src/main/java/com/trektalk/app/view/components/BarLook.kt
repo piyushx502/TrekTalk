@@ -3,34 +3,22 @@ package com.trektalk.app.view.components
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.trektalk.app.R
 import com.trektalk.app.view.navigation.BottomNavOptions
 import com.trektalk.design.theme.BarColors
 import com.trektalk.design.theme.LocalBarColors
-import com.trektalk.squad.view.components.TalkLook
+import com.trektalk.squad.view.components.talk.TalkLook
 
 /** Free between a name and the round end of the container: as in the drawing, and the least. */
 private const val NAME_END = 7.3f
@@ -91,14 +79,13 @@ internal fun rememberBarLook(
     val talking = stringResource(R.string.talking)
     val timeLeft = stringResource(R.string.time_left)
     val timeStyle = MaterialTheme.typography.labelLarge
-    val outline = remember(space.length) { barOutline(space.length) }
     return remember(
         space, names, colors, isSomeoneWaiting, measurer, closedIcons, openIcons, microphone, join,
-        talking, timeLeft, timeStyle, outline, dot,
+        talking, timeLeft, timeStyle, dot,
     ) {
         BarLook(
             space, names, colors, dot, measurer, closedIcons, openIcons, microphone, join,
-            talking, timeLeft, timeStyle, outline,
+            talking, timeLeft, timeStyle,
         )
     }
 }
@@ -126,8 +113,8 @@ internal class BarLook(
     private val talking: String,
     private val timeLeft: String,
     private val timeStyle: TextStyle,
-    private val outline: Path,
 ) {
+    private val outline = barOutline(space.length)
     private val container = Path()
 
     fun DrawScope.drawBar() = space.run {

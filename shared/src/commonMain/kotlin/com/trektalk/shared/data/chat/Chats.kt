@@ -1,23 +1,9 @@
 package com.trektalk.shared.data.chat
 
-import com.trektalk.shared.domain.chat.ChatContent
-import com.trektalk.shared.domain.chat.ChatHit
-import com.trektalk.shared.domain.chat.ChatPreview
-import com.trektalk.shared.domain.chat.ExpiringPhotos
-import com.trektalk.shared.domain.chat.FoundPlace
-import com.trektalk.shared.domain.chat.LeftChat
-import com.trektalk.shared.domain.chat.OutgoingPhoto
-import com.trektalk.shared.domain.chat.PhotoToSave
-import com.trektalk.shared.domain.chat.PhotosSent
-import com.trektalk.shared.domain.chat.PlaceSent
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.chat.ReadBy
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.message.OpusPacket
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.*
 
 /** The chats of all squads on this phone. Nothing here needs a signal: what cannot be sent waits. */
 interface Chats {

@@ -2,31 +2,16 @@ package com.trektalk.shared.presentation.squad
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.trektalk.shared.data.squad.OwnPicture
-import com.trektalk.shared.data.squad.SquadRepository
-import com.trektalk.shared.data.squad.Watching
+import com.trektalk.shared.data.squad.*
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.MemberCard
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.sos.OwnSos
-import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.PictureChange
-import com.trektalk.shared.domain.squad.SquadNotice
-import com.trektalk.shared.domain.squad.SquadProblem
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.presentation.asState
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 data class SquadState(
@@ -78,14 +63,6 @@ class SquadViewModel(
     private val squads: SquadRepository?, recorder: TrekRecorder, picture: OwnPicture? = null,
     ownSos: Flow<OwnSos?> = flowOf(null),
 ) : ViewModel() {
-    private class Asking(
-        val name: String,
-        val waitingNumber: String?,
-        val notice: SquadNotice?,
-        val offered: Invite?,
-        val isBusy: Boolean,
-    )
-
     private val offered = MutableStateFlow<Invite?>(null)
     private val isBusy = MutableStateFlow(false)
     private val mutableEffects = Channel<SquadEffect>(Channel.BUFFERED)
@@ -97,14 +74,18 @@ class SquadViewModel(
         val waitingNumber = squads.attempt.map { attempt ->
             attempt?.let { MemberCard(it.phoneKeys.publicKey, 0, "").checkNumber }
         }
-        combine(
-            combine(squads.name, waitingNumber, squads.notice, offered, isBusy, ::Asking),
-            squads.summaries, squads.trekCompany, squads.talksTo, recorder.isRecording,
-        ) { asking, summaries, company, talkRoomId, isRecording ->
+        // One "combine" takes five flows at most.
+        val asking = combine(
+            squads.name, waitingNumber, squads.notice, offered, isBusy,
+        ) { name, waitingNumber, notice, offered, isBusy ->
             SquadState(
-                true, asking.name, summaries, company, talkRoomId, asking.waitingNumber, asking.notice, asking.offered,
-                asking.isBusy, isRecording,
+                name = name, waitingNumber = waitingNumber, notice = notice, offered = offered, isBusy = isBusy,
             )
+        }
+        combine(
+            asking, squads.summaries, squads.trekCompany, squads.talksTo, recorder.isRecording,
+        ) { state, summaries, company, talkRoomId, isRecording ->
+            state.copy(squads = summaries, company = company, talkRoomId = talkRoomId, isRecording = isRecording)
         }.combine(picture?.bytes ?: flowOf(null)) { state, own -> state.copy(ownPicture = own) }
             .combine(ownSos) { state, sos -> state.copy(sosRoomIds = sos?.squads.orEmpty().map { it.roomId }.toSet()) }
             .asState(this, SquadState(name = squads.name.value, isKnown = false), SharingStarted.Eagerly)

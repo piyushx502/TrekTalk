@@ -47,6 +47,9 @@ style:
         reason: 'It would stop the screen.'
   MagicNumber:
     active: false
+  # Three or more names of one package are imported together. See specs/conventions/code.md.
+  WildcardImport:
+    active: false
   MaxLineLength:
     maxLineLength: 120
   ReturnCount:
@@ -86,6 +89,8 @@ ktlint:
     useTrailingCommaOnDeclarationSite: true
   # Long lists may fill their lines, so that code which belongs together stays on one screen.
   ArgumentListWrapping:
+    active: false
+  NoWildcardImports:
     active: false
   ParameterListWrapping:
     active: false

@@ -2,13 +2,7 @@ package com.trektalk.app.view
 
 import android.os.Looper
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
@@ -16,35 +10,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.trektalk.app.StartedByTest
 import com.trektalk.app.stopApp
-import com.trektalk.app.view.components.AppFrame
-import com.trektalk.app.view.components.TalkTabs
-import com.trektalk.app.view.components.behindClock
-import com.trektalk.app.view.navigation.BottomNavOptions
-import com.trektalk.app.view.navigation.HomeNavGraph
-import com.trektalk.app.view.navigation.open
+import com.trektalk.app.view.components.*
+import com.trektalk.app.view.navigation.*
 import com.trektalk.design.components.MapAndSheet
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.Bounds
-import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.sos.view.components.SosBars
 import com.trektalk.sos.view.components.SosButton
-import com.trektalk.squad.view.components.TalkKey
-import com.trektalk.squad.view.components.TalkLook
+import com.trektalk.squad.view.components.talk.TalkKey
+import com.trektalk.squad.view.components.talk.TalkLook
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -142,8 +128,7 @@ class HeldSosTest {
                 AppFrame(remember { SnackbarHostState() }, sosBars = {}, tabs = {}) {
                     val talk = TalkKey(TalkLook.Ready, "", null, {}, {}, {})
                     HomeNavGraph(
-                        rememberNavController().also { nav = it }, koin.get(), koin.get(), koin.get(), koin.get(),
-                        koin.get(), koin.get(), { talk }, { TrackingMode.Endurance }, onMessage = {},
+                        rememberNavController().also { nav = it }, koin.get(), koin.get(), { talk }, onMessage = {},
                         onMapSos = { place = it }, Modifier.testTag("pages").padding(0.dp),
                     )
                 }

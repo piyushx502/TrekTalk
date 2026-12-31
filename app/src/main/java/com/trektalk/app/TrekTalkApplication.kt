@@ -5,16 +5,10 @@ import com.trektalk.app.di.appModule
 import com.trektalk.app.phone.VisibleActivities
 import com.trektalk.app.push.RenewJob
 import com.trektalk.app.widget.TrekWidgets
-import com.trektalk.shared.data.push.PhotoWarnings
-import com.trektalk.shared.data.push.PushAddress
-import com.trektalk.shared.data.push.PushSignals
+import com.trektalk.shared.data.push.*
 import com.trektalk.shared.data.squad.SquadRepository
-import com.trektalk.shared.di.SharedConfig
-import com.trektalk.shared.di.androidSharedModule
-import com.trektalk.shared.di.sharedModule
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.trektalk.shared.di.*
+import kotlinx.coroutines.*
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 

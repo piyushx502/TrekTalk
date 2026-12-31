@@ -1,26 +1,13 @@
 package com.trektalk.history.view.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
@@ -34,19 +21,9 @@ import com.trektalk.design.components.find
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.history.R
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.TrekWay
+import com.trektalk.shared.domain.trek.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
-/** What is marked on the page of a trek: a place on the climb, or a kilometre. */
-internal data class Marked(val place: Int? = null, val kilometer: Int? = null)
-
-/** What a finger does on the details. */
-internal class DetailsActions(
-    val onPlace: (Int) -> Unit, val onSlide: (Float?) -> Unit, val onKilometer: (Int) -> Unit,
-)
 
 private const val CLIMB = "climb"
 private const val KILOMETER = "kilometer"
@@ -72,12 +49,12 @@ internal fun kilometerKey(index: Int) = "$KILOMETER $index"
  */
 @Composable
 internal fun TrekDetailsList(
-    trek: FinishedTrek, view: TrekView?, way: TrekWay?, marked: () -> Marked, glide: PlaceGlide,
-    actions: DetailsActions, folding: Folding, drawn: () -> Float, modifier: Modifier = Modifier,
-) = BoxWithConstraints(modifier) {
+    trek: FinishedTrek, view: TrekView?, way: TrekWay?, marks: TrekMarks, glide: PlaceGlide, folding: Folding,
+    drawn: () -> Float, onKilometer: (Int) -> Unit,
+) = BoxWithConstraints {
     val page = LocalPageColors.current
     val rows = trek.tiles(view, way).rows(LocalDensity.current.fontScale, isNarrow = maxWidth < NarrowSheet)
-    val mark = rememberKilometerMark(marked)
+    val mark = rememberKilometerMark(marks)
     val ground = Modifier.drawBehind {
         drawCard(folding, page.card)
         drawKilometerMark(folding, mark, page.tile, CardEdge.toPx())
@@ -86,8 +63,8 @@ internal fun TrekDetailsList(
         rows.forEachIndexed { i, tiles ->
             folds(folding, "tiles $i", Space.s) { fold -> TileRow(tiles, fold) }
         }
-        climb(way, marked, glide, actions, folding, drawn)
-        kilometers(way, marked, actions, folding, mark)
+        climb(way, marks, glide, folding, drawn)
+        kilometers(way?.kilometers.orEmpty(), marks, mark, folding, onKilometer)
     }
 }
 
@@ -98,9 +75,7 @@ private fun LazyListScope.folds(
 ) = item(key, type) {
     val gap = with(LocalDensity.current) { room.toPx() }
     val fold = remember(folding, key, gap) { { folding.of(key, gap) } }
-    Box(
-        Modifier.padding(start = Space.l, end = Space.l, bottom = room),
-    ) { content(fold) }
+    Box(Modifier.padding(start = Space.l, end = Space.l, bottom = room)) { content(fold) }
 }
 
 /** The first tap on something folded only brings it out. */
@@ -111,13 +86,14 @@ private fun rememberUnfold(folding: Folding, key: String, room: Dp, onTap: () ->
     val running = remember { arrayOfNulls<Job>(1) }
     // A finger that goes on sliding does not begin again and again.
     return {
-        if (running[0]?.isActive != true) running[0] = scope.launch { if (!folding.unfold(key, gap)) onTap() }
+        if (running[0]?.isActive != true) {
+            running[0] = scope.launch { if (!folding.list.unfold(folding.of(key, gap))) onTap() }
+        }
     }
 }
 
 private fun LazyListScope.climb(
-    way: TrekWay?, marked: () -> Marked, glide: PlaceGlide, actions: DetailsActions, folding: Folding,
-    drawn: () -> Float,
+    way: TrekWay?, marks: TrekMarks, glide: PlaceGlide, folding: Folding, drawn: () -> Float,
 ) {
     // Its place is kept until it is known, or everything below would jump.
     if (way == null) {
@@ -131,9 +107,9 @@ private fun LazyListScope.climb(
         // Nobody can choose a place on a strip. It first comes out.
         fun isStrip() = (fold()?.left ?: 1f) < LEAST_CLIMB
         ClimbView(
-            way.climb, way.slopes, marked().place, glide,
-            onChoose = { if (isStrip()) unfold() else actions.onPlace(it) },
-            onSlide = { if (it == null || !isStrip()) actions.onSlide(it) }, drawn,
+            way.climb, way.slopes, marks.place, glide,
+            onChoose = { if (isStrip()) unfold() else marks.choosePlace(it) },
+            onSlide = { if (it == null || !isStrip()) marks.slide = it }, drawn,
             above = { folding.list.layoutInfo.find(CLIMB)?.offset?.toFloat()?.coerceAtLeast(0f) ?: 0f },
             height = ClimbHeight, modifier = Modifier.foldsFlat(fold),
         )
@@ -145,9 +121,9 @@ private fun LazyListScope.climb(
 }
 
 private fun LazyListScope.kilometers(
-    way: TrekWay?, marked: () -> Marked, actions: DetailsActions, folding: Folding, mark: KilometerMark,
+    all: List<Kilometer>, marks: TrekMarks, mark: KilometerMark, folding: Folding, onKilometer: (Int) -> Unit,
 ) {
-    val all = way?.kilometers?.takeIf { it.isNotEmpty() } ?: return
+    if (all.isEmpty()) return
     folds(folding, KILOMETERS, Space.s + CardEdge) { fold ->
         Text(
             stringResource(R.string.each_kilometer),
@@ -155,20 +131,18 @@ private fun LazyListScope.kilometers(
             style = MaterialTheme.typography.titleMedium,
         )
     }
-    val fastest = (all.filter { it.isWhole }.ifEmpty { all })
-        .map { it.millisPerKilometer }
-        .filter { it.isFinite() && it > 0.0 }
-        .minOrNull() ?: 0.0
+    val fastest = all.filter { it.isWhole }.ifEmpty { all }
+        .map { it.millisPerKilometer }.filter { it.isFinite() && it > 0.0 }.minOrNull() ?: 0.0
     all.forEachIndexed { i, kilometer ->
         val key = kilometerKey(i)
         val room = if (i == all.lastIndex) CardEdge + Space.m else 0.dp
         folds(folding, key, room, KILOMETER) { fold ->
             val color = LocalPageColors.current.tile
-            val isChosen by remember(i, marked) { derivedStateOf { marked().kilometer == i } }
+            val isChosen by remember(i, marks) { derivedStateOf { marks.kilometer == i } }
             KilometerRow(
                 kilometer, barLength(kilometer, fastest), isChosen,
-                onTap = rememberUnfold(folding, key, room) { actions.onKilometer(i) },
-                onOpen = { actions.onKilometer(i) }, fold,
+                onTap = rememberUnfold(folding, key, room) { onKilometer(i) },
+                onOpen = { onKilometer(i) }, fold,
                 ground = {
                     val isHere = mark.from == null && mark.at == i
                     color.copy(alpha = if (isHere) mark.shown.value else 0f)
@@ -180,9 +154,7 @@ private fun LazyListScope.kilometers(
 }
 
 /** One rounded ground for all kilometres. It ends at the lines where they fold. */
-private fun DrawScope.drawCard(
-    folding: Folding, color: Color,
-) {
+private fun DrawScope.drawCard(folding: Folding, color: Color) {
     val info = folding.list.layoutInfo
     val rows = info.visibleItemsInfo.filter { it.contentType == KILOMETER }
     val first = rows.firstOrNull() ?: return

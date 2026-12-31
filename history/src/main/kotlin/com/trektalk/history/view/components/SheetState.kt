@@ -1,17 +1,9 @@
 package com.trektalk.history.view.components
 
 import androidx.compose.animation.core.animate
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.GLIDE_MILLIS
@@ -22,15 +14,12 @@ import kotlinx.coroutines.launch
 /** Where the sheet can rest: with more numbers, in the middle, and with nearly the whole map. */
 enum class SheetStop { High, Middle, Low }
 
+/** 0 at the highest stop, 1 in the middle and 2 at the lowest one. */
+internal val SheetStop.position: Float get() = ordinal.toFloat()
+
 /** The upper edge of the sheet at each stop, in pixels from the top of the page. */
 internal data class SheetStops(val high: Float, val middle: Float, val low: Float) {
-    fun top(stop: SheetStop): Float = when (stop) {
-        SheetStop.High -> high
-        SheetStop.Middle -> middle
-        SheetStop.Low -> low
-    }
-
-    /** [position] is 0 at the highest stop, 1 in the middle and 2 at the lowest one. */
+    /** [position] can also be between two stops. */
     fun top(position: Float): Float =
         if (position < 1) high + (middle - high) * position else middle + (low - middle) * (position - 1)
 
@@ -43,7 +32,7 @@ internal data class SheetStops(val high: Float, val middle: Float, val low: Floa
     /** Where a sheet comes to rest that is let go at [top] while it moves with so many pixels in a second. */
     fun rest(top: Float, velocity: Float): SheetStop {
         val aim = top + velocity * GLIDE_SECONDS
-        return SheetStop.entries.minBy { abs(top(it) - aim) }
+        return SheetStop.entries.minBy { abs(top(it.position) - aim) }
     }
 }
 
@@ -54,7 +43,7 @@ private const val GLIDE_SECONDS = 0.15f
 class SheetState(start: SheetStop = SheetStop.Middle) {
     var stop: SheetStop by mutableStateOf(start)
         private set
-    internal var position: Float by mutableFloatStateOf(start.ordinal.toFloat())
+    internal var position: Float by mutableFloatStateOf(start.position)
         private set
 
     /** So much of the page lies under the sheet. */
@@ -77,6 +66,7 @@ class SheetState(start: SheetStop = SheetStop.Middle) {
         this.middleHeight = middleHeight
         this.middleRoom = middleRoom
     }
+
     private var moving: Job? = null
 
     internal fun hold() {
@@ -92,11 +82,11 @@ class SheetState(start: SheetStop = SheetStop.Middle) {
     suspend fun moveTo(goal: SheetStop, animate: Boolean = true) {
         stop = goal
         if (!animate) {
-            position = goal.ordinal.toFloat()
+            position = goal.position
             return
         }
         // A finger may catch the sheet on its way. Then it stays under the finger.
-        animate(position, goal.ordinal.toFloat(), animationSpec = Flow.glideFor(GLIDE_MILLIS)) { now, _ ->
+        animate(position, goal.position, animationSpec = Flow.glideFor(GLIDE_MILLIS)) { now, _ ->
             position = now
         }
     }

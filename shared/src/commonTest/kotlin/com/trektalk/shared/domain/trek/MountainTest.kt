@@ -1,9 +1,7 @@
 package com.trektalk.shared.domain.trek
 
 import kotlin.math.abs
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class MountainTest {
     private fun way(count: Int = 101, altitude: (Int) -> Double) =

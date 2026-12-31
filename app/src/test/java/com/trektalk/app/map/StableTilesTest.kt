@@ -2,17 +2,10 @@ package com.trektalk.app.map
 
 import com.trektalk.shared.domain.maps.Tile
 import java.io.IOException
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
+import okhttp3.*
 import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.Buffer
-import okio.ByteString
+import okio.*
 import okio.ByteString.Companion.encodeUtf8
-import okio.GzipSink
-import okio.buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

@@ -1,10 +1,6 @@
 package com.trektalk.shared.storage
 
-import androidx.room.ColumnInfo
-import androidx.room.Embedded
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
+import androidx.room.*
 import com.trektalk.shared.domain.chat.Reaction
 import com.trektalk.shared.domain.message.MessageId
 

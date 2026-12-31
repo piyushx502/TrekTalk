@@ -4,23 +4,13 @@ import com.trektalk.shared.data.phone.Motion
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.secondsNow
-import com.trektalk.shared.domain.squad.Marker
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Position
-import com.trektalk.shared.domain.squad.markers
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.trek.Hold
 import com.trektalk.shared.domain.trek.TrackPoint
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.*
 
 private const val POSITION_MILLIS = 3_000L
 

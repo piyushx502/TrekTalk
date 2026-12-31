@@ -2,9 +2,7 @@ package com.trektalk.design.components
 
 import android.Manifest
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.net.Uri
@@ -31,19 +29,15 @@ fun Context.hasPermission(name: String): Boolean = checkSelfPermission(name) == 
 
 fun Context.hasPreciseLocation(): Boolean = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
 
-/** Opens [intent], falling back to the main settings screen if the phone lacks that page. */
+/** Opens [intent], or the main settings screen if the phone lacks that page. Without either, nothing happens. */
 fun Context.openSettings(intent: Intent) {
-    val prepared = if (this is Activity) intent else intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        startActivity(prepared)
-    } catch (_: ActivityNotFoundException) {
-        val fallback = Intent(Settings.ACTION_SETTINGS).apply {
-            if (this@openSettings !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+    for (page in listOf(intent, Intent(Settings.ACTION_SETTINGS))) {
+        if (this !is Activity) page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            startActivity(fallback)
+            startActivity(page)
+            return
         } catch (_: ActivityNotFoundException) {
-            // The device has no settings app to open.
+            // The next one is tried.
         }
     }
 }

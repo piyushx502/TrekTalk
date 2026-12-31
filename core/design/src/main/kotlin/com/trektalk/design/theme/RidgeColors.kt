@@ -22,8 +22,7 @@ enum class RidgeSky {
 
 /**
  * The colours of a drawing of ridges. The [ridges] go from the farthest to the nearest. The [line] of a climb is seen
- * on
- * its mountain, and a [figure] on the sky and on every ridge that is far away.
+ * on its mountain, and a [figure] on the sky and on every ridge that is far away.
  */
 @Immutable
 data class RidgeColors(val sky: Color, val sun: Color, val ridges: List<Color>, val line: Color, val figure: Color)

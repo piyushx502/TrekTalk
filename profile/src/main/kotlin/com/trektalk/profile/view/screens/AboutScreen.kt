@@ -1,41 +1,21 @@
 package com.trektalk.profile.view.screens
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.CardPage
-import com.trektalk.design.components.PageRow
-import com.trektalk.design.components.RidgedHead
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.card
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TrekTalkTheme
-import com.trektalk.design.theme.head
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.profile.R
-import com.trektalk.profile.view.components.HeadRow
-import com.trektalk.profile.view.components.Licence
-import com.trektalk.profile.view.components.LicencesSheet
-import com.trektalk.profile.view.components.readLicences
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.trektalk.profile.view.components.*
+import kotlinx.coroutines.*
 
 /** The licences are read on [io], and only once somebody asks for them. */
 @Composable
@@ -48,7 +28,7 @@ fun AboutScreen(version: String, io: CoroutineDispatcher = Dispatchers.IO) {
             RidgedHead {
                 HeadRow(
                     stringResource(R.string.profile_trektalk), stringResource(R.string.profile_version, version),
-                    R.drawable.ic_profile_trek, Modifier.semantics(mergeDescendants = true) { },
+                    R.drawable.ic_profile_trek,
                 )
             }
         }
@@ -78,9 +58,8 @@ fun AboutScreen(version: String, io: CoroutineDispatcher = Dispatchers.IO) {
 @Composable
 private fun Fact(title: String, text: String) =
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(vertical = Space.m)) {
-        val page = LocalPageColors.current
-        Text(title, color = page.content, style = MaterialTheme.typography.titleSmall)
-        Text(text, Modifier.padding(top = 3.dp), page.quiet, style = MaterialTheme.typography.bodyMedium)
+        MainText(title)
+        QuietText(text, Modifier.padding(top = 3.dp), MaterialTheme.typography.bodyMedium)
     }
 
 @ScreenPreviews

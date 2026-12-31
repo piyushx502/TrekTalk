@@ -1,33 +1,19 @@
 package com.trektalk.maps
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.InApp
-import com.trektalk.design.Look
-import com.trektalk.design.Pictures
+import com.trektalk.design.*
+import com.trektalk.design.components.DeleteOrKeep
 import com.trektalk.design.components.SheetContent
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
-import com.trektalk.maps.view.components.DeleteChoice
-import com.trektalk.maps.view.components.SizeChoice
-import com.trektalk.maps.view.components.SizeResult
-import com.trektalk.maps.view.components.deleteQuestion
-import com.trektalk.maps.view.components.sizeQuestion
+import com.trektalk.maps.view.components.*
 import com.trektalk.maps.view.screens.NewAreaScreen
 import com.trektalk.maps.view.screens.OfflineMapsScreen
-import com.trektalk.shared.domain.maps.Area
-import com.trektalk.shared.domain.maps.AreaState
-import com.trektalk.shared.domain.maps.Bounds
-import com.trektalk.shared.domain.maps.SizeCheck
+import com.trektalk.shared.domain.maps.*
 import com.trektalk.shared.presentation.maps.OfflineMapsState
 import org.junit.Test
 
@@ -121,7 +107,9 @@ class MapsPictures : Pictures() {
         sheet(name, look, { sizeQuestion("Hampta Pass", check) }) { SizeChoice(check, onDownload = {}, onCancel = {}) }
 
     private fun deleteSheet(look: Look) =
-        sheet("delete-area", look, { deleteQuestion(areas[3]) }) { DeleteChoice(onDelete = {}, onKeep = {}) }
+        sheet("delete-area", look, { deleteQuestion(areas[3]) }) {
+            DeleteOrKeep({}, {}, "The map will not work there without signal.")
+        }
 
     private val ready = SizeCheck.Ready(Bounds(0.0, 0.0, 1.0, 1.0), 17_400_000, onMobileData = true)
 

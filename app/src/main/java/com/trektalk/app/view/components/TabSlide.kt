@@ -2,24 +2,15 @@ package com.trektalk.app.view.components
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import com.trektalk.app.view.navigation.BottomNavOptions
 import kotlin.math.abs
 
@@ -92,16 +83,21 @@ internal fun Modifier.slidingTabs(
                     }
                     val gone = way.x * forward
                     val flung = speed.calculateVelocity().x * forward
-                    val isQuick = flung > QuickSpeed.toPx() && gone > QuickWay.toPx()
-                    // A finger that turned back quickly has changed its mind.
-                    val isFar = gone >= full * FAR_ENOUGH && flung > -QuickSpeed.toPx()
-                    if (isLetGo && (isQuick || isFar)) opened(next)
+                    if (isLetGo && isMeant(gone, full, flung)) opened(next)
                 } finally {
                     slide.to = null
                 }
             }
         }
     }
+}
+
+/** Whether a finger that has [gone] so far on the [full] way, and is let go this fast, wants the next tab. */
+private fun Density.isMeant(gone: Float, full: Float, flung: Float): Boolean {
+    val isQuick = flung > QuickSpeed.toPx() && gone > QuickWay.toPx()
+    // A finger that turned back quickly has changed its mind.
+    val isFar = gone >= full * FAR_ENOUGH && flung > -QuickSpeed.toPx()
+    return isQuick || isFar
 }
 
 /**
@@ -133,6 +129,3 @@ private suspend fun AwaitPointerEventScope.takeAll(down: PointerInputChange) {
 
 private suspend fun AwaitPointerEventScope.nextOf(down: PointerInputChange): PointerInputChange? =
     awaitPointerEvent().changes.find { it.id == down.id }
-
-@Composable
-internal fun rememberTabSlide(): TabSlide = remember { TabSlide() }

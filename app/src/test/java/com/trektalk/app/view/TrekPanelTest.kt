@@ -2,27 +2,16 @@ package com.trektalk.app.view
 
 import android.app.Application
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.trek.TrekState
+import com.trektalk.trek.view.components.NoTrekActions
+import com.trektalk.trek.view.components.TrekUser
 import com.trektalk.trek.view.screens.TrekScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -52,14 +41,16 @@ class TrekPanelTest {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             TrekTalkTheme {
                 TrekScreen(
-                    state, isAllowed = true, isDenied = false,
+                    state, TrekUser(isAllowed = true, isDenied = false, hasContact = true),
+                    NoTrekActions.copy(
+                        onStart = { mode, _, _ -> started += mode }, onFinish = { finished++ },
+                        onFinishInterrupted = { finished++ },
+                    ),
                     sosButton = {
                         remember { sosButtons++ }
                         Text("SOS", it)
                     },
-                    checkButton = {}, onAllow = {}, onSettings = {}, onFollowPhone = {},
-                    onStart = { mode, _, _ -> started += mode }, onFinish = { finished++ },
-                    onFinishInterrupted = { finished++ }, onCompany = { _, _ -> }, hasContact = true, onContact = {},
+                    checkButton = {},
                 )
             }
         }

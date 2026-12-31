@@ -1,25 +1,12 @@
 package com.trektalk.shared.network
 
 import com.trektalk.shared.data.push.PushServer
-import com.trektalk.shared.data.squad.Connection
-import com.trektalk.shared.data.squad.LockedPicture
-import com.trektalk.shared.data.squad.LockedPortrait
-import com.trektalk.shared.data.squad.RequestState
-import com.trektalk.shared.data.squad.SquadInfo
-import com.trektalk.shared.data.squad.SquadMember
-import com.trektalk.shared.data.squad.SquadServer
-import com.trektalk.shared.data.squad.StoredMessage
-import com.trektalk.shared.data.squad.StoredMessages
-import com.trektalk.shared.data.squad.StoredPlace
-import com.trektalk.shared.data.squad.Transport
+import com.trektalk.shared.data.squad.*
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.hasMessageSize
 import com.trektalk.shared.domain.squad.Role
 import com.trektalk.shared.storage.Lane
-import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.auth.MemoryCodeVerifierCache
-import io.github.jan.supabase.auth.SessionManager
-import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.*
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.logging.LogLevel
@@ -29,11 +16,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
-import io.github.jan.supabase.realtime.Realtime
-import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.*
 import io.github.jan.supabase.realtime.broadcast.BroadcastPayload
-import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.engine.HttpClientEngine
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
@@ -42,45 +26,13 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.*
 
 private const val MESSAGE_EVENT = "f"
 private const val CHANGE_EVENT = "c"
@@ -156,33 +108,35 @@ class SupabaseTransport(
     }
 
     override suspend fun create(invite: Invite, card: ByteArray, lockedKey: ByteArray) {
-        call("create_squad") {
-            putInvite(invite)
+        call("create_squad", invite.roomId) {
+            put("p_join_secret", invite.joinSecretText)
             put("p_card", encode(card))
             put("p_key", encode(lockedKey))
         }
     }
 
     override suspend fun ask(invite: Invite, card: ByteArray) {
-        call("request_join") {
-            putInvite(invite)
+        call("request_join", invite.roomId) {
+            put("p_join_secret", invite.joinSecretText)
             put("p_card", encode(card))
         }
     }
 
-    override suspend fun requestState(invite: Invite): RequestState =
-        when (call("request_state") { putInvite(invite) }.jsonPrimitive.content) {
+    override suspend fun requestState(invite: Invite): RequestState {
+        val answer = call("request_state", invite.roomId) { put("p_join_secret", invite.joinSecretText) }
+        return when (answer.jsonPrimitive.content) {
             "accepted" -> RequestState.Accepted
             "waiting" -> RequestState.Waiting
             else -> RequestState.None
         }
+    }
 
     override suspend fun leave(roomId: String) {
-        call("leave_squad") { put("p_squad_id", roomId) }
+        call("leave_squad", roomId)
     }
 
     override suspend fun state(roomId: String): SquadInfo {
-        val state = call("squad_state") { put("p_squad_id", roomId) }.jsonObject
+        val state = call("squad_state", roomId).jsonObject
         return SquadInfo(
             ownUserId = state.text("me"),
             keyVersion = state.getValue("key_version").jsonPrimitive.int,
@@ -208,8 +162,7 @@ class SupabaseTransport(
     }
 
     override suspend fun accept(roomId: String, requestId: String, keyVersion: Int, lockedKey: ByteArray) {
-        call("accept_request") {
-            put("p_squad_id", roomId)
+        call("accept_request", roomId) {
             put("p_request_id", requestId)
             put("p_key_version", keyVersion)
             put("p_key", encode(lockedKey))
@@ -217,15 +170,11 @@ class SupabaseTransport(
     }
 
     override suspend fun decline(roomId: String, requestId: String) {
-        call("decline_request") {
-            put("p_squad_id", roomId)
-            put("p_request_id", requestId)
-        }
+        call("decline_request", roomId) { put("p_request_id", requestId) }
     }
 
     override suspend fun remove(roomId: String, userId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>) {
-        call("remove_member") {
-            put("p_squad_id", roomId)
+        call("remove_member", roomId) {
             put("p_user_id", userId)
             put("p_key_version", keyVersion)
             putKeys(lockedKeys)
@@ -233,48 +182,38 @@ class SupabaseTransport(
     }
 
     override suspend fun renewKey(roomId: String, keyVersion: Int, lockedKeys: Map<String, ByteArray>) {
-        call("renew_key") {
-            put("p_squad_id", roomId)
+        call("renew_key", roomId) {
             put("p_key_version", keyVersion)
             putKeys(lockedKeys)
         }
     }
 
     override suspend fun setAdmin(roomId: String, userId: String, isAdmin: Boolean) {
-        call("set_admin") {
-            put("p_squad_id", roomId)
+        call("set_admin", roomId) {
             put("p_user_id", userId)
             put("p_admin", isAdmin)
         }
     }
 
     override suspend fun setLook(roomId: String, look: ByteArray, picture: ByteArray?) {
-        call("set_look") {
-            put("p_squad_id", roomId)
+        call("set_look", roomId) {
             put("p_look", encode(look))
             put("p_picture", picture?.let(::encode))
         }
     }
 
     override suspend fun picture(roomId: String): LockedPicture? {
-        val answer = call("squad_look") { put("p_squad_id", roomId) } as? JsonObject ?: return null
+        val answer = call("squad_look", roomId) as? JsonObject ?: return null
         val picture = answer["picture"]?.jsonPrimitive?.contentOrNull ?: return null
         return LockedPicture(answer.getValue("picture_version").jsonPrimitive.int, decode(picture))
     }
 
-    override suspend fun setMyPicture(roomId: String, picture: ByteArray): Long = call("set_my_picture") {
-        put("p_squad_id", roomId)
-        put("p_picture", encode(picture))
-    }.jsonPrimitive.long
+    override suspend fun setMyPicture(roomId: String, picture: ByteArray): Long =
+        call("set_my_picture", roomId) { put("p_picture", encode(picture)) }.jsonPrimitive.long
 
     override suspend fun memberPicture(roomId: String, userId: String): LockedPortrait? {
-        val answer = call("member_picture") {
-            put("p_squad_id", roomId)
-            put("p_user_id", userId)
-        } as? JsonObject ?: return null
-        return LockedPortrait(
-            answer.getValue("version").jsonPrimitive.long, decode(answer.getValue("picture").jsonPrimitive.content),
-        )
+        val answer = call("member_picture", roomId) { put("p_user_id", userId) } as? JsonObject ?: return null
+        return LockedPortrait(answer.getValue("version").jsonPrimitive.long, decode(answer.text("picture")))
     }
 
     override suspend fun setPushAddress(address: String, muted: List<String>) {
@@ -285,11 +224,11 @@ class SupabaseTransport(
     }
 
     override suspend fun deletePushAddress() {
-        call("delete_push_address") { }
+        call("delete_push_address")
     }
 
     override suspend fun sendTestAlarm() {
-        call("send_test_alarm") { }
+        call("send_test_alarm")
     }
 
     override suspend fun connect(roomId: String): Connection {
@@ -311,11 +250,6 @@ class SupabaseTransport(
         return connection
     }
 
-    private fun JsonObjectBuilder.putInvite(invite: Invite) {
-        put("p_squad_id", invite.roomId)
-        put("p_join_secret", invite.joinSecretText)
-    }
-
     private fun JsonObjectBuilder.putKeys(lockedKeys: Map<String, ByteArray>) {
         putJsonObject("p_keys") { for ((member, key) in lockedKeys) put(member, encode(key)) }
     }
@@ -323,15 +257,24 @@ class SupabaseTransport(
     private fun JsonObject.text(name: String) = getValue(name).jsonPrimitive.content
     private fun encode(bytes: ByteArray) = Base64.encode(bytes)
 
-    /** What cannot be decoded becomes empty, and then cannot be unlocked either. */
-    private fun decode(text: String): ByteArray = try {
+    private fun decodeOrNull(text: String): ByteArray? = try {
         Base64.decode(text)
     } catch (_: IllegalArgumentException) {
-        ByteArray(0)
+        null
     }
 
-    private suspend fun call(function: String, parameters: JsonObjectBuilder.() -> Unit): JsonElement = signedIn {
-        val answer = client.postgrest.rpc(function, buildJsonObject(parameters)).data
+    /** What cannot be decoded becomes empty, and then cannot be unlocked either. */
+    private fun decode(text: String): ByteArray = decodeOrNull(text) ?: ByteArray(0)
+
+    /** Runs a [function] on the server. Most of them are about one squad, with this [roomId]. */
+    private suspend fun call(
+        function: String, roomId: String? = null, parameters: JsonObjectBuilder.() -> Unit = {},
+    ): JsonElement = signedIn {
+        val all = buildJsonObject {
+            if (roomId != null) put("p_squad_id", roomId)
+            parameters()
+        }
+        val answer = client.postgrest.rpc(function, all).data
         if (answer.isBlank()) JsonNull else Json.parseToJsonElement(answer)
     }
 
@@ -363,8 +306,7 @@ class SupabaseTransport(
         // Once for each token: the new one is another.
         val isRefused = session != null && session.accessToken == refusedToken
         if (session == null) {
-            auth.signInAnonymously()
-            mutableNewUsers.update { it + 1 }
+            signInAsNewUser()
         } else if (isRefused || session.expiresAt - Clock.System.now() < 5.minutes) {
             try {
                 auth.refreshCurrentSession()
@@ -374,10 +316,14 @@ class SupabaseTransport(
                 // A server that refuses everybody for a while must not cost all phones their squads.
                 if (isRefused && e.statusCode == UNAUTHORIZED) throw e
                 auth.clearSession()
-                auth.signInAnonymously()
-                mutableNewUsers.update { it + 1 }
+                signInAsNewUser()
             }
         }
+    }
+
+    private suspend fun signInAsNewUser() {
+        client.auth.signInAnonymously()
+        mutableNewUsers.update { it + 1 }
     }
 
     override fun stored(roomId: String): StoredMessages = SupabaseMessages(roomId)
@@ -408,14 +354,8 @@ class SupabaseTransport(
         private val columns = Columns.list("id", "payload", "created_at")
 
         private fun read(row: JsonObject) = StoredMessage(
-            Instant.parse(row.text("created_at")).toString(), readMessage(row.text("payload")), row.text("id"),
+            Instant.parse(row.text("created_at")).toString(), decodeOrNull(row.text("payload")), row.text("id"),
         )
-
-        private fun readMessage(text: String): ByteArray? = try {
-            Base64.decode(text)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
     }
 
     private inner class SupabaseConnection(
@@ -445,9 +385,7 @@ class SupabaseTransport(
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 channel.broadcastFlow(CHANGE_EVENT).collect { changed.trySend(Unit) }
             }
-            withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) {
-                channel.subscribe(blockUntilSubscribed = true)
-            }
+            withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { channel.subscribe(blockUntilSubscribed = true) }
                 ?: throw AppError.Offline()
             scope.launch {
                 combine(realtime.status, channel.status) { connection, subscription ->

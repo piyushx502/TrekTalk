@@ -10,17 +10,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import com.trektalk.design.components.Cutout
-import com.trektalk.design.components.Fold
-import com.trektalk.design.components.part
-import com.trektalk.design.components.soft
+import androidx.compose.ui.unit.*
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.following
 import kotlin.math.abs
@@ -33,23 +26,44 @@ import kotlin.math.abs
 internal class Folding(val list: LazyListState, private val isOn: Boolean) {
     /** Below the part with this [key] are so many pixels of room, which do not belong to it. */
     fun of(key: Any, gap: Float): Fold? = if (isOn) list.layoutInfo.fold(key, gap) else null
+}
 
-    /** True if the part was folded. It then comes out in full. */
-    suspend fun unfold(key: Any, gap: Float): Boolean {
-        val fold = of(key, gap)?.takeIf { it.isFolded } ?: return false
-        val way = if (fold.top > 0f) -fold.top else fold.bottom
-        // The list moves by whole pixels.
-        if (abs(way) < 1f) return false
-        list.animateScrollBy(way, Flow.glideFor(UNFOLD_MILLIS))
-        return true
-    }
+/** Scrolls until a folded part is there in full. False if it was not folded. */
+internal suspend fun LazyListState.unfold(fold: Fold?, hasAnimations: Boolean = true): Boolean {
+    if (fold == null) return false
+    val way = if (fold.top > 0f) -fold.top else fold.bottom
+    // The list moves by whole pixels.
+    if (abs(way) < 1f) return false
+    if (hasAnimations) animateScrollBy(way, Flow.glideFor(UNFOLD_MILLIS)) else dispatchRawDelta(way)
+    return true
 }
 
 /** The width follows the height a little late, like a liquid. */
 internal val Fold.liquidWidth: Float get() = 0.94f + 0.06f * following(left)
 
 /** What is drawn without a list, and what is not folded. */
-private fun Fold?.orWhole(height: Float) = this ?: Fold(0f, 0f, height)
+internal fun Fold?.orWhole(height: Float) = this ?: Fold(0f, 0f, height)
+
+/** The middle of the side where a line begins. */
+@Composable
+internal fun startOfLine(): TransformOrigin =
+    TransformOrigin(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f, 0.5f)
+
+internal fun GraphicsLayerScope.scaleTo(scale: Float, from: TransformOrigin) {
+    scaleX = scale
+    scaleY = scale
+    transformOrigin = from
+}
+
+/** Cuts a rounded area down to what is left of it. */
+internal fun GraphicsLayerScope.cutTo(fold: Fold, radius: Dp) {
+    val inset = size.width * (1 - fold.liquidWidth) / 2
+    alpha = fold.alpha
+    shape = Cutout(
+        Rect(inset, fold.top, size.width - inset, fold.top + fold.height), minOf(radius.toPx(), fold.height / 2),
+    )
+    clip = true
+}
 
 /** What is left of a drawing is all of it, only flatter. It ends exactly at the line. */
 internal fun Modifier.foldsFlat(fold: () -> Fold?): Modifier = graphicsLayer {
@@ -63,14 +77,12 @@ internal fun Modifier.foldsFlat(fold: () -> Fold?): Modifier = graphicsLayer {
 /** Words get smaller and fade, but are never squeezed. */
 @Composable
 internal fun Modifier.foldsWords(fold: () -> Fold?): Modifier {
-    val startX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f
+    val start = startOfLine()
     return graphicsLayer {
         val now = fold().orWhole(size.height)
         alpha = soft(part(now.left, 0.3f, 0.8f))
         translationY = now.shift
-        scaleX = now.distanceScale
-        scaleY = now.distanceScale
-        transformOrigin = TransformOrigin(startX, 0.5f)
+        scaleTo(now.distanceScale, start)
     }
 }
 
@@ -78,32 +90,21 @@ internal fun Modifier.foldsWords(fold: () -> Fold?): Modifier {
 @Composable
 internal fun FoldingBox(
     fold: () -> Fold?, color: () -> Color, radius: Dp, modifier: Modifier = Modifier, inner: Modifier = Modifier,
-    contentAlignment: Alignment = Alignment.CenterStart, content: @Composable BoxScope.() -> Unit,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    val startX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f
+    val start = startOfLine()
     Box(
-        modifier.graphicsLayer {
-            val now = fold().orWhole(size.height)
-            val inset = size.width * (1 - now.liquidWidth) / 2
-            alpha = now.alpha
-            shape = Cutout(
-                Rect(inset, now.top, size.width - inset, now.top + now.height), minOf(radius.toPx(), now.height / 2),
-            )
-            clip = true
-        }.drawBehind { drawRect(color()) },
-        contentAlignment,
+        modifier.graphicsLayer { cutTo(fold().orWhole(size.height), radius) }.drawBehind { drawRect(color()) },
+        Alignment.CenterStart,
     ) {
         Box(
             inner.graphicsLayer {
                 val now = fold().orWhole(size.height)
                 alpha = now.contentAlpha
                 translationY = now.shift
-                scaleX = now.distanceScale
-                scaleY = now.distanceScale
-                val isMiddle = contentAlignment == Alignment.Center
-                transformOrigin = TransformOrigin(if (isMiddle) 0.5f else startX, 0.5f)
+                scaleTo(now.distanceScale, start)
             },
-            contentAlignment, content = content,
+            Alignment.CenterStart, content = content,
         )
     }
 }

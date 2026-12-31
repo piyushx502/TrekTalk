@@ -5,28 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.paddingFromBaseline
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,51 +19,29 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.formatDistance
-import com.trektalk.design.components.formatDuration
-import com.trektalk.design.components.formatElevation
-import com.trektalk.design.components.formatPace
-import com.trektalk.design.components.isPanelBeside
-import com.trektalk.design.components.pressedGently
-import com.trektalk.design.components.smallUnit
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
-import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.trek.R
 
 private enum class Sign { Dot, Ring, Triangle }
 
-/** What the status says: the [state] with its [sign], and below it the mode or a [problem]. */
+/** What the status says: the [words] with their [sign], and below them the mode or a problem. */
 @Immutable
 private data class Status(
-    @StringRes val state: Int, val sign: Sign = Sign.Dot, @StringRes val mode: Int? = null,
-    @StringRes val problem: Int? = null,
+    @StringRes val words: Int, val sign: Sign = Sign.Dot, @StringRes val below: Int? = null,
+    val isProblem: Boolean = false,
 )
 
 private val WaitingForGps = Status(R.string.waiting_for_gps, Sign.Ring)
 private val LocationOff = Status(R.string.gps_off, Sign.Triangle)
-private val NoConnection = Status(R.string.recording, problem = R.string.recording_no_connection)
-private fun recordingIn(mode: TrackingMode) = Status(R.string.recording, mode = mode.label)
+private val NoConnection = Status(R.string.recording, below = R.string.recording_no_connection, isProblem = true)
+private fun recordingIn(mode: TrackingMode) = Status(R.string.recording, below = mode.label)
 
 private val AllStatuses = TrackingMode.entries.map(::recordingIn) + WaitingForGps + LocationOff + NoConnection
 
@@ -91,7 +52,6 @@ private val AllStatuses = TrackingMode.entries.map(::recordingIn) + WaitingForGp
 @Composable
 internal fun RecordingStatus(
     mode: TrackingMode, isGpsOn: Boolean, hasPosition: Boolean, isSquadUnreachable: Boolean,
-    modifier: Modifier = Modifier,
 ) {
     val status = when {
         !isGpsOn -> LocationOff
@@ -100,7 +60,7 @@ internal fun RecordingStatus(
         else -> recordingIn(mode)
     }
     val all = if (canSheetGrow()) AllStatuses else emptyList()
-    AsTallAsAll(status, all, modifier.fillMaxWidth().padding(horizontal = Space.xs)) { StatusLines(it) }
+    AsTallAsAll(status, all, Modifier.fillMaxWidth().padding(horizontal = Space.xs)) { StatusLines(it) }
 }
 
 @Composable
@@ -112,32 +72,30 @@ private fun StatusLines(status: Status) = Column(Modifier.fillMaxWidth()) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         when (status.sign) {
             Sign.Triangle -> LineSign(20.sp, line) { Triangle(it, amber) }
-            Sign.Dot, Sign.Ring -> LineSign(12.sp, line) { size ->
+            Sign.Dot -> LineSign(12.sp, line) { size -> Canvas(size) { drawCircle(page.route) } }
+            Sign.Ring -> LineSign(12.sp, line) { size ->
                 Canvas(size) {
                     val edge = this.size.minDimension / 4
-                    if (status.sign == Sign.Dot) {
-                        drawCircle(page.route)
-                    } else {
-                        drawCircle(page.route, (this.size.minDimension - edge) / 2, style = Stroke(edge))
-                    }
+                    drawCircle(page.route, (this.size.minDimension - edge) / 2, style = Stroke(edge))
                 }
             }
         }
         // A screen reader reads only the line that has changed, and only once.
         Text(
-            stringResource(status.state), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            stringResource(status.words), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             if (status.sign == Sign.Triangle) amber else page.content,
             // No single word on the second line.
             style = style.copy(lineBreak = LineBreak.Heading),
         )
     }
-    val second = (status.problem ?: status.mode)?.let { it to (status.problem != null) }
     // It fades into its room. Where no room was kept for it, the sheet glides to its new height.
-    GuardedSwap(second, snap()) { line -> if (line != null) SecondLine(line.first, line.second) }
+    GuardedSwap(status.below to status.isProblem, snap()) { (words, isProblem) ->
+        if (words != null) SecondLine(words, isProblem)
+    }
 }
 
 @Composable
-private fun SecondLine(words: Int, isProblem: Boolean) {
+private fun SecondLine(@StringRes words: Int, isProblem: Boolean) {
     val page = LocalPageColors.current
     val amber = MaterialTheme.colorScheme.error
     val style = MaterialTheme.typography.labelMedium
@@ -200,7 +158,7 @@ private fun <T> AsTallAsAll(
  * sheet would jump in the middle of a trek.
  */
 @Composable
-internal fun RecordingFigures(distanceMeters: Double, elapsed: () -> Long, modifier: Modifier = Modifier) {
+internal fun RecordingFigures(distanceMeters: Double, elapsed: () -> Long) {
     val type = MaterialTheme.typography
     val window = LocalWindowInfo.current.containerDpSize
     // The sheet is narrower beside the map.
@@ -211,7 +169,7 @@ internal fun RecordingFigures(distanceMeters: Double, elapsed: () -> Long, modif
     val numbersWidth = remember(measurer, large, middle) {
         measurer.width(formatDistance(LONG_METERS), large) + measurer.width(formatDuration(LONG_MILLIS), middle)
     }
-    BesideOrBelow(numbersWidth, Space.l, isEven = false, modifier.padding(horizontal = Space.xs)) {
+    BesideOrBelow(numbersWidth, Space.l, isEven = false, Modifier.padding(horizontal = Space.xs)) {
         Figure(DesignR.string.distance, large, large.fontSize) { formatDistance(distanceMeters) }
         Figure(DesignR.string.time, middle, large.fontSize) { formatDuration(elapsed()) }
     }
@@ -229,9 +187,7 @@ internal fun StripFigures(distanceMeters: Double, elapsed: () -> Long) = Row(
 
 /** The smaller numbers. The pace is drawn again only when it changes, and not every second. */
 @Composable
-internal fun RecordingTiles(
-    distanceMeters: Double, elevationGainMeters: Double, elapsed: () -> Long, modifier: Modifier = Modifier,
-) {
+internal fun RecordingTiles(distanceMeters: Double, elevationGainMeters: Double, elapsed: () -> Long) {
     val type = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
     val now by rememberUpdatedState(elapsed)
@@ -242,7 +198,7 @@ internal fun RecordingTiles(
     val tilesWidth = remember(measurer, type, labels, sign) {
         2 * (sign + labels.maxOf { measurer.width(it, type.bodySmall) })
     }
-    BesideOrBelow(tilesWidth, Space.s, isEven = true, modifier) {
+    BesideOrBelow(tilesWidth, Space.s, isEven = true) {
         FigureTile(DesignR.drawable.ic_pace, labels[0]) { pace }
         FigureTile(DesignR.drawable.ic_up, labels[1]) { formatElevation(elevationGainMeters) }
     }
@@ -309,9 +265,7 @@ private fun Number(style: TextStyle, modifier: Modifier = Modifier, value: () ->
 private fun Figure(@StringRes label: Int, style: TextStyle, room: TextUnit, value: () -> String) =
     Column(Modifier.semantics(mergeDescendants = true) { }) {
         Number(style, Modifier.standsOnLine(room), value)
-        Text(
-            stringResource(label), color = LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
-        )
+        QuietText(stringResource(label))
     }
 
 /** The parts of the text size that a number needs above and below the line it stands on. */
@@ -350,15 +304,13 @@ private val LargeFinish = 72.dp
  * otherwise move the sheet. At the usual text size the reason needs no more room than the button has.
  */
 @Composable
-internal fun FinishButton(
-    onClick: () -> Unit, isSosActive: Boolean, modifier: Modifier = Modifier, keepsRoom: Boolean = true,
-) {
+internal fun FinishButton(onClick: () -> Unit, isSosActive: Boolean, keepsRoom: Boolean = true) {
     val page = LocalPageColors.current
     // More lines come nearer to the round ends.
     val isLarge = LocalDensity.current.fontScale >= VERY_LARGE_TEXT
     val inside = if (isLarge) PaddingValues(14.dp, Space.m) else PaddingValues(Space.s, 6.dp)
     Box(
-        modifier.fillMaxWidth().pressedGently(page.tile, RoundedCornerShape(32.dp), !isSosActive, onClick = onClick)
+        Modifier.fillMaxWidth().pressedGently(page.tile, RoundedCornerShape(32.dp), !isSosActive, onClick = onClick)
             .heightIn(min = if (isLarge && keepsRoom) LargeFinish else TouchSize.button).padding(inside),
         Alignment.Center,
     ) {
@@ -387,17 +339,15 @@ internal fun FinishButton(
 
 /** The recording stopped by itself, for example because the phone was restarted. */
 @Composable
-internal fun InterruptedText(modifier: Modifier = Modifier) = Column(
-    modifier.fillMaxWidth().padding(horizontal = Space.xs), Arrangement.spacedBy(6.dp),
+internal fun InterruptedText() = Column(
+    Modifier.fillMaxWidth().padding(horizontal = Space.xs), Arrangement.spacedBy(6.dp),
 ) {
     val page = LocalPageColors.current
     Text(
         stringResource(DesignR.string.interrupted_title), Modifier.semantics { heading() }, page.content,
         style = MaterialTheme.typography.titleLarge,
     )
-    Text(
-        stringResource(R.string.interrupted_text), color = page.quiet, style = MaterialTheme.typography.bodyLarge,
-    )
+    QuietText(stringResource(R.string.interrupted_text), style = MaterialTheme.typography.bodyLarge)
 }
 
 @ScreenPreviews

@@ -2,39 +2,20 @@ package com.trektalk.trek.view.components
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Bundle
-import android.os.Looper
-import android.os.SystemClock
+import android.hardware.*
+import android.location.*
+import android.os.*
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.trektalk.design.components.hasPreciseLocation
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Space
-import com.trektalk.shared.domain.trek.GpsSignal
-import com.trektalk.shared.domain.trek.Steady
-import com.trektalk.shared.domain.trek.gpsSignal
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.trek.R
 import kotlinx.coroutines.delay
 
@@ -47,7 +28,7 @@ private const val POSITION_MILLIS = 1_000L
  * are not told of every change.
  */
 @Composable
-internal fun GpsLine(modifier: Modifier = Modifier) {
+internal fun GpsLine() {
     val context = LocalContext.current
     val phone = remember(context) { Signals(context) }
     // Null while there is nothing to say, because location is off.
@@ -63,34 +44,32 @@ internal fun GpsLine(modifier: Modifier = Modifier) {
         while (true) {
             val now = SystemClock.elapsedRealtime()
             val reading = gps.next(phone.signal(now), now)
-            signal = reading.takeIf { phone.isLocationOn() }
+            signal = reading.takeIf { context.isLocationOn() }
             isCompassPoor = compass.next(phone.isCompassPoor, now)
             delay(LOOK_MILLIS)
         }
     }
-    val shown = signal
-    if (shown == null && !isCompassPoor) return
-    val page = LocalPageColors.current
+    GpsWords(signal, isCompassPoor)
+}
+
+/** The [signal] is null if there is nothing to say about it. */
+@Composable
+private fun GpsWords(signal: GpsSignal?, isCompassPoor: Boolean) {
+    if (signal == null && !isCompassPoor) return
     val style = MaterialTheme.typography.bodySmall
-    Column(modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
         // New words make way for the old ones. Only the meters change at once. The sheet glides to the new height.
-        if (shown != null) {
-            GuardedSwap(shown, snap(), key = { it::class }) { each ->
-                val words = when (each) {
-                    GpsSignal.Looking -> stringResource(R.string.gps_looking)
-                    is GpsSignal.Inexact -> stringResource(R.string.gps_inexact, each.meters)
-                    is GpsSignal.Ready -> stringResource(R.string.gps_ready, each.meters)
+        if (signal != null) {
+            GuardedSwap(signal, snap(), key = { it::class }) { shown ->
+                when (shown) {
+                    GpsSignal.Looking -> QuietText(stringResource(R.string.gps_looking), style = style)
+                    is GpsSignal.Inexact -> QuietText(stringResource(R.string.gps_inexact, shown.meters), style = style)
+                    is GpsSignal.Ready -> MainText(stringResource(R.string.gps_ready, shown.meters), style = style)
                 }
-                Text(words, color = if (each is GpsSignal.Ready) page.content else page.quiet, style = style)
             }
         }
         GuardedSwap(isCompassPoor, snap()) { isPoor ->
-            if (isPoor) {
-                Text(
-                    stringResource(R.string.compass_inexact), Modifier.padding(top = Space.xs), page.quiet,
-                    style = style,
-                )
-            }
+            if (isPoor) QuietText(stringResource(R.string.compass_inexact), Modifier.padding(top = Space.xs), style)
         }
     }
 }
@@ -102,8 +81,6 @@ private class Signals(private val context: Context) : LocationListener, SensorEv
     private var position: Location? = null
     var isCompassPoor = false
         private set
-
-    fun isLocationOn() = locations.isLocationEnabled
 
     fun signal(now: Long): GpsSignal {
         val last = position?.takeIf { it.hasAccuracy() }

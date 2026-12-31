@@ -1,16 +1,10 @@
 package com.trektalk.shared.domain.message
 
-import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
-import com.trektalk.shared.domain.chat.MAX_PHOTO_BYTES
-import com.trektalk.shared.domain.chat.MAX_PHOTO_SIDE
-import com.trektalk.shared.domain.chat.Reaction
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.crypto.MAX_CHAT_VOICE_BYTES
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
-import kotlinx.io.Buffer
-import kotlinx.io.EOFException
-import kotlinx.io.readByteArray
-import kotlinx.io.readUShort
+import kotlinx.io.*
 
 /** Limits are in UTF-8 bytes, chosen so these messages stay under the 200-byte radio limit. */
 const val MAX_NAME_BYTES = 48

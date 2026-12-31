@@ -2,13 +2,9 @@ package com.trektalk.app.view.navigation
 
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
-import com.trektalk.profile.view.navigation.About
-import com.trektalk.profile.view.navigation.Settings
-import com.trektalk.profile.view.navigation.Statistics
+import com.trektalk.profile.view.navigation.*
 import com.trektalk.squad.view.navigation.SquadChat
-import com.trektalk.trek.view.navigation.Privacy
-import com.trektalk.trek.view.navigation.ProfileCheck
-import com.trektalk.trek.view.navigation.TrekCheck
+import com.trektalk.trek.view.navigation.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

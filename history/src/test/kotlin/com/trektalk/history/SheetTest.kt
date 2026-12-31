@@ -1,10 +1,6 @@
 package com.trektalk.history
 
-import com.trektalk.history.view.components.SheetStop
-import com.trektalk.history.view.components.SheetStops
-import com.trektalk.history.view.components.Tile
-import com.trektalk.history.view.components.barLength
-import com.trektalk.history.view.components.rows
+import com.trektalk.history.view.components.*
 import com.trektalk.shared.domain.trek.Kilometer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

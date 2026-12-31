@@ -2,21 +2,14 @@ package com.trektalk.app.push
 
 import android.app.AlarmManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import com.trektalk.shared.data.push.PhotoAlarm
 import com.trektalk.shared.data.push.PhotoWarnings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.*
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 
 private const val ACTION_LOOK = "com.trektalk.app.LOOK_FOR_PHOTOS"
-
-/** Android stops an app that takes longer. */
-private const val MOST_MILLIS = 8_000L
 
 /**
  * A job as for [RenewJob] may wait for a day if the app is rarely opened, and then the photos would be gone. An alarm
@@ -42,14 +35,22 @@ class PhotoAlarmReceiver : BroadcastReceiver(), KoinComponent {
         )
         if (!isKnown) return
         val warnings = get<PhotoWarnings>()
-        // Keeps the app alive until the notification is there.
-        val pending = goAsync()
-        get<CoroutineScope>().launch {
-            try {
-                withTimeoutOrNull(MOST_MILLIS) { warnings.look() }
-            } finally {
-                pending?.finish()
-            }
+        // Until the notification is there.
+        keepAlive(get()) { warnings.look() }
+    }
+}
+
+/** Android stops an app that takes longer. */
+private const val MOST_MILLIS = 8_000L
+
+/** Keeps the app alive until [work] is done, although Android's call to this receiver returns at once. */
+internal fun BroadcastReceiver.keepAlive(scope: CoroutineScope, work: suspend () -> Unit) {
+    val pending = goAsync()
+    scope.launch {
+        try {
+            withTimeoutOrNull(MOST_MILLIS) { work() }
+        } finally {
+            pending?.finish()
         }
     }
 }

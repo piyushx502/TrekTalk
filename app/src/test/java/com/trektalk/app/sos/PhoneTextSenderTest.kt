@@ -5,14 +5,8 @@ import android.app.Activity
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
-import android.telephony.SmsManager
-import android.telephony.SubscriptionManager
-import android.telephony.TelephonyManager
-import com.trektalk.shared.domain.sos.EmergencyText
-import com.trektalk.shared.domain.sos.TextKind
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextReadiness
-import com.trektalk.shared.domain.sos.TextTicket
+import android.telephony.*
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.shared.domain.trek.TrackPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,9 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLog
-import org.robolectric.shadows.ShadowSmsManager
-import org.robolectric.shadows.ShadowSubscriptionManager
+import org.robolectric.shadows.*
 
 private const val NUMBER = "+919876543210"
 private const val NOW = 1_800_000_000L

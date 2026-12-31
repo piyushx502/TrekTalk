@@ -1,25 +1,17 @@
 package com.trektalk.design.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.trektalk.design.R
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.*
 import kotlinx.coroutines.delay
 
 /** OpenStreetMap allows its name to go by itself after five seconds, but not before. */

@@ -1,34 +1,11 @@
 package com.trektalk.history.view.components
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDateRangePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -40,15 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.growsFrom
-import com.trektalk.design.components.pressedGently
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.GLIDE_MILLIS
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.history.R
 import com.trektalk.shared.domain.trek.FIRST_YEAR
 import com.trektalk.shared.domain.trek.TrekPeriod
@@ -66,13 +36,9 @@ internal fun PeriodSheet(onChoose: (TrekPeriod) -> Unit, onDates: () -> Unit, on
     PageSheet(stringResource(R.string.filter_title), onClose) { close ->
         Column(Modifier.fillMaxWidth().padding(top = Space.l), Arrangement.spacedBy(Space.s)) {
             val startsOn = weekStart()
-            val periods = listOf(
-                R.string.this_week to TrekPeriod.ThisWeek(startsOn), R.string.this_month to TrekPeriod.ThisMonth,
-                R.string.this_year to TrekPeriod.ThisYear,
-            )
-            for ((name, period) in periods) {
-                Choice(name) { close { onChoose(period) } }
-            }
+            Choice(R.string.this_week) { close { onChoose(TrekPeriod.ThisWeek(startsOn)) } }
+            Choice(R.string.this_month) { close { onChoose(TrekPeriod.ThisMonth) } }
+            Choice(R.string.this_year) { close { onChoose(TrekPeriod.ThisYear) } }
             Choice(R.string.choose_dates) { close(onDates) }
         }
     }
@@ -90,7 +56,6 @@ internal fun pickedDays(start: Long, end: Long?): TrekPeriod.Days {
     return TrekPeriod.Days(first, end?.floorDiv(DAY_MILLIS)?.toInt() ?: first)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DatesDialog(onChoose: (TrekPeriod) -> Unit, onClose: () -> Unit) {
     // It grows out of the lowest row of the sheet, where it was asked for, and flows back there.
@@ -110,41 +75,44 @@ internal fun DatesDialog(onChoose: (TrekPeriod) -> Unit, onClose: () -> Unit) {
     }
     Dialog({ leave { } }, DialogProperties(usePlatformDefaultWidth = false)) {
         val page = LocalPageColors.current
-        val state = rememberDateRangePickerState(yearRange = FIRST_YEAR..maxOf(FIRST_YEAR, LocalDate.now().year))
         val grown = Modifier.growsFrom(
             Alignment.BottomCenter, DpSize(280.dp, TouchSize.button), TouchSize.button / 2,
         ) { part.value }
         Surface(grown.fillMaxSize(), color = page.ground, contentColor = page.content) {
-            Column(Modifier.safeDrawingPadding()) {
-                DateRangePicker(
-                    state, Modifier.weight(1f),
-                    title = null,
-                    colors = DatePickerDefaults.colors(
-                        containerColor = page.ground, headlineContentColor = page.content,
-                        weekdayContentColor = page.quiet, subheadContentColor = page.content,
-                        dayContentColor = page.content, selectedDayContainerColor = page.key,
-                        selectedDayContentColor = page.onKey, todayContentColor = page.content,
-                        todayDateBorderColor = page.key, dayInSelectionRangeContainerColor = page.tile,
-                        dayInSelectionRangeContentColor = page.content,
-                    ),
-                )
-                Row(Modifier.fillMaxWidth().padding(Space.l), Arrangement.spacedBy(Space.m)) {
-                    val cancel = stringResource(DesignR.string.cancel)
-                    PillButton(cancel, { leave { } }, Modifier.weight(1f), isQuiet = true)
-                    val start = state.selectedStartDateMillis
-                    PillButton(
-                        stringResource(R.string.show_treks),
-                        {
-                            leave {
-                                if (start != null) onChoose(pickedDays(start, state.selectedEndDateMillis))
-                            }
-                        },
-                        Modifier.weight(1f), enabled = start != null,
-                    )
-                }
-            }
+            DatesPage(onCancel = { leave { } }, onChoose = { days -> leave { onChoose(days) } })
         }
     }
+}
+
+/** The calendar with its two buttons. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatesPage(onCancel: () -> Unit, onChoose: (TrekPeriod) -> Unit) = Column(Modifier.safeDrawingPadding()) {
+    val state = rememberDateRangePickerState(yearRange = FIRST_YEAR..maxOf(FIRST_YEAR, LocalDate.now().year))
+    DateRangePicker(state, Modifier.weight(1f), title = null, colors = calendarColors())
+    Row(Modifier.fillMaxWidth().padding(Space.l), Arrangement.spacedBy(Space.m)) {
+        PillButton(stringResource(DesignR.string.cancel), onCancel, Modifier.weight(1f), isQuiet = true)
+        val start = state.selectedStartDateMillis
+        PillButton(
+            stringResource(R.string.show_treks),
+            { if (start != null) onChoose(pickedDays(start, state.selectedEndDateMillis)) },
+            Modifier.weight(1f), enabled = start != null,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun calendarColors(): DatePickerColors {
+    val page = LocalPageColors.current
+    return DatePickerDefaults.colors(
+        containerColor = page.ground, headlineContentColor = page.content,
+        weekdayContentColor = page.quiet, subheadContentColor = page.content,
+        dayContentColor = page.content, selectedDayContainerColor = page.key,
+        selectedDayContentColor = page.onKey, todayContentColor = page.content,
+        todayDateBorderColor = page.key, dayInSelectionRangeContainerColor = page.tile,
+        dayInSelectionRangeContentColor = page.content,
+    )
 }
 
 @Composable

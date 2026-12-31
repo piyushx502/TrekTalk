@@ -1,9 +1,7 @@
 package com.trektalk.shared.domain.trek
 
 import kotlin.math.abs
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class ClimbTest {
     /** 11 metres north and [climb] metres up every 12 seconds. */

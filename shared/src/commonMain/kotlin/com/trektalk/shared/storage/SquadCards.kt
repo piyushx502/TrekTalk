@@ -1,14 +1,7 @@
 package com.trektalk.shared.storage
 
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.PrimaryKey
-import androidx.room.Query
-import com.trektalk.shared.domain.squad.SquadLook
-import com.trektalk.shared.domain.squad.SquadPicture
-import com.trektalk.shared.domain.squad.usualColor
+import androidx.room.*
+import com.trektalk.shared.domain.squad.*
 import kotlinx.coroutines.flow.Flow
 
 /** How a squad looks in the list. [isPinned] and [isMuted] are only this phone's. */

@@ -1,12 +1,6 @@
 package com.trektalk.shared.domain.trek
 
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.*
 
 data class TrackStats(
     val distanceMeters: Double, val elevationGainMeters: Double, val elevationLossMeters: Double = 0.0,
@@ -124,7 +118,7 @@ private fun elevationGain(altitudes: List<Double>): Double {
     return gain
 }
 
-private fun metersBetween(a: TrackPoint, b: TrackPoint) =
+internal fun metersBetween(a: TrackPoint, b: TrackPoint) =
     metersBetween(a.latitude, a.longitude, b.latitude, b.longitude)
 
 fun metersBetween(latitude1: Double, longitude1: Double, latitude2: Double, longitude2: Double): Double {

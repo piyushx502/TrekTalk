@@ -1,9 +1,6 @@
 package com.trektalk.shared.data.phone
 
-import com.trektalk.shared.domain.sos.EmergencyText
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextReadiness
-import com.trektalk.shared.domain.sos.TextTicket
+import com.trektalk.shared.domain.sos.*
 
 /** Sends texts over the phone's own SIM card. Only an SOS uses it. */
 interface TextSender {

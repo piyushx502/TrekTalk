@@ -6,20 +6,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import com.trektalk.design.components.PageField
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Space
 import com.trektalk.profile.R
 import com.trektalk.shared.data.settings.Appearance
@@ -71,7 +64,7 @@ internal fun NameSheet(name: String, onSave: (String) -> Unit, onClose: () -> Un
 @Composable
 internal fun NameForm(text: String, onText: (String) -> Unit, problem: NameProblem?, onSave: () -> Unit) {
     PageField(
-        text, onText, stringResource(R.string.profile_name_label), Modifier.padding(top = Space.l, bottom = Space.l),
+        text, onText, stringResource(R.string.profile_name_label), Modifier.padding(vertical = Space.l),
         hint = stringResource(R.string.profile_name_hint), problem = problem?.let { stringResource(it.text) },
         keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         actions = KeyboardActions(onDone = { onSave() }),
@@ -87,11 +80,10 @@ internal fun ModeSheet(chosen: TrackingMode?, onChoose: (TrackingMode?) -> Unit,
 
 @Composable
 internal fun ModeForm(chosen: TrackingMode?, onChoose: (TrackingMode?) -> Unit, onDone: () -> Unit) {
-    ModeChoices(chosen, onChoose)
-    Text(
+    Choices(TrackingMode.entries + null, chosen, { it.words }, onChoose)
+    QuietText(
         stringResource(R.string.profile_usual_mode_text),
-        Modifier.padding(start = Space.xs, end = Space.xs, bottom = Space.l), LocalPageColors.current.quiet,
-        style = MaterialTheme.typography.bodySmall,
+        Modifier.padding(start = Space.xs, end = Space.xs, bottom = Space.l),
     )
     PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
 }
@@ -104,12 +96,11 @@ internal fun PhotoSheet(chosen: PhotoLoading, onChoose: (PhotoLoading) -> Unit, 
 
 @Composable
 internal fun PhotoForm(chosen: PhotoLoading, onChoose: (PhotoLoading) -> Unit, onDone: () -> Unit) {
-    Text(
+    QuietText(
         stringResource(R.string.profile_photos_text),
-        Modifier.padding(start = Space.xs, end = Space.xs, top = Space.xs), LocalPageColors.current.quiet,
-        style = MaterialTheme.typography.bodyMedium,
+        Modifier.padding(start = Space.xs, end = Space.xs, top = Space.xs), style = MaterialTheme.typography.bodyMedium,
     )
-    PhotoChoices(chosen, onChoose)
+    Choices(PhotoLoading.entries, chosen, { it.words }, onChoose)
     PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
 }
 
@@ -121,6 +112,6 @@ internal fun AppearanceSheet(chosen: Appearance, onChoose: (Appearance) -> Unit,
 
 @Composable
 internal fun AppearanceForm(chosen: Appearance, onChoose: (Appearance) -> Unit, onDone: () -> Unit) {
-    AppearanceChoices(chosen, onChoose)
+    Choices(Appearance.entries, chosen, { it.words }, onChoose)
     PillButton(stringResource(R.string.profile_done), onDone, Modifier.fillMaxWidth())
 }

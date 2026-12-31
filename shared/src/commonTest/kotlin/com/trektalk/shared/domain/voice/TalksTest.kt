@@ -3,11 +3,7 @@ package com.trektalk.shared.domain.voice
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.OpusPacket
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class TalksTest {
     private val talks = LiveTalks()

@@ -2,41 +2,23 @@ package com.trektalk.trek
 
 import android.app.Application
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Role
-import com.trektalk.shared.domain.squad.SquadLook
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.squad.*
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.shared.presentation.trek.TrekState
+import com.trektalk.trek.view.components.NoTrekActions
+import com.trektalk.trek.view.components.TrekUser
 import com.trektalk.trek.view.screens.TrekScreen
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -77,16 +59,17 @@ class CompanyTest {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             TrekTalkTheme {
                 TrekScreen(
-                    state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) }, checkButton = {},
-                    onAllow = {}, onSettings = {}, onFollowPhone = {},
-                    onStart = { _, company, _ -> done += "start ${company.short()}" }, onFinish = {},
-                    onFinishInterrupted = {}, onCompany = { company, _ -> done += "change ${company.short()}" },
-                    hasContact = hasContact,
-                    onContact = {
-                        done += "number $it"
-                        hasContact = true
-                    },
-                    mayStart = { mayStart }, background = Dispatchers.Unconfined,
+                    state, TrekUser(isAllowed = true, isDenied = false, hasContact),
+                    NoTrekActions.copy(
+                        onStart = { _, company, _ -> done += "start ${company.short()}" },
+                        onCompany = { company, _ -> done += "change ${company.short()}" },
+                        onContact = {
+                            done += "number $it"
+                            hasContact = true
+                        },
+                        mayStart = { mayStart },
+                    ),
+                    sosButton = { Text("SOS", it) }, checkButton = {}, background = Dispatchers.Unconfined,
                 )
             }
         }

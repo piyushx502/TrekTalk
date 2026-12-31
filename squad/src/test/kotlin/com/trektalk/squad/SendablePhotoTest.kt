@@ -1,17 +1,12 @@
 package com.trektalk.squad
 
 import android.app.Application
-import android.graphics.Bitmap
+import android.graphics.*
 import android.graphics.Bitmap.CompressFormat
-import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
-import android.graphics.ImageDecoder
 import com.trektalk.shared.domain.chat.MAX_PHOTO_BYTES
 import com.trektalk.shared.domain.chat.MAX_PHOTO_SIDE
-import com.trektalk.squad.view.components.AIMED_PHOTO_BYTES
-import com.trektalk.squad.view.components.SmallPhoto
-import com.trektalk.squad.view.components.readPicture
-import com.trektalk.squad.view.components.sendablePhoto
+import com.trektalk.squad.view.components.photos.*
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers

@@ -28,10 +28,10 @@ fun climb(points: List<TrackPoint>): List<ClimbPoint> {
 
     val kept = mutableListOf<ClimbPoint>()
     val step = walked.last() / MAX_CLIMB_POINTS
-    known.forEachIndexed { i, index ->
+    for ((i, index) in known.withIndex()) {
         // Evenly along the way, so that a long rest does not use up the points.
         val isFarEnough = kept.isEmpty() || walked[index] - kept.last().meters >= step
-        if (!isFarEnough && i != known.lastIndex) return@forEachIndexed
+        if (!isFarEnough && i != known.lastIndex) continue
         // The end takes the place of the one just before it. Two heights at one place would look like a wall.
         if (!isFarEnough && kept.size > 1) kept.removeAt(kept.lastIndex)
         val from = maxOf(0, i - NEIGHBOURS)

@@ -1,9 +1,6 @@
 package com.trektalk.shared.storage
 
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room.*
 import com.trektalk.shared.domain.squad.Member
 import com.trektalk.shared.domain.squad.Role
 import kotlinx.coroutines.flow.Flow
@@ -23,9 +20,6 @@ data class MemberEntity(
 
 @Dao
 interface MemberDao {
-    @Query("SELECT * FROM members WHERE roomId = :roomId ORDER BY name COLLATE NOCASE, userId")
-    fun observe(roomId: String): Flow<List<MemberEntity>>
-
     @Query("SELECT * FROM members ORDER BY name COLLATE NOCASE, userId")
     fun observeAll(): Flow<List<MemberEntity>>
 

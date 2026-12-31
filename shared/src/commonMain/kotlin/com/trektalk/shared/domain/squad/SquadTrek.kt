@@ -93,6 +93,10 @@ private class Stay(val senderId: Long, val since: Long, var sign: Long, val isOl
     val until: Long get() = end ?: (sign + TREK_LASTS_SECONDS)
 
     fun isOpen(now: Long) = end == null && until > now
+
+    fun heardAt(time: Long) {
+        sign = maxOf(sign, time)
+    }
 }
 
 /**
@@ -109,7 +113,11 @@ class TrekHistory(
     /** When somebody was last heard. Counts only for older versions, which do not say that they are still there. */
     private val heard: Map<Long, Long> = emptyMap(),
 ) {
-    private class Together(val stays: List<Stay>, val from: Long, val until: Long)
+    /** The [stays] on one trek, the earliest first. */
+    private class Together(val stays: List<Stay>) {
+        val from: Long = stays.first().since
+        val until: Long = stays.maxOf { it.until }
+    }
 
     private val words = all.filter { it.id.senderId in present }.sortedWith(BY_MOMENT)
     private val treks: List<Together> = together(words.groupBy { it.id.senderId }.flatMap { staysOf(it.value) })
@@ -121,7 +129,7 @@ class TrekHistory(
             when (word.kind) {
                 TrekWordKind.Started, TrekWordKind.Joined, TrekWordKind.OldStarted ->
                     if (open != null && word.moment < open.until) {
-                        open.sign = maxOf(open.sign, word.moment)
+                        open.heardAt(word.moment)
                     } else {
                         val isOld = word.kind == TrekWordKind.OldStarted
                         stays += Stay(word.id.senderId, word.moment, word.moment, isOld)
@@ -129,7 +137,7 @@ class TrekHistory(
 
                 TrekWordKind.StillHere ->
                     if (open != null) {
-                        open.sign = maxOf(open.sign, word.moment)
+                        open.heardAt(word.moment)
                     } else if (stays.none { word.since < it.until }) {
                         // This phone was not in the squad when they began.
                         stays += Stay(word.id.senderId, word.since, word.moment, isOld = false)
@@ -147,7 +155,7 @@ class TrekHistory(
             }
         }
         val last = stays.lastOrNull()
-        if (last != null && last.end == null && last.isOld) last.sign = maxOf(last.sign, heard[last.senderId] ?: 0)
+        if (last != null && last.end == null && last.isOld) last.heardAt(heard[last.senderId] ?: 0)
         return stays
     }
 
@@ -156,9 +164,9 @@ class TrekHistory(
         for (stay in stays.sortedWith(compareBy({ it.since }, { it.senderId }))) {
             val last = found.lastOrNull()
             if (last != null && stay.since <= last.until) {
-                found[found.lastIndex] = Together(last.stays + stay, last.from, maxOf(last.until, stay.until))
+                found[found.lastIndex] = Together(last.stays + stay)
             } else {
-                found += Together(listOf(stay), stay.since, stay.until)
+                found += Together(listOf(stay))
             }
         }
         return found
@@ -187,20 +195,13 @@ class TrekHistory(
         val asking = all.filter { it.kind == TrekWordKind.Started && it.moment in time }.sortedWith(BY_MOMENT)
         val knowsStart = asking.isNotEmpty() || trek.stays.any { it.isOld }
         val people = present.map { senderId ->
-            val isMe = senderId == ownId
-            val stay = trek.stays.lastOrNull { it.senderId == senderId }
-            val no = said.lastOrNull { it.id.senderId == senderId && it.kind == TrekWordKind.NotComing }
-            val question = asking.firstOrNull { senderId in it.asked }
-            when {
-                stay != null && stay.end == null -> TrekPerson(
-                    senderId, isMe, TrekStatus.OnTrek, stay.since, stay.sign.takeIf { now - it > SILENT_SECONDS },
-                )
-                stay != null -> TrekPerson(senderId, isMe, TrekStatus.Finished, stay.end)
-                no != null -> TrekPerson(senderId, isMe, TrekStatus.NotComing, no.time)
-                question != null -> TrekPerson(senderId, isMe, TrekStatus.NoAnswer, question.time)
-                knowsStart -> TrekPerson(senderId, isMe, TrekStatus.NotAsked)
-                else -> TrekPerson(senderId, isMe, TrekStatus.Unknown)
-            }
+            person(
+                senderId,
+                stay = trek.stays.lastOrNull { it.senderId == senderId },
+                no = said.lastOrNull { it.id.senderId == senderId && it.kind == TrekWordKind.NotComing },
+                question = asking.firstOrNull { senderId in it.asked },
+                knowsStart = knowsStart,
+            )
         }
         return SquadTrek(
             startedAt, starterId,
@@ -208,6 +209,23 @@ class TrekHistory(
             asking.filter { it.id.senderId != ownId && it.id.senderId in present }
                 .map { TrekQuestion(it.id, it.time, ownId in it.asked) },
         )
+    }
+
+    /** Whoever was on the trek counts as such, whatever else they said. Then a [no] counts, then the [question]. */
+    private fun person(
+        senderId: Long, stay: Stay?, no: TrekWord?, question: TrekWord?, knowsStart: Boolean,
+    ): TrekPerson {
+        val isMe = senderId == ownId
+        return when {
+            stay != null && stay.end == null -> TrekPerson(
+                senderId, isMe, TrekStatus.OnTrek, stay.since, stay.sign.takeIf { now - it > SILENT_SECONDS },
+            )
+            stay != null -> TrekPerson(senderId, isMe, TrekStatus.Finished, stay.end)
+            no != null -> TrekPerson(senderId, isMe, TrekStatus.NotComing, no.time)
+            question != null -> TrekPerson(senderId, isMe, TrekStatus.NoAnswer, question.time)
+            knowsStart -> TrekPerson(senderId, isMe, TrekStatus.NotAsked)
+            else -> TrekPerson(senderId, isMe, TrekStatus.Unknown)
+        }
     }
 
     private companion object {

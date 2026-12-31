@@ -4,6 +4,8 @@
     <string name="allow">Allow</string>
     <string name="open_settings">Open settings</string>
     <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="keep">Keep</string>
     <string name="interrupted_title">Your trek was interrupted</string>
     <string name="sheet_down">Show only the map</string>
     <string name="sheet_up">Show the whole panel</string>

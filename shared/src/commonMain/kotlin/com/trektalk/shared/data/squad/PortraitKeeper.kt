@@ -6,13 +6,10 @@ import com.trektalk.shared.storage.PortraitEntity
 import com.trektalk.shared.storage.TrekDatabase
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.encoding.Base64
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Gives one squad this phone's picture, and fetches the pictures of the others. Everything waits until nothing more

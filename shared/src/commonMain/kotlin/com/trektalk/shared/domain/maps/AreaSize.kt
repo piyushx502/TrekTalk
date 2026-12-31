@@ -1,9 +1,6 @@
 package com.trektalk.shared.domain.maps
 
-import kotlin.math.PI
-import kotlin.math.asinh
-import kotlin.math.floor
-import kotlin.math.tan
+import kotlin.math.*
 import kotlin.random.Random
 
 /** The limits of OpenFreeMap for one download. */

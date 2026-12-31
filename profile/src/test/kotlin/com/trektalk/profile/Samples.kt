@@ -2,14 +2,8 @@ package com.trektalk.profile
 
 import com.trektalk.shared.domain.maps.Area
 import com.trektalk.shared.domain.maps.AreaState
-import com.trektalk.shared.domain.trek.TrekCalendar
-import com.trektalk.shared.domain.trek.TrekRecord
-import com.trektalk.shared.domain.trek.TrekSums
-import com.trektalk.shared.domain.trek.TrekTotals
-import com.trektalk.shared.domain.trek.TrekYear
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
+import com.trektalk.shared.domain.trek.*
+import java.time.*
 
 /** This time on this phone's clock. */
 internal fun time(text: String): Long =

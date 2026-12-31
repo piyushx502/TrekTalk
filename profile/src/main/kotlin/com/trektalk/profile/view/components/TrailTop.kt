@@ -1,42 +1,18 @@
 package com.trektalk.profile.view.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
@@ -45,29 +21,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.FlowSwap
-import com.trektalk.design.components.growsFrom
-import com.trektalk.design.components.rememberPicture
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalBarColors
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.isDark
+import androidx.compose.ui.unit.*
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.profile.R
+import com.trektalk.profile.view.screens.ProfileOwner
 import com.trektalk.shared.domain.trek.TrekTotals
 import java.util.Locale
 
@@ -114,54 +76,56 @@ private fun Modifier.landscape(): Modifier {
 /** The own letter and name in the mountains, and the totals as places on the way there. */
 @Composable
 internal fun TrailTop(
-    name: String, canRename: Boolean, onRename: () -> Unit, totals: TrekTotals?, hasTreks: Boolean,
-    onHistory: () -> Unit, picture: ByteArray? = null, onPicture: () -> Unit = {},
+    totals: TrekTotals?, owner: ProfileOwner, picture: ByteArray?, onRename: () -> Unit, onHistory: () -> Unit,
+    onPicture: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxWidth().landscape()) {
-    val hasTrail = !isLargeText() && maxWidth < WidestTrail
+    val hasTrail = !isTextLarge() && maxWidth < WidestTrail
+    val sums = totals?.sums
+    val distance = Total(stringResource(R.string.profile_all_treks), sums?.distanceMeters?.let(::kilometersText))
+    val climb = Total(stringResource(R.string.profile_climb), sums?.climbMeters?.let(::metersText))
+    val count = totals?.let { String.format(Locale.getDefault(), "%,d", it.count) }
+    val treks = Total(stringResource(R.string.profile_treks), count, onHistory)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Portrait(firstLetter(name), picture, onPicture)
-        Owner(name, canRename, onRename)
+        Portrait(firstLetter(owner.name), picture, onPicture)
+        OwnName(owner.name, owner.canRename, onRename)
         when {
-            !hasTreks -> Box(Modifier.height(72.dp))
-            hasTrail -> Trail(totals, onHistory)
-            else -> PlaceList(totals, onHistory)
+            totals?.count == 0 -> Box(Modifier.height(72.dp))
+            hasTrail -> Trail(distance, treks, climb)
+            else -> TotalList(listOf(distance, treks, climb))
         }
     }
 }
 
 /** Without a squad server the name cannot be changed, because nobody would see it. */
 @Composable
-private fun Owner(name: String, canRename: Boolean, onRename: () -> Unit) {
+private fun OwnName(name: String, canRename: Boolean, onRename: () -> Unit) {
     val hasName = name.isNotBlank()
-    val touch = if (canRename) {
-        Modifier.clickable(
-            interactionSource = null, indication = null, role = Role.Button, onClick = onRename,
-            onClickLabel = stringResource(if (hasName) R.string.profile_change_name else R.string.profile_add_name),
-        )
-    } else {
-        Modifier.semantics(mergeDescendants = true) { }
-    }
-    val page = LocalPageColors.current
+    val label = stringResource(if (hasName) R.string.profile_change_name else R.string.profile_add_name)
     val type = MaterialTheme.typography
     Column(
-        Modifier.widthIn(max = MaxWidth.text).then(touch)
+        Modifier.widthIn(max = MaxWidth.text).tap(label, onRename.takeIf { canRename })
             .padding(start = Space.l, end = Space.l, bottom = Space.xs),
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
     ) {
         Row(Modifier, Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
             val shown = if (hasName) name else stringResource(R.string.profile_your_name)
             FlowSwap(shown, Modifier.weight(1f, fill = false), Alignment.Center) { words ->
-                Text(
-                    words, Modifier.semantics { heading() }, page.content, textAlign = TextAlign.Center,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.headlineMedium,
+                MainText(
+                    words, Modifier.semantics { heading() }, type.headlineMedium, TextAlign.Center, maxLines = 2,
+                    TextOverflow.Ellipsis,
                 )
             }
-            if (canRename) Icon(painterResource(R.drawable.ic_profile_pen), null, Modifier.size(20.dp), page.content)
+            if (canRename) {
+                Icon(
+                    painterResource(R.drawable.ic_profile_pen), null, Modifier.size(20.dp),
+                    LocalPageColors.current.content,
+                )
+            }
         }
         if (!canRename || !hasName) {
-            Text(
+            MainText(
                 stringResource(if (canRename) R.string.profile_tap_to_add_name else R.string.profile_no_squads),
-                color = page.content, textAlign = TextAlign.Center, style = type.bodyMedium,
+                style = type.bodyMedium, textAlign = TextAlign.Center,
             )
         }
     }
@@ -171,21 +135,18 @@ private fun Owner(name: String, canRename: Boolean, onRename: () -> Unit) {
 @Composable
 private fun Portrait(letter: String?, picture: ByteArray?, onPicture: () -> Unit) {
     val spoken = stringResource(R.string.profile_picture_change)
+    val page = LocalPageColors.current
     Box(
-        Modifier.padding(top = Space.l, bottom = 6.dp).semantics { contentDescription = spoken }.clickable(
-            interactionSource = null, indication = null, role = Role.Button, onClick = onPicture,
-        ),
+        Modifier.padding(top = Space.l, bottom = 6.dp).semantics { contentDescription = spoken }
+            .tap(label = null, onPicture),
     ) {
         Letter(letter, picture)
         Box(
             Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(36.dp)
-                .background(LocalPageColors.current.card, RoundedCornerShape(14.dp)),
+                .background(page.card, RoundedCornerShape(14.dp)),
             Alignment.Center,
         ) {
-            Icon(
-                painterResource(R.drawable.ic_profile_camera), null, Modifier.size(20.dp),
-                LocalPageColors.current.content,
-            )
+            Icon(painterResource(R.drawable.ic_profile_camera), null, Modifier.size(20.dp), page.content)
         }
     }
 }
@@ -223,25 +184,11 @@ private fun Letter(letter: String?, picture: ByteArray?) {
     }
 }
 
-/** A [value] of null is not known. With [onOpen] a tap leads on. */
-private class Place(val label: String, val value: String?, val onOpen: (() -> Unit)? = null)
+/** One of the totals, which stands as a place on the trail. A [value] of null is not known. [onOpen] leads on. */
+private class Total(val label: String, val value: String?, val onOpen: (() -> Unit)? = null)
 
 @Composable
-private fun distance(totals: TrekTotals?) =
-    Place(stringResource(R.string.profile_all_treks), totals?.sums?.distanceMeters?.let(::kilometersText))
-
-@Composable
-private fun treks(totals: TrekTotals?, onHistory: () -> Unit) = Place(
-    stringResource(R.string.profile_treks), totals?.let { String.format(Locale.getDefault(), "%,d", it.count) },
-    onHistory,
-)
-
-@Composable
-private fun climb(totals: TrekTotals?) =
-    Place(stringResource(R.string.profile_climb), totals?.sums?.climbMeters?.let(::metersText))
-
-@Composable
-private fun Trail(totals: TrekTotals?, onHistory: () -> Unit) = Box(
+private fun Trail(distance: Total, treks: Total, climb: Total) = Box(
     Modifier.widthIn(max = 460.dp).fillMaxWidth().height(TRAIL_HEIGHT.dp),
 ) {
     val way = remember { path("M150 6C150 26 92 18 78 44C62 82 262 62 258 106C254 150 190 142 110 160") }
@@ -260,47 +207,36 @@ private fun Trail(totals: TrekTotals?, onHistory: () -> Unit) = Box(
         }
     }
     val large = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp)
-    PlaceSign(climb(totals), Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 12.dp))
-    PlaceSign(treks(totals, onHistory), Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 68.dp))
-    PlaceSign(distance(totals), Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 10.dp), large)
+    TotalSign(climb, Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 12.dp))
+    TotalSign(treks, Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 68.dp))
+    TotalSign(distance, Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 10.dp), large)
 }
 
 /** With large text or beside the tabs, the places stand below each other. */
 @Composable
-private fun PlaceList(totals: TrekTotals?, onHistory: () -> Unit) = Column(
+private fun TotalList(totals: List<Total>) = Column(
     Modifier.widthIn(max = MaxWidth.list).fillMaxWidth()
         .padding(start = Space.l, end = Space.l, top = Space.m, bottom = Space.xl),
     Arrangement.spacedBy(Space.s),
 ) {
-    for (place in listOf(distance(totals), treks(totals, onHistory), climb(totals))) {
-        PlaceSign(place, Modifier.fillMaxWidth())
-    }
+    for (total in totals) TotalSign(total, Modifier.fillMaxWidth())
 }
 
 /** Screen readers get a number and its meaning together. */
 @Composable
-private fun PlaceSign(
-    place: Place, modifier: Modifier, style: TextStyle = MaterialTheme.typography.headlineSmall,
+private fun TotalSign(
+    total: Total, modifier: Modifier, style: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
     val page = LocalPageColors.current
-    val touch = if (place.onOpen == null) {
-        Modifier.semantics(mergeDescendants = true) { }
-    } else {
-        Modifier.clickable(
-            interactionSource = null, indication = null, role = Role.Button,
-            onClickLabel = stringResource(R.string.profile_open_history), onClick = place.onOpen,
-        )
-    }
     Column(
-        modifier.widthIn(min = 76.dp).background(page.card, RoundedCornerShape(18.dp)).then(touch)
+        modifier.widthIn(min = 76.dp).background(page.card, RoundedCornerShape(18.dp))
+            .tap(stringResource(R.string.profile_open_history), total.onOpen)
             .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = Space.s),
     ) {
         Row(Modifier, Arrangement.spacedBy(Space.xs), Alignment.CenterVertically) {
-            Text(place.label, color = page.quiet, style = MaterialTheme.typography.bodySmall)
-            if (place.onOpen != null) {
-                Icon(painterResource(DesignR.drawable.ic_chevron), null, Modifier.size(16.dp), page.quiet)
-            }
+            QuietText(total.label)
+            if (total.onOpen != null) Chevron(16.dp, page.quiet)
         }
-        Figure(place.value, style = style)
+        Figure(total.value, style = style)
     }
 }

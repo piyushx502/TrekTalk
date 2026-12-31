@@ -1,14 +1,7 @@
 package com.trektalk.design.components
 
 import androidx.compose.ui.graphics.Color
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.ln
-import kotlin.math.log2
-import kotlin.math.pow
-import kotlin.math.tan
+import kotlin.math.*
 
 /** A part of a route with its own colour. Places on a route are parts of its length, from 0 to 1. */
 data class RoutePiece(val from: Float, val to: Float, val color: Color)
@@ -42,8 +35,8 @@ data class RouteLook(
 private const val LIGHT_POINTS = 1_000
 
 /** A route measured along the way, so that a rest does not slow the drawing down. */
-internal class RoutePart(points: List<MapPoint>, walked: List<Double>? = null, most: Int = LIGHT_POINTS) {
-    private val kept = points.outline(most)
+internal class RoutePart(points: List<MapPoint>, walked: List<Double>? = null) {
+    private val kept = points.outline()
     private val route = kept.map { points[it] }
     private val way = DoubleArray(route.size).also { way ->
         val validWalked = walked?.takeIf { it.size == points.size }
@@ -100,22 +93,21 @@ internal class RoutePart(points: List<MapPoint>, walked: List<Double>? = null, m
 private const val LEAST_BEND = 0.0000135
 
 /**
- * The points that are needed to draw the same line, but not more than [most]. A route with fewer points keeps them all.
- * A point goes if the line passes so close to it that nobody could see the difference.
+ * The points that are needed to draw the same line, but not more than [LIGHT_POINTS]. A route with fewer points keeps
+ * them all. A point goes if the line passes so close to it that nobody could see the difference.
  */
-private fun List<MapPoint>.outline(most: Int): List<Int> {
-    if (size <= 2 || most < 2) return indices.toList()
+private fun List<MapPoint>.outline(): List<Int> {
     var kept = indices.toList()
     var bend = LEAST_BEND
-    while (kept.size > most) {
+    while (kept.size > LIGHT_POINTS) {
         kept = bends(bend)
         bend *= 2
     }
     return kept
 }
 
+/** The first point, the last one, and each one where the line bends by more than [least]. */
 private fun List<MapPoint>.bends(least: Double): List<Int> {
-    if (isEmpty()) return emptyList()
     val isKept = BooleanArray(size)
     isKept[0] = true
     isKept[lastIndex] = true

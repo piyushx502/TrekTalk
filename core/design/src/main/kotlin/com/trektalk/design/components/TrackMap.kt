@@ -7,83 +7,33 @@ import android.graphics.PointF
 import android.view.Gravity
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.*
 import androidx.core.graphics.createBitmap
 import com.trektalk.design.R
-import com.trektalk.design.theme.DrawnMapColors
-import com.trektalk.design.theme.GLIDE_MILLIS
-import com.trektalk.design.theme.MapColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.areAnimationsOn
-import com.trektalk.design.theme.glide
+import com.trektalk.design.theme.*
 import kotlin.coroutines.resume
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.camera.CameraUpdate
-import org.maplibre.android.camera.CameraUpdateFactory
+import kotlinx.coroutines.*
+import org.maplibre.android.camera.*
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.location.LocationComponent
-import org.maplibre.android.location.LocationComponentActivationOptions
-import org.maplibre.android.location.LocationComponentOptions
-import org.maplibre.android.location.OnCameraTrackingChangedListener
-import org.maplibre.android.location.OnLocationCameraTransitionListener
+import org.maplibre.android.location.*
 import org.maplibre.android.location.engine.LocationEngineDefault
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory.lineCap
-import org.maplibre.android.style.layers.PropertyFactory.lineColor
-import org.maplibre.android.style.layers.PropertyFactory.lineJoin
-import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.LineString
-import org.maplibre.geojson.Point
 
 private const val TRAIL = "trail"
 
@@ -92,10 +42,6 @@ private const val PHONE_ZOOM = 15.0
 
 /** The sign that names the source is so high. Above it is the map's own compass. */
 private val CREDIT_SIZE = 21.dp
-
-internal fun trailLine(id: String, source: String, color: Color, width: Float) = LineLayer(id, source).withProperties(
-    lineColor(color.toArgb()), lineWidth(width), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
-)
 
 /** How much of the map lies behind something else: a sheet at the [bottom], and what is at the sides. */
 data class Covered(val bottom: Dp = 0.dp, val start: Dp = 0.dp, val end: Dp = 0.dp)
@@ -164,108 +110,109 @@ internal fun TrackMap(
         Box(modifier.then(spoken).background(DrawnMapColors.Land))
         return
     }
-    val context = LocalContext.current
     val density = LocalDensity.current
-    val hasAnimations by rememberUpdatedState(areAnimationsOn())
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
-    var layer by remember { mutableStateOf<MapMarkers?>(null) }
+    var ready by remember { mutableStateOf<ReadyMap?>(null) }
     val readyCallback by rememberUpdatedState(onReady)
-    val coveredPixels by rememberUpdatedState(
-        covered.toPixels(density, LocalLayoutDirection.current == LayoutDirection.Rtl),
-    )
     val hand = remember { MovedByHand() }
     var bounds by remember { mutableStateOf(Rect.Zero) }
     Box(
         modifier.onGloballyPositioned { bounds = Rect(it.positionInWindow(), it.size.toSize()) }.then(spoken),
     ) {
-        MapSurface(Modifier.fillMaxSize()) { readyMap, readyStyle ->
-            readyStyle.addSource(GeoJsonSource(TRAIL))
-            readyStyle.addLayer(trailLine("trail-edge", TRAIL, MapColors.Edge, width = 9f))
-            readyStyle.addLayer(trailLine("trail-line", TRAIL, MapColors.Trail, width = 5f))
-            val readyMarkers = MapMarkers(readyStyle, density.density, density.fontScale.coerceIn(1f, 1.5f))
-            readyMap.addOnMapClickListener { place ->
-                val found = readyMarkers.find(readyMap, place)
+        MapSurface(Modifier.fillMaxSize()) { map, style ->
+            style.addSource(GeoJsonSource(TRAIL))
+            style.addLayer(trailLine("trail-edge", TRAIL, MapColors.Edge, width = 9f))
+            style.addLayer(trailLine("trail-line", TRAIL, MapColors.Trail, width = 5f))
+            val people = MapMarkers(style, density.density, density.fontScale)
+            map.addOnMapClickListener { place ->
+                val found = people.find(map, place)
                 tapped(found)
                 found != null
             }
-            readyMap.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) hand.hasMoved = true
-            }
-            layer = readyMarkers
-            map = readyMap
-            style = readyStyle
-            readyCallback(readyMap)
+            map.whenMovedByHand { hand.hasMoved = true }
+            ready = ReadyMap(map, style, people)
+            readyCallback(map)
         }
-        MapSigns(map, bounds, covered, creditEdge)
+        MapSigns(ready?.map, bounds, covered, creditEdge)
     }
 
-    LaunchedEffect(style, points) {
-        val readyStyle = style ?: return@LaunchedEffect
+    val shown = ready ?: return
+    LaunchedEffect(shown, points) {
         // A long trek has thousands of points.
-        val line = withContext(Dispatchers.Default) {
-            LineString.fromLngLats(points.map { Point.fromLngLat(it.longitude, it.latitude) })
-        }
-        readyStyle.getSourceAs<GeoJsonSource>(TRAIL)?.setGeoJson(line)
+        val line = withContext(Dispatchers.Default) { points.line() }
+        shown.style.getSourceAs<GeoJsonSource>(TRAIL)?.setGeoJson(line)
     }
+    LaunchedEffect(shown, markers) { shown.people.show(markers) }
 
-    LaunchedEffect(layer, markers) { layer?.show(markers) }
+    FollowPlace(shown, followPosition, recenter, focus, focusZoom, covered, hand, ownPicture)
+    DisposableEffect(shown.map) {
+        onDispose { shown.map.hidePhone() }
+    }
+}
 
+/** A map that things can be drawn on, and the [people] on it. */
+private class ReadyMap(val map: MapLibreMap, val style: Style, val people: MapMarkers)
+
+/** Keeps the phone or the [focus] in the middle of what is not [covered], and shows the own place. */
+@Composable
+private fun FollowPlace(
+    ready: ReadyMap, followPosition: Boolean, recenter: Int, focus: MapPoint?, focusZoom: Double, covered: Covered,
+    hand: MovedByHand, ownPicture: ByteArray?,
+) {
+    val map = ready.map
+    val context = LocalContext.current
+    val hasAnimations by rememberUpdatedState(areAnimationsOn())
+    val coveredPixels by rememberUpdatedState(
+        covered.toPixels(LocalDensity.current, LocalLayoutDirection.current == LayoutDirection.Rtl),
+    )
     // Read by the next effect, which may switch the own place on.
     val latestPicture by rememberUpdatedState(ownPicture)
     var isShown by remember { mutableStateOf(false) }
-    LaunchedEffect(map, style, ownPicture, isShown) {
-        val readyMap = map ?: return@LaunchedEffect
-        val readyStyle = style ?: return@LaunchedEffect
-        if (readyMap.locationComponent.isLocationComponentActivated) {
-            readyMap.locationComponent.showAs(context, readyStyle, latestPicture)
+    LaunchedEffect(ready, ownPicture, isShown) {
+        if (map.locationComponent.isLocationComponentActivated) {
+            map.locationComponent.showAs(context, ready.style, latestPicture)
         }
     }
 
     val steady = LocalSteadyPlace.current
-    LaunchedEffect(map, style, followPosition, recenter, focus, focusZoom) {
-        val readyMap = map ?: return@LaunchedEffect
-        val readyStyle = style ?: return@LaunchedEffect
+    LaunchedEffect(ready, followPosition, recenter, focus, focusZoom) {
         var shown = coveredPixels
         hand.hasMoved = false
         if (followPosition) {
-            readyMap.followPhone(
-                context, readyStyle, moveCamera = focus == null, moveMillis = if (hasAnimations) 750L else 0L,
+            map.followPhone(
+                context, ready.style, moveCamera = focus == null, moveMillis = if (hasAnimations) 750L else 0L,
                 steady, covered = { coveredPixels.also { shown = it } },
                 onActivated = { isShown = true },
             )
-        } else if (readyMap.locationComponent.isLocationComponentActivated) {
-            readyMap.locationComponent.isLocationComponentEnabled = false
+        } else {
+            map.hidePhone()
         }
         if (focus != null) {
             val camera = place(focus, focusZoom, shown)
-            if (hasAnimations) readyMap.animateCamera(camera) else readyMap.moveCamera(camera)
+            if (hasAnimations) map.animateCamera(camera) else map.moveCamera(camera)
         }
         snapshotFlow { coveredPixels }.collect { now ->
             if (now == shown) return@collect
             shown = now
             // As long as the sheet glides. The sign that names the source goes exactly with the sheet.
             val millis = if (hasAnimations) GLIDE_MILLIS else 0
-            when (roomMove(readyMap.isFollowing, focus != null, hand.hasMoved)) {
-                RoomMove.WithPhone ->
-                    readyMap.locationComponent.paddingWhileTracking(roomAround(now), millis.toLong())
-                RoomMove.ToPlace -> if (focus != null) {
-                    val camera = place(focus, focusZoom, now)
-                    if (millis > 0) readyMap.easeCamera(camera, millis) else readyMap.moveCamera(camera)
-                }
-                RoomMove.Stay -> Unit
-            }
+            map.changeRoom(now, focus?.let { place(it, focusZoom, now) }, hand.hasMoved, millis)
         }
     }
+}
 
-    DisposableEffect(map) {
-        val readyMap = map
-        onDispose {
-            if (readyMap != null && readyMap.locationComponent.isLocationComponentActivated) {
-                readyMap.locationComponent.isLocationComponentEnabled = false
-            }
+/** Moves the map when more or less of it is [covered]. The [place] is where it goes if it shows one. */
+private fun MapLibreMap.changeRoom(covered: CoveredPixels, place: CameraUpdate?, isMovedByHand: Boolean, millis: Int) {
+    when (roomMove(isFollowing, hasPlace = place != null, isMovedByHand)) {
+        RoomMove.WithPhone -> locationComponent.paddingWhileTracking(roomAround(covered), millis.toLong())
+        RoomMove.ToPlace -> if (place != null) {
+            if (millis > 0) easeCamera(place, millis) else moveCamera(place)
         }
+        RoomMove.Stay -> Unit
     }
+}
+
+private fun MapLibreMap.hidePhone() {
+    if (locationComponent.isLocationComponentActivated) locationComponent.isLocationComponentEnabled = false
 }
 
 /** What a finger has done since the map last went to a place by itself. */
@@ -362,50 +309,51 @@ private fun MapLibreMap.makeRoom(covered: CoveredPixels) {
     )
 }
 
-// Guarded by a runtime check in case permission was revoked before state updated.
-@SuppressLint("MissingPermission")
+/** Shows where the phone is. With [moveCamera], the map also goes there and moves along. */
+@SuppressLint("MissingPermission") // Guarded by a runtime check in case permission was revoked before state updated.
 internal suspend fun MapLibreMap.followPhone(
     context: Context, style: Style, moveCamera: Boolean, moveMillis: Long,
     steady: SteadyPlace? = null, covered: () -> CoveredPixels = { CoveredPixels() }, onActivated: () -> Unit = {},
 ) {
     val hasLocation = context.hasPreciseLocation() || context.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
     if (!hasLocation) return
-    if (!locationComponent.isLocationComponentActivated) {
-        locationComponent.activateLocationComponent(
-            LocationComponentActivationOptions.builder(context, style).locationComponentOptions(
-                ownLook(context).build(),
-            ).apply {
-                if (steady != null) {
-                    locationEngine(SteadyEngine(LocationEngineDefault.getDefaultLocationEngine(context), steady))
-                }
-            }.build(),
-        )
-        locationComponent.stopRoomByHand()
-    }
+    if (!locationComponent.isLocationComponentActivated) locationComponent.activate(context, style, steady)
     locationComponent.isLocationComponentEnabled = true
     onActivated()
     locationComponent.renderMode = RenderMode.COMPASS
-    if (moveCamera) {
-        // Without a position there is nothing to zoom to, and the map would stay zoomed out.
-        while (locationComponent.lastKnownLocation == null) delay(500)
-        val room = covered()
-        if (!isFollowing) makeRoom(room)
-        // While it is on its way, MapLibre would ignore a change of what is covered.
-        suspendCancellableCoroutine { arrival ->
-            locationComponent.setCameraMode(
-                CameraMode.TRACKING, moveMillis, PHONE_ZOOM, null, null,
-                object : OnLocationCameraTransitionListener {
-                    override fun onLocationCameraTransitionFinished(cameraMode: Int) = arrive()
-                    override fun onLocationCameraTransitionCanceled(cameraMode: Int) = arrive()
-                    private fun arrive() {
-                        if (arrival.isActive) arrival.resume(Unit)
-                    }
-                },
-            )
-        }
-    } else {
+    if (!moveCamera) {
         locationComponent.cameraMode = CameraMode.NONE
+        return
     }
+    // Without a position there is nothing to zoom to, and the map would stay zoomed out.
+    while (locationComponent.lastKnownLocation == null) delay(500)
+    val room = covered()
+    if (!isFollowing) makeRoom(room)
+    locationComponent.glideToPhone(moveMillis)
+}
+
+private fun LocationComponent.activate(context: Context, style: Style, steady: SteadyPlace?) {
+    val options = LocationComponentActivationOptions.builder(context, style)
+        .locationComponentOptions(ownLook(context).build())
+    if (steady != null) {
+        options.locationEngine(SteadyEngine(LocationEngineDefault.getDefaultLocationEngine(context), steady))
+    }
+    activateLocationComponent(options.build())
+    stopRoomByHand()
+}
+
+/** Returns when the map is there. While it is on its way, MapLibre would ignore a change of what is covered. */
+private suspend fun LocationComponent.glideToPhone(millis: Long): Unit = suspendCancellableCoroutine { arrival ->
+    setCameraMode(
+        CameraMode.TRACKING, millis, PHONE_ZOOM, null, null,
+        object : OnLocationCameraTransitionListener {
+            override fun onLocationCameraTransitionFinished(cameraMode: Int) = arrive()
+            override fun onLocationCameraTransitionCanceled(cameraMode: Int) = arrive()
+            private fun arrive() {
+                if (arrival.isActive) arrival.resume(Unit)
+            }
+        },
+    )
 }
 
 /** The own place has the colour of the own route. */

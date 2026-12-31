@@ -2,64 +2,32 @@ package com.trektalk.app.view
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.round
-import com.trektalk.app.view.components.AppFrame
-import com.trektalk.app.view.components.BarSpace
-import com.trektalk.app.view.components.TALK_SIZE
-import com.trektalk.app.view.components.TALK_TOP
-import com.trektalk.app.view.components.TabGlide
-import com.trektalk.app.view.components.TabPlaces
-import com.trektalk.app.view.components.TalkTabs
-import com.trektalk.app.view.components.behindClock
-import com.trektalk.app.view.components.edgesAroundSos
-import com.trektalk.app.view.components.rememberBarLook
-import com.trektalk.app.view.components.rememberTabNames
+import androidx.compose.ui.unit.*
+import com.trektalk.app.view.components.*
 import com.trektalk.app.view.navigation.BottomNavOptions
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
-import com.trektalk.design.theme.LocalDeckColors
-import com.trektalk.design.theme.SosRed
-import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.*
 import com.trektalk.shared.data.push.PushState
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.squad.R as SquadR
-import com.trektalk.squad.view.components.TalkKey
-import com.trektalk.squad.view.components.TalkLook
-import com.trektalk.trek.view.components.TrekCheckButton
+import com.trektalk.squad.view.components.talk.TalkKey
+import com.trektalk.squad.view.components.talk.TalkLook
+import com.trektalk.trek.view.components.*
 import com.trektalk.trek.view.screens.TrekScreen
 import kotlin.math.sin
 import org.junit.Test
@@ -82,7 +50,7 @@ class BarPictures : Pictures() {
         ) {
             Box(Modifier.behindClock(), propagateMinConstraints = true) {
                 TrekScreen(
-                    state, isAllowed, isDenied = false,
+                    state, TrekUser(isAllowed, isDenied = false, hasContact = true), NoTrekActions,
                     sosButton = { button ->
                         Box(
                             button.size(TouchSize.sos, TouchSize.sosHeight).background(SosRed, CircleShape)
@@ -90,8 +58,6 @@ class BarPictures : Pictures() {
                         )
                     },
                     checkButton = { TrekCheckButton(PushState.NotAsked) {} },
-                    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
-                    onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
                 )
             }
         }
