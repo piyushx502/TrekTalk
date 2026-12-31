@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -158,7 +159,7 @@ private fun OnlyMe(isChosen: Boolean, modifier: Modifier, onChoose: () -> Unit) 
 ) {
     val page = LocalPageColors.current
     Box(
-        Modifier.size(56.dp).background(if (isChosen) page.card else page.tile, RoundedCornerShape(16.dp)),
+        Modifier.size(56.dp).background(if (isChosen) page.card else page.tile, CircleShape),
         Alignment.Center,
     ) { Icon(painterResource(R.drawable.ic_trek_person), null, Modifier.size(28.dp), page.content) }
 }
@@ -193,7 +194,7 @@ private fun Tick(member: Member, isAsked: Boolean, modifier: Modifier, onTick: (
             .heightIn(min = 52.dp).padding(horizontal = Space.s, vertical = 6.dp),
         Arrangement.spacedBy(Space.s), Alignment.CenterVertically,
     ) {
-        SquadTile(member.name, member.senderId.toInt(), member.picture?.bytes, size = 34.dp)
+        FaceTile(member.name, member.senderId.toInt(), member.picture?.bytes, size = 34.dp)
         MainText(member.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         TickBox(isAsked, 26.dp)
     }

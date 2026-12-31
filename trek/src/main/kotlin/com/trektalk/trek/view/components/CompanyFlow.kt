@@ -2,6 +2,7 @@ package com.trektalk.trek.view.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -204,7 +205,7 @@ private fun MapKey(
                 SquadTile(name, squad.look.color, squad.look.picture?.bytes, size = KeyTile)
             } else {
                 Box(
-                    Modifier.size(KeyTile).background(page.tile, RoundedCornerShape(10.dp)), Alignment.Center,
+                    Modifier.size(KeyTile).background(page.tile, CircleShape), Alignment.Center,
                 ) { Icon(painterResource(R.drawable.ic_trek_person), null, Modifier.size(24.dp), page.content) }
             }
         }

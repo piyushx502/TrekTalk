@@ -38,11 +38,21 @@ fun SquadTile(
     LetterTile(title, colors[color.mod(colors.size)], picture, modifier, size, radius, nameless = "")
 }
 
-/** The [picture] of a person or squad, or the first letter of the [name], which stands beside it. So it is silent. */
+/** Like [SquadTile], but round, because it is a person. The [color] is any number that always stays the same. */
+@Composable
+fun FaceTile(name: String, color: Int, picture: ByteArray?, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+    val colors = LocalPageColors.current.squads
+    LetterTile(name, colors[color.mod(colors.size)], picture, modifier, size, nameless = "")
+}
+
+/**
+ * The [picture] of a person or squad, or the first letter of the [name], which stands beside it. So it is silent. A
+ * person is round, and a squad is a square with round corners.
+ */
 @Composable
 fun LetterTile(
     name: String, ground: Color = LocalPageColors.current.tile, picture: ByteArray? = null,
-    modifier: Modifier = Modifier, size: Dp = 44.dp, radius: Dp = size * 0.28f, nameless: String = "?",
+    modifier: Modifier = Modifier, size: Dp = 44.dp, radius: Dp = size / 2, nameless: String = "?",
 ) = Box(
     modifier.size(size).clip(RoundedCornerShape(radius)).background(ground).clearAndSetSemantics { }, Alignment.Center,
 ) {
