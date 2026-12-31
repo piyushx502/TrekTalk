@@ -3,44 +3,24 @@ package com.trektalk.profile.view.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.MapSquare
-import com.trektalk.design.components.PillBar
-import com.trektalk.design.components.ProblemLine
-import com.trektalk.design.components.mapPicture
-import com.trektalk.design.components.squareAround
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.profile.R
-import com.trektalk.shared.domain.maps.Area
-import com.trektalk.shared.domain.maps.AreaState
-import com.trektalk.shared.domain.maps.Place
+import com.trektalk.shared.domain.maps.*
 import com.trektalk.shared.presentation.maps.OfflineMapsState
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -69,49 +49,54 @@ internal fun mapsSquare(areas: List<Area>?, position: Place?, width: Int): MapSq
     val side = minOf(width, MOST_SIDE)
     if (side <= 0) return null
     val high = minOf(side, STRIP)
-    val bounds = areas.orEmpty().filter { it.bounds != null }.maxByOrNull { it.id }?.bounds
-    if (bounds != null) {
-        return squareAround(bounds.south, bounds.west, bounds.north, bounds.east, side).copy(high = high)
+    val newest = areas.orEmpty().filter { it.bounds != null }.maxByOrNull { it.id }
+    val bounds = newest?.bounds ?: position?.let(::boundsAround) ?: return null
+    return squareAround(bounds.south, bounds.west, bounds.north, bounds.east, side).copy(high = high)
+}
+
+private fun boundsAround(place: Place): Bounds {
+    val latitude = rounded(place.latitude)
+    val longitude = rounded(place.longitude)
+    return Bounds(
+        latitude - AROUND_PLACE, longitude - AROUND_PLACE, latitude + AROUND_PLACE, longitude + AROUND_PLACE,
+    )
+}
+
+/** How many areas there are and how large they are. Null while that is not known. */
+@Composable
+private fun amountText(areas: List<Area>?): String? = when {
+    areas == null -> null
+
+    areas.isEmpty() -> stringResource(R.string.profile_no_areas)
+
+    else -> stringResource(
+        R.string.profile_areas_and_size, pluralStringResource(R.plurals.profile_areas, areas.size, areas.size),
+        formatMegabytes(areas.sumOf { it.bytes }),
+    )
+}
+
+/** How [area] stands. If it is null, nothing is unfinished. */
+@Composable
+private fun areaText(area: Area?, hasAreas: Boolean): String {
+    if (area == null) {
+        return stringResource(if (hasAreas) R.string.profile_areas_ready else R.string.profile_without_signal)
     }
-    if (position == null) return null
-    val latitude = rounded(position.latitude)
-    val longitude = rounded(position.longitude)
-    return squareAround(
-        latitude - AROUND_PLACE, longitude - AROUND_PLACE, latitude + AROUND_PLACE, longitude + AROUND_PLACE, side,
-    ).copy(high = high)
+    return when (area.state) {
+        AreaState.Downloading -> stringResource(R.string.profile_area_downloading, area.name, area.percent)
+        AreaState.WaitingForSignal -> stringResource(R.string.profile_area_waiting, area.name)
+        AreaState.TooLarge -> stringResource(R.string.profile_area_too_large, area.name)
+        else -> stringResource(R.string.profile_area_paused, area.name)
+    }
 }
 
 /** The offline maps in short. Screen readers get all of it together. */
 @Composable
 internal fun MapsCard(maps: OfflineMapsState) {
-    val page = LocalPageColors.current
     val areas = maps.areas
     val area = areas?.let(::unfinished)
     val title = stringResource(DesignR.string.offline_maps)
-    val figure = when {
-        areas == null -> null
-
-        areas.isEmpty() -> stringResource(R.string.profile_no_areas)
-
-        else -> stringResource(
-            R.string.profile_areas_and_size, pluralStringResource(R.plurals.profile_areas, areas.size, areas.size),
-            megabytesText(areas.sumOf { it.bytes }),
-        )
-    }
-    val line = when {
-        area == null && areas.isNullOrEmpty() -> stringResource(R.string.profile_without_signal)
-
-        area == null -> stringResource(R.string.profile_areas_ready)
-
-        area.state == AreaState.Downloading ->
-            stringResource(R.string.profile_area_downloading, area.name, area.percent)
-
-        area.state == AreaState.WaitingForSignal -> stringResource(R.string.profile_area_waiting, area.name)
-
-        area.state == AreaState.TooLarge -> stringResource(R.string.profile_area_too_large, area.name)
-
-        else -> stringResource(R.string.profile_area_paused, area.name)
-    }
+    val figure = amountText(areas)
+    val line = areaText(area, hasAreas = !areas.isNullOrEmpty())
     val spoken = listOfNotNull(title, figure, line).joinToString(". ")
     Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
         MapStrip(maps)
@@ -125,13 +110,13 @@ internal fun MapsCard(maps: OfflineMapsState) {
                 if (area?.state == AreaState.TooLarge) {
                     ProblemLine(line, below)
                 } else {
-                    Text(line, below, page.quiet, style = MaterialTheme.typography.bodySmall)
+                    QuietText(line, below)
                 }
-                if (area != null && area.state == AreaState.Downloading) {
+                if (area?.state == AreaState.Downloading) {
                     PillBar(area.percent / 100f, Modifier.padding(start = Space.xs, end = Space.xs, top = 10.dp))
                 }
             }
-            Icon(painterResource(DesignR.drawable.ic_chevron), null, Modifier.size(20.dp), tint = page.quiet)
+            Chevron(20.dp, LocalPageColors.current.quiet)
         }
     }
 }

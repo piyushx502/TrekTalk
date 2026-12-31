@@ -4,12 +4,9 @@ import com.trektalk.shared.domain.crypto.InviteLock
 import com.trektalk.shared.storage.SquadCard
 import com.trektalk.shared.storage.TrekDatabase
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Keeps the name, colour and picture of one squad equal to what the server has. */
 internal class LookKeeper(

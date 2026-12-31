@@ -1,9 +1,7 @@
 package com.trektalk.shared.domain.chat
 
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.*
 
 class JpegTest {
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }

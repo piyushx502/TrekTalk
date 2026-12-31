@@ -1,8 +1,6 @@
 package com.trektalk.sos.view.util
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast

@@ -1,18 +1,9 @@
 package com.trektalk.squad.view.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,11 +15,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
+import com.trektalk.design.components.Chevron
 import com.trektalk.design.components.agoText
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.SosRed
 import com.trektalk.shared.domain.chat.ChatEntry
 import com.trektalk.squad.R
+import com.trektalk.squad.view.components.chat.*
 
 private val LineShape = RoundedCornerShape(22.dp)
 
@@ -88,6 +81,6 @@ internal fun SosLine(sos: ChatEntry.Sos, now: () -> Long, onOpen: () -> Unit, mo
             Text(sos.text(), color = ink, style = type.titleMedium)
             Text(sos.times(now), color = if (isOn) ink else page.quiet, style = type.bodySmall)
         }
-        if (sos.canOpen) Icon(painterResource(DesignR.drawable.ic_chevron), null, Modifier.size(24.dp), tint = ink)
+        if (sos.canOpen) Chevron(24.dp, ink)
     }
 }

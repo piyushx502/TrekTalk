@@ -1,60 +1,20 @@
 package com.trektalk.trek.view.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.Face
-import com.trektalk.design.components.Faces
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.SosTouch
-import com.trektalk.design.components.TrekBar
-import com.trektalk.design.components.Walker
-import com.trektalk.design.components.WalkerList
-import com.trektalk.design.components.WalkerStatus
-import com.trektalk.design.components.agoText
-import com.trektalk.design.components.keptDuringSos
-import com.trektalk.design.components.momentText
-import com.trektalk.design.components.onTrekText
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.shared.domain.squad.Marker
-import com.trektalk.shared.domain.squad.MarkerLook
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.SquadTrek
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.metersBetween
 import com.trektalk.shared.presentation.trek.TrekState
 import com.trektalk.trek.R
-
-/** What can be done about the trek of a squad that this phone is not on. The texts are roomIds. */
-class JoinWays(
-    /** Only opens the question. */
-    val onAsk: (String) -> Unit = {},
-    val onJoin: (String, TrackingMode) -> Unit = { _, _ -> },
-    val onNotComing: (String) -> Unit = {},
-    /** The question is over, whatever the answer was. */
-    val onAnswered: () -> Unit = {},
-)
 
 /** What has to be asked before somebody joins. */
 internal enum class JoinCase { Join, GoesOn, Unfinished, Over }
@@ -87,9 +47,10 @@ internal fun JoinCard(squad: SquadSummary, now: () -> Long, onWho: () -> Unit, o
  */
 @Composable
 internal fun JoinSheet(
-    state: TrekState, usualMode: TrackingMode?, sosButton: @Composable (Modifier) -> Unit, ways: JoinWays,
-    mayStart: () -> Boolean, onContinue: () -> Unit, onFinishUnfinished: () -> Unit,
+    state: TrekState, usualMode: TrackingMode?, actions: TrekActions, sosButton: @Composable (Modifier) -> Unit,
+    onContinue: () -> Unit,
 ) {
+    val ways = actions.join
     val roomId = state.joiningRoomId ?: return
     val company = keptDuringSos(state.company)
     // It may need a moment until the squads are read.
@@ -101,14 +62,7 @@ internal fun JoinSheet(
         LaunchedEffect(Unit) { ways.onAnswered() }
         return
     }
-    val case = keptDuringSos(
-        when {
-            state.current != null && !state.isRecording -> JoinCase.Unfinished
-            squad.trek == null -> JoinCase.Over
-            state.isRecording -> JoinCase.GoesOn
-            else -> JoinCase.Join
-        },
-    )
+    val case = keptDuringSos(joinCase(state, squad))
     var mode by rememberSaveable { mutableStateOf(usualMode ?: TrackingMode.Endurance) }
     PageSheet(null, ways.onAnswered, sosButton) { close ->
         GuardedSwap(case, Flow.glideFor(Flow.OPEN)) { shown ->
@@ -121,17 +75,17 @@ internal fun JoinSheet(
                         isTapped || SosTouch.isHeld -> Unit
 
                         // The question about joining comes next, in the same sheet.
-                        shown == JoinCase.Unfinished && !isItsSquad && mayStart() -> {
+                        shown == JoinCase.Unfinished && !isItsSquad && actions.mayStart() -> {
                             isTapped = true
                             onContinue()
                         }
 
                         else -> close {
                             when (shown) {
-                                JoinCase.Unfinished -> if (isItsSquad && mayStart()) onContinue()
+                                JoinCase.Unfinished -> if (isItsSquad && actions.mayStart()) onContinue()
                                 JoinCase.Over -> Unit
                                 JoinCase.GoesOn -> ways.onJoin(roomId, mode)
-                                JoinCase.Join -> if (mayStart()) ways.onJoin(roomId, mode)
+                                JoinCase.Join -> if (actions.mayStart()) ways.onJoin(roomId, mode)
                             }
                         }
                     }
@@ -142,7 +96,7 @@ internal fun JoinSheet(
 
                         shown == JoinCase.Unfinished -> {
                             isTapped = true
-                            onFinishUnfinished()
+                            actions.onFinishInterrupted()
                         }
 
                         else -> close { ways.onNotComing(roomId) }
@@ -151,6 +105,13 @@ internal fun JoinSheet(
             )
         }
     }
+}
+
+private fun joinCase(state: TrekState, squad: SquadSummary): JoinCase = when {
+    state.current != null && !state.isRecording -> JoinCase.Unfinished
+    squad.trek == null -> JoinCase.Over
+    state.isRecording -> JoinCase.GoesOn
+    else -> JoinCase.Join
 }
 
 /** The [mode] is null if it is not asked here. */
@@ -177,11 +138,10 @@ internal fun JoinContent(
             JoinCase.Unfinished -> stringResource(R.string.join_unfinished_text)
             JoinCase.Over -> stringResource(R.string.join_over_text)
         },
+        Modifier.padding(top = 10.dp),
     )
     if (case == JoinCase.Join && mode != null) ModeChoice(mode, onMode, Modifier.padding(top = Space.l))
-    FlowRow(
-        Modifier.fillMaxWidth().padding(top = Space.l), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp),
-    ) {
+    SheetKeys {
         val (no, yes) = when (case) {
             JoinCase.Join, JoinCase.GoesOn -> DesignR.string.trek_not_now to DesignR.string.trek_join_it
             JoinCase.Unfinished -> R.string.finish_trek to R.string.continue_trek
@@ -199,20 +159,17 @@ private fun WhoWalks(squad: SquadSummary, trek: SquadTrek) = Row(
 ) {
     val page = LocalPageColors.current
     val faces = squad.othersOnTrek()
-    if (LocalDensity.current.fontScale < WORDS_FIRST) Faces(faces, size = 44.dp, edge = page.card)
+    if (!isTextLarge()) Faces(faces, size = 44.dp, edge = page.card)
     Column(Modifier.weight(1f)) {
-        Text(
-            onTrekText(faces.map { it.name }), color = page.content, style = MaterialTheme.typography.titleSmall,
-        )
-        val starter = squad.members.find { it.senderId == trek.starterId }
+        MainText(onTrekText(faces.map { it.name }))
+        val starter = squad.starter(trek)
         val time = momentText(trek.startedAt)
-        Text(
+        QuietText(
             if (starter == null) {
                 stringResource(DesignR.string.trek_started_at, time)
             } else {
                 stringResource(R.string.join_started, starter.name, time)
             },
-            color = page.quiet, style = MaterialTheme.typography.bodySmall,
         )
     }
 }
@@ -244,7 +201,7 @@ internal fun WhoContent(
     squad: SquadSummary, trek: SquadTrek, state: TrekState, onDone: () -> Unit, onChange: () -> Unit,
 ) = Column(Modifier.fillMaxWidth()) {
     SheetHead(stringResource(DesignR.string.trek_with, squad.name()))
-    val starter = squad.members.find { it.senderId == trek.starterId }?.name
+    val starter = squad.starter(trek)?.name
     val time = momentText(trek.startedAt)
     SheetText(
         when {
@@ -252,11 +209,10 @@ internal fun WhoContent(
             trek.starterId != null -> stringResource(DesignR.string.trek_started_by_you, time)
             else -> stringResource(DesignR.string.trek_started_at, time)
         },
+        Modifier.padding(top = 10.dp),
     )
     WalkerList(walkers(squad, trek, state), Modifier.padding(top = 14.dp))
-    FlowRow(
-        Modifier.fillMaxWidth().padding(top = Space.l), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp),
-    ) {
+    SheetKeys {
         val other = if (trek.isMine) R.string.company_change else DesignR.string.trek_join_it
         PillButton(stringResource(other), onChange, Modifier.weight(1f), isQuiet = true)
         PillButton(stringResource(DesignR.string.trek_done), onDone, Modifier.weight(1f))
@@ -273,12 +229,11 @@ private fun walkers(squad: SquadSummary, trek: SquadTrek, state: TrekState): Lis
             member?.name.orEmpty(), person.senderId.toInt(),
             if (person.isMe) state.ownPicture else member?.picture?.bytes,
         )
-        val meters = if (person.isMe) {
-            state.current?.stats?.distanceMeters?.takeIf { state.isRecording }
-        } else {
-            markers[person.senderId]?.takeIf { own != null && it.isRecent }?.let {
-                metersBetween(own!!.latitude, own.longitude, it.latitude, it.longitude)
-            }
+        val marker = markers[person.senderId]?.takeIf { it.isRecent }
+        val meters = when {
+            person.isMe -> state.current?.stats?.distanceMeters?.takeIf { state.isRecording }
+            own == null || marker == null -> null
+            else -> metersBetween(own.latitude, own.longitude, marker.latitude, marker.longitude)
         }
         Walker(
             face, person.isMe, WalkerStatus.valueOf(person.status.name), person.since, person.silentSince, meters,

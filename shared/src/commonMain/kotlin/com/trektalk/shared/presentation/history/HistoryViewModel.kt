@@ -3,13 +3,9 @@ package com.trektalk.shared.presentation.history
 import androidx.lifecycle.ViewModel
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.millisNow
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrekPeriod
-import com.trektalk.shared.domain.trek.treksIn
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.asState
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.*
 import kotlinx.datetime.TimeZone
 
 /**

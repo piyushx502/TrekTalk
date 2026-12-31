@@ -1,17 +1,7 @@
 package com.trektalk.maps.view.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,10 +11,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.components.LocalTabRoom
-import com.trektalk.design.components.aboveTabs
-import com.trektalk.design.components.panelWidth
-import com.trektalk.design.components.scrollsVisibly
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 
@@ -48,7 +35,7 @@ private val MapLeast = 104.dp
 @Composable
 internal fun MapWithPanel(
     isBeside: Boolean, map: @Composable () -> Unit, sign: @Composable () -> Unit, title: @Composable () -> Unit,
-    body: @Composable ColumnScope.() -> Unit, action: @Composable () -> Unit, modifier: Modifier = Modifier,
+    body: @Composable ColumnScope.() -> Unit, action: @Composable () -> Unit,
 ) {
     val tabs = LocalTabRoom.current
     val keyboard = WindowInsets.imeAnimationTarget
@@ -60,34 +47,35 @@ internal fun MapWithPanel(
             { Box(Modifier.padding(Space.m)) { sign() } },
         ),
         // At once and not step by step with the keyboard, because the map would be resized in every frame.
-        modifier = modifier.fillMaxSize().windowInsetsPadding(keyboard)
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(keyboard)
             .then(if (isBeside) Modifier.aboveTabs() else Modifier),
     ) { (maps, panels, signs), limits ->
         val width = limits.maxWidth
         val height = limits.maxHeight
-        val placedSign = signs.first().measure(Constraints())
-        if (isBeside) {
-            val side = panelWidth(width.toDp()).roundToPx().coerceAtMost(width)
-            val panel = panels.first().measure(Constraints.fixed(side, height))
-            val placedMap = maps.first().measure(Constraints.fixed(width - side, height))
-            layout(width, height) {
-                placedMap.placeRelative(0, 0)
-                panel.placeRelative(width - side, 0)
-                placedSign.placeRelative(0, 0)
-            }
+        val panelLimits = if (isBeside) {
+            Constraints.fixed(panelWidth(width.toDp()).roundToPx().coerceAtMost(width), height)
         } else {
             // The panel goes on behind the tabs. That part of it cannot be used, so it does not count.
             val behindTabs = (tabs.getBottom(this) - keyboard.getBottom(this)).coerceIn(0, height)
             val free = height - behindTabs
             val most = minOf(free * 3 / 5, free - MapLeast.roundToPx()).coerceAtLeast(0) + behindTabs
-            val panel = panels.first().measure(Constraints(width, width, 0, most))
-            val top = height - panel.height
-            val placedMap = maps.first().measure(Constraints.fixed(width, minOf(top + Overlap.roundToPx(), height)))
-            layout(width, height) {
-                placedMap.placeRelative(0, 0)
-                panel.placeRelative(0, top)
-                placedSign.placeRelative(0, 0)
-            }
+            Constraints(width, width, 0, most)
+        }
+        val placedPanel = panels.first().measure(panelLimits)
+        // Beside the map, the panel begins at its end. Below it, it begins at the side.
+        val panelX = width - placedPanel.width
+        val panelY = height - placedPanel.height
+        val mapLimits = if (isBeside) {
+            Constraints.fixed(panelX, height)
+        } else {
+            Constraints.fixed(width, minOf(panelY + Overlap.roundToPx(), height))
+        }
+        val placedMap = maps.first().measure(mapLimits)
+        val placedSign = signs.first().measure(Constraints())
+        layout(width, height) {
+            placedMap.placeRelative(0, 0)
+            placedPanel.placeRelative(panelX, panelY)
+            placedSign.placeRelative(0, 0)
         }
     }
 }

@@ -8,14 +8,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.telephony.SmsManager
-import android.telephony.SubscriptionManager
-import android.telephony.TelephonyManager
+import android.telephony.*
 import com.trektalk.shared.data.phone.TextSender
-import com.trektalk.shared.domain.sos.EmergencyText
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextReadiness
-import com.trektalk.shared.domain.sos.TextTicket
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.sos.view.util.helpText
 import com.trektalk.sos.view.util.safeText
 

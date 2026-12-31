@@ -1,10 +1,8 @@
 package com.trektalk.design.components
 
 import java.util.Locale
-import org.junit.After
+import org.junit.*
 import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
 
 class FormatTest {
     private val language = Locale.getDefault()

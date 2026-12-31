@@ -1,33 +1,19 @@
 package com.trektalk.maps.view.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.BusyBar
-import com.trektalk.design.components.FlowRoom
-import com.trektalk.design.components.FlowSwap
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.ProblemLine
-import com.trektalk.design.components.smallUnit
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.maps.R
-import com.trektalk.maps.view.util.megabytes
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.SizeCheck
 
@@ -67,10 +53,11 @@ internal fun SizeChoice(check: SizeCheck, onDownload: (Bounds) -> Unit, onCancel
 
 @Composable
 internal fun SizeResult(check: SizeCheck, modifier: Modifier = Modifier) {
-    val onMobileData = stringResource(R.string.on_mobile_data)
+    val isOnMobileData = check is SizeCheck.Ready && check.onMobileData
+    val mobileData = stringResource(R.string.on_mobile_data)
     val result = words(check)
     // One text that stays while the answer changes, because screen readers announce only changes.
-    val spoken = if ((check as? SizeCheck.Ready)?.onMobileData == true) "$result. $onMobileData" else result
+    val spoken = if (isOnMobileData) "$result. $mobileData" else result
     Column(
         modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = spoken
@@ -89,8 +76,8 @@ internal fun SizeResult(check: SizeCheck, modifier: Modifier = Modifier) {
                 ProblemLine(words(shown))
             }
         }
-        FlowRoom((check as? SizeCheck.Ready)?.onMobileData == true) {
-            ProblemLine(onMobileData, Modifier.padding(top = Space.m))
+        FlowRoom(isOnMobileData) {
+            ProblemLine(mobileData, Modifier.padding(top = Space.m))
         }
     }
 }
@@ -98,7 +85,7 @@ internal fun SizeResult(check: SizeCheck, modifier: Modifier = Modifier) {
 @Composable
 private fun words(check: SizeCheck): String = when (check) {
     SizeCheck.Checking -> stringResource(R.string.checking_size)
-    is SizeCheck.Ready -> stringResource(R.string.size_figure, megabytes(check.bytes))
+    is SizeCheck.Ready -> stringResource(R.string.size_figure, formatMegabytes(check.bytes))
     SizeCheck.TooLarge -> stringResource(R.string.area_over_limit)
     SizeCheck.NoStorage -> stringResource(R.string.no_storage)
     SizeCheck.NoConnection -> stringResource(R.string.area_no_connection)
@@ -117,15 +104,13 @@ private fun Size(bytes: Long) {
     val page = LocalPageColors.current
     val type = MaterialTheme.typography
     Text(stringResource(R.string.maps_about), color = page.quiet, style = type.labelMedium)
-    Text(smallUnit(megabytes(bytes)), color = page.content, style = type.displaySmall)
+    Text(smallUnit(formatMegabytes(bytes)), color = page.content, style = type.displaySmall)
 }
 
 @Composable
 private fun Busy(text: String) {
     val page = LocalPageColors.current
-    Text(
-        text, Modifier.padding(bottom = Space.m), page.content, style = MaterialTheme.typography.bodyLarge,
-    )
+    MainText(text, Modifier.padding(bottom = Space.m), style = MaterialTheme.typography.bodyLarge)
     // The bar has Material's colours, which are those of the deck.
     MaterialTheme(
         MaterialTheme.colorScheme.copy(primary = page.key, secondaryContainer = page.tile),

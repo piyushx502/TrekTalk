@@ -1,8 +1,6 @@
 package com.trektalk.shared.storage
 
-import androidx.room.AutoMigration
-import androidx.room.Database
-import androidx.room.RoomDatabase
+import androidx.room.*
 
 /** Every version change needs a migration and a test, so an update never loses saved treks. */
 @Database(

@@ -1,30 +1,23 @@
 package com.trektalk.design.components
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.*
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
 import com.trektalk.design.theme.MapColors
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.*
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
-import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
-import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.iconOpacity
-import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.Point
 
 private const val START = "route-start"
 private const val END = "route-end"
@@ -41,46 +34,34 @@ private const val NEARLY = 0.985f
  * mark that a finger moves. Android draws the label itself, so it works in every language and without signal.
  */
 internal class RouteSigns(
-    private val style: Style,
-    private val route: RouteOnMap,
-    private val density: Float,
-    textScale: Float,
+    private val style: Style, private val route: RouteOnMap, density: Float, textScale: Float,
 ) {
     private val safeScale = textScale.coerceIn(1f, 1.5f)
     private val safeDensity = density.coerceAtLeast(0.1f)
-    private val hasTop = route.top != null
+
+    /** What was put on the map, to take it away again. */
+    private val layers = mutableListOf<String>()
+    private val images = mutableListOf<String>()
+    private val sources = mutableListOf<String>()
 
     init {
         ring(START, route.light.at(0f), outer = 12f, middle = 10f, inner = 5f)
         place(END, route.light.at(1f))
-        style.addImage(END, flag())
-        style.addLayer(SymbolLayer(END, END).withProperties(iconImage(END), *always))
+        icon(END, flag())
         route.top?.let {
             place(TOP, route.light.at(it.at))
             circle("$TOP-line", TOP, MapColors.Trail, 5.5f)
             circle("$TOP-dot", TOP, MapColors.Edge, 3f)
-            style.addImage(TOP, label(it.text))
-            val layer = SymbolLayer(TOP, TOP)
-            style.addLayer(layer.withProperties(iconImage(TOP), iconAnchor(Property.ICON_ANCHOR_BOTTOM), *always))
+            icon(TOP, label(it.text), iconAnchor(Property.ICON_ANCHOR_BOTTOM))
         }
         ring(MARK, null, outer = 15f, middle = 12f, inner = 5f)
     }
 
     fun remove() {
-        for (part in RING) style.removeLayer("$MARK-$part")
-        style.removeSource(MARK)
-        if (hasTop) {
-            style.removeLayer(TOP)
-            style.removeLayer("$TOP-dot")
-            style.removeLayer("$TOP-line")
-            style.removeImage(TOP)
-            style.removeSource(TOP)
-        }
-        style.removeLayer(END)
-        style.removeImage(END)
-        style.removeSource(END)
-        for (part in RING) style.removeLayer("$START-$part")
-        style.removeSource(START)
+        // A source can only go when no layer uses it any more.
+        for (id in layers) style.removeLayer(id)
+        for (id in images) style.removeImage(id)
+        for (id in sources) style.removeSource(id)
     }
 
     private var shownMark: Float? = null
@@ -109,6 +90,14 @@ internal class RouteSigns(
 
     private fun place(id: String, at: MapPoint?) {
         style.addSource(GeoJsonSource(id).apply { if (at != null) setGeoJson(at.point()) })
+        sources += id
+    }
+
+    private fun icon(id: String, image: Bitmap, vararg look: PropertyValue<*>) {
+        style.addImage(id, image)
+        images += id
+        style.addLayer(pictureLayer(id, id, iconImage(id), *look))
+        layers += id
     }
 
     private fun ring(id: String, at: MapPoint?, outer: Float, middle: Float, inner: Float) {
@@ -118,15 +107,17 @@ internal class RouteSigns(
         circle("$id-inner", id, MapColors.Edge, inner)
     }
 
-    private fun circle(id: String, source: String, color: Color, radius: Float) = style.addLayer(
-        CircleLayer(id, source).withProperties(circleColor(color.toArgb()), circleRadius(radius)),
-    )
+    private fun circle(id: String, source: String, color: Color, radius: Float) {
+        val layer = CircleLayer(id, source)
+        style.addLayer(layer.withProperties(circleColor(color.toArgb()), circleRadius(radius)))
+        layers += id
+    }
 
-    private fun flag(): Bitmap = drawn(32f, 32f) { canvas, paint ->
+    private fun flag(): Bitmap = drawn(32f, 32f) { paint ->
         paint.color = MapColors.Edge.toArgb()
-        canvas.drawRoundRect(0f, 0f, 32f, 32f, 12f, 12f, paint)
+        drawRoundRect(0f, 0f, 32f, 32f, 12f, 12f, paint)
         paint.color = MapColors.Trail.toArgb()
-        canvas.drawRoundRect(2f, 2f, 30f, 30f, 10f, 10f, paint)
+        drawRoundRect(2f, 2f, 30f, 30f, 10f, 10f, paint)
         paint.color = MapColors.Edge.toArgb()
         val cloth = Path().apply {
             moveTo(12f, 9.5f)
@@ -136,8 +127,8 @@ internal class RouteSigns(
             lineTo(12f, 16f)
             close()
         }
-        canvas.drawPath(cloth, paint)
-        canvas.drawRoundRect(11f, 8.5f, 13f, 24f, 1f, 1f, paint)
+        drawPath(cloth, paint)
+        drawRoundRect(11f, 8.5f, 13f, 24f, 1f, 1f, paint)
     }
 
     /** A pale pill with a small mountain, and room below it for the dot at the place itself. */
@@ -150,43 +141,38 @@ internal class RouteSigns(
         val shown = TextUtils.ellipsize(text, writing, 120f * safeScale, TextUtils.TruncateAt.END).toString()
         val high = 26 * safeScale
         val wide = 32 + writing.measureText(shown) + 10
-        return drawn(wide, high + 10) { canvas, paint ->
+        return drawn(wide, high + 10) { paint ->
             paint.color = MapColors.Edge.toArgb()
-            canvas.drawRoundRect(0f, 0f, wide, high, high / 2, high / 2, paint)
-            canvas.withTranslation(9f, high / 2 - 9) {
-                paint.color = MapColors.Trail.toArgb()
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1.6f
-                paint.strokeJoin = Paint.Join.ROUND
-                paint.strokeCap = Paint.Cap.ROUND
-                val hills = Path().apply {
-                    moveTo(1.5f, 15f)
-                    lineTo(7f, 5f)
-                    lineTo(10f, 10f)
-                    lineTo(11.7f, 7.6f)
-                    lineTo(16.5f, 15f)
-                    close()
-                }
-                drawPath(hills, paint)
-            }
+            drawRoundRect(0f, 0f, wide, high, high / 2, high / 2, paint)
+            withTranslation(9f, high / 2 - 9) { drawHills(paint) }
             val letters = writing.fontMetrics
-            canvas.drawText(shown, 32f, high / 2 - (letters.ascent + letters.descent) / 2, writing)
+            drawText(shown, 32f, high / 2 - (letters.ascent + letters.descent) / 2, writing)
         }
     }
 
+    private fun Canvas.drawHills(paint: Paint) {
+        paint.color = MapColors.Trail.toArgb()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.6f
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeCap = Paint.Cap.ROUND
+        val hills = Path().apply {
+            moveTo(1.5f, 15f)
+            lineTo(7f, 5f)
+            lineTo(10f, 10f)
+            lineTo(11.7f, 7.6f)
+            lineTo(16.5f, 15f)
+            close()
+        }
+        drawPath(hills, paint)
+    }
+
     /** All sizes are in dp. */
-    private fun drawn(width: Float, height: Float, draw: (Canvas, Paint) -> Unit): Bitmap {
-        val bitmap = createBitmap(
-            ((width * safeDensity).toInt() + 1).coerceAtLeast(1),
-            ((height * safeDensity).toInt() + 1).coerceAtLeast(1),
-        )
-        val canvas = Canvas(bitmap)
-        canvas.scale(safeDensity, safeDensity)
-        draw(canvas, Paint(Paint.ANTI_ALIAS_FLAG))
-        return bitmap
+    private fun drawn(width: Float, height: Float, draw: Canvas.(Paint) -> Unit): Bitmap {
+        val bitmap = createBitmap((width * safeDensity).toInt() + 1, (height * safeDensity).toInt() + 1)
+        return bitmap.applyCanvas {
+            scale(safeDensity, safeDensity)
+            draw(Paint(Paint.ANTI_ALIAS_FLAG))
+        }
     }
 }
-
-private val always = arrayOf(iconAllowOverlap(true), iconIgnorePlacement(true))
-
-private fun MapPoint.point(): Point = Point.fromLngLat(longitude, latitude)

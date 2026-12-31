@@ -2,14 +2,10 @@ package com.trektalk.shared.presentation.push
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.trektalk.shared.data.push.PushAddress
-import com.trektalk.shared.data.push.PushState
-import com.trektalk.shared.data.push.TestResult
+import com.trektalk.shared.data.push.*
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.presentation.asState
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 /** How far a test alarm got. */

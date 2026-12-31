@@ -2,44 +2,20 @@ package com.trektalk.trek
 
 import android.app.Application
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performSemanticsAction
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
 import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.Marker
-import com.trektalk.shared.domain.squad.MarkerLook
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Role
-import com.trektalk.shared.domain.squad.SquadLook
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.SquadTrek
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.squad.TrekPerson
-import com.trektalk.shared.domain.squad.TrekStatus
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.squad.*
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.shared.presentation.trek.TrekState
-import com.trektalk.trek.view.components.JoinWays
+import com.trektalk.trek.view.components.*
 import com.trektalk.trek.view.screens.TrekScreen
 import java.time.LocalDate
 import java.time.ZoneId
@@ -115,19 +91,20 @@ class JoinTest {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             TrekTalkTheme {
                 TrekScreen(
-                    state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) }, checkButton = {},
-                    onAllow = {}, onSettings = {}, onFollowPhone = {},
-                    onStart = { _, company, asked -> done += "start ${company.short()} ${asked?.sorted()}" },
-                    onFinish = {}, onFinishInterrupted = { done += "finish old" },
-                    onCompany = { company, asked -> done += "change ${company.short()} ${asked?.sorted()}" },
-                    hasContact = true, onContact = {}, mayStart = { mayStart }, usualMode = usualMode,
-                    background = Dispatchers.Unconfined,
-                    joinWays = JoinWays(
-                        onAsk = { state = state.copy(joiningRoomId = it) },
-                        onJoin = { roomId, mode -> done += "join $roomId $mode" },
-                        onNotComing = { done += "not coming $it" },
-                        onAnswered = { state = state.copy(joiningRoomId = null) },
+                    state, TrekUser(isAllowed = true, isDenied = false, hasContact = true, usualMode = usualMode),
+                    NoTrekActions.copy(
+                        onStart = { _, company, asked -> done += "start ${company.short()} ${asked?.sorted()}" },
+                        onFinishInterrupted = { done += "finish old" },
+                        onCompany = { company, asked -> done += "change ${company.short()} ${asked?.sorted()}" },
+                        mayStart = { mayStart },
+                        join = JoinWays(
+                            onAsk = { state = state.copy(joiningRoomId = it) },
+                            onJoin = { roomId, mode -> done += "join $roomId $mode" },
+                            onNotComing = { done += "not coming $it" },
+                            onAnswered = { state = state.copy(joiningRoomId = null) },
+                        ),
                     ),
+                    sosButton = { Text("SOS", it) }, checkButton = {}, background = Dispatchers.Unconfined,
                 )
             }
         }

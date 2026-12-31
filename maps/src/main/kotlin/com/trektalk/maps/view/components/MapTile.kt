@@ -21,11 +21,11 @@ private const val TILE_DP = 88
 
 /** A small still map of an area. It is plain until there is a picture. */
 @Composable
-internal fun MapTile(bounds: Bounds?, modifier: Modifier = Modifier) {
+internal fun MapTile(bounds: Bounds?) {
     val picture = mapPicture(bounds?.run { squareAround(south, west, north, east, TILE_DP) })
     // A picture that was already there does not fade in again.
     val pictured by animateFloatAsState(if (picture == null) 0f else 1f, Flow.open(), label = "picture")
     Canvas(
-        modifier.size(TILE_DP.dp).clip(RoundedCornerShape(16.dp)).background(LocalPageColors.current.tile),
+        Modifier.size(TILE_DP.dp).clip(RoundedCornerShape(16.dp)).background(LocalPageColors.current.tile),
     ) { if (picture != null) drawImage(picture, dstSize = size.roundToIntSize(), alpha = pictured) }
 }

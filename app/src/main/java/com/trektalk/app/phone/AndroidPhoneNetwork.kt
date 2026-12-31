@@ -1,14 +1,10 @@
 package com.trektalk.app.phone
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
+import android.net.*
 import android.util.Log
 import com.trektalk.shared.data.chat.PhoneNetwork
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 /** Listens for as long as the app runs. While nothing is known, the network counts as one that costs money. */
 class AndroidPhoneNetwork(context: Context) : PhoneNetwork {

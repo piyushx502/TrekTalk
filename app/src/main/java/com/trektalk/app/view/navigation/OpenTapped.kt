@@ -5,9 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import com.trektalk.app.push.Tap
 import com.trektalk.design.components.SosTouch
-import com.trektalk.shared.data.push.Notice
-import com.trektalk.shared.data.push.NoticeBoard
-import com.trektalk.shared.data.push.PushSignals
+import com.trektalk.shared.data.push.*
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -15,9 +13,7 @@ import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekCheck
 import com.trektalk.trek.view.navigation.TrekHome
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
 
@@ -42,12 +38,12 @@ internal fun OpenTapped(
 
             Tap.OwnSos -> sos.openOwn()
 
-            is Tap.Chat, is Tap.Details -> tap.chat()?.let { navController.openChat(squads, it) }
+            is Tap.Chat, is Tap.Details -> tap.chat()?.let { navController.openChat(squads.state, it) }
 
             is Tap.Photos -> {
                 // The button in a notification does not close it by itself.
                 board.remove(Notice.PHOTOS + tap.roomId)
-                tap.chat()?.let { navController.openChat(squads, it) }
+                tap.chat()?.let { navController.openChat(squads.state, it) }
             }
 
             Tap.Squads -> navController.open(BottomNavOptions.Squad)
@@ -55,7 +51,7 @@ internal fun OpenTapped(
             Tap.TestAlarm -> {
                 signals.endTest()
                 navController.open(BottomNavOptions.Trek)
-                navController.navigate(TrekCheck) { launchSingleTop = true }
+                navController.openPage(TrekCheck)
             }
 
             is Tap.JoinTrek -> {
@@ -87,14 +83,11 @@ internal fun Tap.chat(): SquadChat? = when (this) {
 }
 
 /** The squad may be gone by the time somebody taps. */
-private suspend fun NavHostController.openChat(squads: SquadViewModel, chat: SquadChat) =
-    openChat(squads.state, chat)
-
 internal suspend fun NavHostController.openChat(squads: StateFlow<SquadState>, chat: SquadChat) {
     withTimeoutOrNull(READ_MILLIS) { squads.first { it.isKnown && it.squad(chat.roomId) != null } }
     // Meanwhile a finger may have come down on the SOS button.
     SosTouch.awaitEnd()
     open(BottomNavOptions.Squad)
     popBackStack(SquadHome, inclusive = false)
-    if (squads.value.squad(chat.roomId) != null) navigate(chat) { launchSingleTop = true }
+    if (squads.value.squad(chat.roomId) != null) openPage(chat)
 }

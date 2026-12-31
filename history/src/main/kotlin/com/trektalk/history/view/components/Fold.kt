@@ -2,10 +2,7 @@ package com.trektalk.history.view.components
 
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import com.trektalk.design.components.Fold
-import com.trektalk.design.components.foldAt
-import com.trektalk.design.components.part
-import com.trektalk.design.components.soft
+import com.trektalk.design.components.*
 
 /** How a month stands: [shift] is how far it is drawn from where the list has put it. */
 internal data class MonthPlace(val shift: Float, val alpha: Float)
@@ -20,12 +17,18 @@ internal fun monthPlace(y: Float, next: Float?, endLine: Float, dp: Float): Mont
     return MonthPlace(hold - 14 * dp * gone, (1 - gone) * soft(part(endLine - y, 20 * dp, 50 * dp)))
 }
 
+/** The same for the month with this [key] in the list. */
+internal fun LazyListLayoutInfo.monthPlace(key: Any, dp: Float): MonthPlace {
+    val here = find(key) ?: return MonthPlace(0f, 1f)
+    val next = months().firstOrNull { it.index > here.index }
+    return monthPlace(here.offset.toFloat(), next?.offset?.toFloat(), viewportEndOffset.toFloat(), dp)
+}
+
 internal const val MONTH = "month"
 
-internal fun LazyListLayoutInfo.months(): List<LazyListItemInfo> =
+private fun LazyListLayoutInfo.months(): List<LazyListItemInfo> =
     visibleItemsInfo.filter { it.contentType == MONTH }.sortedBy { it.index }
 
-/** The line below the locked month. */
-internal fun LazyListLayoutInfo.topLine(): Float = months().firstOrNull()?.size?.toFloat() ?: 0f
-
-internal fun LazyListLayoutInfo.fold(key: Any, gap: Float): Fold? = foldAt(key, gap, topLine())
+/** How an item folds. The line above the list is below the locked month. */
+internal fun LazyListLayoutInfo.fold(key: Any, gap: Float): Fold? =
+    foldAt(key, gap, topLine = months().firstOrNull()?.size?.toFloat() ?: 0f)

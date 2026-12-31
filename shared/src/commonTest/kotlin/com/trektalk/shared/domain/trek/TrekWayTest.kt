@@ -2,12 +2,7 @@ package com.trektalk.shared.domain.trek
 
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class TrekWayTest {
     /** Straight north, 10 metres between two points. [seconds] is how long it takes to the next one. */

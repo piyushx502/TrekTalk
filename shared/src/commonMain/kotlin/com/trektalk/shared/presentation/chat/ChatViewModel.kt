@@ -2,45 +2,16 @@ package com.trektalk.shared.presentation.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.trektalk.shared.data.chat.ChatVoice
-import com.trektalk.shared.data.chat.Chats
-import com.trektalk.shared.data.chat.OpenChat
-import com.trektalk.shared.data.chat.Playing
-import com.trektalk.shared.data.chat.Recording
-import com.trektalk.shared.domain.chat.ChatBody
-import com.trektalk.shared.domain.chat.ChatContent
-import com.trektalk.shared.domain.chat.ChatEntry
-import com.trektalk.shared.domain.chat.FoundPlace
-import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
-import com.trektalk.shared.domain.chat.MAX_PHOTOS_AT_ONCE
-import com.trektalk.shared.domain.chat.OutgoingPhoto
-import com.trektalk.shared.domain.chat.PhotosSent
-import com.trektalk.shared.domain.chat.PlaceSent
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.chat.ReadBy
+import com.trektalk.shared.data.chat.*
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.presentation.asState
 import com.trektalk.shared.presentation.collectFailures
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.*
 import kotlinx.datetime.TimeZone
 
 data class ChatState(
@@ -114,14 +85,16 @@ class ChatViewModel(
         )
     }.flowOn(background).asState(this, ChatState())
 
+    /** In whichever chat it is. */
+    private val anyRecording: StateFlow<Recording?> = voice?.recording ?: MutableStateFlow(null)
+
     /** Apart from the messages, because these change many times a second. */
     val recording: StateFlow<Recording?> =
-        (voice?.recording ?: MutableStateFlow(null)).map { it?.takeIf { now -> now.roomId == roomId } }
-            .asState(this, null, SharingStarted.Eagerly)
+        anyRecording.map { it?.takeIf { now -> now.roomId == roomId } }.asState(this, null, SharingStarted.Eagerly)
 
     /** The other squad that a recording still waits for. Until then nothing new can be recorded. */
-    val waitingIn: StateFlow<String?> = (voice?.recording ?: MutableStateFlow(null))
-        .map { it?.roomId?.takeIf { other -> other != roomId } }.asState(this, null)
+    val waitingIn: StateFlow<String?> =
+        anyRecording.map { it?.roomId?.takeIf { other -> other != roomId } }.asState(this, null)
     val playing: StateFlow<Playing?> =
         (voice?.playing ?: MutableStateFlow(null)).map { it?.takeIf { now -> now.roomId == roomId } }
             .asState(this, null)
@@ -179,9 +152,8 @@ class ChatViewModel(
         val now = newest
         val first = now.firstUnread ?: return
         // From the end, because that is where people read.
-        val entries = now.entries
-        val at = entries.indexOfLast { it is ChatEntry.Message && it.id == id }
-        val unreadAt = entries.indexOfLast { it is ChatEntry.Message && it.id == first }
+        val at = now.indexOf(id)
+        val unreadAt = now.indexOf(first)
         if (at < 0 || unreadAt < 0 || at < unreadAt) return
         told = id
         work.launch { chats.seen(roomId, id) }
@@ -284,7 +256,7 @@ class ChatViewModel(
         hasFailed = false
         // One that waits for a squad that is gone makes room. Any other stays.
         voice.start(roomId)
-        val now = voice.recording.value
+        val now = anyRecording.value
         when {
             now != null && now.roomId != roomId -> show(ChatEffect.RecordingElsewhere)
             isFree -> voice.lock()
@@ -305,7 +277,7 @@ class ChatViewModel(
 
     /** The finger was lifted. What goes on without it, or was stopped by something else, stays. */
     fun release() {
-        val now = voice?.recording?.value
+        val now = anyRecording.value
         when {
             // The microphone was not even open yet, and must not open after this.
             now == null -> if (!hasFailed) {
@@ -336,7 +308,7 @@ class ChatViewModel(
     }
 
     /** Not from [recording], which may be a moment behind. */
-    private fun ownRecording() = voice?.recording?.value?.takeIf { it.roomId == roomId }
+    private fun ownRecording() = anyRecording.value?.takeIf { it.roomId == roomId }
 
     private fun show(effect: ChatEffect) {
         mutableEffects.trySend(effect)
@@ -347,5 +319,9 @@ class ChatViewModel(
     }
 }
 
+/** -1 if it is not there. */
+private fun ChatContent.indexOf(id: MessageId): Int =
+    entries.indexOfLast { it is ChatEntry.Message && it.id == id }
+
 private fun ChatContent.message(id: MessageId): ChatEntry.Message? =
-    entries.lastOrNull { it is ChatEntry.Message && it.id == id } as? ChatEntry.Message
+    entries.getOrNull(indexOf(id)) as? ChatEntry.Message

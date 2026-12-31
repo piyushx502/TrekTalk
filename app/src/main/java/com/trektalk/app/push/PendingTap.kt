@@ -1,9 +1,7 @@
 package com.trektalk.app.push
 
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 /** The notification that was tapped, until its page is open. The phone may be turned before that. */
 class PendingTap : ViewModel() {

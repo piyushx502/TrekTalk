@@ -2,18 +2,10 @@ package com.trektalk.shared.data.trek
 
 import com.trektalk.shared.data.squad.SquadMap
 import com.trektalk.shared.domain.millisNow
-import com.trektalk.shared.domain.trek.AT_REST
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.isStillAt
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.storage.TrekDao
 import com.trektalk.shared.storage.toEntity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 
 /** Twelve hours in the most exact mode. More would only fill the memory. */
 private const val MAX_WAITING_POINTS = 14_400

@@ -6,15 +6,10 @@ import androidx.compose.runtime.Composable
 import com.trektalk.design.components.ScreenPreviews
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.sos.OwnSos
-import com.trektalk.shared.domain.sos.SosAlert
-import com.trektalk.shared.domain.sos.SosAnswer
-import com.trektalk.shared.domain.sos.SosSquad
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.presentation.sos.SosState
-import com.trektalk.sos.view.components.EmergencyContactRow
-import com.trektalk.sos.view.components.SosBars
-import com.trektalk.sos.view.components.toLines
+import com.trektalk.sos.view.components.*
 
 private const val NOW = 1_790_000_000L
 private val here = TrackPoint(1, 1, (NOW - 120) * 1000, 30.13673, 79.194, 6f, 2100.0, 1f, 0f)

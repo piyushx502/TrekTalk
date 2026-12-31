@@ -3,12 +3,7 @@ package com.trektalk.app.push
 import android.os.PowerManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import com.trektalk.shared.data.push.LONGEST_MILLIS
-import com.trektalk.shared.data.push.PushAddress
-import com.trektalk.shared.data.push.PushKind
-import com.trektalk.shared.data.push.PushSignal
-import com.trektalk.shared.data.push.PushSignals
-import com.trektalk.shared.data.push.QUICK_MILLIS
+import com.trektalk.shared.data.push.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope

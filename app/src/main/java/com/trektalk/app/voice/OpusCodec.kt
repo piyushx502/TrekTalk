@@ -1,8 +1,6 @@
 package com.trektalk.app.voice
 
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaFormat
+import android.media.*
 import com.trektalk.shared.domain.message.OpusPacket
 import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
 import java.io.Closeable
@@ -29,13 +27,7 @@ class OpusEncoder : Closeable {
             setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, RECORD_PACKET_BYTES)
         }
-        try {
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            codec.start()
-        } catch (e: Throwable) {
-            codec.release()
-            throw e
-        }
+        codec.startWith(format, MediaCodec.CONFIGURE_FLAG_ENCODE)
     }
 
     /** [sound] is exactly one packet long, because Android joins packets if it gets more at once. */
@@ -72,13 +64,7 @@ class OpusDecoder : Closeable {
                 setByteBuffer(name, nothing.flip() as ByteBuffer)
             }
         }
-        try {
-            codec.configure(format, null, null, 0)
-            codec.start()
-        } catch (e: Throwable) {
-            codec.release()
-            throw e
-        }
+        codec.startWith(format, 0)
     }
 
     /** Returns sound at [PLAY_RATE]: 16-bit, one channel. */
@@ -97,6 +83,17 @@ class OpusDecoder : Closeable {
     override fun close() = codec.release()
 }
 
+/** A codec that does not start must be given back, because a phone has only a few. */
+private fun MediaCodec.startWith(format: MediaFormat, flags: Int) {
+    try {
+        configure(format, null, null, flags)
+        start()
+    } catch (e: Throwable) {
+        release()
+        throw e
+    }
+}
+
 private fun MediaCodec.feed(bytes: ByteArray, timeMicros: Long) {
     val index = inputBuffer()
     checkNotNull(getInputBuffer(index)).apply {
@@ -110,7 +107,10 @@ private fun MediaCodec.feedEnd() =
     queueInputBuffer(inputBuffer(), 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
 
 private fun MediaCodec.inputBuffer(): Int {
-    repeat(100) { dequeueInputBuffer(WAIT_MICROS).let { if (it >= 0) return it } }
+    repeat(100) {
+        val index = dequeueInputBuffer(WAIT_MICROS)
+        if (index >= 0) return index
+    }
     error("The codec does not take sound")
 }
 

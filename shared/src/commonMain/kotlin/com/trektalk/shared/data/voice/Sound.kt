@@ -1,10 +1,8 @@
 package com.trektalk.shared.data.voice
 
 import com.trektalk.shared.domain.message.OpusPacket
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
 
 /** Gives packets of speech until [record]'s condition says stop. Throws if the microphone is not available. */
 interface Microphone {

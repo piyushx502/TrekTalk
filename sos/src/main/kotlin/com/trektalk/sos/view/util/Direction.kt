@@ -4,10 +4,7 @@ import androidx.annotation.StringRes
 import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.trek.metersBetween
 import com.trektalk.sos.R
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.*
 
 /** Nearer than this, GPS alone moves a position around, and a direction would be a guess. */
 private const val LEAST_METERS = 25.0

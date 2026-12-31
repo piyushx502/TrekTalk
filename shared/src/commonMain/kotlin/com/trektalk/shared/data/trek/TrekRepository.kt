@@ -2,30 +2,11 @@ package com.trektalk.shared.data.trek
 
 import com.trektalk.shared.data.phone.PhoneStatus
 import com.trektalk.shared.domain.millisNow
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.measured
-import com.trektalk.shared.domain.trek.statsOf
-import com.trektalk.shared.domain.trek.trekSummary
-import com.trektalk.shared.domain.trek.usablePoints
-import com.trektalk.shared.storage.TrackPointEntity
-import com.trektalk.shared.storage.TrekDao
-import com.trektalk.shared.storage.TrekEntity
+import com.trektalk.shared.domain.trek.*
+import com.trektalk.shared.storage.*
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 /** A place from GPS is preferred unless another one is this much newer, because GPS is far more exact. */
 private const val GPS_PREFERRED_MILLIS = 120_000
@@ -68,29 +49,27 @@ class TrekRepository(
 
     /** False if it could not be deleted, or is not over yet. */
     suspend fun delete(trekId: Long): Boolean {
-        val isDeleted = try {
-            withContext(io) { dao.deleteFinishedTrek(trekId) > 0 }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: RuntimeException) {
-            false // The storage is full. The trek stays.
-        }
+        val isDeleted = change { dao.deleteFinishedTrek(trekId) > 0 } ?: false
         if (isDeleted) known.update { it - trekId }
         return isDeleted
     }
 
+    /** If it fails, the trek stays interrupted and can be finished later. */
     suspend fun finishInterrupted() {
-        try {
-            withContext(io) {
-                saveWaiting()
-                dao.finish(nowMillis(), interrupted = true)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: RuntimeException) {
-            return // The storage is full. The trek stays interrupted, and can be finished later.
-        }
+        change {
+            saveWaiting()
+            dao.finish(nowMillis(), interrupted = true)
+        } ?: return
         onTrekOver()
+    }
+
+    /** Gives what [action] gives, or null if nothing could be saved because the storage is full. */
+    private suspend fun <T> change(action: () -> T): T? = try {
+        withContext(io) { action() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: RuntimeException) {
+        null
     }
 
     private fun Flow<TrekEntity?>.withPoints(): Flow<TrekView?> = distinctUntilChanged().flatMapLatest { trek ->

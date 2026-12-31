@@ -1,8 +1,6 @@
 package com.trektalk.shared.domain.voice
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class WaveTest {
     private fun Wave.addTone(strength: Int, samples: Int) =

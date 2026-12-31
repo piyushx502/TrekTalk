@@ -1,52 +1,30 @@
 package com.trektalk.design.components
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.*
 
 private const val DAY_MILLIS = 86_400_000L
 
 /** More than these stand as a number beside them. */
 private const val MOST_FACES = 3
 private const val MOST_NAMES = 2
-
-/** From this text size on, the words need the room of the pictures. */
-private const val LARGE_TEXT = 1.3f
 
 /** Somebody in a squad. The [color] is any number that always stays the same. */
 @Immutable
@@ -120,7 +98,6 @@ fun TrekBar(
     val scheme = MaterialTheme.colorScheme
     val under = if (isSilent) scheme.errorContainer else ground
     val words = if (isSilent) scheme.onErrorContainer else page.content
-    val isLarge = LocalDensity.current.fontScale >= LARGE_TEXT
     Row(
         modifier.fillMaxWidth().background(under, RoundedCornerShape(24.dp)).padding(end = 10.dp),
         Arrangement.spacedBy(Space.s), Alignment.CenterVertically,
@@ -136,7 +113,7 @@ fun TrekBar(
         ) {
             if (isSilent) {
                 Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(24.dp), words)
-            } else if (!isLarge && faces.isNotEmpty()) {
+            } else if (!isTextLarge() && faces.isNotEmpty()) {
                 Faces(faces, edge = if (ground == page.card) page.ground else page.card)
             }
             Column(Modifier.weight(1f)) {
@@ -147,20 +124,22 @@ fun TrekBar(
                 )
             }
         }
-        if (onJoin != null) {
-            Box(
-                Modifier.pressedGently(page.key, CircleShape, content = page.onKey, onClick = onJoin)
-                    .heightIn(min = TouchSize.least).padding(horizontal = 20.dp, vertical = Space.s),
-                Alignment.Center,
-            ) {
-                Text(
-                    stringResource(R.string.trek_join), color = page.onKey, maxLines = 1,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
-        } else {
-            Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(24.dp), words)
-        }
+        if (onJoin != null) JoinButton(onJoin) else Chevron(24.dp, words)
+    }
+}
+
+@Composable
+private fun JoinButton(onJoin: () -> Unit) {
+    val page = LocalPageColors.current
+    Box(
+        Modifier.pressedGently(page.key, CircleShape, content = page.onKey, onClick = onJoin)
+            .heightIn(min = TouchSize.least).padding(horizontal = 20.dp, vertical = Space.s),
+        Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.trek_join), color = page.onKey, maxLines = 1,
+            style = MaterialTheme.typography.titleSmall,
+        )
     }
 }
 
@@ -173,7 +152,6 @@ fun WalkerList(walkers: List<Walker>, modifier: Modifier = Modifier) = Column(
 
 @Composable
 private fun WalkerRow(walker: Walker) {
-    val page = LocalPageColors.current
     val name = if (walker.isMe) stringResource(R.string.you) else walker.face.name
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.heightIn(min = 60.dp)
@@ -187,12 +165,12 @@ private fun WalkerRow(walker: Walker) {
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.padding(end = Space.s)) {
-                Text(name, color = page.content, style = MaterialTheme.typography.titleSmall)
+                MainText(name)
                 val silent = walker.silentSince
                 if (silent != null) {
                     ProblemLine(stringResource(R.string.trek_no_news, momentText(silent)))
                 } else {
-                    Text(walker.detail(), color = page.quiet, style = MaterialTheme.typography.bodySmall)
+                    QuietText(walker.detail())
                 }
             }
             Status(walker.status)
@@ -202,22 +180,21 @@ private fun WalkerRow(walker: Walker) {
 
 @Composable
 private fun Walker.detail(): String {
-    val time = since?.let { momentText(it) }
-    return when (status) {
-        WalkerStatus.OnTrek -> when {
-            meters == null -> if (time == null) "" else stringResource(R.string.trek_since, time)
-            isMe -> stringResource(R.string.trek_so_far, formatDistance(meters))
-            else -> stringResource(R.string.trek_away, formatAway(meters))
+    if (status == WalkerStatus.OnTrek && meters != null) {
+        return if (isMe) {
+            stringResource(R.string.trek_so_far, formatDistance(meters))
+        } else {
+            stringResource(R.string.trek_away, formatAway(meters))
         }
-
-        WalkerStatus.Finished -> if (time == null) "" else stringResource(R.string.trek_at, time)
-
-        WalkerStatus.NotComing -> if (time == null) "" else stringResource(R.string.trek_answered_at, time)
-
-        WalkerStatus.NoAnswer -> if (time == null) "" else stringResource(R.string.trek_asked_at, time)
-
-        WalkerStatus.NotAsked, WalkerStatus.Unknown -> stringResource(R.string.trek_can_join)
     }
+    val words = when (status) {
+        WalkerStatus.OnTrek -> R.string.trek_since
+        WalkerStatus.Finished -> R.string.trek_at
+        WalkerStatus.NotComing -> R.string.trek_answered_at
+        WalkerStatus.NoAnswer -> R.string.trek_asked_at
+        WalkerStatus.NotAsked, WalkerStatus.Unknown -> return stringResource(R.string.trek_can_join)
+    }
+    return if (since == null) "" else stringResource(words, momentText(since))
 }
 
 @Composable

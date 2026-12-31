@@ -1,14 +1,8 @@
 package com.trektalk.app.view.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.*
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -18,19 +12,13 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import com.trektalk.design.components.GROW_MILLIS
 import com.trektalk.design.components.GrownPages
 import com.trektalk.design.theme.Flow
-import com.trektalk.history.view.navigation.HistoryHome
-import com.trektalk.history.view.navigation.ProfileTrek
-import com.trektalk.history.view.navigation.TrekDetails
+import com.trektalk.history.view.navigation.*
 import com.trektalk.maps.view.navigation.NewArea
 import com.trektalk.maps.view.navigation.OfflineMapsHome
-import com.trektalk.profile.view.navigation.About
-import com.trektalk.profile.view.navigation.Settings
-import com.trektalk.profile.view.navigation.Statistics
+import com.trektalk.profile.view.navigation.*
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
-import com.trektalk.trek.view.navigation.Privacy
-import com.trektalk.trek.view.navigation.ProfileCheck
-import com.trektalk.trek.view.navigation.TrekHome
+import com.trektalk.trek.view.navigation.*
 import kotlin.reflect.KClass
 
 /**
@@ -42,14 +30,16 @@ private val MapScreens = setOf(TrekHome::class, TrekDetails::class, NewArea::cla
 /** Remembers where a finger came down, for the page that it opens. */
 internal class TappedPlaces {
     private var tap: Offset? = null
-    private var origin = TransformOrigin.Center
     private var at = 0L
 
     val grown = GrownPages()
 
+    /** For the page that only scales, because it is built in another feature. */
+    var origin = TransformOrigin.Center
+        private set
+
     /** Whether the page on its way in comes from another tab, so that a page with SOS can move what is below SOS. */
     var isFromTab = false
-        private set
 
     fun tapped(place: Offset, width: Int, height: Int) {
         tap = place
@@ -64,13 +54,6 @@ internal class TappedPlaces {
         if (!isFresh) origin = TransformOrigin.Center
         tap = null
     }
-
-    fun comes(change: PageChange) {
-        isFromTab = change == PageChange.Tab
-    }
-
-    /** For the page that only scales, because it is built in another feature. */
-    fun origin(): TransformOrigin = origin
 }
 
 private const val FRESH_NANOS = 1_000_000_000L
@@ -134,7 +117,7 @@ internal class PageTransitions(
     fun enter(pages: Pages): EnterTransition {
         val change = pages.change()
         val to = pages.targetState.screen()
-        places.comes(change)
+        places.isFromTab = change == PageChange.Tab
         places.grown.closing = null
         places.grown.opening = to.takeIf { change == PageChange.Page }
         return when (change) {
@@ -145,7 +128,7 @@ internal class PageTransitions(
             PageChange.Page -> if (to in GrowingPages) {
                 EnterTransition.None
             } else {
-                appear() + scaleIn(Flow.glide(width), SEED, places.origin())
+                appear() + scaleIn(Flow.glide(width), SEED, places.origin)
             }
         }
     }
@@ -163,7 +146,7 @@ internal class PageTransitions(
 
     fun popEnter(pages: Pages): EnterTransition {
         val change = pages.change()
-        places.comes(change)
+        places.isFromTab = change == PageChange.Tab
         places.grown.opening = null
         return when (change) {
             PageChange.WithMap, PageChange.Card -> EnterTransition.None
@@ -185,7 +168,7 @@ internal class PageTransitions(
             PageChange.Page -> if (isGrown) {
                 ExitTransition.None
             } else {
-                disappear() + scaleOut(Flow.glide(width), SEED, places.origin())
+                disappear() + scaleOut(Flow.glide(width), SEED, places.origin)
             }
         }
     }

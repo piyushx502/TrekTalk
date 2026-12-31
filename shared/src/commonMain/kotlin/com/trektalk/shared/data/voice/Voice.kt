@@ -1,47 +1,17 @@
 package com.trektalk.shared.data.voice
 
-import com.trektalk.shared.data.squad.SquadListener
-import com.trektalk.shared.data.squad.SquadRepository
-import com.trektalk.shared.data.squad.SquadStore
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.ReceivedMessage
-import com.trektalk.shared.domain.message.opusPacketsFrom
-import com.trektalk.shared.domain.message.toBytes
+import com.trektalk.shared.data.squad.*
+import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.steadyMillis
-import com.trektalk.shared.domain.voice.KEEP_TALKS_SECONDS
-import com.trektalk.shared.domain.voice.LiveTalks
-import com.trektalk.shared.domain.voice.MAX_TALK_PACKETS
-import com.trektalk.shared.domain.voice.MAX_TALK_WAIT_SECONDS
-import com.trektalk.shared.domain.voice.MissedTalk
-import com.trektalk.shared.domain.voice.NextSound
-import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
-import com.trektalk.shared.domain.voice.PACKETS_PER_PIECE
-import com.trektalk.shared.domain.voice.RecordingState
-import com.trektalk.shared.domain.voice.Speaker
-import com.trektalk.shared.domain.voice.TalkCutter
-import com.trektalk.shared.domain.voice.TalkId
-import com.trektalk.shared.domain.voice.TalkStatus
-import com.trektalk.shared.storage.OutboxMessage
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.VoiceMessage
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.domain.voice.*
+import com.trektalk.shared.storage.*
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.*
 
 /** Records, sends and plays talks. */
 class Voice(
@@ -103,12 +73,9 @@ class Voice(
     private fun forgetOld() {
         database.voiceDao().deleteBefore(now() - KEEP_TALKS_SECONDS)
         val dropped = database.messageDao().dropFromOutbox(TYPE, now() - MAX_TALK_WAIT_SECONDS)
-        if (dropped > 0 && squads()?.roomIds.orEmpty().all {
-                database.messageDao().countInOutbox(TYPE, it) == 0
-            }
-        ) {
-            notSent(MessageType.VoiceClip)
-        }
+        val isNoneLeft = dropped > 0 &&
+            squads()?.roomIds.orEmpty().all { database.messageDao().countInOutbox(TYPE, it) == 0 }
+        if (isNoneLeft) notSent(MessageType.VoiceClip)
     }
 
     // Talking
@@ -177,36 +144,31 @@ class Voice(
     // Listening
 
     override fun received(roomId: String, message: ReceivedMessage, live: Boolean) {
-        val senderId = message.id.senderId
         when (val content = message.content) {
-            // What is not played aloud is listed as missed as soon as the whole talk arrives.
-            is Content.VoiceChunk -> if (live && squads()?.playsAloud(roomId) != false &&
-                this.live.add(senderId, content, millis())
-            ) {
-                rooms.update { it + (TalkId(senderId, content.talkId) to roomId) }
-                arrived.trySend(Unit)
-            }
-
-            is Content.VoiceClip -> {
-                val length = content.opusPackets.size
-                if (length !in 1..MAX_TALK_PACKETS || now() - message.time > KEEP_TALKS_SECONDS) return
-                val isLive = this.live.isLive(TalkId(senderId, content.talkId))
-                database.voiceDao().add(
-                    VoiceMessage(
-                        roomId,
-                        senderId,
-                        content.talkId,
-                        nameOf(roomId, senderId),
-                        message.time,
-                        length * OPUS_PACKET_MILLIS,
-                        content.opusPackets.toBytes(),
-                        if (isLive) RecordingState.Arriving else RecordingState.New,
-                    ),
-                )
-            }
-
+            is Content.VoiceChunk -> if (live) playSoon(roomId, message.id.senderId, content)
+            is Content.VoiceClip -> save(roomId, message, content)
             else -> Unit
         }
+    }
+
+    /** What is not played aloud is listed as missed as soon as the whole talk arrives. */
+    private fun playSoon(roomId: String, senderId: Long, piece: Content.VoiceChunk) {
+        if (squads()?.playsAloud(roomId) == false || !live.add(senderId, piece, millis())) return
+        rooms.update { it + (TalkId(senderId, piece.talkId) to roomId) }
+        arrived.trySend(Unit)
+    }
+
+    private fun save(roomId: String, message: ReceivedMessage, talk: Content.VoiceClip) {
+        val senderId = message.id.senderId
+        val length = talk.opusPackets.size
+        if (length !in 1..MAX_TALK_PACKETS || now() - message.time > KEEP_TALKS_SECONDS) return
+        val isLive = live.isLive(TalkId(senderId, talk.talkId))
+        database.voiceDao().add(
+            VoiceMessage(
+                roomId, senderId, talk.talkId, nameOf(roomId, senderId), message.time, length * OPUS_PACKET_MILLIS,
+                talk.opusPackets.toBytes(), if (isLive) RecordingState.Arriving else RecordingState.New,
+            ),
+        )
     }
 
     private fun nameOf(roomId: String, senderId: Long) =
@@ -289,32 +251,26 @@ class Voice(
             return
         }
         if (talkJob?.isActive == true) return
-        missedTurn = turns.start(scope, isRecording = false) {
-            val packets = withContext(io) {
-                database.voiceDao().sound(talk.roomId, talk.senderId, talk.talkId)
-            }
-                ?.let(::opusPacketsFrom) ?: return@start
-            mutablePlaying.value = id
-            try {
-                for ((i, part) in packets.chunked(PACKETS_PER_PIECE).withIndex()) {
-                    if (!loudspeaker.tryToPlay(part)) break
-                    if (i == 0) {
-                        withContext(io) {
-                            database.voiceDao()
-                                .change(
-                                    talk.roomId,
-                                    talk.senderId,
-                                    talk.talkId,
-                                    RecordingState.New,
-                                    RecordingState.Played,
-                                )
-                        }
+        missedTurn = turns.start(scope, isRecording = false) { playMissed(talk, id) }
+    }
+
+    private suspend fun playMissed(talk: MissedTalk, id: TalkId) {
+        val talks = database.voiceDao()
+        val sound = withContext(io) { talks.sound(talk.roomId, talk.senderId, talk.talkId) } ?: return
+        val packets = opusPacketsFrom(sound)
+        mutablePlaying.value = id
+        try {
+            for ((i, part) in packets.chunked(PACKETS_PER_PIECE).withIndex()) {
+                if (!loudspeaker.tryToPlay(part)) break
+                if (i == 0) {
+                    withContext(io) {
+                        talks.change(talk.roomId, talk.senderId, talk.talkId, RecordingState.New, RecordingState.Played)
                     }
                 }
-            } finally {
-                loudspeaker.free()
-                mutablePlaying.value = null
             }
+        } finally {
+            loudspeaker.free()
+            mutablePlaying.value = null
         }
     }
 

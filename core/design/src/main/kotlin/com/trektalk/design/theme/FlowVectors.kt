@@ -1,10 +1,6 @@
 package com.trektalk.design.theme
 
-import androidx.compose.animation.core.AnimationVector
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.AnimationVector2D
-import androidx.compose.animation.core.AnimationVector3D
-import androidx.compose.animation.core.AnimationVector4D
+import androidx.compose.animation.core.*
 
 /** Compose keeps the parts of its vectors to itself, so each size is taken apart here. */
 internal fun AnimationVector.part(index: Int): Float = when (this) {

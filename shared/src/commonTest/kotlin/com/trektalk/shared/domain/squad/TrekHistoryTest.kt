@@ -2,11 +2,7 @@ package com.trektalk.shared.domain.squad
 
 import com.trektalk.shared.domain.message.MessageId
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 private const val RAVI = 1L
 private const val MEERA = 2L

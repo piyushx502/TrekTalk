@@ -51,17 +51,16 @@ private fun kilometers(
     val whole = (total / KILOMETER).toInt()
     val last = total.takeIf { it - whole * KILOMETER >= LEAST_PIECE_METERS }
     val ends = List(whole) { (it + 1) * KILOMETER } + listOfNotNull(last)
-    var from = 0.0
+    val all = mutableListOf<Kilometer>()
     var begin = trek.startedAt
-    val all = ends.mapIndexed { i, to ->
+    for (to in ends) {
+        val from = all.lastOrNull()?.to ?: 0.0
         // Rests count, as they do in the average pace. So the times start and end with the trek.
         val end = if (to == total) trek.endedAt ?: points.last().time else timeAt(to, points, walked)
         val rise = if (climb.isEmpty()) null else heightAt(to, climb) - heightAt(from, climb)
         // The phone's clock may have been set back on the way.
-        Kilometer(i + 1, from, to, (end - begin).coerceAtLeast(0), rise).also {
-            from = to
-            begin = end
-        }
+        all += Kilometer(all.size + 1, from, to, (end - begin).coerceAtLeast(0), rise)
+        begin = end
     }
     val fastest = all.filter { it.isWhole }.takeIf { it.size > 1 }?.minBy { it.millis }
     return all.map { if (it == fastest) it.copy(isFastest = true) else it }

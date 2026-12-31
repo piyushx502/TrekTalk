@@ -1,5 +1,6 @@
 # TrekTalk
 
+- To find where to change something, open `specs/architecture/code-map.md` first instead of reading all the code. Look there for a shared part before building a new one, and update its lines when files are added, moved or deleted.
 - The owner does not write code. Explain in plain language, and give exact steps for anything they must do.
 - Before writing code for a step, write a short plain-language spec in `specs/features/` (for example `specs/features/0002-message-format.md`): what the user sees, the rules, what happens when things go wrong, and how we will test it. Then wait for the owner's approval before coding.
 - Push a finished phase to GitHub and merge it into `main` when all tests pass. Ask before adding features or changing a decision.

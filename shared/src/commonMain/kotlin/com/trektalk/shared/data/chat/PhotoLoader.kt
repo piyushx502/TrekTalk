@@ -8,27 +8,11 @@ import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.storage.PhotoOnServer
 import com.trektalk.shared.storage.TrekDatabase
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val LONGEST_PAUSE_SECONDS = 60L
 
@@ -111,11 +95,7 @@ internal class PhotoLoader(
         val key = roomId to id
         // It is on its way already. Starting again would only take longer.
         loading.first { key !in it }
-        taps.now {
-            turn.withLock {
-                get(roomId, id)
-            }
-        }
+        taps.now { turn.withLock { get(roomId, id) } }
     }
 
     /** It may have come or have been deleted while this waited for its turn. */

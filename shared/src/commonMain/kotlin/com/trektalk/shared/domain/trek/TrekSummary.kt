@@ -1,8 +1,6 @@
 package com.trektalk.shared.domain.trek
 
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.hypot
+import kotlin.math.*
 
 /** A place in a small drawing of a route. The middle is 0, and the longer side reaches from -0.5 to 0.5. */
 data class ShapePoint(val x: Float, val y: Float)

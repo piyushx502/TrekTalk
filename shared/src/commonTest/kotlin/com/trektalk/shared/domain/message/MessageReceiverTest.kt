@@ -1,15 +1,8 @@
 package com.trektalk.shared.domain.message
 
-import com.trektalk.shared.domain.crypto.FORMAT_VERSION
-import com.trektalk.shared.domain.crypto.Header
-import com.trektalk.shared.domain.crypto.MAX_MESSAGE_BYTES
-import com.trektalk.shared.domain.crypto.MessageCrypto
+import com.trektalk.shared.domain.crypto.*
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class MessageReceiverTest {
     private class Memory : AcceptedMessages {
@@ -87,13 +80,6 @@ class MessageReceiverTest {
     fun `a time in the future becomes the arrival time`() {
         receive(sender.seal(hello, now + 1_000_000))
         assertEquals(now, handled.single().time)
-    }
-
-    @Test
-    fun `an SOS is old after 10 minutes`() {
-        receive(sender.seal(Content.Sos(1, null, ""), now - 600))
-        assertFalse(handled.single().isOldSos(now))
-        assertTrue(handled.single().isOldSos(now + 1))
     }
 
     @Test

@@ -1,9 +1,7 @@
 package com.trektalk.shared.domain.message
 
 import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.crypto.FORMAT_VERSION
-import com.trektalk.shared.domain.crypto.Header
-import com.trektalk.shared.domain.crypto.MessageCrypto
+import com.trektalk.shared.domain.crypto.*
 
 /** Older positions and SOS messages are refused, so the list of accepted messages can be cleaned up. */
 const val MAX_AGE_SECONDS = 48 * 60 * 60L
@@ -57,8 +55,6 @@ data class ReceivedMessage(
     val storedAt: Long? = null,
 ) {
     val moment: Moment get() = Moment(id.session, id.seq, time)
-
-    fun isOldSos(now: Long): Boolean = content is Content.Sos && now - time > SOS_FRESH_SECONDS
 }
 
 enum class ReceiveResult {

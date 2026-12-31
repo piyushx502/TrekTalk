@@ -1,28 +1,14 @@
 package com.trektalk.history.view.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.components.find
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.GLIDE_MILLIS
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.flowing
-import com.trektalk.design.theme.following
-import com.trektalk.design.theme.leading
+import com.trektalk.design.theme.*
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -67,9 +53,9 @@ internal class KilometerMark(first: Int?) {
 }
 
 @Composable
-internal fun rememberKilometerMark(marked: () -> Marked): KilometerMark {
-    val mark = remember { KilometerMark(marked().kilometer) }
-    LaunchedEffect(mark, marked) { snapshotFlow { marked().kilometer }.collectLatest { mark.goTo(it) } }
+internal fun rememberKilometerMark(marks: TrekMarks): KilometerMark {
+    val mark = remember { KilometerMark(marks.kilometer) }
+    LaunchedEffect(mark, marks) { snapshotFlow { marks.kilometer }.collectLatest { mark.goTo(it) } }
     return mark
 }
 

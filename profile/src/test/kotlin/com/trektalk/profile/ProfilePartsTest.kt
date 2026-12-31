@@ -1,25 +1,11 @@
 package com.trektalk.profile
 
 import android.app.Application
+import com.trektalk.design.components.firstLetter
+import com.trektalk.design.components.formatMegabytes
 import com.trektalk.design.components.numberFrom
-import com.trektalk.profile.view.components.NameProblem
-import com.trektalk.profile.view.components.barHeight
-import com.trektalk.profile.view.components.dayText
-import com.trektalk.profile.view.components.dayToShow
-import com.trektalk.profile.view.components.firstLetter
-import com.trektalk.profile.view.components.flatCalendar
-import com.trektalk.profile.view.components.hoursText
-import com.trektalk.profile.view.components.kilometersText
-import com.trektalk.profile.view.components.licenceName
-import com.trektalk.profile.view.components.mapsSquare
-import com.trektalk.profile.view.components.megabytesText
-import com.trektalk.profile.view.components.metersText
-import com.trektalk.profile.view.components.monthLetter
-import com.trektalk.profile.view.components.monthName
-import com.trektalk.profile.view.components.nameProblem
-import com.trektalk.profile.view.components.readLicences
-import com.trektalk.profile.view.components.spokenHours
-import com.trektalk.profile.view.components.unfinished
+import com.trektalk.design.components.weekdayText
+import com.trektalk.profile.view.components.*
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.Place
@@ -46,15 +32,15 @@ class ProfilePartsTest {
         assertEquals("61:40 h", hoursText(totals.durationMillis))
         assertEquals("0:05 h", hoursText(5 * 60_000L))
         assertEquals("61 hours, 40 minutes", spokenHours(totals.durationMillis))
-        assertEquals("64 MB", megabytesText(64_000_000))
-        assertEquals("0 MB", megabytesText(0))
-        assertEquals("< 1 MB", megabytesText(500))
+        assertEquals("64 MB", formatMegabytes(64_000_000))
+        assertEquals("0 MB", formatMegabytes(0))
+        assertEquals("< 1 MB", formatMegabytes(500))
     }
 
     @Test
     fun `a day has its year only if it is another one`() {
-        assertEquals("Sunday, October 11", dayText(longest.startedAt, LocalDate.of(2026, 12, 24)))
-        assertEquals("Sunday, October 11, 2026", dayText(longest.startedAt, LocalDate.of(2027, 1, 1)))
+        assertEquals("Sunday, October 11", weekdayText(longest.startedAt, LocalDate.of(2026, 12, 24)))
+        assertEquals("Sunday, October 11, 2026", weekdayText(longest.startedAt, LocalDate.of(2027, 1, 1)))
     }
 
     @Test

@@ -1,10 +1,7 @@
 package com.trektalk.squad
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithText
@@ -13,31 +10,12 @@ import androidx.compose.ui.unit.dp
 import com.trektalk.design.Look
 import com.trektalk.design.Pictures
 import com.trektalk.design.components.SheetContent
+import com.trektalk.design.components.SheetHead
 import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.Notice
-import com.trektalk.shared.domain.squad.Role
-import com.trektalk.shared.domain.squad.SquadNotice
-import com.trektalk.shared.domain.squad.SquadPicture
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.squad.view.components.AddContent
-import com.trektalk.squad.view.components.CreateContent
-import com.trektalk.squad.view.components.DetailsContent
-import com.trektalk.squad.view.components.DetailsHead
-import com.trektalk.squad.view.components.DetailsWays
-import com.trektalk.squad.view.components.InviteContent
-import com.trektalk.squad.view.components.JoinContent
-import com.trektalk.squad.view.components.LookContent
-import com.trektalk.squad.view.components.Me
-import com.trektalk.squad.view.components.NoticeContent
-import com.trektalk.squad.view.components.OfferedContent
-import com.trektalk.squad.view.components.PersonContent
-import com.trektalk.squad.view.components.PushQuestionContent
-import com.trektalk.squad.view.components.SheetBody
-import com.trektalk.squad.view.components.SheetHead
-import com.trektalk.squad.view.components.SureContent
-import com.trektalk.squad.view.components.positionText
-import com.trektalk.squad.view.components.rememberLookDraft
+import com.trektalk.shared.domain.squad.*
+import com.trektalk.squad.view.components.*
+import com.trektalk.squad.view.components.details.*
+import com.trektalk.squad.view.components.list.*
 import org.junit.Test
 
 /** Sheets have a window of their own, so what stands in them is drawn alone. */

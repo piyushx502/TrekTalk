@@ -2,11 +2,7 @@ package com.trektalk.shared.domain.crypto
 
 import com.trektalk.shared.domain.message.MAX_NAME_BYTES
 import com.trektalk.shared.domain.message.MessageLayout
-import com.trektalk.shared.domain.squad.MAX_PICTURE_BYTES
-import com.trektalk.shared.domain.squad.MAX_SQUAD_NAME
-import com.trektalk.shared.domain.squad.SQUAD_COLORS
-import com.trektalk.shared.domain.squad.SquadLook
-import com.trektalk.shared.domain.squad.cleanSquadName
+import com.trektalk.shared.domain.squad.*
 import kotlin.io.encoding.Base64
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray

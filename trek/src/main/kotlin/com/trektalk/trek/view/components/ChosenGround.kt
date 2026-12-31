@@ -1,8 +1,6 @@
 package com.trektalk.trek.view.components
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -11,10 +9,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.toSize
-import com.trektalk.design.components.FlowMark
-import com.trektalk.design.components.flowMark
-import com.trektalk.design.components.markPlace
-import com.trektalk.design.components.rememberFlowMark
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.LocalPageColors
 
 /** The grounds of several choices, and the mark of the chosen one, which flows over them. */

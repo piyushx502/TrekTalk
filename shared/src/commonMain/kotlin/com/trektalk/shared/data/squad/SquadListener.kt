@@ -1,12 +1,7 @@
 package com.trektalk.shared.data.squad
 
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.ReceivedMessage
-import com.trektalk.shared.storage.Lane
-import com.trektalk.shared.storage.MemberEntity
-import com.trektalk.shared.storage.OutboxMessage
+import com.trektalk.shared.domain.message.*
+import com.trektalk.shared.storage.*
 
 /** Goes into the outbox after something else, with the identity that it has already. */
 class FollowUp(val content: Content, val capturedAt: Long, val id: MessageId)
@@ -20,7 +15,7 @@ interface SquadListener {
     fun queued(roomId: String, message: ReceivedMessage, outboxId: Long) = Unit
 
     /** A message from the outbox is stored on the server. Called inside the transaction that removes it. */
-    fun sent(message: OutboxMessage)
+    fun sent(message: OutboxMessage) = Unit
 
     /**
      * What may be sent only after this [message], which the server keeps under [storedId]. Called after [sent] and in
@@ -29,7 +24,7 @@ interface SquadListener {
     fun followUp(message: OutboxMessage, storedId: String): FollowUp? = null
 
     /** The server will never take this message. */
-    fun notSent(type: MessageType)
+    fun notSent(type: MessageType) = Unit
 
     /** Like [notSent], for those who need to know which message. Called inside the transaction that removes it. */
     fun refused(message: OutboxMessage) {

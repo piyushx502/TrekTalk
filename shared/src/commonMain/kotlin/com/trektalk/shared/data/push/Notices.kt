@@ -7,26 +7,10 @@ import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.sos.OwnSos
 import com.trektalk.shared.domain.sos.SosAlert
-import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.TrekQuestion
-import com.trektalk.shared.domain.squad.TrekStatus
-import com.trektalk.shared.storage.ChatDao
-import com.trektalk.shared.storage.ChatKind
-import com.trektalk.shared.storage.LocalSettings
-import com.trektalk.shared.storage.UnreadMessage
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import com.trektalk.shared.domain.squad.*
+import com.trektalk.shared.storage.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -255,8 +239,7 @@ class Notices(
             val squad = now.found.squads[roomId]
             if (squad == null || squad.isMuted || isOpen(now, roomId)) continue
             val notice = Notice.Messages(
-                roomId, squad.title, unread.size, unread.map { it.name }.distinct(),
-                kindOf(unread),
+                roomId, squad.title, unread.size, unread.map { it.name }.distinct(), kindOf(unread),
             )
             wanted += notice.tag
             val isNew = known != null && unread.any { (roomId to it.id) !in known }
@@ -285,9 +268,10 @@ class Notices(
         for ((roomId, requests) in now.found.requests) {
             for (request in requests) {
                 val notice = Notice.WantsToJoin(roomId, request.id, request.name, now.found.squads[roomId]?.title)
-                all += "$roomId ${request.id}"
+                val key = "$roomId ${request.id}"
+                all += key
                 wanted += notice.tag
-                if ("$roomId ${request.id}" in told) continue
+                if (key in told) continue
                 remove(Notice.General.Request)
                 // The chat itself shows it at the top.
                 if (!isOpen(now, roomId)) show(notice, if (now.place.isVisible) Manner.Quiet else Manner.Normal)
@@ -308,9 +292,8 @@ class Notices(
             all += asking.questions.map { it.first }
             if (squad.isMuted) continue
             val (_, question) = asking.questions.lastOrNull { it.second.isForMe } ?: asking.questions.last()
-            val notice = Notice.TrekStarts(
-                roomId, squad.title, asking.names[question.id.senderId], question.isForMe,
-            )
+            val name = asking.names[question.id.senderId]
+            val notice = Notice.TrekStarts(roomId, squad.title, name, question.isForMe)
             val new = asking.questions.filter { it.first !in told }.map { it.second }
             if (new.isNotEmpty()) remove(Notice.General.Trek)
             when {
@@ -331,24 +314,20 @@ class Notices(
     }
 
     /** Never the alarm of an SOS, and no sound during the own SOS. */
-    private fun mannerOfTrek(now: Now, roomId: String): Manner {
-        if (now.place.isVisible || now.found.own != null) return Manner.Quiet
-        return if (mayRing(roomId, TREK_SOUNDS, TREK_SOUND_SECONDS)) Manner.Normal else Manner.Quiet
-    }
+    private fun mannerOfTrek(now: Now, roomId: String): Manner =
+        if (now.found.own != null) Manner.Quiet else mannerOf(now, roomId, TREK_SOUNDS, TREK_SOUND_SECONDS)
 
     /** Messages of one squad, or without a squad, make a sound at most once a minute. */
-    private fun mannerOf(now: Now, roomId: String): Manner {
-        if (now.place.isVisible) return Manner.Quiet
-        return if (mayRing(roomId, SOUNDS, SOUND_SECONDS)) Manner.Normal else Manner.Quiet
-    }
+    private fun mannerOf(
+        now: Now, roomId: String, name: String = SOUNDS, seconds: Long = SOUND_SECONDS,
+    ): Manner = if (!now.place.isVisible && mayRing(roomId, name, seconds)) Manner.Normal else Manner.Quiet
 
     /** True at most once in so many [seconds]. The last times are saved under [name]. */
     private fun mayRing(roomId: String, name: String, seconds: Long): Boolean {
         val time = now()
-        val sounds = settings.texts(name).associate { it.substringAfter(' ') to it.substringBefore(' ').toLong() }
-            .filterValues { time - it in 0 until seconds }
+        val sounds = settings.times(name).filterValues { time - it in 0 until seconds }
         if (roomId in sounds || ALL in sounds) return false
-        settings.setTexts(name, (sounds + (roomId to time)).map { (room, at) -> "$at $room" }.toSet())
+        settings.setTimes(name, sounds + (roomId to time))
         return true
     }
 
@@ -364,3 +343,10 @@ class Notices(
         const val ALL = "all"
     }
 }
+
+/** When something last happened in each squad, by roomId and in Unix seconds. */
+internal fun LocalSettings.times(name: String): Map<String, Long> =
+    texts(name).associate { it.substringAfter(' ') to it.substringBefore(' ').toLong() }
+
+internal fun LocalSettings.setTimes(name: String, times: Map<String, Long>) =
+    setTexts(name, times.map { (roomId, time) -> "$time $roomId" }.toSet())

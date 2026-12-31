@@ -3,9 +3,7 @@ package com.trektalk.shared.data.squad
 import com.trektalk.shared.domain.squad.MAX_PICTURE_BYTES
 import com.trektalk.shared.storage.LocalSettings
 import kotlin.io.encoding.Base64
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 /** This phone's picture. It is the same in all squads, and there without any squad. */
 class OwnPicture(private val settings: LocalSettings) {

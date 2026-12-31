@@ -3,27 +3,15 @@ package com.trektalk.app.phone
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Build
-import android.os.Bundle
-import android.os.Looper
-import android.os.SystemClock
+import android.location.*
+import android.os.*
 import android.util.Log
+import com.trektalk.design.components.hasPermission
 import com.trektalk.shared.data.chat.PlaceFinder
 import com.trektalk.shared.domain.chat.FoundPlace
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 /** A place may be this old when it is sent. */
 private const val FRESH_SECONDS = 60L
@@ -44,22 +32,24 @@ class PhonePlaceFinder(private val context: Context, private val background: Cor
     private val manager = context.getSystemService(LocationManager::class.java)
 
     override suspend fun find(): PlaceFinder.Result = withContext(background) {
-        when {
-            !isAllowed() -> PlaceFinder.Result.NotAllowed
-            !manager.isLocationEnabled -> PlaceFinder.Result.SwitchedOff
-            else -> search()?.let { PlaceFinder.Result.Found(it) } ?: when {
-                // Any of these can change while the app is looking.
-                !isAllowed() -> PlaceFinder.Result.NotAllowed
-                !manager.isLocationEnabled -> PlaceFinder.Result.SwitchedOff
-                else -> PlaceFinder.Result.NotFound
-            }
-        }
+        obstacle()?.let { return@withContext it }
+        val place = search()
+        if (place != null) return@withContext PlaceFinder.Result.Found(place)
+        // The permission or the switch can change while the app is looking.
+        obstacle() ?: PlaceFinder.Result.NotFound
+    }
+
+    /** What keeps the app from looking for a place, or null. */
+    private fun obstacle(): PlaceFinder.Result? = when {
+        !isAllowed() -> PlaceFinder.Result.NotAllowed
+        !manager.isLocationEnabled -> PlaceFinder.Result.SwitchedOff
+        else -> null
     }
 
     /** The approximate location is enough: the user sees how inexact it is. */
     private fun isAllowed() =
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+            .any { context.hasPermission(it) }
 
     private suspend fun search(): FoundPlace? = coroutineScope {
         val best = MutableStateFlow(lastKnown())

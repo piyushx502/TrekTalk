@@ -3,71 +3,35 @@ package com.trektalk.trek
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.InApp
-import com.trektalk.design.Look
-import com.trektalk.design.Pictures
+import com.trektalk.design.*
 import com.trektalk.design.components.SheetContent
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.SosRed
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
-import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.theme.*
 import com.trektalk.shared.data.push.PushState
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.squad.Marker
-import com.trektalk.shared.domain.squad.MarkerLook
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.trek.TrackPoint
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.squad.*
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.trackStats
 import com.trektalk.shared.presentation.push.TestAlarm
 import com.trektalk.shared.presentation.trek.Company
 import com.trektalk.shared.presentation.trek.TrekState
+import com.trektalk.trek.view.components.*
 import com.trektalk.trek.view.components.Check
-import com.trektalk.trek.view.components.CompanyContent
-import com.trektalk.trek.view.components.CompanyQuestion
-import com.trektalk.trek.view.components.ContactContent
-import com.trektalk.trek.view.components.FinishContent
-import com.trektalk.trek.view.components.JoinCase
-import com.trektalk.trek.view.components.JoinContent
-import com.trektalk.trek.view.components.LocationOffContent
-import com.trektalk.trek.view.components.TrekCheckKey
-import com.trektalk.trek.view.components.WhoContent
-import com.trektalk.trek.view.components.pushCheck
-import com.trektalk.trek.view.screens.PrivacyScreen
-import com.trektalk.trek.view.screens.TrekCheckScreen
-import com.trektalk.trek.view.screens.TrekScreen
+import com.trektalk.trek.view.screens.*
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -581,9 +545,8 @@ private fun RedBar() = Text(
 
 @Composable
 private fun Trek(state: TrekState, open: Int, isAllowed: Boolean = true, isDenied: Boolean = !isAllowed) = TrekScreen(
-    state, isAllowed, isDenied, sosButton = { Sos(it) }, checkButton = { TrekCheckKey(open) {} },
-    onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> }, onFinish = {},
-    onFinishInterrupted = {}, onCompany = { _, _ -> }, hasContact = true, onContact = {},
+    state, TrekUser(isAllowed, isDenied, hasContact = true), NoTrekActions, sosButton = { Sos(it) },
+    checkButton = { TrekCheckKey(open) {} },
     background = Dispatchers.Unconfined,
 )
 

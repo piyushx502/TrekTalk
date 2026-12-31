@@ -1,43 +1,16 @@
 package com.trektalk.shared.data.squad
 
 import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.ReceivedMessage
-import com.trektalk.shared.domain.message.TrekStep
+import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.secondsNow
-import com.trektalk.shared.domain.squad.SquadTrek
-import com.trektalk.shared.domain.squad.TrekCompany
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.squad.TrekHistory
-import com.trektalk.shared.domain.squad.TrekStatus
-import com.trektalk.shared.domain.squad.TrekWordKind
-import com.trektalk.shared.storage.ChatKind
-import com.trektalk.shared.storage.ChatRoom
-import com.trektalk.shared.storage.ChatRow
-import com.trektalk.shared.storage.MemberEntity
-import com.trektalk.shared.storage.OutboxMessage
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.TrekNoteRow
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.storage.*
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /** So often a phone on a trek says that it is still there. */
 private const val SIGN_SECONDS = 30 * 60L
@@ -50,11 +23,11 @@ private const val SAME_SECONDS = 5L
 @Suppress("FunctionNaming") // Stands in for a constructor.
 internal fun TrekHistory(
     roomId: String, notes: List<TrekNoteRow>, members: List<MemberEntity>, ownId: Long, now: Long,
-) = TrekHistory(
-    notes.filter { it.roomId == roomId }.map { it.toWord() }, ownId,
-    members.filter { it.roomId == roomId }.map { it.senderId }.toSet() + ownId, now,
-    members.filter { it.roomId == roomId }.associate { it.senderId to (it.lastSeen ?: 0) },
-)
+): TrekHistory {
+    val words = notes.filter { it.roomId == roomId }.map { it.toWord() }
+    val lastSeen = members.filter { it.roomId == roomId }.associate { it.senderId to (it.lastSeen ?: 0) }
+    return TrekHistory(words, ownId, lastSeen.keys + ownId, now, lastSeen)
+}
 
 /**
  * The trek that is running in each squad, by roomId. While there is one, it looks again every minute, because silence
@@ -217,13 +190,17 @@ class SquadTreks(
         notes.add(note)
         if (note.kind == TrekWordKind.StillHere) notes.dropOldSigns(roomId, note.id.senderId)
         addLine(note, isMine = outboxId != null)
+        updateSilent(roomId)
+    }
+
+    /** Whoever was heard again is not silent any more. */
+    private fun updateSilent(roomId: String) {
         val silent = history(roomId).silent.map { person ->
             ChatRow(
                 roomId, MessageId(person.senderId, person.since.toInt(), 0), ChatKind.TrekSilent, person.time,
                 person.time + KEEP_CHAT_SECONDS, isMine = person.senderId == store.senderId(roomId),
             )
         }
-        // Whoever was heard again is not silent any more.
         val known = chat.ofKind(roomId, ChatKind.TrekSilent).associateBy { it.id }
         val wanted = silent.associateBy { it.id }
         for ((id, row) in known) if (wanted[id]?.time != row.time) chat.delete(roomId, id)
@@ -257,34 +234,29 @@ class SquadTreks(
 
     /** One line for each start and end, although it comes in two messages, in any order. */
     private fun addLine(note: TrekNoteRow, isMine: Boolean) {
-        val kind = when (note.kind) {
-            TrekWordKind.Started -> ChatKind.TrekStarted
-            TrekWordKind.Joined -> ChatKind.TrekJoined
-            TrekWordKind.Finished -> ChatKind.TrekEnded
-            TrekWordKind.NotComing, TrekWordKind.StillHere -> return
-            TrekWordKind.OldStarted, TrekWordKind.OldEnded -> null
-        }
-        val isEnd = note.kind == TrekWordKind.Finished || note.kind == TrekWordKind.OldEnded
-        val same = notes.all(note.roomId).filter { other ->
+        val line = note.kind.line ?: return
+        val isEnd = line == ChatKind.TrekEnded
+        val (old, new) = notes.all(note.roomId).filter { other ->
             other.id.senderId == note.id.senderId && other.id != note.id &&
-                other.time in note.time - SAME_SECONDS..note.time + SAME_SECONDS
-        }
-        if (kind == null) {
-            val newer = if (isEnd) {
-                setOf(TrekWordKind.Finished)
-            } else {
-                setOf(TrekWordKind.Started, TrekWordKind.Joined)
-            }
-            if (same.any { it.kind in newer }) return
-        } else {
-            val older = if (isEnd) TrekWordKind.OldEnded else TrekWordKind.OldStarted
-            same.filter { it.kind == older }.forEach { chat.delete(note.roomId, it.id) }
-        }
-        val shown = kind ?: if (isEnd) ChatKind.TrekEnded else ChatKind.TrekStarted
-        chat.add(ChatRow(note.roomId, note.id, shown, note.time, note.time + KEEP_CHAT_SECONDS, isMine))
+                other.time in note.time - SAME_SECONDS..note.time + SAME_SECONDS &&
+                other.kind.line != null && (other.kind.line == ChatKind.TrekEnded) == isEnd
+        }.partition { it.kind.isOld }
+        // The newer message says more, so its line stays.
+        if (note.kind.isOld && new.isNotEmpty()) return
+        if (!note.kind.isOld) old.forEach { chat.delete(note.roomId, it.id) }
+        chat.add(ChatRow(note.roomId, note.id, line, note.time, note.time + KEEP_CHAT_SECONDS, isMine))
     }
 
+    private val TrekWordKind.isOld get() = this == TrekWordKind.OldStarted || this == TrekWordKind.OldEnded
+
+    /** Null if the chat does not show it. */
+    private val TrekWordKind.line: ChatKind?
+        get() = when (this) {
+            TrekWordKind.Started, TrekWordKind.OldStarted -> ChatKind.TrekStarted
+            TrekWordKind.Joined -> ChatKind.TrekJoined
+            TrekWordKind.Finished, TrekWordKind.OldEnded -> ChatKind.TrekEnded
+            TrekWordKind.NotComing, TrekWordKind.StillHere -> null
+        }
+
     override fun keyReceived(roomId: String) = looks.update { it + 1 }
-    override fun sent(message: OutboxMessage) = Unit
-    override fun notSent(type: MessageType) = Unit
 }
