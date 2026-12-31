@@ -4,7 +4,7 @@ Everything here is in `:core:design`. It is built on Material 3. All pages have 
 
 - **SOS comes first.** It is red, and nothing else is. It always has a warning sign beside its word, and nothing ever lies over it.
 - **The main button** is a dark green pill, and there is one on a page. The other choice beside it is a pale pill.
-- **Shapes have a meaning.** A filled square ends something, and Talk is a rounded square in the middle of the tabs. On the map, the mark of an SOS is a circle, like the dots that mark the own place and a chosen place.
+- **Shapes have a meaning.** A filled square ends something, and Talk is a rounded square in the middle of the tabs. **A circle is a person**, on the map and everywhere else, and a square with round corners is a squad. The mark of an SOS on the map is a red circle.
 - What is measured never shows invented data. Without data there is a pale line or a dash.
 - Flat. No shadows, gradients or glow.
 
@@ -145,10 +145,10 @@ The map is light in dark mode too, so its colours never change. The route and th
 
 | Marker | Meaning |
 |---|---|
-| Dark, full square | Heard from within the last 2 minutes |
-| Dark frame, white name plate | 2 to 10 minutes ago |
-| Grey frame, white name plate | More than 10 minutes ago |
-| SOS red, round and larger, with an exclamation mark | This person sent an SOS |
+| Picture with a dark frame, or white letter on dark; an arrow if the direction is known | Heard from within the last 2 minutes |
+| Paler picture, or dark letter on white; white name plate, no arrow | 2 to 10 minutes ago |
+| Grey picture or letter, grey frame, white name plate, no arrow | More than 10 minutes ago |
+| SOS red, with an exclamation mark and without a picture. It is smaller than a person and lies above everybody | This person sent an SOS |
 
 A marker always has a name. It never disappears without a reason, because the last known place matters.
 

@@ -194,7 +194,7 @@ private fun CropSquare(
     val spoken = stringResource(R.string.profile_picture_move_hint)
     val ground = LocalPageColors.current.tile
     val image = remember(photo) { photo?.asImageBitmap() }
-    val corner = side * 0.33f
+    val corner = side / 2
     Canvas(
         Modifier.size(side).growsFrom(Alignment.Center, DpSize(Space.l, Space.l), corner, opened)
             .clip(RoundedCornerShape(corner)).semantics { contentDescription = spoken }
