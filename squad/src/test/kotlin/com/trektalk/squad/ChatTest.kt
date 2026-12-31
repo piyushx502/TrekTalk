@@ -60,6 +60,7 @@ import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.squad.LinkState
 import com.trektalk.shared.domain.voice.Speaker
 import com.trektalk.shared.presentation.chat.ChatState
+import com.trektalk.shared.presentation.chat.ChatViewModel
 import com.trektalk.shared.presentation.voice.VoiceState
 import com.trektalk.squad.view.components.ChatPlace
 import com.trektalk.squad.view.components.RecordWays
@@ -71,6 +72,9 @@ import com.trektalk.squad.view.screens.ChatActions
 import com.trektalk.squad.view.screens.ChatScreen
 import com.trektalk.squad.view.screens.ChatSounds
 import com.trektalk.squad.view.screens.SquadActions
+import com.trektalk.squad.view.screens.actionsOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -163,6 +167,21 @@ class ChatTest {
     private val microphone get() = rule.onNodeWithContentDescription("Record a voice message")
 
     // The trek of the squad
+
+    @Test
+    fun `the page of a chat passes on every way out of it`() {
+        val here = Dispatchers.Unconfined
+        val viewModel = ChatViewModel("trek", null, null, CoroutineScope(here), here)
+        val ways = actionsOf(
+            viewModel, { done += "back" }, { done += "open $it" }, { done += "gone" }, { done += "sos ${it.name}" },
+            { done += "join trek" },
+        )
+        ways.onBack()
+        ways.onOpen("other")
+        ways.onGone()
+        ways.onJoinTrek()
+        assertEquals(listOf("back", "open other", "gone", "join trek"), done)
+    }
 
     @Test
     fun `while a trek runs, the bar at the top leads to joining and to who is there`() {
