@@ -14,6 +14,7 @@ GitHub runs the same checks for every pull request and every change on `main`. E
 
 - It also builds the release version, because shrinking can break the app.
 - A pull request that changes only texts is not built.
+- One job on `main` saves the downloaded libraries for all jobs. `downloadCheckLibraries` in `build.gradle.kts` adds those of the tests, lint and detekt. If a check fails with "Too Many Requests", a library is missing there, or the build files have just changed and nothing is saved yet; then run the failed jobs again.
 - The pictures of the screens are kept for 5 days under **screen-pictures**. Only modules that changed since the last run on `main` draw new ones.
 - Every action is pinned to a full commit number. `.github/scripts/repository-rules.sh` checks that.
 - Pinned library versions are left out of the automatic updates in `.github/dependabot.yml`.
