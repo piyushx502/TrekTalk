@@ -293,9 +293,14 @@ private fun SubcomposeMeasureScope.arrange(
 
 /** It takes every touch, or a finger on the sheet would move the map behind it. */
 @Composable
-private fun Ground(isBeside: Boolean) = Box(
-    Modifier.background(LocalPageColors.current.ground, if (isBeside) BesideMap else BelowMap).pointerInput(Unit) { },
-)
+private fun Ground(isBeside: Boolean) {
+    val place = LocalSheetPlace.current
+    DisposableEffect(place) { onDispose { place?.at = null } }
+    Box(
+        Modifier.onPlaced { place?.at = it }
+            .background(LocalPageColors.current.ground, if (isBeside) BesideMap else BelowMap).pointerInput(Unit) { },
+    )
+}
 
 @Composable
 private fun Panel(glide: SheetGlide, content: @Composable () -> Unit) = InPageColors {

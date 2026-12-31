@@ -68,9 +68,9 @@ class TabSlideTest {
     }
 
     @Test
-    fun `a slide opens the tab beside, on each tab that can be left like that`() {
+    fun `a slide opens the tab beside, and goes round at both ends`() {
         show()
-        for (tab in listOf(BottomNavOptions.Squad, BottomNavOptions.History, BottomNavOptions.Profile)) {
+        for (tab in BottomNavOptions.entries) {
             open = tab
             rule.waitForIdle()
             drag(-200f)
@@ -78,8 +78,8 @@ class TabSlideTest {
         }
         assertEquals(
             listOf(
-                BottomNavOptions.History, BottomNavOptions.Trek, BottomNavOptions.Profile, BottomNavOptions.Squad,
-                BottomNavOptions.History,
+                BottomNavOptions.Squad, BottomNavOptions.Profile, BottomNavOptions.History, BottomNavOptions.Trek,
+                BottomNavOptions.Profile, BottomNavOptions.Squad, BottomNavOptions.Trek, BottomNavOptions.History,
             ),
             opened,
         )
@@ -96,7 +96,7 @@ class TabSlideTest {
     }
 
     @Test
-    fun `a slide behind the last tab does nothing, also to a button below the finger`() {
+    fun `a slide does not press the button below the finger`() {
         var taps = 0
         rule.setContent {
             Box(
@@ -108,7 +108,8 @@ class TabSlideTest {
         rule.waitForIdle()
         drag(-200f)
         assertEquals(0, taps)
-        assertEquals(emptyList<BottomNavOptions>(), opened)
+        assertEquals(listOf(BottomNavOptions.Trek), opened)
+        assertEquals(true, slide.isRound)
         rule.onNodeWithTag("page").performClick()
         assertEquals(1, taps)
     }
@@ -150,7 +151,7 @@ class TabSlideTest {
     }
 
     @Test
-    fun `only the first page of a tab slides, and never the map`() {
+    fun `only the first page of a tab slides`() {
         lateinit var pages: NavHostController
         rule.setContent {
             pages = rememberNavController()
@@ -167,7 +168,7 @@ class TabSlideTest {
             }
         }
         val screens = listOf(
-            TrekHome to null, SquadHome to BottomNavOptions.Squad, SquadChat("room") to null,
+            TrekHome to BottomNavOptions.Trek, SquadHome to BottomNavOptions.Squad, SquadChat("room") to null,
             HistoryHome to BottomNavOptions.History, TrekDetails(1) to null,
             ProfileHome to BottomNavOptions.Profile, About to null, Statistics to null, Settings to null,
         )

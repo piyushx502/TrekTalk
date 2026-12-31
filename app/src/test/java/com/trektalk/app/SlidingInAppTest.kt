@@ -72,11 +72,10 @@ class SlidingInAppTest {
     }
 
     @Test
-    fun `a slide goes through the tabs, but never away from Trek`() {
+    fun `a slide goes through the tabs and round, both ways`() {
         tab("Trek").assertIsSelected()
         slide(-0.6f)
-        tab("Trek").assertIsSelected()
-        tab("Squad").performClick()
+        tab("Squad").assertIsSelected()
         slide(-0.6f)
         tab("History").assertIsSelected()
         slide(0f, -0.2f)
@@ -84,6 +83,8 @@ class SlidingInAppTest {
         slide(-0.6f)
         tab("Profile").assertIsSelected()
         slide(-0.6f)
+        tab("Trek").assertIsSelected()
+        slide(0.6f)
         tab("Profile").assertIsSelected()
         slide(0.6f)
         tab("History").assertIsSelected()

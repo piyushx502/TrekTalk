@@ -6,6 +6,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.trektalk.design.components.GrowingPage
+import com.trektalk.design.components.OverMap
 import com.trektalk.profile.view.screens.*
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
@@ -37,7 +38,9 @@ fun NavGraphBuilder.profileScreens(
     version: String, openPoints: @Composable () -> Int, ways: ProfileWays,
 ) {
     composable<ProfileHome> { entry ->
-        ProfileRoute(squadViewModel, sosViewModel, openPoints(), rememberOnce(entry, ways))
+        OverMap(ProfileHome::class) {
+            ProfileRoute(squadViewModel, sosViewModel, openPoints(), rememberOnce(entry, ways))
+        }
     }
     composable<Statistics> { entry ->
         GrowingPage(Statistics::class) {

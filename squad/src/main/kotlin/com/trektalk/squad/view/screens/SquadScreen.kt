@@ -45,7 +45,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun SquadRoute(
     viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, sosButton: @Composable (Modifier) -> Unit,
-    onMessage: (String) -> Unit, card: ChatCard, onOpen: (SquadChat) -> Unit, glidesIn: () -> Boolean,
+    onMessage: (String) -> Unit, card: ChatCard, onOpen: (SquadChat) -> Unit, glidesFrom: () -> Int,
     listViewModel: ChatListViewModel = koinViewModel(), photosViewModel: SavePhotosViewModel = savePhotosViewModel(),
 ) {
     val context = LocalContext.current
@@ -71,7 +71,7 @@ internal fun SquadRoute(
             if (from != null) card.open(chat, from, viewModel, listViewModel, roomId, hit, now::longValue)
             onOpen(chat)
         },
-        squadNews, card = card.place, left = left.orEmpty(), glidesIn = glidesIn,
+        squadNews, card = card.place, left = left.orEmpty(), glidesFrom = glidesFrom,
     )
 }
 
@@ -124,7 +124,7 @@ internal fun SquadScreen(
     news: SquadNews = remember { SquadNews() }, card: OpenCard = remember { OpenCard() },
     /** Squads that this phone was removed from, whose chats can still be read. */
     left: List<LeftChat> = emptyList(),
-    glidesIn: () -> Boolean = { false },
+    glidesFrom: () -> Int = { 0 },
 ) {
     val page = LocalPageColors.current
     if (!state.isSetUp) {
@@ -164,7 +164,7 @@ internal fun SquadScreen(
         ) {
             SquadHead(state.isOffline, state.isBusy, search, sosButton)
             // Nothing that happens to a squad may take the menu away under a finger on the SOS button.
-            WithRowMenu(keptDuringSos(state), news, actions, Modifier.weight(1f).glidesIn(glidesIn)) { onOptions ->
+            WithRowMenu(keptDuringSos(state), news, actions, Modifier.weight(1f).glidesIn(glidesFrom)) { onOptions ->
                 val ways = ListWays(
                     onOpen = { roomId, row -> open(roomId, null, row) },
                     onOptions = onOptions,
@@ -207,10 +207,10 @@ internal fun SquadScreen(
  * page itself does not move.
  */
 @Composable
-private fun Modifier.glidesIn(isWanted: () -> Boolean): Modifier {
-    val away = remember { Animatable(if (isWanted()) 1f else 0f) }
+private fun Modifier.glidesIn(from: () -> Int): Modifier {
+    val away = remember { Animatable(from().toFloat()) }
     val width = LocalWindowInfo.current.containerDpSize.width
     LaunchedEffect(away) { away.animateTo(0f, Flow.glide(width)) }
-    val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1 else -1
+    val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     return graphicsLayer { translationX = away.value * size.width * side }
 }
