@@ -194,6 +194,9 @@ jobs:
       - name: Release build
         if: ${{ !cancelled() && steps.gradle.outcome == 'success' }}
         run: ./gradlew :app:assembleRelease
+      # On main, this job saves its downloads for all jobs. Maven Central refuses some downloads when there are too many.
+      - name: Download what the other jobs need
+        run: ./gradlew downloadCheckLibraries
 
   result:
     name: All checks passed
