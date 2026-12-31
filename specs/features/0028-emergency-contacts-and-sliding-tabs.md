@@ -30,7 +30,7 @@
 
 - A slide to the side opens the next tab, and the container in the bar follows the finger. A short, quick swipe is enough. Tapping still works.
 - **No sliding** on a map, inside a chat, in an open page or sheet, while SOS or Talk is held, or where something else moves sideways, such as the months in Profile and swipe to reply.
-- So nobody slides away from the Trek tab, because it is a map. There the bar is tapped. Sliding to it works.
+- So nobody slides away from the Trek tab, because it is a map. There the bar is tapped. Sliding to it works. *(Changed by `0038-sliding-from-trek.md`: only the map itself does not slide.)*
 - With the phone's animations off, the next tab is there at once.
 
 ## When something goes wrong
