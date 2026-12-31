@@ -132,7 +132,9 @@ class TrekScreensTest {
     }
 
     private val details get() = rule.onNode(hasScrollAction())
-    private val head get() = rule.onNodeWithText("Sunday, September 27")
+
+    /** In any year after 2026, the year stands behind it. */
+    private val head get() = rule.onNodeWithText("Sunday, September 27", substring = true)
     private fun top() = head.fetchSemanticsNode().boundsInRoot.top
 
     private fun showSheet(place: SheetState, view: TrekView = walk(long), onExport: () -> Unit = {}) = show {

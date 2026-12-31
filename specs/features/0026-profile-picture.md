@@ -15,7 +15,7 @@ You see at a glance who is where and who writes. On the map, a face is found fas
 
 ## The rules
 
-1. **The shape is a square with round corners.** On the map only an SOS is a circle, and that stays so.
+1. **The shape is a square with round corners.** On the map only an SOS is a circle, and that stays so. *(Changed on 2027-01-01: people are round everywhere, see [spec 0039](0039-circles-on-the-map.md).)*
 2. The direction, the name and the age stay visible. A fresh position has a coloured frame. After 2 minutes the picture is paler, after 10 minutes it is grey.
 3. **In an SOS there is no picture on the map.** The red circle with the exclamation mark stands there, with the name, as today.
 4. The app makes the picture small, about 10 KB, and removes hidden details such as the place where it was taken.

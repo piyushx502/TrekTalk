@@ -50,7 +50,7 @@ In `core/design/src/main/kotlin/com/trektalk/design/`.
 | `PageParts.kt` | `ProblemLine`, `PageRow`, `PillBar`, `PageField`, `CardSign` |
 | `Texts.kt`, `Words.kt` | `Chevron`, `EmptyState`, `EmptyWords`, `NameAndFigure`, `LoadingState`; `QuietText` and `MainText`, the usual kinds of text |
 | `Format.kt` | Distance, height, duration, pace, megabytes, dates and "ago" as text |
-| `SquadTile.kt` | `LetterTile`, `SquadTile`: picture or first letter of a person or squad; `rememberPicture`, `readPicture` |
+| `SquadTile.kt` | `FaceTile`, `LetterTile` (a person, round), `SquadTile` (a squad, square): picture or first letter; `rememberPicture`, `readPicture` |
 | `TrekTogether.kt` | `TrekBar`, `WalkerList`, `Faces`: who is on a trek |
 | `ContactPicker.kt` | Button that opens the phone's contacts |
 | `ContactSheet.kt` | Asks for the number of the emergency contact |
