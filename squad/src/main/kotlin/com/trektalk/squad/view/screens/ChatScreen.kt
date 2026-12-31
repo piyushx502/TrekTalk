@@ -180,7 +180,7 @@ internal class ChatActions(
     val onJoinTrek: () -> Unit = {},
 )
 
-private fun actionsOf(
+internal fun actionsOf(
     viewModel: ChatViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onGone: () -> Unit,
     onSos: (ChatEntry.Sos) -> Unit, onJoinTrek: () -> Unit,
 ) = ChatActions(
@@ -204,6 +204,7 @@ private fun actionsOf(
     onOpen = onOpen,
     onGone = onGone,
     onSos = onSos,
+    onJoinTrek = onJoinTrek,
 )
 
 /** The chat of one squad. [at] is the message that the search found, or null. */
