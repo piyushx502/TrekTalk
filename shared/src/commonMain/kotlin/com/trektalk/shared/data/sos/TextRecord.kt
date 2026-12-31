@@ -1,12 +1,8 @@
 package com.trektalk.shared.data.sos
 
-import com.trektalk.shared.domain.sos.TextKind
-import com.trektalk.shared.domain.sos.dialable
-import com.trektalk.shared.domain.sos.isSameNumber
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.shared.storage.LocalSettings
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
+import kotlinx.serialization.*
 import kotlinx.serialization.json.Json
 
 /** How far one text got. The names are saved, so they must never change. */

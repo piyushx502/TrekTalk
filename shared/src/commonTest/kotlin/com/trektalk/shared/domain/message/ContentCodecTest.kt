@@ -1,16 +1,9 @@
 package com.trektalk.shared.domain.message
 
-import com.trektalk.shared.domain.chat.MAX_CHAT_TEXT
-import com.trektalk.shared.domain.chat.MAX_PHOTO_BYTES
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.crypto.MAX_CHAT_VOICE_BYTES
-import com.trektalk.shared.domain.crypto.MAX_MESSAGE_BYTES
-import com.trektalk.shared.domain.crypto.MAX_PHOTO_MESSAGE_BYTES
+import com.trektalk.shared.domain.chat.*
+import com.trektalk.shared.domain.crypto.*
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 private const val STORED_ID = "01234567-89ab-4def-8123-456789abcdef"
 

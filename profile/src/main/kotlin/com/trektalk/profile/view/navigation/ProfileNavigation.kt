@@ -1,20 +1,12 @@
 package com.trektalk.profile.view.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.trektalk.design.components.GrowingPage
-import com.trektalk.profile.view.screens.AboutScreen
-import com.trektalk.profile.view.screens.ProfileRoute
-import com.trektalk.profile.view.screens.ProfileWays
-import com.trektalk.profile.view.screens.SettingsRoute
-import com.trektalk.profile.view.screens.StatisticsRoute
-import com.trektalk.profile.view.screens.keptProfileViewModel
+import com.trektalk.profile.view.screens.*
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
@@ -40,7 +32,6 @@ private fun NavBackStackEntry.once(open: () -> Unit): () -> Unit =
  * [openPoints] is how much the trek check still asks for. It is worked out in the app, because the check belongs to
  * another feature. Profile and its pages share their numbers, so that nothing is worked out twice.
  */
-@Suppress("LongParameterList") // Profile leads to more places than any other tab.
 fun NavGraphBuilder.profileScreens(
     squadViewModel: SquadViewModel, sosViewModel: SosViewModel, offlineMapsViewModel: OfflineMapsViewModel,
     version: String, openPoints: @Composable () -> Int, ways: ProfileWays,

@@ -1,9 +1,6 @@
 package com.trektalk.app.push
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
+import android.app.*
 import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
@@ -11,9 +8,7 @@ import android.net.Uri
 import android.util.Log
 import com.trektalk.app.R
 import com.trektalk.design.R as DesignR
-import com.trektalk.shared.data.push.Manner
-import com.trektalk.shared.data.push.Notice
-import com.trektalk.shared.data.push.NoticeBoard
+import com.trektalk.shared.data.push.*
 
 /**
  * Android's list of notifications. While the alarm of a closed app rings, Android wants the service that plays it to
@@ -47,19 +42,16 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
         alarm.setSound(sound, attributes)
         alarm.enableVibration(true)
         alarm.vibrationPattern = LongArray(30) { if (it % 2 == 0) 400 else 800 }
-        val messages = NotificationChannel(
-            MESSAGES, context.getString(R.string.messages_channel), NotificationManager.IMPORTANCE_HIGH,
-        )
-        val requests = NotificationChannel(
-            REQUESTS, context.getString(R.string.requests_channel), NotificationManager.IMPORTANCE_HIGH,
-        )
+        val messages = channel(MESSAGES, R.string.messages_channel, NotificationManager.IMPORTANCE_HIGH)
+        val requests = channel(REQUESTS, R.string.requests_channel, NotificationManager.IMPORTANCE_HIGH)
         // Of its own, so that whoever does not want it need not switch off the messages. It can wait, so it does not
         // appear on top of what the user is doing.
-        val photos = NotificationChannel(
-            PHOTOS, context.getString(R.string.photos_channel), NotificationManager.IMPORTANCE_DEFAULT,
-        )
+        val photos = channel(PHOTOS, R.string.photos_channel, NotificationManager.IMPORTANCE_DEFAULT)
         manager.createNotificationChannels(listOf(sos, alarm, messages, requests, photos))
     }
+
+    private fun channel(id: String, name: Int, importance: Int) =
+        NotificationChannel(id, context.getString(name), importance)
 
     fun isAllowed(): Boolean = manager.areNotificationsEnabled()
 
@@ -132,21 +124,11 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
             Notice.Test -> builder.setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true)
             is Notice.Messages, Notice.General.Message ->
                 builder.setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true)
-            is Notice.Photos -> {
-                val save = Notification.Action.Builder(null, context.getString(R.string.notice_save_photos), open)
-                builder.setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).addAction(save.build())
-            }
+            is Notice.Photos -> builder.setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true)
+                .addAction(action(R.string.notice_save_photos, open))
             is Notice.TrekStarts -> {
                 builder.setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true)
-                if (notice.isAsked) {
-                    val join = PendingIntent.getActivity(
-                        context, REQUEST_CODE_OPEN, joinTrekIntent(context, notice.roomId),
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, withoutSplashIcon(),
-                    )
-                    val no = TrekAnswerReceiver.notNow(context, notice.roomId)
-                    builder.addAction(action(DesignR.string.trek_not_now, no))
-                    builder.addAction(action(DesignR.string.trek_join, join))
-                }
+                if (notice.isAsked) addTrekButtons(builder, notice.roomId)
             }
             else -> builder.setAutoCancel(true)
         }
@@ -158,6 +140,15 @@ class PhoneNoticeBoard(private val context: Context) : NoticeBoard {
             builder.setGroup(notice.tag).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         }
         return builder.build()
+    }
+
+    private fun addTrekButtons(builder: Notification.Builder, roomId: String) {
+        val join = PendingIntent.getActivity(
+            context, REQUEST_CODE_OPEN, joinTrekIntent(context, roomId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, withoutSplashIcon(),
+        )
+        builder.addAction(action(DesignR.string.trek_not_now, TrekAnswerReceiver.notNow(context, roomId)))
+        builder.addAction(action(DesignR.string.trek_join, join))
     }
 
     private fun builder(channel: String, words: NoticeWords) = Notification.Builder(context, channel)

@@ -1,9 +1,7 @@
 package com.trektalk.shared.domain.maps
 
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class AreaSizeTest {
     private val manali = Bounds(32.20, 77.15, 32.28, 77.25)

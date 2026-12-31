@@ -2,20 +2,13 @@ package com.trektalk.design.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.Look
-import com.trektalk.design.Pictures
-import com.trektalk.design.sampleFace
+import com.trektalk.design.*
 import com.trektalk.design.theme.DrawnMapColors
 import com.trektalk.design.theme.MapColors
 import org.junit.Test

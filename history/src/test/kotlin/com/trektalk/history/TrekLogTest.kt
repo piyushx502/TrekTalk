@@ -1,13 +1,8 @@
 package com.trektalk.history
 
 import com.trektalk.history.view.components.byMonth
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekSummary
-import java.time.Instant
-import java.time.YearMonth
-import java.time.ZoneId
+import com.trektalk.shared.domain.trek.*
+import java.time.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

@@ -1,10 +1,7 @@
 package com.trektalk.app.phone
 
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
+import android.hardware.*
 import android.os.SystemClock
 import com.trektalk.shared.data.phone.Motion
 import com.trektalk.shared.domain.trek.Stillness

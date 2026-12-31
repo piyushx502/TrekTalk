@@ -3,18 +3,11 @@ package com.trektalk.shared.presentation.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trektalk.shared.data.trek.TrekRepository
-import com.trektalk.shared.domain.trek.FinishedTrek
-import com.trektalk.shared.domain.trek.TrekView
-import com.trektalk.shared.domain.trek.gpx
-import com.trektalk.shared.domain.trek.gpxName
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.asState
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 

@@ -1,42 +1,28 @@
 package com.trektalk.design.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
-import com.trektalk.design.theme.KeyShape
-import com.trektalk.design.theme.LocalDeckColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.*
 import kotlinx.coroutines.delay
 
 /** The arrow at the end of a row that opens something. */
 @Composable
-fun Chevron() = Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Chevron(size: Dp = 24.dp, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+    Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(size), color)
 
 /** A screen without content yet: what will be here, and the one thing to do about it. */
 @Composable
@@ -49,7 +35,7 @@ fun EmptyState(
     ) {
         // Shaped like the key that will fill this screen.
         Box(
-            Modifier.size(width = 112.dp, height = 88.dp).background(LocalDeckColors.current.ground, KeyShape.Go),
+            Modifier.size(width = 112.dp, height = 88.dp).background(LocalDeckColors.current.ground, PointedShape),
             Alignment.Center,
         ) { Icon(painterResource(icon), null, Modifier.size(40.dp), tint = LocalDeckColors.current.content) }
         Text(text, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
@@ -67,5 +53,44 @@ fun LoadingState(modifier: Modifier = Modifier) {
     }
     Box(modifier.fillMaxSize().padding(Space.xl), Alignment.Center) {
         if (isSlow) Text(stringResource(R.string.loading), color = LocalContentColor.current)
+    }
+}
+
+/** The words of a page without content yet, below the drawing of its [land]. */
+@Composable
+fun EmptyWords(
+    land: EmptyLand, title: String, text: String, modifier: Modifier = Modifier,
+    action: @Composable ColumnScope.() -> Unit,
+) = Column(
+    modifier.widthIn(max = MaxWidth.text).padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val type = MaterialTheme.typography
+    EmptyRidges(land, Modifier.widthIn(max = 300.dp))
+    MainText(title, Modifier.padding(top = Space.xl).semantics { heading() }, type.titleLarge, TextAlign.Center)
+    QuietText(
+        text, Modifier.padding(top = Space.s, bottom = Space.xl).widthIn(max = 320.dp), type.bodyLarge,
+        TextAlign.Center,
+    )
+    action()
+}
+
+/** A name, and a [figure] at the end of its line. With large text the figure stands below the name. */
+@Composable
+fun NameAndFigure(name: String, figure: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
+    val type = MaterialTheme.typography
+    val title = @Composable { place: Modifier ->
+        MainText(name, place.semantics { heading() }, type.titleMedium, maxLines = maxLines)
+    }
+    val end = @Composable { place: Modifier -> QuietText(figure, place, type.labelMedium, maxLines = maxLines) }
+    if (isTextLarge()) {
+        Column(modifier) {
+            title(Modifier)
+            end(Modifier)
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {
+            title(Modifier.weight(1f).alignByBaseline())
+            end(Modifier.alignByBaseline())
+        }
     }
 }

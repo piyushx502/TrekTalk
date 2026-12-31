@@ -1,8 +1,6 @@
 package com.trektalk.shared.domain.squad
 
-import com.trektalk.shared.domain.crypto.Invite
-import com.trektalk.shared.domain.crypto.MemberCard
-import com.trektalk.shared.domain.crypto.PhoneKeys
+import com.trektalk.shared.domain.crypto.*
 
 /** The squad this phone belongs to. [squadKeys] are by version; older ones are for reading stored messages. */
 class Squad(

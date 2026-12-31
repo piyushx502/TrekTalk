@@ -3,24 +3,9 @@ package com.trektalk.design.components
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -31,15 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
+import com.trektalk.design.theme.*
 
 /** The corners of a card, and the room below it. */
 private val Radius = 28.dp
@@ -54,10 +34,7 @@ fun PageTitle(text: String, modifier: Modifier = Modifier, hasBack: Boolean = fa
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
         if (hasBack) PillSign(R.drawable.ic_back, stringResource(R.string.back), onClick = { back?.onBackPressed() })
-        Text(
-            text, Modifier.weight(1f).semantics { heading() }, LocalPageColors.current.content,
-            style = MaterialTheme.typography.headlineMedium,
-        )
+        MainText(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
     }
 }
 
@@ -109,7 +86,7 @@ fun LazyListScope.card(
         { list.layoutInfo.foldAt(key, gap, topLine = 0f) }, color?.invoke() ?: Color.Transparent,
         (if (glides) flowItem() else Modifier).widthIn(max = MaxWidth.list).fillMaxWidth()
             .padding(start = Space.l, end = Space.l, bottom = Gap),
-        padding, Radius, onClick, clickLabel, content,
+        padding, onClick, clickLabel, content,
     )
 }
 
@@ -127,7 +104,7 @@ fun LazyListScope.plain(
 /** [fold] is read only while drawing, so scrolling stays smooth. */
 @Composable
 private fun FoldingCard(
-    fold: () -> Fold?, color: Color, modifier: Modifier, padding: PaddingValues, radius: Dp, onClick: (() -> Unit)?,
+    fold: () -> Fold?, color: Color, modifier: Modifier, padding: PaddingValues, onClick: (() -> Unit)?,
     clickLabel: String?, content: @Composable BoxScope.() -> Unit,
 ) = Box(
     modifier.graphicsLayer {
@@ -135,7 +112,7 @@ private fun FoldingCard(
         val inset = size.width * (1 - now.width) / 2
         alpha = now.alpha
         shape = Cutout(
-            Rect(inset, now.top, size.width - inset, now.top + now.height), minOf(radius.toPx(), now.height / 2),
+            Rect(inset, now.top, size.width - inset, now.top + now.height), minOf(Radius.toPx(), now.height / 2),
         )
         clip = true
     }.drawBehind { drawRect(color) }.then(

@@ -2,11 +2,7 @@ package com.trektalk.design.theme
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.MotionDurationScale
 import androidx.lifecycle.compose.LifecycleResumeEffect
 

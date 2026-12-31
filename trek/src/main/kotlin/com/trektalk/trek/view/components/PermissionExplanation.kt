@@ -1,30 +1,12 @@
 package com.trektalk.trek.view.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -44,21 +26,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.pageEdges
-import com.trektalk.design.components.placeSos
-import com.trektalk.design.components.scrollsVisibly
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.trek.R
 
 /** On a lower page, or with large text, the words need the height. The tabs do not count. */
@@ -129,36 +100,17 @@ private fun Page(
                 val beside = (free.width - MaxWidth.text).coerceAtLeast(0.dp) / 2
                 val titleRoom = free.width.coerceAtMost(MaxWidth.text) - Space.l - Space.s -
                     (corner.width - beside).coerceAtLeast(Space.s)
-                val refused = if (denied) {
-                    refusedTitle(stringResource(R.string.permission_title), titleRoom - Space.s)
-                } else {
-                    null
-                }
-                val titleStyle = refused?.style ?: MaterialTheme.typography.headlineMedium
-                val isTitleBeside = refused?.isBeside ?: (!hasDrawing && fitsTitle(titleRoom - Space.s))
-                if (isTitleBeside) {
+                val title = titleLook(denied, hasDrawing, titleRoom - Space.s)
+                if (title.isBeside) {
                     Box(
                         Modifier.widthIn(max = MaxWidth.text).fillMaxWidth().heightIn(min = top)
                             .padding(start = Space.l, top = sosTop),
                         Alignment.CenterStart,
-                    ) { Title(titleStyle, Modifier.width(titleRoom)) }
+                    ) { Title(title.style, Modifier.width(titleRoom)) }
                 } else {
                     Box(Modifier.height(top))
                 }
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().scrollsVisibly(LocalPageColors.current.quiet, state = scroll),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Column(
-                        Modifier.widthIn(max = MaxWidth.text).fillMaxWidth()
-                            .padding(start = Space.l, end = Space.l, bottom = Space.m)
-                            .padding(top = if (hasDrawing) Space.l else Space.s),
-                        Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (!isTitleBeside) Title(titleStyle)
-                        Reasons(denied)
-                    }
-                }
+                Words(denied, title, if (hasDrawing) Space.l else Space.s, scroll, Modifier.weight(1f))
                 if (side == 0.dp) {
                     Column(
                         Modifier.widthIn(max = MaxWidth.action).fillMaxWidth()
@@ -177,17 +129,30 @@ private fun Page(
     }
 }
 
+/** What scrolls. The [title] is in it if it is not beside SOS. */
+@Composable
+private fun Words(denied: Boolean, title: TitleLook, top: Dp, scroll: ScrollState, modifier: Modifier) = Column(
+    modifier.fillMaxWidth().scrollsVisibly(LocalPageColors.current.quiet, state = scroll),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Column(
+        Modifier.widthIn(max = MaxWidth.text).fillMaxWidth()
+            .padding(start = Space.l, end = Space.l, top = top, bottom = Space.m),
+        Arrangement.spacedBy(10.dp),
+    ) {
+        if (!title.isBeside) Title(title.style)
+        Reasons(denied)
+    }
+}
+
 /** Beside the SOS button the title may take two lines. With large text it scrolls with the words below. */
 @Composable
-private fun fitsTitle(room: Dp): Boolean {
-    val measurer = rememberTextMeasurer()
+private fun titleLook(denied: Boolean, hasDrawing: Boolean, room: Dp): TitleLook {
+    val title = stringResource(R.string.permission_title)
+    if (denied) return refusedTitle(title, room)
+    val style = MaterialTheme.typography.headlineMedium
     val width = with(LocalDensity.current) { room.roundToPx() }
-    if (width <= 0) return false
-    val text = measurer.measure(
-        stringResource(R.string.permission_title), MaterialTheme.typography.headlineMedium,
-        constraints = Constraints(maxWidth = width),
-    )
-    return text.lineCount <= 2 && text.multiParagraph.intrinsics.minIntrinsicWidth <= width
+    return TitleLook(style, isBeside = !hasDrawing && rememberTextMeasurer().fitsTwoLines(title, style, width))
 }
 
 @Composable
@@ -213,8 +178,6 @@ private fun Reasons(denied: Boolean) {
 @Composable
 private fun Reason(@DrawableRes icon: Int, title: String, text: String) {
     val page = LocalPageColors.current
-    val card = Modifier.fillMaxWidth().background(page.card, RoundedCornerShape(28.dp))
-        .padding(horizontal = Space.l, vertical = 14.dp)
     val sign = @Composable {
         Box(Modifier.size(44.dp).background(page.tile, RoundedCornerShape(14.dp)), Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(26.dp), tint = page.content)
@@ -222,19 +185,17 @@ private fun Reason(@DrawableRes icon: Int, title: String, text: String) {
     }
     val words = @Composable { modifier: Modifier ->
         Column(modifier, Arrangement.spacedBy(2.dp)) {
-            Text(
-                title, Modifier.semantics { heading() }, page.content, style = MaterialTheme.typography.titleSmall,
-            )
-            Text(text, color = page.quiet, style = MaterialTheme.typography.bodyMedium)
+            MainText(title, Modifier.semantics { heading() })
+            QuietText(text, style = MaterialTheme.typography.bodyMedium)
         }
     }
     if (LocalDensity.current.fontScale >= LARGE_TEXT) {
-        Column(card, Arrangement.spacedBy(Space.s)) {
+        Column(Modifier.cardGround(), Arrangement.spacedBy(Space.s)) {
             sign()
             words(Modifier)
         }
     } else {
-        Row(card, Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.cardGround(), Arrangement.spacedBy(14.dp)) {
             sign()
             words(Modifier.weight(1f))
         }

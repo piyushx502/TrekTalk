@@ -2,13 +2,7 @@ package com.trektalk.shared.domain.crypto
 
 import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.message.MessageSender
-import kotlin.test.Test
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class InviteLockTest {
     private val invite = Invite.create()

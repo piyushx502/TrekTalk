@@ -1,34 +1,15 @@
 package com.trektalk.shared.data.chat
 
 import com.trektalk.shared.data.sos.SosCenter
-import com.trektalk.shared.data.voice.Loudspeaker
-import com.trektalk.shared.data.voice.Microphone
-import com.trektalk.shared.data.voice.SoundTurns
-import com.trektalk.shared.data.voice.free
-import com.trektalk.shared.data.voice.tryToPlay
-import com.trektalk.shared.domain.chat.MAX_VOICE_MESSAGE_SECONDS
-import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.message.OpusPacket
+import com.trektalk.shared.data.voice.*
+import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.voice.MIN_TALK_PACKETS
 import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
 import kotlin.concurrent.Volatile
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-const val MAX_VOICE_MESSAGE_PACKETS = MAX_VOICE_MESSAGE_SECONDS * 1000 / OPUS_PACKET_MILLIS
 
 /**
  * The server takes 150,000 bytes. The rest is for the frame of the message and what it replies to. A minute normally

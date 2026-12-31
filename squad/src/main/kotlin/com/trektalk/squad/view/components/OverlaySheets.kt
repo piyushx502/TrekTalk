@@ -1,27 +1,21 @@
 package com.trektalk.squad.view.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.squad.Notice
 import com.trektalk.shared.domain.squad.SquadNotice
 import com.trektalk.shared.presentation.squad.SquadState
 import com.trektalk.squad.R
-import kotlinx.coroutines.cancel
+import com.trektalk.squad.view.components.details.OwnNameField
+import com.trektalk.squad.view.components.details.rememberOwnName
 
 /** Asks before a request is sent. [onAsk] gets this phone's own name only if it was missing until now. */
 @Composable
@@ -53,17 +47,13 @@ internal fun OfferedContent(
     needsOwnName: Boolean, isWaiting: Boolean, isBusy: Boolean, onAsk: (ownName: String?) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val asksOwnName = rememberSaveable { needsOwnName }
-    val ownName = rememberOwnName()
+    val ownName = rememberOwnName(needsOwnName)
     SheetText(stringResource(R.string.squad_ask_text), Modifier.padding(top = Space.s))
     if (isWaiting) SheetText(stringResource(R.string.squad_ask_replaces), Modifier.padding(top = Space.s))
-    if (asksOwnName) OwnNameField(ownName, Modifier.padding(top = Space.l))
+    OwnNameField(ownName, Modifier.padding(top = Space.l))
     Answers(
         Answer(stringResource(DesignR.string.cancel), onClick = onCancel),
-        Answer(stringResource(R.string.squad_ask)) {
-            val own = if (asksOwnName) ownName.take() else null
-            if (own != null || !asksOwnName) onAsk(own)
-        },
+        Answer(stringResource(R.string.squad_ask)) { if (ownName.isReady()) onAsk(ownName.new) },
         Modifier.padding(top = Space.l), enabled = !isBusy,
     )
 }
@@ -78,34 +68,27 @@ internal fun NoticeSheet(
 
 @Composable
 internal fun NoticeContent(notice: SquadNotice, onDone: () -> Unit) {
-    Text(
+    MainText(
         noticeText(notice), Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s),
-        LocalPageColors.current.content,
         style = MaterialTheme.typography.bodyLarge,
     )
     PillButton(stringResource(DesignR.string.ok), onDone, Modifier.padding(top = Space.l).fillMaxWidth())
 }
 
 @Composable
-private fun noticeText(notice: SquadNotice): String {
-    val squad = notice.squad
-    return when (notice.notice) {
-        Notice.Removed ->
-            if (squad == null) {
-                stringResource(R.string.squad_notice_removed_unknown)
-            } else {
-                stringResource(R.string.squad_notice_removed, squad)
-            }
+private fun noticeText(notice: SquadNotice): String = when (notice.notice) {
+    Notice.Removed ->
+        aboutSquad(notice.squad, R.string.squad_notice_removed, R.string.squad_notice_removed_unknown)
 
-        Notice.SafeNotTold ->
-            if (squad == null) {
-                stringResource(R.string.squad_notice_not_told_unknown)
-            } else {
-                stringResource(R.string.squad_notice_not_told, squad)
-            }
+    Notice.SafeNotTold ->
+        aboutSquad(notice.squad, R.string.squad_notice_not_told, R.string.squad_notice_not_told_unknown)
 
-        Notice.Declined -> stringResource(R.string.squad_notice_declined)
-        Notice.RequestExpired -> stringResource(R.string.squad_notice_expired)
-        Notice.RequestedSquadGone -> stringResource(R.string.squad_notice_gone)
-    }
+    Notice.Declined -> stringResource(R.string.squad_notice_declined)
+    Notice.RequestExpired -> stringResource(R.string.squad_notice_expired)
+    Notice.RequestedSquadGone -> stringResource(R.string.squad_notice_gone)
 }
+
+/** The text with the name of the [squad] in it, or the one for a squad whose name is not known. */
+@Composable
+private fun aboutSquad(squad: String?, @StringRes named: Int, @StringRes unknown: Int): String =
+    if (squad == null) stringResource(unknown) else stringResource(named, squad)

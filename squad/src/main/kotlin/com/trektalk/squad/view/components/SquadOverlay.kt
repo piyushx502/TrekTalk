@@ -1,14 +1,8 @@
 package com.trektalk.squad.view.components
 
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
@@ -17,16 +11,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.trektalk.design.components.keptDuringSos
 import com.trektalk.shared.domain.chat.LeftChat
-import com.trektalk.shared.domain.squad.Notice
-import com.trektalk.shared.domain.squad.SquadNotice
-import com.trektalk.shared.domain.squad.SquadProblem
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.voice.TalkStatus
-import com.trektalk.shared.presentation.chat.SavePhotosViewModel
 import com.trektalk.shared.presentation.squad.SquadEffect
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import com.trektalk.shared.presentation.voice.VoiceEffect
 import com.trektalk.shared.presentation.voice.VoiceViewModel
 import com.trektalk.squad.R
+import com.trektalk.squad.view.components.photos.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -36,58 +28,32 @@ import kotlinx.coroutines.flow.Flow
  */
 @Composable
 fun SquadOverlay(
-    viewModel: SquadViewModel,
-    voiceViewModel: VoiceViewModel,
-    onMessage: (String) -> Unit,
-    onOpenSquad: () -> Unit,
+    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, onMessage: (String) -> Unit, onOpenSquad: () -> Unit,
     isSquadOpen: () -> Boolean,
     /** The page of an SOS is open. Nothing may lie over Call 112. */
     isSosOpen: Boolean,
     sosButton: @Composable (Modifier) -> Unit,
-) = SquadOverlay(
-    viewModel, voiceViewModel, onMessage, onOpenSquad, isSquadOpen, isSosOpen, savePhotosViewModel(), sosButton,
-)
-
-@Composable
-internal fun SquadOverlay(
-    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, onMessage: (String) -> Unit, onOpenSquad: () -> Unit,
-    isSquadOpen: () -> Boolean, isSosOpen: Boolean, photosViewModel: SavePhotosViewModel,
-    sosButton: @Composable (Modifier) -> Unit,
 ) {
+    val photosViewModel = savePhotosViewModel()
     val newest by viewModel.state.collectAsStateWithLifecycle()
     // An invite or an answer that comes during an SOS waits, because it opens another page or takes a sheet away.
     val state = keptDuringSos(newest)
-    val message by rememberUpdatedState(onMessage)
-    val openSquad by rememberUpdatedState(onOpenSquad)
-    val resources by rememberUpdatedState(LocalResources.current)
-    val tell: (Int) -> Unit = {
-        val text = resources.getString(it)
-        if (!squadNews.tell(text)) message(text)
-    }
-    CollectWhileShown(viewModel.effects) { effect ->
-        when (effect) {
-            is SquadEffect.Created -> squadNews.created = effect.roomId
-            is SquadEffect.LookSaved -> squadNews.savedLook = effect.roomId
-            SquadEffect.InviteNotValid -> tell(R.string.squad_invite_not_valid)
-            SquadEffect.AlreadyInSquad -> tell(R.string.squad_already_in)
-            is SquadEffect.ShowProblem -> tell(effect.problem.text())
-        }
-    }
-    CollectWhileShown(voiceViewModel.effects) { effect ->
-        when (effect) {
-            VoiceEffect.MicrophoneFailed -> message(resources.getString(R.string.squad_microphone_failed))
-        }
-    }
+    EffectMessages(viewModel, voiceViewModel, onMessage)
     TalkMessages(voiceViewModel, onMessage, isSquadOpen)
     if (!state.isSetUp) return
-    LaunchedEffect(state.offered) { if (state.offered != null) openSquad() }
-    // One after the other, or two sheets would lie over each other.
-    val left = rememberLeftChat(photosViewModel)
+    LaunchedEffect(state.offered) { if (state.offered != null) onOpenSquad() }
+
+    val newestLeft by photosViewModel.leftChats.collectAsStateWithLifecycle()
+    // Nothing may take the sheet away from under a finger on its SOS button.
+    val left = keptDuringSos(newestLeft)
+    // Whoever answers later finds the chat in the list, which leads to the same question.
+    var later by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val leftChat = left?.firstOrNull { it.roomId !in later }
     // That this phone was removed is told together with the question about the photos.
-    val notice = state.notice?.takeIf { it.notice != Notice.Removed || left.isTold(it) == false }
-    LaunchedEffect(state.notice, left.isKnown) {
-        if (state.notice?.let(left::isTold) == true) viewModel.noticeSeen()
-    }
+    val isTold = state.notice?.let { isToldWith(it, left) }
+    val notice = state.notice?.takeIf { it.notice != Notice.Removed || isTold == false }
+    LaunchedEffect(state.notice, left != null) { if (isTold == true) viewModel.noticeSeen() }
+    // One after the other, or two sheets would lie over each other.
     when {
         isSosOpen -> Unit
 
@@ -100,10 +66,12 @@ internal fun SquadOverlay(
             onDecline = viewModel::declineInvite, sosButton,
         )
 
-        left.toAsk != null -> key(left.toAsk.roomId) {
+        leftChat != null -> key(leftChat.roomId) {
             val saving by photosViewModel.state.collectAsStateWithLifecycle()
+            val message by rememberUpdatedState(onMessage)
             LeftChatSheet(
-                left.toAsk, squadNews, saveWaysOf(photosViewModel, saving), { message(it) }, sosButton, left.onLater,
+                leftChat, squadNews, saveWaysOf(photosViewModel, saving), { message(it) }, sosButton,
+                { later = later + leftChat.roomId },
             )
         }
 
@@ -111,31 +79,37 @@ internal fun SquadOverlay(
     }
 }
 
-/** Squads that this phone was removed from, while there is something in their chats that would be lost. */
-private class LeftChats(
-    private val all: List<LeftChat>?,
-    /** The user has not been asked about this one yet. */
-    val toAsk: LeftChat?,
-    /** The chat stays in the list, and leads to the same question there. */
-    val onLater: () -> Unit,
-) {
-    val isKnown: Boolean get() = all != null
-
-    /** Whether the question about the photos says the same as this message. Null until that is known. */
-    fun isTold(notice: SquadNotice): Boolean? = isToldWith(notice, all)
-}
-
+/**
+ * Whether the question about the photos of a squad that was [left] says the same as this [notice]. Null until the
+ * chats are read.
+ */
 internal fun isToldWith(notice: SquadNotice, left: List<LeftChat>?): Boolean? =
     left?.any { notice.notice == Notice.Removed && it.title.ifBlank { null } == notice.squad }
 
+/** What became of something the user did. An open sheet says it itself, and otherwise the app does. */
 @Composable
-private fun rememberLeftChat(viewModel: SavePhotosViewModel): LeftChats {
-    val newest by viewModel.leftChats.collectAsStateWithLifecycle()
-    // Nothing may take the sheet away from under a finger on its SOS button.
-    val all = keptDuringSos(newest)
-    var later by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val toAsk = all?.firstOrNull { it.roomId !in later }
-    return LeftChats(all, toAsk) { if (toAsk != null) later = later + toAsk.roomId }
+private fun EffectMessages(
+    viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, onMessage: (String) -> Unit,
+) {
+    val resources = LocalResources.current
+    fun tell(@StringRes id: Int) {
+        val text = resources.getString(id)
+        if (!squadNews.tell(text)) onMessage(text)
+    }
+    CollectWhileShown(viewModel.effects) { effect ->
+        when (effect) {
+            is SquadEffect.Created -> squadNews.created = effect.roomId
+            is SquadEffect.LookSaved -> squadNews.savedLook = effect.roomId
+            SquadEffect.InviteNotValid -> tell(R.string.squad_invite_not_valid)
+            SquadEffect.AlreadyInSquad -> tell(R.string.squad_already_in)
+            is SquadEffect.ShowProblem -> tell(effect.problem.text())
+        }
+    }
+    CollectWhileShown(voiceViewModel.effects) { effect ->
+        when (effect) {
+            VoiceEffect.MicrophoneFailed -> onMessage(resources.getString(R.string.squad_microphone_failed))
+        }
+    }
 }
 
 /** That a talk was sent is not told. That it was not is told on every tab, and only once. */

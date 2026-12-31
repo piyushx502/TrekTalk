@@ -1,17 +1,10 @@
 package com.trektalk.shared.data.chat
 
 import com.trektalk.shared.data.squad.SquadStore
-import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.chat.OutgoingPhoto
-import com.trektalk.shared.domain.chat.foldForSearch
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.crypto.sha256
 import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.storage.ChatDao
-import com.trektalk.shared.storage.ChatKind
-import com.trektalk.shared.storage.ChatPhotoRow
-import com.trektalk.shared.storage.ChatRow
-import com.trektalk.shared.storage.ChatState
-import com.trektalk.shared.storage.ChatWords
+import com.trektalk.shared.storage.*
 
 /** The part of a counter that tells what is in the message. The three bits above it are its place in the draft. */
 private const val MARK_BITS = 28

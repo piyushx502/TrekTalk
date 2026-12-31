@@ -8,32 +8,16 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -42,22 +26,17 @@ import com.trektalk.design.components.SosTouch
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.squad.Whereabouts
-import com.trektalk.shared.domain.trek.TrackStats
-import com.trektalk.shared.domain.trek.TrackingMode
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.domain.trek.Trek
-import com.trektalk.shared.domain.trek.TrekView
 import com.trektalk.shared.presentation.trek.TrekState
-import com.trektalk.trek.view.components.LocationOffSheet
-import com.trektalk.trek.view.components.SECOND_TAP_MILLIS
+import com.trektalk.trek.view.components.*
 import com.trektalk.trek.view.screens.TrekScreen
 import kotlinx.coroutines.Dispatchers
-import org.junit.After
+import org.junit.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -105,10 +84,11 @@ class TrekQuestionsTest {
     ) {
         TrekTalkTheme {
             TrekScreen(
-                state, isAllowed = true, isDenied = false, sosButton = { Text("SOS", it) }, checkButton = {},
-                onAllow = {}, onSettings = {}, onFollowPhone = {}, onStart = { _, _, _ -> },
-                onFinish = { done += "finish" }, onFinishInterrupted = { done += "finish interrupted" },
-                onCompany = { _, _ -> }, hasContact = true, onContact = {}, background = Dispatchers.Unconfined,
+                state, TrekUser(isAllowed = true, isDenied = false, hasContact = true),
+                NoTrekActions.copy(
+                    onFinish = { done += "finish" }, onFinishInterrupted = { done += "finish interrupted" },
+                ),
+                sosButton = { Text("SOS", it) }, checkButton = {}, background = Dispatchers.Unconfined,
             )
         }
     }

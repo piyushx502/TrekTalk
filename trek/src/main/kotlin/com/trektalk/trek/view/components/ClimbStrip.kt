@@ -1,38 +1,24 @@
 package com.trektalk.trek.view.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import com.trektalk.design.components.HeightPoint
-import com.trektalk.design.components.isPanelBeside
-import com.trektalk.design.components.tabRoom
+import androidx.compose.ui.unit.*
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.trek.TrackPoint
@@ -70,26 +56,19 @@ private const val LONG_EVERY = 5
  * a pale line, but the strip is as high as always, so that nothing beside it moves when the first ones come.
  */
 @Composable
-internal fun ClimbStrip(heights: List<HeightPoint>, modifier: Modifier = Modifier) {
+internal fun ClimbStrip(heights: List<HeightPoint>) {
     val title = stringResource(R.string.climb_so_far)
     val colors = LocalPageColors.current
     var titleSize by remember { mutableStateOf(IntSize.Zero) }
     Box(
-        modifier.fillMaxWidth().height(STRIP_HEIGHT).clearAndSetSemantics { contentDescription = title }
+        Modifier.fillMaxWidth().height(STRIP_HEIGHT).clearAndSetSemantics { contentDescription = title }
             .drawWithCache {
                 val base = BASE.toPx()
                 val end = size.width - DOT_ROOM.toPx()
                 val names = Size(titleSize.width + DOT.toPx(), titleSize.height + DOT.toPx() / 2)
                 val places = climbLine(heights, end, base, DOT_ROOM.toPx(), names)
-                val line = Path()
-                places.forEachIndexed { i, at -> if (i == 0) line.moveTo(at.x, at.y) else line.lineTo(at.x, at.y) }
-                val ground = Path().apply {
-                    if (places.isEmpty()) return@apply
-                    addPath(line)
-                    lineTo(places.last().x, base)
-                    lineTo(places.first().x, base)
-                    close()
-                }
+                val line = linePath(places)
+                val ground = groundPath(line, places, base)
                 val marks = if (places.isEmpty()) emptyList() else kilometerMarks(heights.last().meters / 1000)
                 val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 val thin = 1.6.dp.toPx()
@@ -105,11 +84,7 @@ internal fun ClimbStrip(heights: List<HeightPoint>, modifier: Modifier = Modifie
                         drawPath(ground, colors.tile)
                         drawPath(line, colors.route, style = stroke)
                         drawRect(colors.route, Offset(0f, base - thin / 2), Size(end, thin))
-                        marks.forEachIndexed { i, part ->
-                            val length = (if (i % LONG_EVERY == 0) 9.dp else 5.dp).toPx()
-                            val x = (end * part).coerceAtMost(end - thin)
-                            drawRect(colors.route, Offset(x, base), Size(thin, length))
-                        }
+                        drawMarks(marks, end, base, thin, colors.route)
                         drawCircle(colors.ground, DOT.toPx(), places.last())
                         drawCircle(colors.route, 5.5.dp.toPx(), places.last())
                     }
@@ -122,6 +97,26 @@ internal fun ClimbStrip(heights: List<HeightPoint>, modifier: Modifier = Modifie
         )
     }
 }
+
+private fun linePath(places: List<Offset>) = Path().apply {
+    places.forEachIndexed { i, at -> if (i == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) }
+}
+
+/** What lies between the [line] and the [base]. */
+private fun groundPath(line: Path, places: List<Offset>, base: Float) = Path().apply {
+    if (places.isEmpty()) return@apply
+    addPath(line)
+    lineTo(places.last().x, base)
+    lineTo(places.first().x, base)
+    close()
+}
+
+/** The small strokes of the kilometres below the [base]. Every fifth is longer. */
+private fun DrawScope.drawMarks(marks: List<Float>, end: Float, base: Float, width: Float, color: Color) =
+    marks.forEachIndexed { i, part ->
+        val length = (if (i % LONG_EVERY == 0) 9.dp else 5.dp).toPx()
+        drawRect(color, Offset((end * part).coerceAtMost(end - width), base), Size(width, length))
+    }
 
 /**
  * Where the line of the climb goes: from 0 to [end], above [base] and not higher than [top]. It is as high as it can be
@@ -164,13 +159,14 @@ internal fun hasRoomForClimb(): Boolean {
 @Composable
 internal fun rememberClimb(points: List<TrackPoint>?, background: CoroutineContext): List<HeightPoint> {
     val heights by produceState(emptyList<HeightPoint>(), points, background) {
-        value = if (points == null) {
-            emptyList()
-        } else {
-            withContext(background) {
-                climb(points).takeIf { it.isNotEmpty() && it.last().meters >= LEAST_METERS }.orEmpty()
-                    .map { HeightPoint(it.meters, it.altitude) }
-            }
+        if (points == null) {
+            value = emptyList()
+            return@produceState
+        }
+        value = withContext(background) {
+            val way = climb(points)
+            val isLong = way.isNotEmpty() && way.last().meters >= LEAST_METERS
+            if (isLong) way.map { HeightPoint(it.meters, it.altitude) } else emptyList()
         }
     }
     return heights

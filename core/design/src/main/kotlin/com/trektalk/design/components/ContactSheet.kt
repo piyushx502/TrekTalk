@@ -1,26 +1,16 @@
 package com.trektalk.design.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextDirection
 import com.trektalk.design.R
-import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.Space
 
 private const val MAX_NUMBER_LENGTH = 30
@@ -69,10 +59,9 @@ fun ContactQuestion(
 ) = Column(Modifier.padding(top = Space.s), Arrangement.spacedBy(Space.m)) {
     val number = text.trim()
     val canSave = problem == null && (hasDigit(number) || (mayBeEmpty && number.isEmpty()))
-    Text(
+    QuietText(
         stringResource(if (textsItself) R.string.contact_texts_itself else R.string.contact_texts_by_hand),
-        Modifier.padding(start = Space.xs, end = Space.xs, bottom = Space.s), LocalPageColors.current.quiet,
-        style = MaterialTheme.typography.bodyLarge,
+        Modifier.padding(start = Space.xs, end = Space.xs, bottom = Space.s), MaterialTheme.typography.bodyLarge,
     )
     PageField(
         text, { onText(numberFrom(it)) }, stringResource(R.string.contact_number),
@@ -93,10 +82,7 @@ fun ContactQuestion(
         )
     }
     if (note != null) {
-        Text(
-            note, Modifier.padding(horizontal = Space.xs), LocalPageColors.current.quiet,
-            style = MaterialTheme.typography.bodySmall,
-        )
+        QuietText(note, Modifier.padding(horizontal = Space.xs))
     }
     PillButton(save, { onSave(number) }, Modifier.fillMaxWidth(), enabled = canSave)
     PillButton(leave, onLeave, Modifier.fillMaxWidth(), isQuiet = true)

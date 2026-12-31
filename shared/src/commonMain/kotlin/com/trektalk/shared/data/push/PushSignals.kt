@@ -5,15 +5,8 @@ import com.trektalk.shared.data.squad.Fetched
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.storage.Lane
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 /** After this long a closed app says what it knows. The next signal, which may be an SOS, waits behind this one. */
 const val QUICK_MILLIS = 4_000L

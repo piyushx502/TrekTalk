@@ -1,11 +1,6 @@
 package com.trektalk.shared.storage
 
-import androidx.room.Dao
-import androidx.room.Embedded
-import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
+import androidx.room.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.squad.TrekWord
 import com.trektalk.shared.domain.squad.TrekWordKind

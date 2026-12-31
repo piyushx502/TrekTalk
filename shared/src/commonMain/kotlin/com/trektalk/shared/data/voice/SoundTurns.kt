@@ -1,10 +1,7 @@
 package com.trektalk.shared.data.voice
 
 import kotlin.concurrent.Volatile
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 
 /**
  * The one owner of the microphone and the loudspeaker. Call it from one thread.

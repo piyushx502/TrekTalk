@@ -2,37 +2,16 @@ package com.trektalk.shared.data.sos
 
 import com.trektalk.shared.data.phone.TextSender
 import com.trektalk.shared.domain.secondsNow
-import com.trektalk.shared.domain.sos.ContactText
-import com.trektalk.shared.domain.sos.EmergencyText
-import com.trektalk.shared.domain.sos.MAX_CONTACTS
-import com.trektalk.shared.domain.sos.SosContact
-import com.trektalk.shared.domain.sos.TextAbility
-import com.trektalk.shared.domain.sos.TextKind
-import com.trektalk.shared.domain.sos.TextOutcome
-import com.trektalk.shared.domain.sos.TextReadiness
-import com.trektalk.shared.domain.sos.TextStatus
-import com.trektalk.shared.domain.sos.TextTicket
-import com.trektalk.shared.domain.sos.together
+import com.trektalk.shared.domain.sos.*
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.storage.LocalSettings
 import com.trektalk.shared.storage.SosDao
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** After this long without a result, the user gets the button. The phone itself may be asking something. */
 internal const val SLOW_SECONDS = 10L

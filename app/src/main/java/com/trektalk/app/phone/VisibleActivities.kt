@@ -4,10 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.trektalk.shared.data.phone.AppVisibility
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 
 /**
  * Calls [onLeave] at once when the app is no longer on screen. That is also so for a moment when Android builds the

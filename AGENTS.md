@@ -31,6 +31,8 @@ The tests against the real server run only on request, see [testing](specs/conve
 
 ## What is where
 
+To find the file for a change, open the [code map](specs/architecture/code-map.md) instead of reading the code. It has every file and what it is for.
+
 | Place | What it holds |
 |---|---|
 | `app/` | Starts everything. Recording service, microphone and loudspeaker, SOS alarm, offline map downloads, the four tabs with Talk in the middle |

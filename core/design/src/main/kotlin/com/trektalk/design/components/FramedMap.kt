@@ -2,17 +2,8 @@ package com.trektalk.design.components
 
 import android.graphics.PointF
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -40,14 +31,6 @@ fun FramedMap(start: MapPoint?, onBounds: (FrameBounds?) -> Unit, modifier: Modi
     val changed by rememberUpdatedState(onBounds)
     val inset = with(LocalDensity.current) { FRAME_INSET.toPx() }
 
-    DisposableEffect(map) {
-        val readyMap = map ?: return@DisposableEffect onDispose {}
-        // The frame must not be tilted or turned, because an area is always a straight rectangle.
-        readyMap.uiSettings.isRotateGesturesEnabled = false
-        readyMap.uiSettings.isTiltGesturesEnabled = false
-        onDispose {}
-    }
-
     DisposableEffect(map, size, inset) {
         val readyMap = map ?: return@DisposableEffect onDispose {}
         val update = MapLibreMap.OnCameraIdleListener { changed(readyMap.frame(size, inset)) }
@@ -58,10 +41,15 @@ fun FramedMap(start: MapPoint?, onBounds: (FrameBounds?) -> Unit, modifier: Modi
 
     Box(modifier.onSizeChanged { size = it }) {
         TrackMap(
-            points = emptyList(), followPosition = false, focus = firstPlace, focusZoom = 11.0, onReady = { map = it },
+            points = emptyList(), followPosition = false, focus = firstPlace, focusZoom = 11.0,
             // Inside the frame, or its line would run through the sign that names the source.
             modifier = Modifier.fillMaxSize(), creditEdge = FRAME_INSET + Space.m,
-        )
+        ) {
+            // The frame must not be tilted or turned, because an area is always a straight rectangle.
+            it.uiSettings.isRotateGesturesEnabled = false
+            it.uiSettings.isTiltGesturesEnabled = false
+            map = it
+        }
         // The white line around the green one keeps the frame visible on woods. It is drawn first, or it would hide it.
         Box(Modifier.fillMaxSize().appearsSoftly()) {
             Box(Modifier.fillMaxSize().padding(FRAME_INSET - 2.dp).border(7.dp, MapColors.Edge))

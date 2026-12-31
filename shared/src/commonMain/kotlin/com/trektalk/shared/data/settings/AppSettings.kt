@@ -2,9 +2,7 @@ package com.trektalk.shared.data.settings
 
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.storage.LocalSettings
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 enum class Appearance { LikePhone, Light, Dark }
 

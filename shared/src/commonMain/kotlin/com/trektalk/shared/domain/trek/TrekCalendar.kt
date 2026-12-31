@@ -1,13 +1,7 @@
 package com.trektalk.shared.domain.trek
 
 import kotlin.time.Instant
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.daysUntil
-import kotlinx.datetime.number
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.*
 
 /** There was no app before this year. */
 const val FIRST_YEAR = 2026
@@ -33,18 +27,17 @@ internal fun trekCalendar(treks: List<Pair<Trek, TrekSummary>>, today: LocalDate
         meters[day] = (meters[day] ?: 0.0) + summary.distanceMeters
     }
     val years = (FIRST_YEAR..maxOf(FIRST_YEAR, today.year)).map { year ->
-        TrekYear(
-            year,
-            (1..12).map { month ->
-                val first = LocalDate(year, month, 1)
-                val next = first.plus(1, DateTimeUnit.MONTH)
-                List(first.daysUntil(next)) { meters[LocalDate(year, month, it + 1)] ?: 0.0 }
-            },
-        )
+        TrekYear(year, (1..12).map { month -> daysOf(year, month).map { meters[it] ?: 0.0 } })
     }
     val shownMonth = today.month.number - 1
     val shownDay = today.day.coerceIn(1, years.last().dayMeters[shownMonth].size)
     return TrekCalendar(years, shownMonth, shownDay)
+}
+
+private fun daysOf(year: Int, month: Int): List<LocalDate> {
+    val first = LocalDate(year, month, 1)
+    val next = first.plus(1, DateTimeUnit.MONTH)
+    return List(first.daysUntil(next)) { LocalDate(year, month, it + 1) }
 }
 
 internal fun dayOf(millis: Long, zone: TimeZone): LocalDate =

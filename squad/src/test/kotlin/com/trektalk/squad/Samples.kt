@@ -2,16 +2,7 @@ package com.trektalk.squad
 
 import com.trektalk.shared.domain.crypto.Invite
 import com.trektalk.shared.domain.crypto.MemberCard
-import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.Member
-import com.trektalk.shared.domain.squad.Role
-import com.trektalk.shared.domain.squad.SquadLook
-import com.trektalk.shared.domain.squad.SquadSummary
-import com.trektalk.shared.domain.squad.SquadTrek
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.squad.TrekPerson
-import com.trektalk.shared.domain.squad.TrekStatus
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.presentation.squad.SquadState
 
 internal val now get() = System.currentTimeMillis() / 1000

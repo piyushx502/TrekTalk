@@ -1,15 +1,13 @@
 package com.trektalk.squad
 
 import android.app.Application
-import android.graphics.Bitmap
+import android.graphics.*
 import android.graphics.Bitmap.CompressFormat
-import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
-import android.graphics.ImageDecoder
 import androidx.compose.foundation.layout.size
 import com.trektalk.design.components.SMALL_PICTURE_BYTES
 import com.trektalk.shared.domain.squad.MAX_PICTURE_BYTES
-import com.trektalk.squad.view.components.smallPicture
+import com.trektalk.squad.view.components.photos.smallPicture
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlin.random.Random

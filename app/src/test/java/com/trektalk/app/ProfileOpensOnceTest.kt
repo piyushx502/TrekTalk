@@ -2,21 +2,13 @@ package com.trektalk.app
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.storage.TrackPointEntity
-import com.trektalk.shared.storage.TrekDao
-import com.trektalk.shared.storage.TrekEntity
+import com.trektalk.shared.storage.*
 import java.util.concurrent.CompletableFuture
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.*
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
 import org.robolectric.RobolectricTestRunner

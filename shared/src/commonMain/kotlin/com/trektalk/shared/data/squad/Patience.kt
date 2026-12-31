@@ -3,9 +3,7 @@ package com.trektalk.shared.data.squad
 import com.trektalk.shared.storage.Lane
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.*
 
 /** An hour at most, because then the server may have deleted something old and have room again. */
 private val PHOTO_PAUSES = listOf(60L, 5 * 60L, 15 * 60L, 60 * 60L)

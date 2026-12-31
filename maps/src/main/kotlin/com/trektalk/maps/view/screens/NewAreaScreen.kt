@@ -2,65 +2,28 @@ package com.trektalk.maps.view.screens
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.FramedMap
-import com.trektalk.design.components.MapPoint
-import com.trektalk.design.components.PageField
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.PillSign
-import com.trektalk.design.components.ProblemLine
-import com.trektalk.design.components.ScreenPreviews
-import com.trektalk.design.components.appearsSoftly
-import com.trektalk.design.components.isPanelBeside
-import com.trektalk.design.components.tabRoom
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.MaxWidth
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TrekTalkTheme
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.maps.R
 import com.trektalk.maps.view.components.MapWithPanel
 import com.trektalk.maps.view.components.SizeCheckSheet
-import com.trektalk.shared.domain.maps.Bounds
-import com.trektalk.shared.domain.maps.MAX_AREA_TILES
-import com.trektalk.shared.domain.maps.tileCount
+import com.trektalk.shared.domain.maps.*
 import com.trektalk.shared.presentation.maps.OfflineMapsState
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import kotlinx.coroutines.delay
@@ -93,23 +56,19 @@ internal fun NewAreaScreen(
     val check = state.check
     var name by rememberSaveable { mutableStateOf("") }
     var bounds by remember { mutableStateOf<Bounds?>(null) }
+    val isTooLarge = bounds.isTooLarge()
 
     // The keyboard closes first. The frame then grows, and what is measured must be what is seen and downloaded.
     val focusManager = LocalFocusManager.current
     val latestOnCheck by rememberUpdatedState(onCheck)
     var wantsCheck by rememberSaveable { mutableStateOf(false) }
-    val tiles = bounds?.tileCount()
     LaunchedEffect(wantsCheck) {
         if (!wantsCheck) return@LaunchedEffect
         delay(600)
-        val currentBounds = bounds
-        if (currentBounds != null && currentBounds.tileCount() in 1..MAX_AREA_TILES && name.isNotBlank()) {
-            latestOnCheck(currentBounds)
-        }
+        bounds?.takeIf { !it.isTooLarge() && name.isNotBlank() }?.let(latestOnCheck)
         wantsCheck = false
     }
 
-    val hint = @Composable { FrameHint(isTooLarge = tiles != null && tiles > MAX_AREA_TILES) }
     val checkButton = @Composable { modifier: Modifier ->
         PillButton(
             stringResource(R.string.check_size),
@@ -118,7 +77,7 @@ internal fun NewAreaScreen(
                 wantsCheck = true
             },
             modifier = modifier,
-            enabled = tiles != null && tiles <= MAX_AREA_TILES && name.isNotBlank() && check == null && !wantsCheck,
+            enabled = bounds != null && !isTooLarge && name.isNotBlank() && check == null && !wantsCheck,
         )
     }
 
@@ -126,12 +85,6 @@ internal fun NewAreaScreen(
         val height = maxHeight - tabRoom()
         val isTight = isKeyboardTight(with(LocalDensity.current) { height.roundToPx() })
         val isBeside = isPanelBeside(maxWidth, maxHeight)
-        // Above the field, unless that would hide the field in a low window or with large text.
-        val hasNormalText = LocalDensity.current.fontScale < 1.3f
-        val isHintAbove = !isTight && !isBeside && hasNormalText
-        // Beside the field, the button can be pressed while the keyboard is open.
-        val isButtonInRow = isTight && !isBeside && hasNormalText
-        val wide = Modifier.widthIn(max = MaxWidth.action).fillMaxWidth()
         MapWithPanel(
             isBeside,
             map = {
@@ -141,33 +94,13 @@ internal fun NewAreaScreen(
                 )
             },
             sign = { if (!isTight) Box(Modifier.appearsSoftly()) { BackSign() } },
-            title = { if (!isTight) Title(wide.appearsSoftly()) },
-            body = {
-                if (isHintAbove) Box(wide.appearsSoftly()) { hint() }
-                Column(wide.appearsSoftly()) {
-                    // Always in this row, because a field that moves elsewhere loses the keyboard.
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.Bottom) {
-                        PageField(
-                            name,
-                            { name = takeCodePoints(it, 40) },
-                            stringResource(R.string.area_name),
-                            Modifier.weight(1f),
-                        )
-                        // The field is a little higher than the button.
-                        if (isButtonInRow) checkButton(Modifier.padding(bottom = 2.dp))
-                    }
-                    NameFirst(isShown = name.isBlank())
-                }
-                if (isTight && !isButtonInRow) checkButton(wide)
-                if (!isHintAbove) Box(wide.appearsSoftly()) { hint() }
-                // The panel covers the lower edge of the map, where the map itself names its source.
-                if (!isBeside) Credits(wide)
-            },
+            title = { if (!isTight) Title(Wide.appearsSoftly()) },
+            body = { AreaForm(name, { name = it }, isTooLarge, isTight, isBeside, checkButton) },
             action = {
                 if (!isTight) {
                     checkButton(
                         Modifier.padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.l)
-                            .then(wide).appearsSoftly(),
+                            .then(Wide).appearsSoftly(),
                     )
                 }
             },
@@ -179,6 +112,39 @@ internal fun NewAreaScreen(
             name.trim(), check, onDownload = { onDownload(name.trim(), it) }, onCancel = onCancelCheck,
         )
     }
+}
+
+private val Wide = Modifier.widthIn(max = MaxWidth.action).fillMaxWidth()
+
+private fun Bounds?.isTooLarge() = this != null && tileCount() > MAX_AREA_TILES
+
+/** The field for the name and what to do with the frame. With an open keyboard, the button is here too. */
+@Composable
+private fun AreaForm(
+    name: String, onName: (String) -> Unit, isTooLarge: Boolean, isTight: Boolean, isBeside: Boolean,
+    checkButton: @Composable (Modifier) -> Unit,
+) {
+    // Above the field, unless that would hide the field in a low window or with large text.
+    val hasNormalText = !isTextLarge()
+    val isHintAbove = !isTight && !isBeside && hasNormalText
+    // Beside the field, the button can be pressed while the keyboard is open.
+    val isButtonInRow = isTight && !isBeside && hasNormalText
+    if (isHintAbove) FrameHint(isTooLarge)
+    Column(Wide.appearsSoftly()) {
+        // Always in this row, because a field that moves elsewhere loses the keyboard.
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.Bottom) {
+            PageField(
+                name, { onName(takeCodePoints(it, 40)) }, stringResource(R.string.area_name), Modifier.weight(1f),
+            )
+            // The field is a little higher than the button.
+            if (isButtonInRow) checkButton(Modifier.padding(bottom = 2.dp))
+        }
+        NameFirst(isShown = name.isBlank())
+    }
+    if (isTight && !isButtonInRow) checkButton(Wide)
+    if (!isHintAbove) FrameHint(isTooLarge)
+    // The panel covers the lower edge of the map, where the map itself names its source.
+    if (!isBeside) Credits(Wide)
 }
 
 /** True if the keyboard leaves so little height that a title and a fixed button would hide the field for the name. */
@@ -212,11 +178,10 @@ private fun Title(modifier: Modifier) = Text(
 
 /** Says why the button is grey. It keeps its place, or the map would be resized while typing. */
 @Composable
-private fun NameFirst(isShown: Boolean) = Text(
+private fun NameFirst(isShown: Boolean) = QuietText(
     stringResource(R.string.area_name_first),
     Modifier.padding(start = Space.xs, end = Space.xs, top = Space.s)
         .then(if (isShown) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }),
-    LocalPageColors.current.quiet, style = MaterialTheme.typography.bodySmall,
 )
 
 /**
@@ -224,7 +189,7 @@ private fun NameFirst(isShown: Boolean) = Text(
  * them, and they with the frame, without end.
  */
 @Composable
-private fun FrameHint(isTooLarge: Boolean) = Box {
+private fun FrameHint(isTooLarge: Boolean) = Box(Wide.appearsSoftly()) {
     val hidden = Modifier.alpha(0f).clearAndSetSemantics { }
     Text(
         stringResource(R.string.area_fits), if (isTooLarge) hidden else Modifier, LocalPageColors.current.quiet,
@@ -236,12 +201,7 @@ private fun FrameHint(isTooLarge: Boolean) = Box {
 
 /** Cuts text to at most [limit] code points so emoji surrogate pairs are never split. */
 private fun takeCodePoints(text: String, limit: Int): String =
-    if (text.length <= limit) {
-        text
-    } else {
-        val count = text.codePointCount(0, text.length)
-        if (count <= limit) text else text.substring(0, text.offsetByCodePoints(0, limit))
-    }
+    if (text.codePointCount(0, text.length) <= limit) text else text.substring(0, text.offsetByCodePoints(0, limit))
 
 @ScreenPreviews
 @Composable

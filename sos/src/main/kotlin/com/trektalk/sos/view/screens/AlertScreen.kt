@@ -1,11 +1,6 @@
 package com.trektalk.sos.view.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,39 +13,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.agoText
-import com.trektalk.design.components.formatAway
-import com.trektalk.design.components.smallUnit
-import com.trektalk.design.theme.SosEdge
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.domain.sos.SosAlert
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.domain.trek.metersBetween
 import com.trektalk.shared.presentation.sos.SosState
 import com.trektalk.sos.R
-import com.trektalk.sos.view.components.Fact
-import com.trektalk.sos.view.components.FactRow
-import com.trektalk.sos.view.components.FullScreen
-import com.trektalk.sos.view.components.HugeButton
-import com.trektalk.sos.view.components.LargeDial
-import com.trektalk.sos.view.components.NameSentence
-import com.trektalk.sos.view.components.NorthDial
-import com.trektalk.sos.view.components.OLD_SECONDS
-import com.trektalk.sos.view.components.PageParts
-import com.trektalk.sos.view.components.PlaceFact
-import com.trektalk.sos.view.components.RedLook
-import com.trektalk.sos.view.components.Room
-import com.trektalk.sos.view.components.SosKey
-import com.trektalk.sos.view.components.SosPage
-import com.trektalk.sos.view.components.beware
-import com.trektalk.sos.view.components.largeDigits
-import com.trektalk.sos.view.util.bearing
-import com.trektalk.sos.view.util.clockTime
-import com.trektalk.sos.view.util.coordinates
-import com.trektalk.sos.view.util.directionText
-import com.trektalk.sos.view.util.openDialler
+import com.trektalk.sos.view.components.*
+import com.trektalk.sos.view.util.*
 
 /** The SOS of somebody else. It cannot be closed before it was seen. */
 @Composable

@@ -1,9 +1,6 @@
 package com.trektalk.shared.domain.trek
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import kotlin.test.*
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 

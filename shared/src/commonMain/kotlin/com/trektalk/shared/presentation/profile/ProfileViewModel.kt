@@ -1,24 +1,16 @@
 package com.trektalk.shared.presentation.profile
 
 import androidx.lifecycle.ViewModel
-import com.trektalk.shared.data.settings.AppSettings
-import com.trektalk.shared.data.settings.Appearance
-import com.trektalk.shared.data.settings.PhotoLoading
+import com.trektalk.shared.data.settings.*
 import com.trektalk.shared.data.squad.OwnPicture
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.millisNow
-import com.trektalk.shared.domain.trek.TrackingMode
-import com.trektalk.shared.domain.trek.TrekTotals
-import com.trektalk.shared.domain.trek.trekTotals
+import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.asState
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 import kotlinx.datetime.TimeZone
 
 /** [totals] is null until the treks are loaded. */

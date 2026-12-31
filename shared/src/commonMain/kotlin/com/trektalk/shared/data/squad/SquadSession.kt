@@ -1,51 +1,20 @@
 package com.trektalk.shared.data.squad
 
 import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.crypto.Header
-import com.trektalk.shared.domain.crypto.InviteLock
-import com.trektalk.shared.domain.crypto.MessageCrypto
-import com.trektalk.shared.domain.crypto.createSquadKey
-import com.trektalk.shared.domain.crypto.randomInt
-import com.trektalk.shared.domain.crypto.storedMessageId
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.Link
-import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.message.MessageReceiver
-import com.trektalk.shared.domain.message.MessageSender
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.ReceiveResult
-import com.trektalk.shared.domain.message.ReceivedMessage
-import com.trektalk.shared.domain.squad.JoinRequest
-import com.trektalk.shared.domain.squad.LinkState
-import com.trektalk.shared.domain.squad.ONLINE_SECONDS
-import com.trektalk.shared.domain.squad.PictureChange
-import com.trektalk.shared.domain.squad.Role
-import com.trektalk.shared.domain.squad.Squad
+import com.trektalk.shared.domain.crypto.*
+import com.trektalk.shared.domain.message.*
+import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.voice.MAX_TALK_WAIT_SECONDS
 import com.trektalk.shared.network.AppError
-import com.trektalk.shared.storage.Lane
-import com.trektalk.shared.storage.MemberEntity
-import com.trektalk.shared.storage.OutboxMessage
-import com.trektalk.shared.storage.SquadCard
-import com.trektalk.shared.storage.StoredAcceptedMessages
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.storage.*
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Instant
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 const val REPORT_SECONDS = 30L
 
@@ -154,9 +123,7 @@ class SquadSession(
 
     /** Newest first. Empty until the phone has received the squad key. */
     @Volatile
-    private var keys = squad.squadKeys.entries.sortedByDescending {
-        it.key
-    }.map { Keyed(it.key, it.value) }
+    private var keys = squad.squadKeys.entries.sortedByDescending { it.key }.map { Keyed(it.key, it.value) }
 
     @Volatile
     private var oldKeysUntil = 0L
@@ -180,14 +147,11 @@ class SquadSession(
 
     private val mutableState = MutableStateFlow(LinkState.Connecting)
     private val mutableRole = MutableStateFlow(Role.Member)
-    private val mutableRequests = MutableStateFlow(emptyList<JoinRequest>())
 
     /** Null until the server was asked. After a start of the app nobody knows yet whether a request was answered. */
     private val mutableKnownRequests = MutableStateFlow<List<JoinRequest>?>(null)
     val state: StateFlow<LinkState> = mutableState.asStateFlow()
     val role: StateFlow<Role> = mutableRole.asStateFlow()
-    val requests: StateFlow<List<JoinRequest>> = mutableRequests.asStateFlow()
-
     val knownRequests: StateFlow<List<JoinRequest>?> = mutableKnownRequests.asStateFlow()
 
     /** Something of the server could not be opened with any key of this phone. */
@@ -376,8 +340,9 @@ class SquadSession(
                 lock.openSquadKey(locked, version, squad.phoneKeys)?.let { Keyed(version, it) }
             }
         if (older.isNotEmpty()) keyLock.withLock { withContext(io) { saveKeys(keys + older) } }
-        val isLaneNew = seenPhotos != state.knowsPhotos || knowsChat != (state.olderKeys != null)
-        knowsChat = state.olderKeys != null
+        val hasChat = state.olderKeys != null
+        val isLaneNew = seenPhotos != state.knowsPhotos || knowsChat != hasChat
+        knowsChat = hasChat
         seenPhotos = state.knowsPhotos
         if (store.sawPhotoServer(roomId) != state.knowsPhotos) {
             withContext(io) { store.setSawPhotoServer(roomId, state.knowsPhotos) }
@@ -387,18 +352,16 @@ class SquadSession(
             tryNow()
             waiting.values.forEach { it.trySend(Unit) }
         }
-        listener.serverSeen(state.olderKeys != null, state.knowsPhotos)
+        listener.serverSeen(hasChat, state.knowsPhotos)
         withContext(io) { saveMembers(state) }
         looks.update(state)
         mutableRole.value = state.members.find { it.userId == state.ownUserId }?.role ?: Role.Member
-        val opened = state.requests.map { (id, card) -> id to lock.openCard(card) }
-        withContext(io) { notice(opened.filter { it.second != null }.map { it.first }.toSet()) }
-        mutableRequests.value = opened.mapNotNull { (id, card) ->
-            card?.let { JoinRequest(id, it) }
-        }
-        mutableKnownRequests.value = mutableRequests.value
+        val requests = state.requests.mapNotNull { (id, card) -> lock.openCard(card)?.let { JoinRequest(id, it) } }
+        val readable = requests.map { it.id }.toSet()
+        withContext(io) { notice(readable) }
+        mutableKnownRequests.value = requests
         // Nobody can tell who sent an unreadable request, and it would use up one of the waiting places.
-        for ((id, card) in opened) if (card == null) server.declineUnreadable(roomId, id)
+        for (id in state.requests.keys - readable) server.declineUnreadable(roomId, id)
     }
 
     /** Only a new request moves the squad up in the list, not one that was there before the app was closed. */
@@ -427,12 +390,7 @@ class SquadSession(
 
     private fun saveKeys(all: List<Keyed>) {
         keys = all.sortedByDescending { it.version }.take(KEPT_KEYS)
-        squad = Squad(
-            squad.invite, squad.phoneKeys, squad.senderId,
-            keys.associate {
-                it.version to it.squadKey
-            },
-        )
+        squad = Squad(squad.invite, squad.phoneKeys, squad.senderId, keys.associate { it.version to it.squadKey })
         store.save(squad)
     }
 
@@ -458,13 +416,8 @@ class SquadSession(
         val card = lock.openCard(member.card) ?: return null
         val heard = heardFromUnknown.value[card.senderId]?.also { consumed += card.senderId }
         return MemberEntity(
-            roomId,
-            member.userId,
-            card.senderId,
-            heard?.presence?.name ?: card.name,
-            member.role,
-            heard?.presence?.batteryPercent,
-            heard?.time,
+            roomId, member.userId, card.senderId, heard?.presence?.name ?: card.name, member.role,
+            heard?.presence?.batteryPercent, heard?.time,
         )
     }
 
@@ -513,15 +466,7 @@ class SquadSession(
     private suspend fun sendWaiting(connection: Connection, lane: Lane) {
         val messages = database.messageDao()
         turns.added(lane)
-        if (lane == Lane.Voice) {
-            withContext(io) {
-                // Old talk confuses people.
-                val dropped = messages.dropFromOutbox(MessageType.VoiceClip.code, now() - MAX_TALK_WAIT_SECONDS)
-                if (dropped > 0 && messages.countInOutbox(MessageType.VoiceClip.code, roomId) == 0) {
-                    listener.notSent(MessageType.VoiceClip)
-                }
-            }
-        }
+        if (lane == Lane.Voice) withContext(io) { dropOldTalk() }
         var pause = 1L
         while (true) {
             turns.untilDue(lane)
@@ -530,20 +475,7 @@ class SquadSession(
             if (waiting == null) return
             val storedId = storedMessageId(waiting.message)
             try {
-                val send = suspend {
-                    // The ID follows from the content, so sending again after a lost reply cannot store it twice.
-                    connection.store(storedId, waiting.message)
-                    when (waiting.type) {
-                        // Live it would hold up an SOS behind it, here and on the way to the others. They fetch it.
-                        MessageType.ChatVoice.code -> connection.announceChange()
-
-                        // The note that follows it tells the others.
-                        MessageType.ChatPhotoData.code -> Unit
-
-                        else -> connection.send(waiting.message)
-                    }
-                }
-                urgency.send(lane, send)
+                urgency.send(lane) { storeAndTell(connection, waiting, storedId) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: AppError.Validation) {
@@ -570,6 +502,28 @@ class SquadSession(
                 finish(waiting, listener::sent)
             }
             listener.allowance(roomId, lane, isUsedUp = false)
+        }
+    }
+
+    /** Old talk confuses people. */
+    private fun dropOldTalk() {
+        val messages = database.messageDao()
+        val talk = MessageType.VoiceClip
+        val dropped = messages.dropFromOutbox(talk.code, now() - MAX_TALK_WAIT_SECONDS)
+        if (dropped > 0 && messages.countInOutbox(talk.code, roomId) == 0) listener.notSent(talk)
+    }
+
+    private suspend fun storeAndTell(connection: Connection, waiting: OutboxMessage, storedId: String) {
+        // The ID follows from the content, so sending again after a lost reply cannot store it twice.
+        connection.store(storedId, waiting.message)
+        when (waiting.type) {
+            // Live it would hold up an SOS behind it, here and on the way to the others. They fetch it.
+            MessageType.ChatVoice.code -> connection.announceChange()
+
+            // The note that follows it tells the others.
+            MessageType.ChatPhotoData.code -> Unit
+
+            else -> connection.send(waiting.message)
         }
     }
 
@@ -707,20 +661,13 @@ class SquadSession(
         val senderId = message.id.senderId
         val senders = database.memberDao().all(roomId).filter { it.senderId == senderId }
         if (senders.isEmpty()) {
-            heardFromUnknown.update { current ->
-                val next = current + (senderId to Heard(presence, now()))
-                if (next.size <= MAX_UNKNOWN_HEARD) {
-                    next
-                } else {
-                    next.entries.drop(next.size - MAX_UNKNOWN_HEARD).associate { it.key to it.value }
-                }
+            heardFromUnknown.update { known ->
+                (known + (senderId to Heard(presence, now()))).toList().takeLast(MAX_UNKNOWN_HEARD).toMap()
             }
             return UNKNOWN_SENDER
         }
         database.memberDao().save(
-            senders.map {
-                it.copy(name = presence.name, batteryPercent = presence.batteryPercent, lastSeen = now())
-            },
+            senders.map { it.copy(name = presence.name, batteryPercent = presence.batteryPercent, lastSeen = now()) },
         )
         return senders.first().lastSeen ?: 0
     }
@@ -733,9 +680,7 @@ class SquadSession(
 
     suspend fun decline(request: JoinRequest) = change { server.decline(roomId, request.id) }
 
-    suspend fun setAdmin(userId: String, isAdmin: Boolean) = change {
-        server.setAdmin(roomId, userId, isAdmin)
-    }
+    suspend fun setAdmin(userId: String, isAdmin: Boolean) = change { server.setAdmin(roomId, userId, isAdmin) }
 
     suspend fun setLook(name: String, color: Int, picture: PictureChange) = change {
         val locked = when (picture) {
@@ -797,20 +742,16 @@ class SquadSession(
 private suspend fun SquadServer.declineUnreadable(roomId: String, requestId: String) {
     try {
         decline(roomId, requestId)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: AppError.Conflict.AlreadyAnswered) {
-        // Another phone was faster.
-    } catch (_: AppError.Forbidden.NotAllowed) {
-        // This phone is no longer an admin.
-    } catch (_: AppError.Offline) {
-        // Transient failure; keep the live connection and retry on the next refresh.
-    } catch (_: AppError.Server) {
-        // Transient failure; keep the live connection and retry on the next refresh.
-    } catch (_: AppError.RateLimited) {
-        // Transient failure; keep the live connection and retry on the next refresh.
-    } catch (_: AppError.Unknown) {
-        // Do not tear down a healthy connection for one unreadable request.
+    } catch (e: AppError) {
+        val isHarmless = when (e) {
+            // Another phone was faster, or this one is no longer an admin.
+            is AppError.Conflict.AlreadyAnswered, is AppError.Forbidden.NotAllowed -> true
+
+            // One unreadable request must not end a healthy connection. The next refresh tries again.
+            is AppError.Offline, is AppError.Server, is AppError.RateLimited, is AppError.Unknown -> true
+            else -> false
+        }
+        if (!isHarmless) throw e
     }
 }
 

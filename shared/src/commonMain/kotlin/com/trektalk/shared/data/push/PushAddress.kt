@@ -5,19 +5,8 @@ import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.network.AppError
 import com.trektalk.shared.storage.LocalSettings
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 const val RENEW_SECONDS = 7 * 24 * 60 * 60L
 private const val LONGEST_PAUSE_SECONDS = 15 * 60L
@@ -144,28 +133,36 @@ class PushAddress(
     }
 
     private suspend fun adjust(server: PushServer, wish: Wish) {
-        val missing = when {
-            wish.rooms.isEmpty() -> PushState.NoSquad
-            phone.service == PushService.NoGoogle -> PushState.NoGoogle
-            phone.service == PushService.NotSetUp -> PushState.NotSetUp
-            !settings.flag(AGREED) -> PushState.NotAsked
-            !phone.isAllowed() -> PushState.Refused
-            else -> null
-        }
+        val missing = whatIsMissing(wish)
         if (missing != null) {
             mutableState.value = missing
             return takeBack(server)
         }
-        val address = settings.text(ADDRESS)
-        val age = now() - (settings.text(SET_AT)?.toLongOrNull() ?: 0)
-        // The server forgets the address with the last squad, and keeps only muted squads that it knows this phone in.
-        val isCurrent = address != null && !isRenewalDue && age in 0 until RENEW_SECONDS &&
-            settings.texts(ROOMS) == wish.rooms && settings.texts(MUTED) == wish.muted &&
-            userOfAddress == server.newUsers.value
-        if (!isCurrent) {
-            if (address == null) mutableState.value = PushState.Waiting
+        if (!isCurrent(server, wish)) {
+            if (settings.text(ADDRESS) == null) mutableState.value = PushState.Waiting
             set(server, wish)
         }
+        showReady()
+    }
+
+    private fun whatIsMissing(wish: Wish): PushState? = when {
+        wish.rooms.isEmpty() -> PushState.NoSquad
+        phone.service == PushService.NoGoogle -> PushState.NoGoogle
+        phone.service == PushService.NotSetUp -> PushState.NotSetUp
+        !settings.flag(AGREED) -> PushState.NotAsked
+        !phone.isAllowed() -> PushState.Refused
+        else -> null
+    }
+
+    /** The server forgets the address with the last squad, and keeps only muted squads that it knows this phone in. */
+    private fun isCurrent(server: PushServer, wish: Wish): Boolean {
+        val age = now() - (settings.text(SET_AT)?.toLongOrNull() ?: 0)
+        return settings.text(ADDRESS) != null && !isRenewalDue && age in 0 until RENEW_SECONDS &&
+            settings.texts(ROOMS) == wish.rooms && settings.texts(MUTED) == wish.muted &&
+            userOfAddress == server.newUsers.value
+    }
+
+    private fun showReady() {
         mutableState.value = if (phone.isSosOn()) PushState.Ready else PushState.SosOff
     }
 
@@ -185,9 +182,7 @@ class PushAddress(
             throw e
         } catch (e: Exception) {
             // One that was set before still works.
-            if (settings.text(ADDRESS) != null) {
-                mutableState.value = if (phone.isSosOn()) PushState.Ready else PushState.SosOff
-            }
+            if (settings.text(ADDRESS) != null) showReady()
             throw e
         }
         settings.setText(SET_AT, now().toString())
@@ -226,7 +221,10 @@ class PushAddress(
     /** Google gave this phone another address. */
     fun changed(address: String) {
         val known = settings.text(ADDRESS) ?: return
-        if (address == known) return
+        if (address != known) renew()
+    }
+
+    private fun renew() {
         isRenewalDue = true
         look()
     }
@@ -241,8 +239,7 @@ class PushAddress(
     } catch (_: AppError.Offline) {
         TestResult.NoConnection
     } catch (_: AppError.NoAddress) {
-        isRenewalDue = true
-        look()
+        renew()
         TestResult.NoAddress
     } catch (e: Exception) {
         if (e is AppError.NotOnServer) mutableState.value = PushState.ServerMissing

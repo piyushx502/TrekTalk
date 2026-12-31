@@ -3,20 +3,9 @@ package com.trektalk.design.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,16 +21,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.trektalk.design.R
-import com.trektalk.design.theme.MapColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.areAnimationsOn
-import kotlin.math.PI
-import kotlin.math.atan
-import kotlin.math.sinh
-import kotlinx.coroutines.Dispatchers
+import com.trektalk.design.theme.*
+import kotlin.math.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -53,10 +36,7 @@ import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.LineString
-import org.maplibre.geojson.Point
+import org.maplibre.geojson.*
 
 private const val EDGE = "route-edge"
 private const val PALE = "route-pale"
@@ -87,47 +67,24 @@ fun RouteMap(
         LaunchedEffect(Unit) { onShown() }
         return
     }
-    val density = LocalDensity.current
-    val hasAnimations by rememberUpdatedState(areAnimationsOn())
     val now by rememberUpdatedState(look)
     val tapped by rememberUpdatedState(onTap)
-    val shown by rememberUpdatedState(onShown)
     var size by remember { mutableStateOf(IntSize.Zero) }
     var ready by remember { mutableStateOf<Pair<MapLibreMap, Style>?>(null) }
     val hand = remember { Hand() }
     val description = stringResource(R.string.map)
     Box(
         modifier.onSizeChanged { size = it }.semantics { contentDescription = description }
-            .pointerInput(hand) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    hand.isDown = true
-                    try {
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Final)
-                        } while (event.changes.any { it.pressed })
-                    } finally {
-                        hand.isDown = false
-                    }
-                }
-            },
+            .noticesHand(hand),
     ) {
         MapSurface(Modifier.fillMaxSize(), canMove = true) { map, style ->
             style.addRoute()
-            map.uiSettings.run {
-                isLogoEnabled = false
-                // North stays at the top, as in the small map on the card.
-                isRotateGesturesEnabled = false
-                isTiltGesturesEnabled = false
-                isAttributionEnabled = false
-            }
+            map.keepPlain()
             map.addOnMapClickListener {
                 tapped()
                 true
             }
-            map.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) hand.hasMoved = true
-            }
+            map.whenMovedByHand { hand.hasMoved = true }
             ready = map to style
         }
         MapCredit(
@@ -137,57 +94,108 @@ fun RouteMap(
         )
     }
 
+    DrawRoute(ready, route, look, onShown)
+    MoveMap(ready, route, look, size, hand)
+}
+
+/** What a finger does with the map. */
+private class Hand {
+    var isDown by mutableStateOf(false)
+    var hasMoved = false
+}
+
+private fun Modifier.noticesHand(hand: Hand) = pointerInput(hand) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        hand.isDown = true
+        try {
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+            } while (event.changes.any { it.pressed })
+        } finally {
+            hand.isDown = false
+        }
+    }
+}
+
+/** Draws the line and the signs of the [route], in every frame in which something changes. */
+@Composable
+private fun DrawRoute(
+    ready: Pair<MapLibreMap, Style>?, route: RouteOnMap, look: () -> RouteLook, onShown: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val hasAnimations by rememberUpdatedState(areAnimationsOn())
+    val now by rememberUpdatedState(look)
+    val shown by rememberUpdatedState(onShown)
     LaunchedEffect(ready, route, density.density, density.fontScale) {
         val (_, style) = ready ?: return@LaunchedEffect
         if (route.points.isEmpty()) return@LaunchedEffect
-        val signs = RouteSigns(style, route, density.density, density.fontScale.coerceIn(1f, 1.5f))
+        val signs = RouteSigns(style, route, density.density, density.fontScale)
+        val shade = RouteShade()
         try {
-            val shade = RouteShade()
-            launch {
-                var isShown = false
-                // Once it is there, the coloured line stays as it is. Only what is pale lies over it.
-                snapshotFlow { now().drawn }.collect { drawn ->
-                    val (edge, pieces) = withContext(Dispatchers.Default) { route.lines(drawn) }
-                    style.getSourceAs<GeoJsonSource>(EDGE)?.setGeoJson(edge)
-                    style.getSourceAs<GeoJsonSource>(PIECES)?.setGeoJson(pieces)
-                    if (!isShown) shown()
-                    isShown = true
-                }
-            }
-            launch {
-                snapshotFlow { shade.pale }.collect { pale ->
-                    // When it goes, it first fades.
-                    if (pale.isEmpty()) return@collect
-                    val lines = withContext(Dispatchers.Default) { route.lines(pale) }
-                    style.getSourceAs<GeoJsonSource>(PALE)?.setGeoJson(lines)
-                }
-            }
-            var paleness = 0f
-            var last = 0L
-            while (true) {
-                val want = now()
-                if (hasAnimations) {
-                    val frame = withFrameNanos { it }
-                    shade.step(want, frameDeltaMillis(frame, last))
-                    last = frame
-                } else {
-                    shade.jump(want)
-                }
-                signs.show(shade, want.drawn)
-                val strength = if (shade.pale.isEmpty()) 0f else shade.strength
-                if (strength != paleness) style.getLayer(PALE)?.setProperties(lineOpacity(strength))
-                paleness = strength
-                if (shade.isAt(want)) {
-                    snapshotFlow { now().shown }.first { it != want.shown }
-                    last = 0L
-                }
-            }
+            launch { style.drawLine(route, drawn = { now().drawn }, onShown = { shown() }) }
+            launch { style.drawPale(route, shade) }
+            style.moveShade(shade, signs, look = { now() }, hasAnimations = { hasAnimations })
         } finally {
             // When the page is left, the map is already gone by now, and its style with everything on it.
             if (style.isFullyLoaded) signs.remove()
         }
     }
+}
 
+/** The coloured line, as far as it is [drawn]. Once it is there, it stays. Only what is pale lies over it. */
+private suspend fun Style.drawLine(route: RouteOnMap, drawn: () -> Float, onShown: () -> Unit) {
+    var isShown = false
+    snapshotFlow { drawn() }.collect { now ->
+        val (edge, pieces) = withContext(Dispatchers.Default) { route.lines(now) }
+        getSourceAs<GeoJsonSource>(EDGE)?.setGeoJson(edge)
+        getSourceAs<GeoJsonSource>(PIECES)?.setGeoJson(pieces)
+        if (!isShown) onShown()
+        isShown = true
+    }
+}
+
+private suspend fun Style.drawPale(route: RouteOnMap, shade: RouteShade) = snapshotFlow { shade.pale }.collect { pale ->
+    // When it goes, it first fades.
+    if (pale.isEmpty()) return@collect
+    val lines = withContext(Dispatchers.Default) { route.lines(pale) }
+    getSourceAs<GeoJsonSource>(PALE)?.setGeoJson(lines)
+}
+
+/** Moves the mark and what is pale to what the [look] wants. When they are there, it waits for the next change. */
+private suspend fun Style.moveShade(
+    shade: RouteShade, signs: RouteSigns, look: () -> RouteLook, hasAnimations: () -> Boolean,
+) {
+    var paleness = 0f
+    var last = 0L
+    while (true) {
+        val want = look()
+        if (hasAnimations()) {
+            val frame = withFrameNanos { it }
+            shade.step(want, frameDeltaMillis(frame, last))
+            last = frame
+        } else {
+            shade.jump(want)
+        }
+        signs.show(shade, want.drawn)
+        val strength = if (shade.pale.isEmpty()) 0f else shade.strength
+        if (strength != paleness) getLayer(PALE)?.setProperties(lineOpacity(strength))
+        paleness = strength
+        if (shade.isAt(want)) {
+            snapshotFlow { look().shown }.first { it != want.shown }
+            last = 0L
+        }
+    }
+}
+
+/** Moves the map to what it should show, unless the [hand] has moved it. */
+@Composable
+private fun MoveMap(
+    ready: Pair<MapLibreMap, Style>?, route: RouteOnMap, look: () -> RouteLook, size: IntSize, hand: Hand,
+) {
+    val density = LocalDensity.current
+    val hasAnimations by rememberUpdatedState(areAnimationsOn())
+    val now by rememberUpdatedState(look)
     LaunchedEffect(ready, route, size, density.density) {
         val (map, _) = ready ?: return@LaunchedEffect
         if (route.points.isEmpty() || size == IntSize.Zero || density.density <= 0f) return@LaunchedEffect
@@ -224,12 +232,6 @@ fun RouteMap(
             }
         }
     }
-}
-
-/** What a finger does with the map. */
-private class Hand {
-    var isDown by mutableStateOf(false)
-    var hasMoved = false
 }
 
 private fun Style.addRoute() {
@@ -271,9 +273,6 @@ private fun RouteOnMap.lines(parts: List<ClosedFloatingPointRange<Float>>): Feat
 
 /** What the lines and signs depend on. The rest only moves the map. */
 private val RouteLook.shown: Triple<Float, Float?, ClosedFloatingPointRange<Float>?> get() = Triple(drawn, mark, part)
-
-private fun List<MapPoint>.line(): LineString =
-    LineString.fromLngLats(map { Point.fromLngLat(it.longitude, it.latitude) })
 
 private fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
 

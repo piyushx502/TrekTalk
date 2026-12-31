@@ -7,6 +7,7 @@ Read [the layout rules](../architecture/target.md) first. They decide where code
 - Official Kotlin style, at most 120 characters in a line. `detekt` checks it with the rules in `config/detekt/detekt.yml`. There is no list of accepted exceptions; fix what it finds.
 - Names say what something is in plain words: `finishInterrupted`, `isLongEnough`, `KEEP_TALKS_SECONDS`. Use the words of the [glossary](../glossary.md).
 - Numbers with a meaning get a name, with the unit in it: `SOS_SECONDS`, `MIN_MOVE_METERS`.
+- A file that uses three or more names of one package imports the whole package with a star. A name that two of the packages have keeps its full line.
 - `private` unless somebody else needs it, `internal` unless another module needs it.
 
 ## Comments

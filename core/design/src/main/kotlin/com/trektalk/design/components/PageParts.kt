@@ -2,50 +2,28 @@ package com.trektalk.design.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
-import com.trektalk.design.theme.TouchSize
+import com.trektalk.design.theme.*
 
 /** A problem on a page of the new look: amber, always with a triangle. The red is only for an SOS. */
 @Composable
@@ -71,14 +49,10 @@ fun PageRow(
     ) {
         Icon(painterResource(icon), null, Modifier.size(26.dp), tint = page.content)
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-            Text(title, color = page.content, style = MaterialTheme.typography.titleSmall)
-            if (isProblem) {
-                ProblemLine(detail)
-            } else {
-                Text(detail, color = page.quiet, style = MaterialTheme.typography.bodySmall)
-            }
+            MainText(title)
+            if (isProblem) ProblemLine(detail) else QuietText(detail)
         }
-        Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(20.dp), tint = page.quiet)
+        Chevron(20.dp, page.quiet)
     }
 }
 
@@ -114,9 +88,9 @@ fun PageField(
 ) {
     val page = LocalPageColors.current
     Column(modifier) {
-        Text(
-            label, Modifier.padding(start = Space.xs, end = Space.xs, bottom = 6.dp), page.quiet,
-            style = MaterialTheme.typography.labelMedium,
+        QuietText(
+            label, Modifier.padding(start = Space.xs, end = Space.xs, bottom = 6.dp),
+            MaterialTheme.typography.labelMedium,
         )
         BasicTextField(
             text, onText, Modifier.fillMaxWidth().semantics { contentDescription = label },
@@ -134,7 +108,7 @@ fun PageField(
         val below = Modifier.padding(start = Space.xs, end = Space.xs, top = 10.dp)
         when {
             problem != null -> ProblemLine(problem, below.semantics { liveRegion = LiveRegionMode.Polite })
-            hint != null -> Text(hint, below, page.quiet, style = MaterialTheme.typography.bodySmall)
+            hint != null -> QuietText(hint, below)
         }
     }
 }

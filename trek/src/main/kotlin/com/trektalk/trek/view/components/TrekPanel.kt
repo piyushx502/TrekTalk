@@ -1,29 +1,9 @@
 package com.trektalk.trek.view.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.*
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -31,10 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.HeightPoint
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.SheetColumn
-import com.trektalk.design.components.SosTouch
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Flow
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.domain.squad.SquadSummary
@@ -111,9 +88,13 @@ private fun ByPhase(phase: TrekPhase, latest: () -> TrekPhase, content: @Composa
         val scope = remember(this) { PhaseScope(this) { now()::class == shown::class } }
         val isShown = scope.isShown
         LaunchedEffect(isShown) {
-            when {
-                !isShown -> scope.isReady = false
-                !scope.isReady -> scope.becomeReady()
+            if (!isShown) {
+                scope.isReady = false
+            } else if (!scope.isReady) {
+                // A second tap that was meant for the old phase must not press what now stands at the same place. After
+                // Finish trek of an interrupted trek, it would start a new one.
+                delay(SECOND_TAP_MILLIS)
+                scope.isReady = true
             }
         }
         Box(Modifier.touchedOnlyIf(scope::isCurrent), propagateMinConstraints = true) { scope.content(shown) }
@@ -125,15 +106,6 @@ private class PhaseScope(private val shown: AnimatedContentScope, private val is
 
     /** What is there when the page opens can be used at once. */
     var isReady by mutableStateOf(shown.transition.currentState == EnterExitState.Visible)
-
-    /**
-     * A second tap that was meant for the old phase must not press what now stands at the same place. After Finish trek
-     * of an interrupted trek, it would start a new one.
-     */
-    suspend fun becomeReady() {
-        delay(SECOND_TAP_MILLIS)
-        isReady = true
-    }
 
     /** While a finger holds SOS, a second one must not do anything that could take the button away from it. */
     fun isCurrent() = isShown && isReady && isTrue() && !SosTouch.isHeld
@@ -157,9 +129,8 @@ private fun Modifier.touchedOnlyIf(isCurrent: () -> Boolean) = pointerInput(isCu
 /** What scrolls in the sheet. The [climb] has its place while recording, unless it is null. */
 @Composable
 internal fun PhaseContent(
-    phase: TrekPhase, latest: () -> TrekPhase, onMode: (TrackingMode) -> Unit, checkButton: @Composable () -> Unit,
-    climb: List<HeightPoint>?, onChangeMode: () -> Unit, mountain: List<Float>?, now: () -> Long = { 0 },
-    onJoin: (SquadSummary) -> Unit = {}, onWho: () -> Unit = {},
+    phase: TrekPhase, latest: () -> TrekPhase, open: TrekOpen, actions: TrekActions,
+    checkButton: @Composable () -> Unit, climb: List<HeightPoint>?, mountain: List<Float>?, now: () -> Long,
 ) = ByPhase(phase, latest) { shown ->
     when (shown) {
         // A little more room above the main button.
@@ -168,20 +139,24 @@ internal fun PhaseContent(
             // The check opens a page, so what goes is not found by screen readers any more.
             Box(if (isShown) Modifier else Modifier.clearAndSetSemantics { }) { checkButton() }
             GpsLine()
-            if (shown.mode != null) ModeChoice(shown.mode, { mode -> ifStill { onMode(mode) }() })
+            if (shown.mode != null) ModeChoice(shown.mode, { mode -> ifStill { open.chosenMode = mode }() })
             val squad = shown.onTrek
-            if (squad != null) JoinCard(squad, now, ifStill(onWho), ifStill { onJoin(squad) })
+            if (squad != null) {
+                JoinCard(
+                    squad, now, onWho = ifStill { open.who = squad.roomId },
+                    onJoin = ifStill { actions.join.onAsk(squad.roomId) },
+                )
+            }
         }
 
         is TrekPhase.Recording -> SheetColumn {
-            val time = elapsedSince(shown.startedAt)
-            val elapsed = remember(time) { { time.value } }
+            val elapsed = elapsedSince(shown.startedAt)
             RecordingStatus(shown.mode, shown.isGpsOn, shown.hasPosition, shown.isSquadUnreachable)
             RecordingFigures(shown.distanceMeters, elapsed)
             RecordingTiles(shown.distanceMeters, shown.elevationGainMeters, elapsed)
             if (climb != null) ClimbStrip(climb)
             // Off during an SOS, so that its positions keep coming as often as before.
-            ModeKey(enabled = !shown.isSosActive, ifStill(onChangeMode))
+            ModeKey(enabled = !shown.isSosActive, ifStill { open.isChangingMode = true })
         }
 
         TrekPhase.Interrupted -> InterruptedText()
@@ -193,18 +168,16 @@ internal fun PhaseContent(
 /** What is left of the sheet when it is pushed down: the numbers, and a problem if there is one. */
 @Composable
 internal fun RecordingStrip(phase: TrekPhase.Recording) = Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-    val time = elapsedSince(phase.startedAt)
     if (!phase.isGpsOn || !phase.hasPosition || phase.isSquadUnreachable) {
         RecordingStatus(phase.mode, phase.isGpsOn, phase.hasPosition, phase.isSquadUnreachable)
     }
-    StripFigures(phase.distanceMeters, { time.value })
+    StripFigures(phase.distanceMeters, elapsedSince(phase.startedAt))
 }
 
 /** What always stays in sight below it, unless the sheet is pushed down. */
 @Composable
 internal fun PhaseActions(
-    phase: TrekPhase, latest: () -> TrekPhase, onStart: () -> Unit, onFinish: () -> Unit,
-    onFinishInterrupted: () -> Unit, onLook: (Long) -> Unit, onClose: () -> Unit,
+    phase: TrekPhase, latest: () -> TrekPhase, actions: TrekActions, onStart: () -> Unit, onFinish: () -> Unit,
 ) = ByPhase(phase, latest) { shown ->
     val main = Modifier.fillMaxWidth().heightIn(min = 64.dp)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -215,20 +188,20 @@ internal fun PhaseActions(
 
             TrekPhase.Interrupted -> {
                 PillButton(stringResource(R.string.continue_trek), ifStill(onStart), main)
-                FinishButton(ifStill(onFinishInterrupted), isSosActive = false, keepsRoom = false)
+                FinishButton(ifStill(actions.onFinishInterrupted), isSosActive = false, keepsRoom = false)
             }
 
             is TrekPhase.Saved -> {
-                PillButton(stringResource(R.string.saved_look), ifStill { onLook(shown.trekId) }, main)
-                PillButton(stringResource(DesignR.string.close), ifStill(onClose), main, isQuiet = true)
+                PillButton(stringResource(R.string.saved_look), ifStill { actions.onLook(shown.trekId) }, main)
+                PillButton(stringResource(DesignR.string.close), ifStill(actions.onCloseSaved), main, isQuiet = true)
             }
         }
     }
 }
 
-/** Read it only where the time is drawn. Everything else then stays as it is when a second passes. */
+/** Call the result only where the time is drawn. Everything else then stays as it is when a second passes. */
 @Composable
-private fun elapsedSince(startedAt: Long): State<Long> {
+private fun elapsedSince(startedAt: Long): () -> Long {
     val elapsed = remember(startedAt) { mutableLongStateOf(System.currentTimeMillis() - startedAt) }
     LaunchedEffect(startedAt) {
         while (true) {
@@ -237,5 +210,5 @@ private fun elapsedSince(startedAt: Long): State<Long> {
             delay(1_000 - elapsed.longValue.mod(1_000L))
         }
     }
-    return elapsed
+    return remember(elapsed) { { elapsed.longValue } }
 }

@@ -31,8 +31,6 @@
     <!-- Stands above the size -->
     <string name="maps_about">About</string>
     <string name="resume">Resume</string>
-    <string name="delete">Delete</string>
-    <string name="keep">Keep</string>
     <string name="delete_area">Delete %1$s?</string>
     <string name="cancel_area">Stop downloading %1$s?</string>
     <string name="delete_area_text">The map will not work there without signal.</string>

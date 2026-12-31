@@ -17,8 +17,6 @@
     <string name="more">More</string>
     <string name="delete_trek">Delete trek</string>
     <string name="delete_trek_question">Delete this trek? It cannot be brought back.</string>
-    <string name="delete">Delete</string>
-    <string name="keep">Keep</string>
     <string name="history_title">History</string>
     <string name="filter_title">Show treks of</string>
     <string name="this_week">This week</string>

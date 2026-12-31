@@ -1,52 +1,22 @@
 package com.trektalk.profile.view.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.animateBounds
+import androidx.annotation.StringRes
+import androidx.compose.animation.*
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.trektalk.design.R as DesignR
-import com.trektalk.design.components.ContactQuestion
-import com.trektalk.design.components.FlowSwap
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.flowIn
-import com.trektalk.design.components.flowOut
-import com.trektalk.design.theme.Flow
-import com.trektalk.design.theme.GLIDE_MILLIS
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.Space
+import com.trektalk.design.components.*
+import com.trektalk.design.theme.*
 import com.trektalk.profile.R
-import com.trektalk.shared.domain.sos.MAX_CONTACTS
-import com.trektalk.shared.domain.sos.SosContact
-import com.trektalk.shared.domain.sos.hasNumber
-import com.trektalk.shared.domain.sos.moved
-import com.trektalk.shared.domain.sos.saved
+import com.trektalk.shared.domain.sos.*
 
 /** The sheet shows the list, or the form for one of its contacts, or for a new one. */
 private const val LIST = -2
@@ -59,17 +29,6 @@ private data class Step(val form: Int, val gone: SosContact?) {
         form != LIST -> form
         gone != null -> QUESTION
         else -> LIST
-    }
-}
-
-/** What is on its way out cannot be touched. */
-private fun Modifier.deaf(isGone: Boolean): Modifier = if (!isGone) {
-    this
-} else {
-    pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-        }
     }
 }
 
@@ -89,80 +48,82 @@ internal fun ContactsSheet(
     var isLeaving by remember { mutableStateOf(false) }
     // What the list showed last, so that what was added or removed since then opens or closes.
     val seen = remember { mutableStateOf(contacts) }
-    val edit = { index: Int ->
-        number = contacts.getOrNull(index)?.number.orEmpty()
-        name = contacts.getOrNull(index)?.name.orEmpty()
+
+    fun edit(index: Int) {
+        val contact = contacts.getOrNull(index)
+        number = contact?.number.orEmpty()
+        name = contact?.name.orEmpty()
         editing = index
     }
     PageSheet(stringResource(R.string.profile_contacts_title), onClose) { close ->
-        val asked = contacts.getOrNull(removing)
-        val now = Step(editing, asked)
+        val now = Step(editing, contacts.getOrNull(removing))
         // The one that makes way is deaf, and its buttons also check that their step is still the present one.
         FlowSwap(now, Modifier.fillMaxWidth(), key = { it.kind }) { (form, gone) ->
-            Box(Modifier.deaf(Step(form, gone).kind != now.kind)) {
-                when {
-                    form != LIST -> {
-                        val index = form.takeIf { it >= 0 }
-                        val isTwice = number.isNotBlank() && contacts.hasNumber(number, index)
-                        val others = contacts.size - if (index == null) 0 else 1
+            Box(Modifier.untouched(Step(form, gone).kind != now.kind)) {
+                if (form != LIST) {
+                    // The buttons of a form that makes way do nothing, also for a screen reader.
+                    fun isPresent() = editing == form && !isLeaving
 
-                        // The buttons of a form that makes way do nothing, also for a screen reader.
-                        fun isPresent() = editing == form && !isLeaving
-                        ContactQuestion(
-                            number, { if (isPresent()) number = it }, textsItself, mayBeEmpty = false,
-                            stringResource(DesignR.string.contact_save),
-                            onSave = save@{
-                                if (!isPresent()) return@save
-                                val list = contacts.saved(SosContact(number.trim(), name.trim()), index)
-                                if (contacts.isEmpty()) {
-                                    isLeaving = true
-                                    close { onSave(list) }
-                                } else {
-                                    onSave(list)
-                                    editing = LIST
-                                }
-                            },
-                            stringResource(DesignR.string.cancel),
-                            onLeave = leave@{
-                                if (!isPresent()) return@leave
-                                if (contacts.isEmpty()) {
-                                    isLeaving = true
-                                    close { }
-                                } else {
-                                    editing = LIST
-                                }
-                            },
-                            name, { if (isPresent()) name = it },
-                            problem = if (isTwice) stringResource(R.string.profile_contact_twice) else null,
-                            note = if (others > 0) stringResource(R.string.profile_contact_costs) else null,
-                        )
+                    // Without any contact there is no list to go back to, so the whole sheet closes.
+                    fun leave(save: () -> Unit) {
+                        if (!isPresent()) return
+                        if (contacts.isEmpty()) {
+                            isLeaving = true
+                            close(save)
+                        } else {
+                            save()
+                            editing = LIST
+                        }
                     }
-
-                    gone != null -> {
-                        fun isPresent() = editing == LIST && contacts.getOrNull(removing) == gone
-                        RemoveQuestion(
-                            gone, isLast = contacts.size == 1,
-                            onRemove = {
-                                if (isPresent()) {
-                                    onSave(contacts.filterIndexed { at, _ -> at != removing })
-                                    removing = LIST
-                                }
-                            },
-                            onKeep = { if (isPresent()) removing = LIST },
-                        )
-                    }
-
-                    else -> {
-                        fun isPresent() = editing == LIST && removing == LIST
-                        ContactList(
-                            contacts, { if (isPresent()) onSave(it) }, onChange = { if (isPresent()) edit(it) },
-                            onRemove = { if (isPresent()) removing = it }, seen,
-                        )
-                    }
+                    val index = form.takeIf { it >= 0 }
+                    EditContact(
+                        contacts, index, SosContact(number, name), textsItself,
+                        onNumber = { if (isPresent()) number = it }, onName = { if (isPresent()) name = it },
+                        onSave = {
+                            val changed = contacts.saved(SosContact(number.trim(), name.trim()), index)
+                            leave { onSave(changed) }
+                        },
+                        onCancel = { leave { } },
+                    )
+                } else if (gone != null) {
+                    fun isPresent() = editing == LIST && contacts.getOrNull(removing) == gone
+                    RemoveQuestion(
+                        gone, isLast = contacts.size == 1,
+                        onRemove = {
+                            if (isPresent()) {
+                                onSave(contacts - gone)
+                                removing = LIST
+                            }
+                        },
+                        onKeep = { if (isPresent()) removing = LIST },
+                    )
+                } else {
+                    fun isPresent() = editing == LIST && removing == LIST
+                    ContactList(
+                        contacts, { if (isPresent()) onSave(it) }, onChange = { if (isPresent()) edit(it) },
+                        onRemove = { if (isPresent()) removing = it }, seen,
+                    )
                 }
             }
         }
     }
+}
+
+/** The form for the contact at [index], or for a new one if that is null. [typed] is what its fields show. */
+@Composable
+private fun EditContact(
+    contacts: List<SosContact>, index: Int?, typed: SosContact, textsItself: Boolean, onNumber: (String) -> Unit,
+    onName: (String) -> Unit, onSave: () -> Unit, onCancel: () -> Unit,
+) {
+    val isTwice = typed.number.isNotBlank() && contacts.hasNumber(typed.number, index)
+    val others = if (index == null) contacts.size else contacts.size - 1
+    ContactQuestion(
+        typed.number, onNumber, textsItself, mayBeEmpty = false,
+        stringResource(DesignR.string.contact_save), { onSave() }, stringResource(DesignR.string.cancel), onCancel,
+        typed.name, onName,
+        problem = if (isTwice) stringResource(R.string.profile_contact_twice) else null,
+        note = if (others > 0) stringResource(R.string.profile_contact_costs) else null,
+    )
 }
 
 /** What the list showed before, with what has come since. What has gone keeps its place while it closes. */
@@ -174,21 +135,33 @@ private fun List<SosContact>.merged(now: List<SosContact>): List<SosContact> {
     return result
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun ContactList(
     contacts: List<SosContact>, onSave: (List<SosContact>) -> Unit, onChange: (Int) -> Unit, onRemove: (Int) -> Unit,
-    seen: MutableState<List<SosContact>>? = null,
+    seen: MutableState<List<SosContact>> = remember { mutableStateOf(contacts) },
 ) = Column(Modifier.padding(top = Space.m)) {
-    val page = LocalPageColors.current
-    val type = MaterialTheme.typography
-    val drawn = remember { (seen?.value ?: contacts).toMutableList() }
+    ContactRows(contacts, onSave, onChange, onRemove, seen)
+    if (contacts.size > 1) {
+        QuietText(stringResource(R.string.profile_contact_costs), Modifier.padding(bottom = Space.l))
+    }
+    if (contacts.size < MAX_CONTACTS) {
+        PillButton(stringResource(R.string.profile_contact_add), { onChange(NEW) }, Modifier.fillMaxWidth())
+    }
+}
+
+/** New rows open, those that have gone close, and those that change places glide past each other. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ContactRows(
+    contacts: List<SosContact>, onSave: (List<SosContact>) -> Unit, onChange: (Int) -> Unit, onRemove: (Int) -> Unit,
+    seen: MutableState<List<SosContact>>,
+) {
+    val drawn = remember { seen.value.toMutableList() }
     val before = remember { drawn.map { it.number }.toSet() }
     val rows = drawn.merged(contacts)
     drawn.clear()
     drawn.addAll(rows)
-    SideEffect { seen?.value = contacts }
-    // Rows that change places glide past each other.
+    SideEffect { seen.value = contacts }
     LookaheadScope {
         Column {
             for (row in rows) {
@@ -208,8 +181,7 @@ internal fun ContactList(
                         // A row that is on its way out has no place any more, so its buttons do nothing.
                         ContactRow(
                             contacts.getOrNull(index) ?: row, index, contacts.size,
-                            onUp = { if (isThere) onSave(contacts.moved(index, -1)) },
-                            onDown = { if (isThere) onSave(contacts.moved(index, 1)) },
+                            onMove = { if (isThere) onSave(contacts.moved(index, it)) },
                             onChange = { if (isThere) onChange(index) },
                             onRemove = { if (isThere) onRemove(index) },
                         )
@@ -218,73 +190,61 @@ internal fun ContactList(
             }
         }
     }
-    if (contacts.size > 1) {
-        Text(
-            stringResource(R.string.profile_contact_costs), Modifier.padding(bottom = Space.l), page.quiet,
-            style = type.bodySmall,
-        )
-    }
-    if (contacts.size < MAX_CONTACTS) {
-        PillButton(stringResource(R.string.profile_contact_add), { onChange(NEW) }, Modifier.fillMaxWidth())
-    }
 }
 
-/** One contact with what can be done with it. [index] is its place among [count], or -1 if it has gone. */
+/** The name of a contact, or the number if there is none. */
+internal val SosContact.shownName: String get() = name.ifEmpty { phoneNumberText(number) }
+
+/**
+ * One contact with what can be done with it. [index] is its place among [count], or -1 if it has gone. [onMove] gets
+ * -1 for up and 1 for down.
+ */
 @Composable
 private fun ContactRow(
-    contact: SosContact, index: Int, count: Int, onUp: () -> Unit, onDown: () -> Unit, onChange: () -> Unit,
-    onRemove: () -> Unit,
+    contact: SosContact, index: Int, count: Int, onMove: (Int) -> Unit, onChange: () -> Unit, onRemove: () -> Unit,
 ) = Column(Modifier.fillMaxWidth().padding(bottom = Space.l), Arrangement.spacedBy(Space.s)) {
-    val page = LocalPageColors.current
     val type = MaterialTheme.typography
-    val who = contact.name.ifEmpty { phoneNumberText(contact.number) }
+    val who = contact.shownName
     Column(Modifier.semantics(mergeDescendants = true) { }) {
-        Text(who, color = page.content, style = type.titleMedium)
-        if (contact.name.isNotEmpty()) {
-            Text(phoneNumberText(contact.number), color = page.quiet, style = type.bodyLarge)
-        }
+        MainText(who, style = type.titleMedium)
+        if (contact.name.isNotEmpty()) QuietText(phoneNumberText(contact.number), style = type.bodyLarge)
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Space.s),
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        PillButton(
-            stringResource(R.string.profile_contact_change), onChange, isQuiet = true,
-            description = stringResource(R.string.profile_contact_change_who, who),
-        )
-        PillButton(
-            stringResource(R.string.profile_contact_remove), onRemove, isQuiet = true,
-            description = stringResource(R.string.profile_contact_remove_who, who),
-        )
+        RowButton(R.string.profile_contact_change, R.string.profile_contact_change_who, who, onChange)
+        RowButton(R.string.profile_contact_remove, R.string.profile_contact_remove_who, who, onRemove)
         if (count > 1) {
-            PillButton(
-                stringResource(R.string.profile_contact_up), onUp, isQuiet = true, enabled = index > 0,
-                description = stringResource(R.string.profile_contact_up_who, who),
+            RowButton(
+                R.string.profile_contact_up, R.string.profile_contact_up_who, who, { onMove(-1) },
+                enabled = index > 0,
             )
-            PillButton(
-                stringResource(R.string.profile_contact_down), onDown, isQuiet = true,
+            RowButton(
+                R.string.profile_contact_down, R.string.profile_contact_down_who, who, { onMove(1) },
                 enabled = index in 0 until count - 1,
-                description = stringResource(R.string.profile_contact_down_who, who),
             )
         }
     }
 }
 
+/** The same buttons stand at every contact, so a screen reader also says [who] is meant. */
+@Composable
+private fun RowButton(
+    @StringRes text: Int, @StringRes spoken: Int, who: String, onClick: () -> Unit, enabled: Boolean = true,
+) = PillButton(
+    stringResource(text), onClick, isQuiet = true, enabled = enabled, description = stringResource(spoken, who),
+)
+
 @Composable
 private fun RemoveQuestion(contact: SosContact, isLast: Boolean, onRemove: () -> Unit, onKeep: () -> Unit) =
     Column(Modifier.padding(top = Space.m), Arrangement.spacedBy(Space.m)) {
-        val page = LocalPageColors.current
-        val who = contact.name.ifEmpty { phoneNumberText(contact.number) }
-        Text(
-            stringResource(R.string.profile_contact_remove_question, who), Modifier.semantics { heading() },
-            page.content, style = MaterialTheme.typography.titleMedium,
+        val type = MaterialTheme.typography
+        MainText(
+            stringResource(R.string.profile_contact_remove_question, contact.shownName),
+            Modifier.semantics { heading() }, type.titleMedium,
         )
-        if (isLast) {
-            Text(
-                stringResource(R.string.profile_contact_last), color = page.content,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        if (isLast) MainText(stringResource(R.string.profile_contact_last), style = type.bodyLarge)
         PillButton(stringResource(R.string.profile_contact_remove), onRemove, Modifier.fillMaxWidth())
         PillButton(stringResource(R.string.profile_contact_keep), onKeep, Modifier.fillMaxWidth(), isQuiet = true)
     }

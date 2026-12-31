@@ -1,87 +1,20 @@
 package com.trektalk.shared.data.chat
 
-import com.trektalk.shared.data.squad.FollowUp
-import com.trektalk.shared.data.squad.SquadListener
-import com.trektalk.shared.data.squad.SquadRepository
-import com.trektalk.shared.data.squad.SquadStore
+import com.trektalk.shared.data.squad.*
 import com.trektalk.shared.data.voice.Loudness
-import com.trektalk.shared.domain.chat.ChatContent
-import com.trektalk.shared.domain.chat.ChatHit
-import com.trektalk.shared.domain.chat.ChatPreview
-import com.trektalk.shared.domain.chat.DELETE_FOR_ALL_SECONDS
-import com.trektalk.shared.domain.chat.ExpiringPhotos
-import com.trektalk.shared.domain.chat.FoundPlace
-import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.chat.LeftChat
-import com.trektalk.shared.domain.chat.MAX_PHOTOS_AT_ONCE
-import com.trektalk.shared.domain.chat.MAX_PHOTO_BYTES
-import com.trektalk.shared.domain.chat.MAX_PHOTO_SIDE
-import com.trektalk.shared.domain.chat.OutgoingPhoto
-import com.trektalk.shared.domain.chat.PhotoToSave
-import com.trektalk.shared.domain.chat.PhotosSent
-import com.trektalk.shared.domain.chat.PlaceSent
-import com.trektalk.shared.domain.chat.Reaction
-import com.trektalk.shared.domain.chat.ReadBy
-import com.trektalk.shared.domain.chat.cleanChatText
-import com.trektalk.shared.domain.chat.foldForSearch
-import com.trektalk.shared.domain.chat.jpegSize
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.crypto.randomInt
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MAX_NAME_BYTES
+import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.message.MAX_VOICE_MESSAGE_BYTES
-import com.trektalk.shared.domain.message.MAX_VOICE_MESSAGE_PACKETS
-import com.trektalk.shared.domain.message.MessageId
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.Moment
-import com.trektalk.shared.domain.message.OpusPacket
-import com.trektalk.shared.domain.message.PhotoNote
-import com.trektalk.shared.domain.message.ReceivedMessage
-import com.trektalk.shared.domain.message.opusPacketsFrom
-import com.trektalk.shared.domain.message.toBytes
 import com.trektalk.shared.domain.secondsNow
-import com.trektalk.shared.domain.squad.TrekCompany
-import com.trektalk.shared.domain.voice.MAX_TALK_PACKETS
-import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
-import com.trektalk.shared.domain.voice.RecordingState
-import com.trektalk.shared.storage.ChatDeletion
-import com.trektalk.shared.storage.ChatKind
-import com.trektalk.shared.storage.ChatPersonRow
-import com.trektalk.shared.storage.ChatPhotoRow
-import com.trektalk.shared.storage.ChatPlaceRow
-import com.trektalk.shared.storage.ChatReactionRow
-import com.trektalk.shared.storage.ChatRoom
-import com.trektalk.shared.storage.ChatRow
-import com.trektalk.shared.storage.ChatSound
-import com.trektalk.shared.storage.ChatState
-import com.trektalk.shared.storage.ChatWords
-import com.trektalk.shared.storage.Heard
-import com.trektalk.shared.storage.Lane
-import com.trektalk.shared.storage.MemberEntity
-import com.trektalk.shared.storage.OutboxMessage
-import com.trektalk.shared.storage.TrekDatabase
-import com.trektalk.shared.storage.inTransaction
+import com.trektalk.shared.domain.voice.*
+import com.trektalk.shared.storage.*
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
 private const val CLEAN_UP_MILLIS = 10 * 60_000L
@@ -139,16 +72,7 @@ class ChatCenter(
 
     init {
         scope.launch {
-            withContext(io) {
-                // Android may have closed the app while it was leaving a squad.
-                val rooms = store.knownRooms
-                database.inTransaction {
-                    // Or it was closed while it was removed from one or joined it again.
-                    rooms.forEach(dao::setJoined)
-                    for (gone in dao.roomIds() - rooms.toSet() - dao.leftRooms().toSet()) dao.deleteRoom(gone)
-                }
-                takeOverMissedTalks(rooms)
-            }
+            withContext(io) { tidyAfterStart() }
             for (roomId in store.knownRooms) sendWithoutKey(roomId)
             while (true) {
                 withContext(io) { deleteOld() }
@@ -180,20 +104,25 @@ class ChatCenter(
 
     override suspend fun search(words: String): List<ChatHit> = reader.search(words)
 
-    override suspend fun sound(roomId: String, id: MessageId): List<OpusPacket>? = withContext(io) {
+    override suspend fun sound(roomId: String, id: MessageId): List<OpusPacket>? =
+        withContext(io) { packetsOf(roomId, id) }
+
+    private fun packetsOf(roomId: String, id: MessageId): List<OpusPacket>? =
         dao.sound(roomId, id)?.let(::opusPacketsFrom)?.ifEmpty { null }
-    }
 
     // What the user does
 
     /** Goes on if the screen that asked for it is closed. */
     private suspend fun <T> lasting(action: suspend () -> T): T = scope.async { action() }.await()
 
-    private suspend fun saving(action: () -> Unit) = lasting { withContext(io) { database.inTransaction(action) } }
+    /** Everything in [action] is saved, or nothing. */
+    private suspend fun <T> inOneStep(action: () -> T): T = withContext(io) { database.inTransaction(action) }
+
+    private suspend fun saving(action: () -> Unit) = lasting { inOneStep(action) }
 
     override suspend fun send(roomId: String, text: String, replyTo: MessageId?) {
         val clean = cleanChatText(text)
-        if (clean.isNotEmpty()) lasting { send(roomId, Content.ChatText(clean, ownName(), replyTo)) }
+        if (clean.isNotEmpty()) lasting { send(roomId, Content.ChatText(clean, store.sentName, replyTo)) }
     }
 
     override suspend fun sendVoice(roomId: String, packets: List<OpusPacket>, replyTo: MessageId?) {
@@ -202,7 +131,7 @@ class ChatCenter(
             bytes += Short.SIZE_BYTES + it.bytes.size
             bytes <= MAX_VOICE_MESSAGE_BYTES
         }
-        if (fitting.isNotEmpty()) lasting { send(roomId, Content.ChatVoice(fitting, ownName(), replyTo)) }
+        if (fitting.isNotEmpty()) lasting { send(roomId, Content.ChatVoice(fitting, store.sentName, replyTo)) }
     }
 
     override suspend fun sendPhotos(
@@ -212,11 +141,7 @@ class ChatCenter(
         val sent = photos.indices.filter { photos[it].canBeSent() }.take(MAX_PHOTOS_AT_ONCE)
         if (sent.isNotEmpty()) {
             lasting {
-                withContext(io) {
-                    database.inTransaction {
-                        drafts.add(roomId, sent.map(photos::get), cleanChatText(text), replyTo, draft)
-                    }
-                }
+                inOneStep { drafts.add(roomId, sent.map(photos::get), cleanChatText(text), replyTo, draft) }
                 sendWithoutKey(roomId)
             }
         }
@@ -230,29 +155,21 @@ class ChatCenter(
     override suspend fun sendPlace(
         roomId: String, place: FoundPlace, text: String, replyTo: MessageId?, draft: String,
     ): PlaceSent {
+        if (roomId !in squads()?.livingRoomIds.orEmpty()) return PlaceSent.NotInSquad
         val isPlace = place.latitude in -90.0..90.0 && place.longitude in -180.0..180.0
         val isNew = now() - place.time in -CLOCK_SLACK_SECONDS..PLACE_LASTS_SECONDS
-        if (roomId !in squads()?.livingRoomIds.orEmpty()) return PlaceSent.NotInSquad
-        val content =
-            Content.ChatPlace(place.latitude, place.longitude, place.accuracy, cleanChatText(text), ownName(), replyTo)
-        val result = lasting {
-            withContext(io) {
-                database.inTransaction {
-                    val id = drafts.newPlace(roomId, draft)
-                    when {
-                        id == null -> PlaceSent.Sent
-
-                        !isPlace || !isNew -> PlaceSent.TooOld
-
-                        else -> {
-                            addMessage(roomId, ReceivedMessage(id, now(), content), ChatState.NoKey, null)
-                            PlaceSent.Sent
-                        }
-                    }
-                }
+        val content = Content.ChatPlace(
+            place.latitude, place.longitude, place.accuracy, cleanChatText(text), store.sentName, replyTo,
+        )
+        return lasting {
+            inOneStep {
+                val id = drafts.newPlace(roomId, draft)
+                if (id == null) return@inOneStep PlaceSent.Sent
+                if (!isPlace || !isNew) return@inOneStep PlaceSent.TooOld
+                addMessage(roomId, ReceivedMessage(id, now(), content), ChatState.NoKey, null)
+                PlaceSent.Sent
             }.also { sendWithoutKey(roomId) }
         }
-        return result
     }
 
     private suspend fun send(roomId: String, content: Content) {
@@ -261,9 +178,7 @@ class ChatCenter(
         if (squads.queue(roomId, content, time) != null || roomId !in squads.roomIds) return
         // Right after joining. It is locked and sent as soon as this phone has the squad key.
         val id = MessageId(store.senderId(roomId), randomInt(), 0)
-        withContext(io) {
-            database.inTransaction { addMessage(roomId, ReceivedMessage(id, time, content), ChatState.NoKey, null) }
-        }
+        inOneStep { addMessage(roomId, ReceivedMessage(id, time, content), ChatState.NoKey, null) }
         // The key may have come in this moment.
         sendWithoutKey(roomId)
     }
@@ -299,30 +214,33 @@ class ChatCenter(
         }
     }
 
-    private fun contentOf(row: ChatRow): Content? {
-        when (row.kind) {
-            ChatKind.Text -> return row.text?.let { Content.ChatText(it, ownName(), row.replyTo) }
-
-            ChatKind.Photo -> return dao.line(row.roomId, row.id)?.photo?.let { photo ->
-                val storedId = photo.storedId ?: return null
-                val note = PhotoNote(storedId, photo.width, photo.height, photo.bytes)
-                Content.ChatPhoto(note, row.text.orEmpty(), ownName(), row.replyTo)
-            }
-
-            ChatKind.Place -> return dao.line(row.roomId, row.id)?.place?.let {
-                Content.ChatPlace(
-                    it.latitude, it.longitude, it.accuracy, row.text.orEmpty(), ownName(), row.replyTo,
-                )
-            }
-
-            else -> Unit
-        }
-        val packets = dao.sound(row.roomId, row.id)?.let(::opusPacketsFrom)?.ifEmpty { null } ?: return null
-        val talkId = row.talkId ?: return Content.ChatVoice(packets, ownName(), row.replyTo)
-        return Content.VoiceClip(talkId, packets)
+    /** Null if this phone does not have all of it. */
+    private fun contentOf(row: ChatRow): Content? = when (row.kind) {
+        ChatKind.Text -> row.text?.let { Content.ChatText(it, store.sentName, row.replyTo) }
+        ChatKind.Photo -> photoOf(row)
+        ChatKind.Place -> placeOf(row)
+        else -> soundOf(row)
     }
 
-    private fun ownName(): String = store.sentName
+    private fun photoOf(row: ChatRow): Content? {
+        val photo = dao.line(row.roomId, row.id)?.photo ?: return null
+        val storedId = photo.storedId ?: return null
+        val note = PhotoNote(storedId, photo.width, photo.height, photo.bytes)
+        return Content.ChatPhoto(note, row.text.orEmpty(), store.sentName, row.replyTo)
+    }
+
+    private fun placeOf(row: ChatRow): Content? {
+        val place = dao.line(row.roomId, row.id)?.place ?: return null
+        return Content.ChatPlace(
+            place.latitude, place.longitude, place.accuracy, row.text.orEmpty(), store.sentName, row.replyTo,
+        )
+    }
+
+    private fun soundOf(row: ChatRow): Content? {
+        val packets = packetsOf(row.roomId, row.id) ?: return null
+        val talkId = row.talkId ?: return Content.ChatVoice(packets, store.sentName, row.replyTo)
+        return Content.VoiceClip(talkId, packets)
+    }
 
     override suspend fun tryAgain(roomId: String, id: MessageId) = lasting {
         // First, or a photo could leave before a voice message that waits for the same tap.
@@ -332,7 +250,7 @@ class ChatCenter(
                 ?.takeIf { it.row.isMine && it.row.kind.isMessage && isLost(it.row, it.isInOutbox) }?.row
             when {
                 row == null -> Unit
-                row.isDeleted -> squads()?.queue(roomId, Content.ChatDelete(id.session, id.seq), now())
+                row.isDeleted -> tellDeleted(roomId, id)
                 else -> sendAgain(row)
             }
         }
@@ -359,7 +277,7 @@ class ChatCenter(
             val row = withContext(io) { dao.find(roomId, id) }?.takeIf { it.isMine && !it.isDeleted }
             if (row?.state == ChatState.Queued) tellDeleted(roomId, id)
         }
-        withContext(io) { database.inTransaction { remove(roomId, id) } }
+        inOneStep { remove(roomId, id) }
     }
 
     override suspend fun deleteForAll(roomId: String, id: MessageId) = lasting {
@@ -374,24 +292,22 @@ class ChatCenter(
     }
 
     /** Removes an own message that has surely not left this phone. Returns false for any other. */
-    private suspend fun takeBack(roomId: String, id: MessageId): Boolean = withContext(io) {
-        database.inTransaction {
-            val row = dao.find(roomId, id)?.takeIf { it.isMine && !it.isDeleted }
-            val outboxId = row?.outboxId
-            val isHere = when (row?.state) {
-                ChatState.NoKey, ChatState.Refused -> true
+    private suspend fun takeBack(roomId: String, id: MessageId): Boolean = inOneStep {
+        val row = dao.find(roomId, id)?.takeIf { it.isMine && !it.isDeleted }
+        val outboxId = row?.outboxId
+        val isHere = when (row?.state) {
+            ChatState.NoKey, ChatState.Refused -> true
 
-                // Nobody hears of a photo before its note, even if the server has it already.
-                ChatState.Queued -> isWithoutNote(row) ||
-                    (outboxId != null && database.messageDao().wasTried(outboxId) == false)
-                else -> false
-            }
-            if (isHere) {
-                outboxId?.let(database.messageDao()::removeFromOutbox)
-                remove(roomId, id)
-            }
-            isHere
+            // Nobody hears of a photo before its note, even if the server has it already.
+            ChatState.Queued -> isWithoutNote(row) ||
+                (outboxId != null && database.messageDao().wasTried(outboxId) == false)
+            else -> false
         }
+        if (isHere) {
+            outboxId?.let(database.messageDao()::removeFromOutbox)
+            remove(roomId, id)
+        }
+        isHere
     }
 
     private fun isWithoutNote(row: ChatRow) =
@@ -523,25 +439,13 @@ class ChatCenter(
         val id = message.id
         val isMine = state != ChatState.Here
         val content = message.content
-        val packets = when (content) {
-            is Content.ChatVoice -> content.opusPackets
-            is Content.VoiceClip -> content.opusPackets
-            else -> emptyList()
-        }
+        val packets = content.packets
         val text = content.words
         val (name, replyTo) = content.nameAndReply
         if (!isMine) learnName(roomId, id.senderId, name.orEmpty())
         val row = ChatRow(
-            roomId, id,
-            kind = when (content) {
-                is Content.ChatText -> ChatKind.Text
-                is Content.VoiceClip -> ChatKind.LiveTalk
-                is Content.ChatPhoto -> ChatKind.Photo
-                is Content.ChatPlace -> ChatKind.Place
-                else -> ChatKind.Voice
-            },
-            time = message.time, deleteAt = message.time + KEEP_CHAT_SECONDS, isMine = isMine,
-            state = state, outboxId = outboxId, text = text,
+            roomId, id, content.chatKind, message.time, message.time + KEEP_CHAT_SECONDS, isMine, state, outboxId,
+            text = text,
             replyTo = replyTo,
             lengthMillis = packets.size * OPUS_PACKET_MILLIS,
             talkId = (content as? Content.VoiceClip)?.talkId,
@@ -635,14 +539,12 @@ class ChatCenter(
         if (isFirst) dao.setKnowsMembers(roomId)
         val known = before.map { it.userId }.toSet()
         val present = after.map { it.userId }.toSet()
-        for (member in after) {
-            if (member.userId in known) continue
+        for (member in after.filter { it.userId !in known }) {
             val joinedAt = if (isFirst) 0 else now()
             dao.save(ChatPersonRow(roomId, member.senderId, member.name, joinedAt))
             if (!isFirst) addEvent(roomId, ChatKind.Joined, member)
         }
-        for (member in before) {
-            if (member.userId in present) continue
+        for (member in before.filter { it.userId !in present }) {
             dao.setName(roomId, member.senderId, member.name)
             addEvent(roomId, ChatKind.Left, member)
         }
@@ -663,6 +565,16 @@ class ChatCenter(
     }
 
     // What happens by itself
+
+    /** Android may have closed the app while it was leaving a squad, was removed from one or joined it again. */
+    private fun tidyAfterStart() {
+        val rooms = store.knownRooms
+        database.inTransaction {
+            rooms.forEach(dao::setJoined)
+            for (gone in dao.roomIds() - rooms.toSet() - dao.leftRooms().toSet()) dao.deleteRoom(gone)
+        }
+        takeOverMissedTalks(rooms)
+    }
 
     private fun deleteOld() = database.inTransaction {
         val time = now()
@@ -712,7 +624,7 @@ class ChatCenter(
     private suspend fun addBars(loudness: Loudness) {
         while (true) {
             val row = withContext(io) { dao.withoutBars() } ?: return
-            val packets = withContext(io) { dao.sound(row.roomId, row.id) }?.let(::opusPacketsFrom).orEmpty()
+            val packets = withContext(io) { packetsOf(row.roomId, row.id) }.orEmpty()
             val bars = try {
                 if (packets.isEmpty()) emptyList() else loudness.bars(packets)
             } catch (e: CancellationException) {
@@ -725,6 +637,22 @@ class ChatCenter(
         }
     }
 }
+
+private val Content.chatKind: ChatKind
+    get() = when (this) {
+        is Content.ChatText -> ChatKind.Text
+        is Content.VoiceClip -> ChatKind.LiveTalk
+        is Content.ChatPhoto -> ChatKind.Photo
+        is Content.ChatPlace -> ChatKind.Place
+        else -> ChatKind.Voice
+    }
+
+private val Content.packets: List<OpusPacket>
+    get() = when (this) {
+        is Content.ChatVoice -> opusPackets
+        is Content.VoiceClip -> opusPackets
+        else -> emptyList()
+    }
 
 /** What the search finds. Null if there are none. */
 private val Content.words: String?

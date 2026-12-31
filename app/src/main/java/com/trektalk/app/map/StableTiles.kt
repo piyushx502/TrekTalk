@@ -65,9 +65,9 @@ class StableTiles(private val clock: () -> Long = System::currentTimeMillis) : I
     }
 
     private fun remember(planet: String) {
-        DATED.find(planet)?.value?.takeIf { "/../" !in it && !it.contains("/./") }?.let {
-            newest = Newest(it, clock())
-        }
+        val template = DATED.find(planet)?.value ?: return
+        if ("/../" in template || "/./" in template) return
+        newest = Newest(template, clock())
     }
 
     @Synchronized

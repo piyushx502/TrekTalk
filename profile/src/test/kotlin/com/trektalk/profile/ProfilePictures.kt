@@ -1,44 +1,21 @@
 package com.trektalk.profile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.trektalk.design.InApp
-import com.trektalk.design.Look
-import com.trektalk.design.Pictures
+import com.trektalk.design.*
 import com.trektalk.design.components.ContactForm
 import com.trektalk.design.components.SheetContent
-import com.trektalk.design.sampleFace
-import com.trektalk.design.sampleFaceFile
 import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.profile.view.components.AppearanceForm
-import com.trektalk.profile.view.components.ContactList
-import com.trektalk.profile.view.components.Licence
-import com.trektalk.profile.view.components.LicenceTexts
-import com.trektalk.profile.view.components.ModeForm
-import com.trektalk.profile.view.components.NameForm
-import com.trektalk.profile.view.components.NameProblem
-import com.trektalk.profile.view.components.PhotoForm
-import com.trektalk.profile.view.components.PictureCropPage
-import com.trektalk.profile.view.components.PictureForm
-import com.trektalk.profile.view.screens.AboutScreen
-import com.trektalk.profile.view.screens.ProfileScreen
-import com.trektalk.profile.view.screens.SettingsScreen
-import com.trektalk.profile.view.screens.StatisticsScreen
+import com.trektalk.profile.view.components.*
+import com.trektalk.profile.view.screens.*
 import com.trektalk.shared.data.settings.Appearance
 import com.trektalk.shared.data.settings.PhotoLoading
 import com.trektalk.shared.domain.maps.AreaState
@@ -53,12 +30,14 @@ import org.junit.Test
 /** Far behind the last card, so the list stands at its end. */
 private const val END = 30
 
+private val asha = ProfileOwner("Asha", contacts = listOf(SosContact("98000 00000")))
+
 class ProfilePictures : Pictures() {
     @Composable
     private fun Profile(first: Int = 0, offset: Int = 0, totals: TrekTotals? = com.trektalk.profile.totals) =
         ProfileScreen(
-            totals, "Asha", canRename = true, "98000 00000", openPoints = 2,
-            list = rememberLazyListState(first, offset), textAbility = TextAbility.NotAllowed,
+            ProfileState(totals), asha.copy(textAbility = TextAbility.NotAllowed), openPoints = 2,
+            list = rememberLazyListState(first, offset),
         )
 
     @Composable
@@ -69,7 +48,7 @@ class ProfilePictures : Pictures() {
         SettingsScreen(ProfileState(totals), maps, "0.8.0", list = rememberLazyListState(first))
 
     @Composable
-    private fun Empty() = ProfileScreen(TrekTotals(0, 0, null), "", canRename = true, "", openPoints = 1)
+    private fun Empty() = ProfileScreen(ProfileState(TrekTotals(0, 0, null)), ProfileOwner(), openPoints = 1)
 
     private fun page(name: String, look: Look, content: @Composable () -> Unit) =
         picture(name, look) { InApp(look) { content() } }
@@ -78,9 +57,7 @@ class ProfilePictures : Pictures() {
     fun light() = page("profile", Look.Light) { Profile() }
 
     @Composable
-    private fun WithPicture() = ProfileScreen(
-        totals, "Asha", canRename = true, "98000 00000", openPoints = 2, picture = sampleFaceFile(),
-    )
+    private fun WithPicture() = ProfileScreen(ProfileState(totals, picture = sampleFaceFile()), asha, openPoints = 2)
 
     @Test
     fun pictureLight() = page("profile-picture", Look.Light) { WithPicture() }
@@ -228,7 +205,7 @@ class ProfilePictures : Pictures() {
 
     @Test
     fun withoutSquads() = page("profile-no-squads", Look.Light) {
-        ProfileScreen(totals, "", canRename = false, "", openPoints = 0)
+        ProfileScreen(ProfileState(totals), ProfileOwner(canRename = false), openPoints = 0)
     }
 
     @Test
@@ -239,8 +216,10 @@ class ProfilePictures : Pictures() {
     @Test
     fun longWords() = page("profile-long", Look.Light) {
         ProfileScreen(
-            TrekTotals(12_345, 0, sums.copy(distanceMeters = 123_456_700.0, climbMeters = 9_876_543.0)),
-            "Venkatanarasimha Rajuvaripeta", canRename = true, "", openPoints = 0,
+            ProfileState(
+                TrekTotals(12_345, 0, sums.copy(distanceMeters = 123_456_700.0, climbMeters = 9_876_543.0)),
+            ),
+            ProfileOwner("Venkatanarasimha Rajuvaripeta"), openPoints = 0,
         )
     }
 
@@ -307,8 +286,8 @@ class ProfilePictures : Pictures() {
     @Test
     fun severalContactsLargeText() = page("profile-contacts", Look.LargeText) {
         ProfileScreen(
-            totals, "Asha", canRename = true, five[2].number, openPoints = 0, list = rememberLazyListState(1),
-            textAbility = TextAbility.Allowed, contacts = five.drop(2),
+            ProfileState(totals), ProfileOwner("Asha", contacts = five.drop(2), textAbility = TextAbility.Allowed),
+            openPoints = 0, list = rememberLazyListState(1),
         )
     }
 

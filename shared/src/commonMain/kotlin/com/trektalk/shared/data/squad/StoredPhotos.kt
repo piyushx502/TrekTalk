@@ -1,12 +1,7 @@
 package com.trektalk.shared.data.squad
 
-import com.trektalk.shared.domain.crypto.FORMAT_VERSION
-import com.trektalk.shared.domain.crypto.Header
-import com.trektalk.shared.domain.crypto.storedMessageId
-import com.trektalk.shared.domain.message.Content
-import com.trektalk.shared.domain.message.MalformedContentException
-import com.trektalk.shared.domain.message.MessageType
-import com.trektalk.shared.domain.message.decodeContent
+import com.trektalk.shared.domain.crypto.*
+import com.trektalk.shared.domain.message.*
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

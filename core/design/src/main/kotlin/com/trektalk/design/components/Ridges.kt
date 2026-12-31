@@ -1,42 +1,18 @@
 package com.trektalk.design.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.CacheDrawScope
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import com.trektalk.design.theme.LocalBarColors
-import com.trektalk.design.theme.LocalPageColors
-import com.trektalk.design.theme.RidgeColors
-import com.trektalk.design.theme.RidgeSky
-import com.trektalk.design.theme.head
-import com.trektalk.design.theme.ridges
+import androidx.compose.ui.unit.*
+import com.trektalk.design.theme.*
 import kotlin.math.sin
 
 /** The drawing is thought in these measures and then stretched over its place. */
@@ -53,25 +29,25 @@ private val Shape = listOf(
     .05f, .12f, .2f, .34f, .3f, .46f, .62f, .78f, 1f, .82f, .6f, .66f, .5f, .34f, .24f, .12f,
 )
 
-/** What is drawn on an empty page. */
-enum class EmptyLand {
+internal class Sun(val x: Float, val y: Float, val radius: Float)
+
+/** What is drawn on an empty page: where its [sun] is, and how [high] its ridges are, from 0 to 1. */
+enum class EmptyLand(internal val sun: Sun, internal val high: Float) {
     /** A dotted mountain that is not there. */
-    Missing,
+    Missing(Sun(214f, 66f, 32f), 0.34f),
 
     /** A glass over flat land. */
-    Searched,
+    Searched(Sun(92f, 60f, 26f), 0.16f),
 
     /** Flat land before the first trek, and the sun comes up. */
-    Untouched,
+    Untouched(Sun(150f, 92f, 46f), 0.07f),
 
     /** A frame around a part of the land. */
-    Framed,
+    Framed(Sun(214f, 66f, 32f), 0.8f),
 
     /** Three people. */
-    Together,
+    Together(Sun(154f, 84f, 48f), 0.34f),
 }
-
-private class Sun(val x: Float, val y: Float, val radius: Float)
 
 /** A smooth line through [heights], which go from 0 to 1. It never swings past them. */
 private fun CacheDrawScope.skyline(heights: List<Float>, base: Float, high: Float) = Path().apply {
@@ -172,23 +148,6 @@ fun TrekMountain(
     )
 }
 
-/** The sun of an empty page, and how high its ridges are. */
-private val EmptyLand.sun
-    get() = when (this) {
-        EmptyLand.Missing, EmptyLand.Framed -> Sun(214f, 66f, 32f)
-        EmptyLand.Searched -> Sun(92f, 60f, 26f)
-        EmptyLand.Untouched -> Sun(150f, 92f, 46f)
-        EmptyLand.Together -> Sun(154f, 84f, 48f)
-    }
-
-private val EmptyLand.height
-    get() = when (this) {
-        EmptyLand.Missing, EmptyLand.Together -> 0.34f
-        EmptyLand.Searched -> 0.16f
-        EmptyLand.Untouched -> 0.07f
-        EmptyLand.Framed -> 0.8f
-    }
-
 /** The drawing of an empty page, as wide as [ratio] times its height. It says nothing that the words do not say. */
 @Composable
 fun EmptyRidges(
@@ -196,27 +155,21 @@ fun EmptyRidges(
 ) {
     val colors = LocalPageColors.current.ridges()
     Box(
-        modifier.aspectRatio(ratio).clip(RoundedCornerShape(radius)).landscape(colors, land.sun, land.height) {
+        modifier.aspectRatio(ratio).clip(RoundedCornerShape(radius)).landscape(colors, land.sun, land.high) {
             val missing = skyline(Shape, FOOT, 88f)
             return@landscape {
                 when (land) {
-                    EmptyLand.Missing -> {
-                        val dots = PathEffect.dashPathEffect(floatArrayOf(1f, 10 * unit))
-                        val stroke = Stroke(3.4f * unit, cap = StrokeCap.Round, pathEffect = dots)
-                        drawPath(missing, colors.figure, style = stroke)
-                    }
+                    EmptyLand.Missing ->
+                        drawPath(missing, colors.figure, style = dashed(3.4f, line = 1f, gap = 10 * unit))
 
                     EmptyLand.Searched -> glass(colors)
 
                     EmptyLand.Untouched -> Unit
 
-                    EmptyLand.Framed -> {
-                        val dashes = PathEffect.dashPathEffect(floatArrayOf(13 * unit, 12 * unit))
-                        drawRoundRect(
-                            colors.figure, at(78f, 62f), Size(144 * unit, 90 * unit), CornerRadius(16 * unit),
-                            Stroke(4.6f * unit, cap = StrokeCap.Round, pathEffect = dashes),
-                        )
-                    }
+                    EmptyLand.Framed -> drawRoundRect(
+                        colors.figure, at(78f, 62f), Size(144 * unit, 90 * unit), CornerRadius(16 * unit),
+                        dashed(4.6f, line = 13 * unit, gap = 12 * unit),
+                    )
 
                     EmptyLand.Together -> {
                         person(122f, 104f, colors.figure)
@@ -228,6 +181,10 @@ fun EmptyRidges(
         },
     )
 }
+
+private fun DrawScope.dashed(width: Float, line: Float, gap: Float) = Stroke(
+    width * unit, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(line, gap)),
+)
 
 private fun DrawScope.glass(colors: RidgeColors) {
     val middle = at(188f, 106f)
@@ -253,9 +210,9 @@ fun hasRoomForRidges(): Boolean =
 
 /** What stands on the green card at the top of a page, and faint ridges below it. The card has no padding itself. */
 @Composable
-fun RidgedHead(padding: Dp = 18.dp, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
+fun RidgedHead(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
     val hasRidges = hasRoomForRidges()
-    Box(Modifier.padding(start = padding, end = padding, top = padding, bottom = if (hasRidges) 0.dp else padding)) {
+    Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = if (hasRidges) 0.dp else 18.dp)) {
         content()
     }
     if (!hasRidges) return@Column

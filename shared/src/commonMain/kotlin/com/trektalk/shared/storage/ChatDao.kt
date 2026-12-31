@@ -1,11 +1,6 @@
 package com.trektalk.shared.storage
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Transaction
-import androidx.room.Upsert
+import androidx.room.*
 import com.trektalk.shared.domain.chat.ExpiringPhotos
 import com.trektalk.shared.domain.chat.LeftChat
 import com.trektalk.shared.domain.message.MessageId
@@ -198,14 +193,10 @@ interface ChatDao {
         setStoredId(roomId, id.senderId, id.session, id.seq, storedId)
 
     /** The newest first. */
-    @Query(
-        "$ON_SERVER ORDER BY m.time DESC, m.session DESC, m.seq DESC",
-    )
+    @Query("$ON_SERVER ORDER BY m.time DESC, m.session DESC, m.seq DESC")
     fun photosToLoad(now: Long): List<PhotoOnServer>
 
-    @Query(
-        "$ON_SERVER AND p.roomId = :roomId AND p.senderId = :senderId AND p.session = :session AND p.seq = :seq",
-    )
+    @Query("$ON_SERVER AND p.roomId = :roomId AND p.senderId = :senderId AND p.session = :session AND p.seq = :seq")
     fun photoToLoad(roomId: String, senderId: Long, session: Int, seq: Int, now: Long): PhotoOnServer?
     fun photoToLoad(roomId: String, id: MessageId, now: Long) =
         photoToLoad(roomId, id.senderId, id.session, id.seq, now)

@@ -1,9 +1,7 @@
 package com.trektalk.app.phone
 
 import android.app.Application
-import android.content.ContentProvider
-import android.content.ContentUris
-import android.content.ContentValues
+import android.content.*
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.media.ExifInterface
@@ -13,9 +11,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import java.io.File
 import java.io.FileNotFoundException
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
+import java.time.*
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,9 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.*
 import org.robolectric.annotation.Config
 
 /** Stands in for Android's list of photos. */

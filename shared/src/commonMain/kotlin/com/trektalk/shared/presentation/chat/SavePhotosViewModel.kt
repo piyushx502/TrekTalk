@@ -1,31 +1,15 @@
 package com.trektalk.shared.presentation.chat
 
 import androidx.lifecycle.ViewModel
-import com.trektalk.shared.data.chat.Chats
-import com.trektalk.shared.data.chat.PhotoAlbums
-import com.trektalk.shared.data.chat.PhotoSaver
-import com.trektalk.shared.domain.chat.ExpiringPhotos
-import com.trektalk.shared.domain.chat.KEEP_CHAT_SECONDS
-import com.trektalk.shared.domain.chat.LeftChat
-import com.trektalk.shared.domain.chat.PhotoToSave
+import com.trektalk.shared.data.chat.*
+import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.presentation.asState
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.datetime.*
 
 /** Everything sent before this is deleted today or tomorrow, as in Chats.expiringPhotos. */
 fun deletedSoon(now: Long, zone: TimeZone = TimeZone.currentSystemDefault()): Long {
@@ -63,7 +47,7 @@ class SavePhotosViewModel(
 
     /** Null until they are read. */
     val leftChats: StateFlow<List<LeftChat>?> =
-        (chats?.leftChats ?: flowOf(emptyList())).map<List<LeftChat>, List<LeftChat>?> { it }.asState(this, null)
+        (chats?.leftChats ?: flowOf(emptyList())).asState(this, null)
 
     private var looksAt: Pair<String, Boolean>? = null
     private var looking: Job? = null

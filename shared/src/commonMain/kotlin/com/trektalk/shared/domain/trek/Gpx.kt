@@ -3,22 +3,18 @@ package com.trektalk.shared.domain.trek
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.time.Instant
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.*
 import kotlinx.datetime.format.char
-import kotlinx.datetime.toLocalDateTime
 
 /** The trek as a GPX 1.1 file. It has the route, times and heights, and nothing about people or the phone. */
 fun gpx(trek: Trek, points: List<TrackPoint>, zone: TimeZone = TimeZone.currentSystemDefault()): String = buildString {
     append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
     append("<gpx version=\"1.1\" creator=\"TrekTalk\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
-    append("<trk><name>").append(gpxName(trek, zone).escapeXml()).append("</name><trkseg>\n")
+    append("<trk><name>${gpxName(trek, zone).escapeXml()}</name><trkseg>\n")
     for (point in points) {
-        append("<trkpt lat=\"").append(point.latitude.withDecimals(7))
-        append("\" lon=\"").append(point.longitude.withDecimals(7)).append("\">")
-        point.altitude?.let { append("<ele>").append(it.withDecimals(1)).append("</ele>") }
-        append("<time>").append(Instant.fromEpochSeconds(point.time.floorDiv(1000))).append("</time>")
-        append("</trkpt>\n")
+        append("<trkpt lat=\"${point.latitude.withDecimals(7)}\" lon=\"${point.longitude.withDecimals(7)}\">")
+        point.altitude?.let { append("<ele>${it.withDecimals(1)}</ele>") }
+        append("<time>${Instant.fromEpochSeconds(point.time.floorDiv(1000))}</time></trkpt>\n")
     }
     append("</trkseg></trk>\n</gpx>\n")
 }
@@ -38,23 +34,16 @@ private val NAME = LocalDateTime.Format {
     minute()
 }
 
-/** Escapes XML special characters defensively. */
-private fun String.escapeXml(): String = buildString(length) {
-    for (c in this@escapeXml) {
-        when (c) {
-            '&' -> append("&amp;")
-            '<' -> append("&lt;")
-            '>' -> append("&gt;")
-            '"' -> append("&quot;")
-            '\'' -> append("&apos;")
-            else -> append(c)
-        }
-    }
-}
+/** The "&" comes first, because the others put new ones into the text. */
+private fun String.escapeXml(): String = replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace("\"", "&quot;")
+    .replace("'", "&apos;")
 
 /** Always with a dot and ordinary digits, whatever the language of the phone is. */
 private fun Double.withDecimals(count: Int): String {
-    if (!isFinite()) return "0" + if (count > 0) "." + "0".repeat(count) else ""
+    if (!isFinite()) return "0." + "0".repeat(count)
     var scale = 1L
     repeat(count) { scale *= 10 }
     val number = (abs(this) * scale).roundToLong()

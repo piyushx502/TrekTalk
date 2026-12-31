@@ -5,29 +5,17 @@ import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trektalk.design.components.PageSheet
-import com.trektalk.design.components.PillButton
-import com.trektalk.design.components.hasPermission
-import com.trektalk.design.components.openAppSettings
-import com.trektalk.design.theme.LocalPageColors
+import com.trektalk.design.components.*
 import com.trektalk.design.theme.Space
 import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.squad.R
@@ -55,18 +43,7 @@ fun PushQuestion(viewModel: PushViewModel, sosButton: @Composable (Modifier) -> 
     // The permission can also be changed in Android's settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.look() }
 
-    var isShown by rememberSaveable { mutableStateOf(false) }
-    // Another sheet has a window of its own and takes the focus. Two on top of each other would confuse.
-    val isFree = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(state.isQuestionDue, isFree) {
-        if (!state.isQuestionDue) {
-            isShown = false
-        } else if (isFree && !isShown) {
-            delay(CALM_MILLIS)
-            isShown = true
-        }
-    }
-    if (!isShown || !state.isQuestionDue) return
+    if (!isTimeFor(state.isQuestionDue)) return
     var isAgreed by rememberSaveable { mutableStateOf(false) }
     PageSheet(
         stringResource(R.string.push_question),
@@ -91,19 +68,31 @@ fun PushQuestion(viewModel: PushViewModel, sosButton: @Composable (Modifier) -> 
     }
 }
 
+/** Whether a question that [isDue] may be shown now. Once it is shown, it stays until it is no longer due. */
+@Composable
+private fun isTimeFor(isDue: Boolean): Boolean {
+    var isShown by rememberSaveable { mutableStateOf(false) }
+    // Another sheet has a window of its own and takes the focus. Two on top of each other would confuse.
+    val isFree = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isDue, isFree) {
+        if (!isDue) {
+            isShown = false
+        } else if (isFree && !isShown) {
+            delay(CALM_MILLIS)
+            isShown = true
+        }
+    }
+    return isShown && isDue
+}
+
 @Composable
 internal fun PushQuestionContent(onContinue: () -> Unit, onLater: () -> Unit) {
-    val page = LocalPageColors.current
-    val type = MaterialTheme.typography
     Column(Modifier.padding(top = Space.m), Arrangement.spacedBy(Space.m)) {
-        Text(
-            stringResource(R.string.push_question_what), Modifier.padding(horizontal = Space.xs), page.content,
-            style = type.bodyLarge,
+        MainText(
+            stringResource(R.string.push_question_what), Modifier.padding(horizontal = Space.xs),
+            style = MaterialTheme.typography.bodyLarge,
         )
-        Text(
-            stringResource(R.string.push_question_next), Modifier.padding(horizontal = Space.xs), page.quiet,
-            style = type.bodyMedium,
-        )
+        SheetText(stringResource(R.string.push_question_next))
         PillButton(stringResource(R.string.push_question_continue), onContinue, Modifier.fillMaxWidth())
         PillButton(stringResource(R.string.push_question_later), onLater, Modifier.fillMaxWidth(), isQuiet = true)
     }
