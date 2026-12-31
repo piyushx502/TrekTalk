@@ -1,5 +1,6 @@
 package com.trektalk.app.view.navigation
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,6 +13,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,6 +21,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.trektalk.app.BuildConfig
+import com.trektalk.app.view.components.LocalRoomAround
 import com.trektalk.app.view.components.behindClock
 import com.trektalk.design.components.*
 import com.trektalk.history.view.navigation.*
@@ -53,6 +56,7 @@ fun HomeNavGraph(
     sosViewModel: SosViewModel,
     talk: () -> TalkKey,
     onMessage: (String) -> Unit,
+    overMap: PagesOverMap,
     onMapSos: (IntRect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,12 +71,14 @@ fun HomeNavGraph(
     val chatCard = remember { ChatCard() }
     val places = remember { TappedPlaces() }
     val width = LocalWindowInfo.current.containerDpSize.width
-    val transitions = remember(motion, width) { PageTransitions(motion, width, places) }
+    val transitions = remember(motion, width, overMap) { PageTransitions(motion, width, places, overMap) }
     val openGrowing = { page: Any ->
         places.opens(page::class)
         navController.openPage(page)
     }
-    CompositionLocalProvider(LocalGrownPages provides places.grown) {
+    val around = LocalRoomAround.current
+    SideEffect { overMap.reach = DpSize(around.beside, around.above) }
+    CompositionLocalProvider(LocalGrownPages provides places.grown, LocalPagesOverMap provides overMap) {
         NavHost(
             navController,
             startDestination = BottomNavOptions.Start.home,
@@ -89,7 +95,9 @@ fun HomeNavGraph(
             trekScreens(pushViewModel)
             // Here and not in its module, because only the frame knows what is behind the clock.
             composable<TrekHome> {
-                Box(Modifier.behindClock(), propagateMinConstraints = true) {
+                // While another page glides over it, SOS must not be held on a page that is about to go.
+                val isGoing = transition.targetState == EnterExitState.PostExit
+                Box(Modifier.behindClock().leaving(isGoing), propagateMinConstraints = true) {
                     TrekRoute(
                         trekViewModel, sosViewModel, pushViewModel, usualMode,
                         sosButton = { button ->
@@ -133,7 +141,13 @@ fun HomeNavGraph(
                     trekViewModel.askToJoin(it)
                     navController.openTrekHome()
                 },
-                glidesIn = { places.isFromTab },
+                glidesFrom = {
+                    when {
+                        places.isFromTrek -> 1
+                        places.isFromTab -> -1
+                        else -> 0
+                    }
+                },
             )
             historyScreens(
                 card,

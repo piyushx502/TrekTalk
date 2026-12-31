@@ -11,6 +11,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.trektalk.design.components.GROW_MILLIS
 import com.trektalk.design.components.GrownPages
+import com.trektalk.design.components.PagesOverMap
 import com.trektalk.design.theme.Flow
 import com.trektalk.history.view.navigation.*
 import com.trektalk.maps.view.navigation.NewArea
@@ -24,6 +25,7 @@ import kotlin.reflect.KClass
 /**
  * The screens with a map. Android draws it apart from the rest of the app, so it cannot fade or move with a page. Only
  * the map of a finished trek can, so it is missing here if it was opened from Profile. From History it moves by itself.
+ * The map of the Trek tab stands still while [PagesOverTrek] glide over it.
  */
 private val MapScreens = setOf(TrekHome::class, TrekDetails::class, NewArea::class)
 
@@ -40,6 +42,9 @@ internal class TappedPlaces {
 
     /** Whether the page on its way in comes from another tab, so that a page with SOS can move what is below SOS. */
     var isFromTab = false
+
+    /** The same for a page that comes from the map. */
+    var isFromTrek = false
 
     fun tapped(place: Offset, width: Int, height: Int) {
         tap = place
@@ -99,6 +104,9 @@ internal fun hasSos(screen: KClass<*>?): Boolean = screen == SquadHome::class ||
 internal fun slideAwayDirection(from: KClass<*>?, to: KClass<*>?): SlideDirection? =
     tabDirection(from, to)?.takeUnless { hasSos(from) || hasSos(to) }
 
+/** The pages that glide over the map of the Trek tab. Squad only goes like that: when it comes, its list glides in. */
+internal val PagesOverTrek = GrowingPages + setOf(SquadHome::class, HistoryHome::class, ProfileHome::class)
+
 private val AllScreens = BottomNavOptions.entries.flatMap { it.screens }
 
 private fun NavBackStackEntry.screen() = AllScreens.find { destination.hasRoute(it) }
@@ -113,10 +121,22 @@ private fun Pages.change() = pageChange(initialState.screen(), targetState.scree
  */
 internal class PageTransitions(
     private val motion: MotionScheme, private val width: Dp, private val places: TappedPlaces,
+    private val overMap: PagesOverMap,
 ) {
+    private fun setOverMap(pages: Pages) {
+        val from = pages.initialState.screen()
+        val to = pages.targetState.screen()
+        overMap.coming = to.takeIf { from == TrekHome::class && it in PagesOverTrek && !hasSos(it) }
+        overMap.going = from.takeIf { to == TrekHome::class && it in PagesOverTrek }
+        // After Trek come the other tabs. Only a finger that slides round leads to Profile on the other side.
+        overMap.side = if (overMap.isRound()) -1 else 1
+        places.isFromTrek = from == TrekHome::class
+    }
+
     fun enter(pages: Pages): EnterTransition {
         val change = pages.change()
         val to = pages.targetState.screen()
+        setOverMap(pages)
         places.isFromTab = change == PageChange.Tab
         places.grown.closing = null
         places.grown.opening = to.takeIf { change == PageChange.Page }
@@ -134,7 +154,11 @@ internal class PageTransitions(
     }
 
     fun exit(pages: Pages): ExitTransition = when (pages.change()) {
-        PageChange.WithMap -> ExitTransition.None
+        // The map stands still below the page that glides over it.
+        PageChange.WithMap -> {
+            setOverMap(pages)
+            if (overMap.coming != null) stay(Flow.time(width)) else ExitTransition.None
+        }
 
         // The page moves by itself. The list stays below it until it covers everything.
         PageChange.Card -> stay(GROW_MILLIS)
@@ -146,6 +170,7 @@ internal class PageTransitions(
 
     fun popEnter(pages: Pages): EnterTransition {
         val change = pages.change()
+        setOverMap(pages)
         places.isFromTab = change == PageChange.Tab
         places.grown.opening = null
         return when (change) {
@@ -159,6 +184,7 @@ internal class PageTransitions(
 
     fun popExit(pages: Pages): ExitTransition {
         val isGrown = goesBack(pages)
+        setOverMap(pages)
         places.grown.closing = pages.initialState.screen().takeIf { isGrown }
         return when (pages.change()) {
             PageChange.WithMap, PageChange.Card -> ExitTransition.None
@@ -192,6 +218,7 @@ internal class PageTransitions(
 
     /** While a finger swipes back, the page shrinks a little and shows the one below, which stands still. */
     fun swipeExit(pages: Pages): ExitTransition {
+        overMap.going = null
         // A grown page follows the finger back into its place.
         val isGrown = goesBack(pages)
         places.grown.closing = pages.initialState.screen().takeIf { isGrown }

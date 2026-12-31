@@ -21,6 +21,7 @@ import com.trektalk.app.stopApp
 import com.trektalk.app.view.components.*
 import com.trektalk.app.view.navigation.*
 import com.trektalk.design.components.MapAndSheet
+import com.trektalk.design.components.PagesOverMap
 import com.trektalk.design.theme.TrekTalkTheme
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.sos.SosCenter
@@ -129,6 +130,7 @@ class HeldSosTest {
                     val talk = TalkKey(TalkLook.Ready, "", null, {}, {}, {})
                     HomeNavGraph(
                         rememberNavController().also { nav = it }, koin.get(), koin.get(), { talk }, onMessage = {},
+                        overMap = remember { PagesOverMap({ false }) { place } },
                         onMapSos = { place = it }, Modifier.testTag("pages").padding(0.dp),
                     )
                 }

@@ -97,6 +97,7 @@ In `core/design/src/main/kotlin/com/trektalk/design/`.
 | `MapCredit.kt` | Credit of the map makers |
 | `SteadyPlace.kt` | Keeps the own dot still while the phone is still |
 | `ClimbPlaces.kt` | Tap or slide along a climb |
+| `OverMap.kt` | Pages that glide over the map of the Trek tab, and where its sheet is |
 | `Ridges.kt` | `TrekMountain`, `EmptyRidges`, `RidgedHead`: the mountain drawings |
 | `SmallPictures.kt` | Makes a picture very small, for sending |
 | `Phone.kt` | Vibration, permissions, opening the settings |
