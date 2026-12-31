@@ -99,7 +99,12 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
     val isAllowed = isLocationAllowed()
     var mapSos by remember { mutableStateOf<IntRect?>(null) }
     val slide = remember { TabSlide() }
-    CompositionLocalProvider(LocalMapStyle provides offlineMaps.styleUrl, LocalSteadyPlace provides steadyPlace) {
+    val sheet = remember { SheetPlace() }
+    val overMap = remember { PagesOverMap(slide::isRound) { mapSos } }
+    CompositionLocalProvider(
+        LocalMapStyle provides offlineMaps.styleUrl, LocalSteadyPlace provides steadyPlace,
+        LocalSheetPlace provides sheet,
+    ) {
         AppFrame(
             snackbar,
             sosBars = { SosBars(sosViewModel) },
@@ -109,13 +114,14 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
             isMapOnTop = isAllowed && entry?.destination?.hasRoute(TrekHome::class) == true,
         ) {
             HomeNavGraph(
-                navController, squadViewModel, sosViewModel, { currentTalk }, onMessage,
+                navController, squadViewModel, sosViewModel, { currentTalk }, onMessage, overMap,
                 onMapSos = { mapSos = it },
                 modifier = Modifier.slidingTabs(
                     slide,
                     open = { slidingTab(navController.currentBackStackEntry) },
                     maySlide = { !SosTouch.isHeld && !isSosOpen && currentTalk.look !is TalkLook.Talking },
                     onOpen = navController::openByHand,
+                    isOnMap = sheet::isOnMap,
                 ),
             )
             OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel) {
@@ -174,16 +180,20 @@ private fun Tabs(
     val selected = BottomNavOptions.entries.find { entry?.destination.isIn(it) }
     // Beside the page they are in nobody's way, and the SOS button would move if they went.
     val isHidden = !areBeside && entry?.destination?.hasRoute(SquadChat::class) == true
-    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, navController::openByHand, areBeside, slide) }
+    val onOpen: (BottomNavOptions) -> Unit = {
+        slide.opens(goesRound = false)
+        navController.openByHand(it)
+    }
+    HiddenTabs(isHidden) { TalkTabs(selected, squad.hasRequests, talk, onOpen, areBeside, slide) }
 }
 
 /**
- * The tab that the page can be slid away from: only the first page of a tab, and not the one with the map, or a slide
- * would move both.
+ * The tab that the page can be slid away from: only the first page of a tab. On the map of Trek, a slide moves the map.
  */
 internal fun slidingTab(entry: NavBackStackEntry?): BottomNavOptions? {
     val screen = entry?.destination ?: return null
     return when {
+        screen.hasRoute(TrekHome::class) -> BottomNavOptions.Trek
         screen.hasRoute(SquadHome::class) -> BottomNavOptions.Squad
         screen.hasRoute(HistoryHome::class) -> BottomNavOptions.History
         screen.hasRoute(ProfileHome::class) -> BottomNavOptions.Profile

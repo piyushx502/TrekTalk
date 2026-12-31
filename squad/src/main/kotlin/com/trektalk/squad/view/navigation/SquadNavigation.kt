@@ -4,11 +4,13 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.EnterExitState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.trektalk.design.components.OverMap
 import com.trektalk.design.components.SosTouch
 import com.trektalk.design.components.growth
 import com.trektalk.shared.domain.chat.ChatEntry
@@ -39,23 +41,29 @@ data class SquadChat(
  * The list and the chats that grow out of it. [talk] is the key to talk live. [isTabOpen] tells whether the next screen
  * still belongs to Squad. [onSwitch] goes from one chat to another, and [onLeft] leads back to the list from a chat
  * whose squad is gone. [onSos] shows an SOS that goes on. [onJoinTrek] asks whether to go on the trek of a squad.
- * [glidesIn] tells whether the list comes from the page of another tab.
+ * [glidesFrom] tells where the list comes from if another tab was open: 1 is where reading ends, -1 where it begins,
+ * and 0 is nowhere.
  */
 fun NavGraphBuilder.squadScreens(
     viewModel: SquadViewModel, voiceViewModel: VoiceViewModel, card: ChatCard, talk: () -> TalkKey,
     sosButton: @Composable (Modifier) -> Unit, onMessage: (String) -> Unit, onOpen: (SquadChat) -> Unit,
     onSwitch: (roomId: String) -> Unit, onLeft: () -> Unit, isTabOpen: () -> Boolean,
-    onSos: (ChatEntry.Sos) -> Unit, onJoinTrek: (roomId: String) -> Unit, glidesIn: () -> Boolean,
+    onSos: (ChatEntry.Sos) -> Unit, onJoinTrek: (roomId: String) -> Unit, glidesFrom: () -> Int,
 ) {
     composable<SquadHome> { entry ->
-        SquadRoute(
-            viewModel, voiceViewModel, sosButton, onMessage, card,
-            onOpen = {
-                // A second tap comes while the first one already opens a chat. An SOS must not lose its button.
-                if (entry.isInFront && !SosTouch.isHeld) onOpen(it)
-            },
-            glidesIn,
-        )
+        OverMap(SquadHome::class) { isGoing ->
+            SquadRoute(
+                viewModel, voiceViewModel,
+                // The one on the map is in its place already, and this one must not glide.
+                sosButton = { sosButton(it.graphicsLayer { alpha = if (isGoing) 0f else 1f }) },
+                onMessage, card,
+                onOpen = {
+                    // A second tap comes while the first one already opens a chat. An SOS must not lose its button.
+                    if (entry.isInFront && !SosTouch.isHeld) onOpen(it)
+                },
+                glidesFrom,
+            )
+        }
     }
     composable<SquadChat> { entry ->
         val chat = entry.toRoute<SquadChat>()

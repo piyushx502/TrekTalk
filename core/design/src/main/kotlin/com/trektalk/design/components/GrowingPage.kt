@@ -57,7 +57,12 @@ internal fun contentShown(part: Float): Float =
  * screens, so a finger that swipes back moves it too, and it can turn around at any moment.
  */
 @Composable
-fun AnimatedContentScope.GrowingPage(page: KClass<*>, content: @Composable () -> Unit) {
+fun AnimatedContentScope.GrowingPage(page: KClass<*>, content: @Composable () -> Unit) = OverMap(page) {
+    Grown(page, content)
+}
+
+@Composable
+private fun AnimatedContentScope.Grown(page: KClass<*>, content: @Composable () -> Unit) {
     val grown = LocalGrownPages.current ?: return content()
     val wasOpening = remember { grown.opening == page }
     val place = remember { grown.placeOf(page) }

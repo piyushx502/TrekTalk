@@ -28,8 +28,10 @@ fun NavGraphBuilder.historyScreens(
     card: OpenCard, onOpen: (Long) -> Unit, onStart: () -> Unit, isTabOpen: () -> Boolean,
 ) {
     composable<HistoryHome> { entry ->
-        // A second tap comes while the first one already opens a trek.
-        HistoryRoute(card, { if (entry.isInFront()) onOpen(it) }, onStart)
+        OverMap(HistoryHome::class) {
+            // A second tap comes while the first one already opens a trek.
+            HistoryRoute(card, { if (entry.isInFront()) onOpen(it) }, onStart)
+        }
     }
     composable<TrekDetails> { entry ->
         val trekId = entry.toRoute<TrekDetails>().trekId
