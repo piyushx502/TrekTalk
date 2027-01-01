@@ -90,6 +90,7 @@ fun sharedModule(config: SharedConfig): Module = module {
     single {
         SquadTreks(get(), { getOrNull() }, get(), get(), get(IO), get<TrekRecorder>().isRecording)
     }
+    single { SquadTrails(get(), { getOrNull() }, get(), get(), get(IO), { get<SquadMap>().clockAhead }) }
     single { PhotoSaver(get(), getOrNull() ?: NoAlbums) }
     single<ChatVoice> {
         // The chats are asked for only when something is sent or played.
@@ -128,6 +129,7 @@ fun sharedModule(config: SharedConfig): Module = module {
                 batteryPercent = get<PhoneStatus>()::batteryPercent,
                 listener = SquadListeners(
                     get<Voice>(), get<SquadMap>(), get<SosCenter>(), get<ChatCenter>(), get<SquadTreks>(),
+                    get<SquadTrails>(),
                 ),
                 isRecording = get<TrekRecorder>().isRecording,
                 isVisible = get<AppVisibility>().isVisible,
@@ -141,7 +143,7 @@ fun sharedModule(config: SharedConfig): Module = module {
 
 /** One view model for each screen or part of it. */
 private fun Module.screens() {
-    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull(), get(), get()) }
+    viewModel { TrekViewModel(get(), get(), get(), get(), get(), getOrNull(), get(), get(), get()) }
     viewModel { HistoryViewModel(get()) }
     viewModel { (trekId: Long) -> TrekDetailsViewModel(trekId, get(), get(BACKGROUND)) }
     viewModel { SquadViewModel(getOrNull(), get(), get(), get<SosCenter>().own) }

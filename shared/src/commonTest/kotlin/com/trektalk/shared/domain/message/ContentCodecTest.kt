@@ -47,6 +47,8 @@ class ContentCodecTest {
         Content.ChatPlace(-28.6139391, 77.2090212, 4.5f, "Left path", "Ravi", MessageId(1, 2, 3)),
         Content.ChatPlace(90.0, -180.0, null, "", ""),
         Content.ChatPhotoData(ByteArray(500) { it.toByte() }),
+        Content.Trail(-7, emptyList()),
+        Content.Trail(7, listOf(location, location.copy(latitude = -28.6))),
     )
 
     @Test

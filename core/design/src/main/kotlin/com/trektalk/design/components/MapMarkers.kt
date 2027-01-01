@@ -75,7 +75,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
             val face = if (look == MapMarkerLook.Sos) null else face(marker)
             val dotKey = when {
                 face == null -> "sos $hasBearing"
-                hasBearing -> "pointer $look"
+                hasBearing -> "pointer $look ${marker.circle}"
                 else -> null
             }
             val gap = if (face == null) SOS_GAP else FACE_GAP
@@ -89,7 +89,7 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
                     addStringProperty(
                         if (look == MapMarkerLook.Sos) "alarm" else "dot",
                         image(dotKey) {
-                            if (face == null) sosSign(hasBearing) else pointerImage(density, look.color)
+                            if (face == null) sosSign(hasBearing) else pointerImage(density, marker.circle)
                         },
                     )
                 }
@@ -123,20 +123,20 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
     /** The key of somebody's picture. Without one, or if it cannot be read, that of the first letter. */
     private fun face(marker: MapMarker): String {
         val look = marker.look
-        marker.picture?.let { framed(it, look) }?.let { return it }
-        return image("letter $look ${firstLetter(marker.name)}") {
-            letterImage(marker.name, density, look.color, isFull = look == MapMarkerLook.Fresh)
+        marker.picture?.let { framed(it, look, marker.circle) }?.let { return it }
+        return image("letter $look ${marker.circle} ${firstLetter(marker.name)}") {
+            letterImage(marker.name, density, marker.circle, isFull = look == MapMarkerLook.Fresh)
         }
     }
 
     /** The key of a framed picture. Null if the file cannot be read. */
-    private fun framed(file: ByteArray, look: MapMarkerLook): String? {
-        val key = "face $look ${file.contentHashCode()}"
+    private fun framed(file: ByteArray, look: MapMarkerLook, circle: Int): String? {
+        val key = "face $look $circle ${file.contentHashCode()}"
         if (key in images) return key
         val picture = readPicture(file) ?: return null
         val isPale = look == MapMarkerLook.Fading
         val isGrey = look == MapMarkerLook.Grey
-        return image(key) { faceImage(picture, density, look.color, isPale, isGrey) }
+        return image(key) { faceImage(picture, density, circle, isPale, isGrey) }
     }
 
     /** A red circle with an exclamation mark, and a point at the top if the direction is known. */
@@ -196,6 +196,8 @@ internal class MapMarkers(private val style: Style, density: Float, textScale: F
 private const val SOS_GAP = 19
 
 private val EDGE = MapColors.Edge.toArgb()
+
+private val MapMarker.circle: Int get() = color?.toArgb() ?: look.color
 
 private val MapMarkerLook.color: Int
     get() = when (this) {
