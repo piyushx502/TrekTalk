@@ -7,6 +7,7 @@ import kotlin.test.*
 class AppSettingsTest {
     private class Kept : LocalSettings {
         val values = mutableMapOf<String, String?>()
+        val flags = mutableMapOf<String, Boolean>()
         override fun text(name: String) = values[name]
         override fun setText(name: String, value: String?, safely: Boolean) {
             values[name] = value
@@ -14,9 +15,14 @@ class AppSettingsTest {
 
         override fun texts(name: String) = emptySet<String>()
         override fun setTexts(name: String, values: Set<String>) = Unit
-        override fun flag(name: String) = false
-        override fun setFlag(name: String, value: Boolean) = Unit
-        override fun remove(vararg names: String) = names.forEach { values.remove(it) }
+        override fun flag(name: String) = flags[name] == true
+        override fun setFlag(name: String, value: Boolean) {
+            flags[name] = value
+        }
+        override fun remove(vararg names: String) = names.forEach {
+            values.remove(it)
+            flags.remove(it)
+        }
     }
 
     private val kept = Kept()
@@ -54,5 +60,20 @@ class AppSettingsTest {
         val settings = AppSettings(kept)
         assertNull(settings.usualMode.value)
         assertEquals(Appearance.LikePhone, settings.appearance.value)
+    }
+
+    @Test
+    fun `the tutorial starts unseen and stays seen after it is marked`() {
+        val settings = AppSettings(kept)
+        assertFalse(settings.tutorialSeen.value)
+        assertFalse(settings.tutorialPending)
+        settings.setTutorialPending(true)
+        assertTrue(settings.tutorialPending)
+        assertTrue(AppSettings(kept).tutorialPending)
+        settings.setTutorialSeen()
+        assertTrue(settings.tutorialSeen.value)
+        assertTrue(AppSettings(kept).tutorialSeen.value)
+        assertFalse(settings.tutorialPending)
+        assertFalse(AppSettings(kept).tutorialPending)
     }
 }

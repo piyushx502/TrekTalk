@@ -48,6 +48,7 @@ class SlidingInAppTest {
 
     @Before
     fun open() {
+        skipTutorial()
         app = ActivityScenario.launch(MainActivity::class.java)
     }
 

@@ -41,6 +41,7 @@ class ProfileOpensOnceTest {
                 dao.insertPoint(TrackPointEntity(0, id, it * 10L + 1, 12.9, 77.6, 5f, 900.0, 1f, 0f))
             }
         }.get()
+        skipTutorial()
         app = ActivityScenario.launch(MainActivity::class.java)
     }
 

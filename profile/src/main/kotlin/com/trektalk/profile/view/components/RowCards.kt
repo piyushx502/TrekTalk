@@ -101,6 +101,10 @@ internal fun SettingsCard(
         stringResource(R.string.profile_privacy_text), ways.onPrivacy,
     )
     PageRow(
+        R.drawable.ic_profile_trek, stringResource(R.string.profile_tutorial),
+        stringResource(R.string.profile_tutorial_text), ways.onTutorial,
+    )
+    PageRow(
         R.drawable.ic_profile_about, stringResource(R.string.profile_about_title),
         stringResource(R.string.profile_version, version), ways.onAbout,
     )
