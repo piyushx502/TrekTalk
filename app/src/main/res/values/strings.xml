@@ -72,4 +72,43 @@
     <string name="notice_open">Open TrekTalk.</string>
     <string name="notice_test">TEST</string>
     <string name="notice_test_text">Only a test alarm. Nobody needs help.</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_next">Next</string>
+    <string name="tutorial_done">Let\'s go</string>
+    <string name="tutorial_page_of">%1$d of %2$d</string>
+    <string name="tutorial_step_of">Step %1$d of %2$d: %3$s</string>
+    <string name="tutorial_step_current">Current</string>
+    <string name="tutorial_step_finished">Done</string>
+    <string name="tutorial_seconds_left">%1$d s left</string>
+    <string-array name="tutorial_titles">
+        <item>Record your trek</item>
+        <item>Go together</item>
+        <item>Hold to talk</item>
+        <item>Get help</item>
+        <item>Maps without signal</item>
+    </string-array>
+    <string-array name="tutorial_notes">
+        <item>Your way is saved, also with the screen off.</item>
+        <item>On a trek together, you see each other on the map.</item>
+        <item>On a trek with your squad, while there is signal.</item>
+        <item>It can text your emergency contact. It does not replace 112.</item>
+        <item>Do this at home, on Wi-Fi.</item>
+    </string-array>
+    <string-array name="tutorial_steps">
+        <item>Tap <b>Start trek</b></item>
+        <item>Put the phone away</item>
+        <item>At the end, tap <b>Finish trek</b></item>
+        <item>Open <b>Squad</b></item>
+        <item>Tap <b>Create a squad</b></item>
+        <item>Let the others scan your code</item>
+        <item>Hold the microphone</item>
+        <item>Speak, up to 15 seconds</item>
+        <item>Let go, and it is sent</item>
+        <item>Hold the red <b>SOS</b> button up there</item>
+        <item>Keep holding until it is full</item>
+        <item>See who has seen it</item>
+        <item>Open <b>Profile</b>, then <b>Settings</b></item>
+        <item>Tap <b>Offline maps</b>, <b>Add an area</b></item>
+        <item>Frame your trek and download it</item>
+    </string-array>
 </resources>
