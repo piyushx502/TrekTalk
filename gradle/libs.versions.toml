@@ -32,7 +32,7 @@ room = "2.8.5"
 # Only wakes the phone. No Analytics. The next three belong together, as firebase-messaging asks for them.
 firebaseMessaging = "26.0.3"
 firebaseInstallations = "20.0.1"
-playServicesBasement = "18.9.0"
+playServicesBasement = "18.12.1"
 playServicesTasks = "18.4.1"
 googleServices = "4.6.0"
 
