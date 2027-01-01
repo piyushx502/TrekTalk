@@ -48,6 +48,7 @@ class ProfileScreenTest {
         onStart = { done += "start" }, onHistory = { done += "history" }, onTrek = { done += "trek $it" },
         onMaps = { done += "maps" }, onCheck = { done += "check" }, onPrivacy = { done += "privacy" },
         onAbout = { done += "about" }, onStatistics = { done += "statistics" }, onSettings = { done += "settings" },
+        onTutorial = { done += "tutorial" },
     )
 
     private fun show(canRename: Boolean = true, picture: ByteArray? = null) = rule.setContent {
@@ -482,8 +483,10 @@ class ProfileScreenTest {
         showSettings()
         open("Does this phone ring?")
         open("Privacy")
+        find(both("How TrekTalk works", "Five short pages"))
+        open("How TrekTalk works")
         open("About TrekTalk")
-        assertEquals(listOf("check", "privacy", "about"), done)
+        assertEquals(listOf("check", "privacy", "tutorial", "about"), done)
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.trektalk.app.push.*
 import com.trektalk.app.sos.TextResultReceiver
 import com.trektalk.shared.data.maps.OfflineMaps
 import com.trektalk.shared.data.push.Notice
+import com.trektalk.shared.data.settings.AppSettings
 import com.trektalk.shared.data.sos.SosCenter
 import com.trektalk.shared.data.squad.SquadRepository
 import com.trektalk.shared.data.squad.SquadStore
@@ -79,6 +80,9 @@ fun stopApp() {
     }
     stopKoin()
 }
+
+/** For tests of the app as it is for somebody who already knows it. */
+fun skipTutorial() = GlobalContext.get().get<AppSettings>().setTutorialSeen()
 
 /** The real map needs code that runs only on a phone. */
 private object NoOfflineMaps : OfflineMaps {

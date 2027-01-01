@@ -99,6 +99,8 @@
     <string name="profile_ask_text">You choose on the Trek tab before each trek.</string>
     <string name="profile_ring">Does this phone ring?</string>
     <string name="profile_ring_text">Send a test alarm from Trek check</string>
+    <string name="profile_tutorial">How TrekTalk works</string>
+    <string name="profile_tutorial_text">Five short pages</string>
     <string name="profile_like_phone">Like the phone</string>
     <string name="profile_like_phone_text">Changes together with your phone.</string>
     <string name="profile_always_light">Always light</string>

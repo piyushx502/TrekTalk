@@ -30,6 +30,7 @@ class ProfileWays(
     val onStart: () -> Unit = {}, val onHistory: () -> Unit = {}, val onTrek: (Long) -> Unit = {},
     val onMaps: () -> Unit = {}, val onCheck: () -> Unit = {}, val onPrivacy: () -> Unit = {},
     val onAbout: () -> Unit = {}, val onStatistics: () -> Unit = {}, val onSettings: () -> Unit = {},
+    val onTutorial: () -> Unit = {},
 )
 
 /** Whose phone this is. The first of the [contacts] is texted first. */

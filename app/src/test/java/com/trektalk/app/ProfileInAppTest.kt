@@ -26,6 +26,7 @@ class ProfileInAppTest {
 
     @Before
     fun open() {
+        skipTutorial()
         app = ActivityScenario.launch(MainActivity::class.java)
         tab.performClick()
     }
