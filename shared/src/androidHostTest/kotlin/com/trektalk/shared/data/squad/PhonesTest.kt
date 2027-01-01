@@ -131,6 +131,7 @@ abstract class PhonesTest {
         val loudspeaker = FakeLoudspeaker()
         lateinit var turns: SoundTurns
         lateinit var voice: Voice
+        lateinit var trails: SquadTrails
         lateinit var map: SquadMap
         lateinit var sos: SosCenter
         lateinit var texts: EmergencyTexts
@@ -152,7 +153,8 @@ abstract class PhonesTest {
                     squads
                 }, app, EmptyCoroutineContext, now, { scope.currentTime },
             )
-            map = SquadMap(database, { squads }, app, { 50 }) { sos.own.value?.squads.orEmpty().map { it.roomId } }
+            trails = SquadTrails(database, { squads }, store, app, EmptyCoroutineContext, { map.clockAhead }, now)
+            map = SquadMap(database, { squads }, app, { 50 }, now) { sos.own.value?.squads.orEmpty().map { it.roomId } }
             texts = EmergencyTexts(
                 settings, textSender, database.sosDao(), { store.emergencyContacts }, { point }, app,
                 EmptyCoroutineContext, now,
@@ -168,7 +170,7 @@ abstract class PhonesTest {
             treks = SquadTreks(database, { squads }, store, app, EmptyCoroutineContext, isRecording, now)
             return SquadRepository(
                 server, server, database, store, app, active, EmptyCoroutineContext, { 50 },
-                SquadListeners(voice, map, sos, chat, treks), isRecording, now, isVisible, ownPicture.bytes,
+                SquadListeners(voice, map, sos, chat, treks, trails), isRecording, now, isVisible, ownPicture.bytes,
             )
         }
 

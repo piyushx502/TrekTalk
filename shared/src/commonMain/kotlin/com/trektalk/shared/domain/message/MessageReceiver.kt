@@ -14,7 +14,7 @@ const val MAX_AGE_SECONDS = 48 * 60 * 60L
 val MessageType.maxAgeSeconds: Long
     get() = when (this) {
         MessageType.Location, MessageType.Presence, MessageType.VoiceChunk, MessageType.Sos, MessageType.SosAck,
-        MessageType.SosClear, MessageType.Text,
+        MessageType.SosClear, MessageType.Text, MessageType.Trail,
         -> MAX_AGE_SECONDS
 
         MessageType.VoiceClip, MessageType.ChatText, MessageType.ChatVoice, MessageType.ChatReaction,

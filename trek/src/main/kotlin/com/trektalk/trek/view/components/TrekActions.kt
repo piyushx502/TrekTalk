@@ -33,6 +33,7 @@ data class TrekActions(
     val onCloseSaved: () -> Unit,
     val onContact: (String) -> Unit,
     val onContactName: (String) -> Unit,
+    val onTrail: (Long) -> Unit,
     val join: JoinWays,
 )
 
@@ -50,6 +51,6 @@ data class JoinWays(
 val NoTrekActions = TrekActions(
     onAllow = {}, onSettings = {}, onFollowPhone = {}, mayStart = { true }, onStart = { _, _, _ -> },
     onCompany = { _, _ -> }, onChangeMode = {}, onFinish = {}, onFinishInterrupted = {}, onLook = {},
-    onCloseSaved = {}, onContact = {}, onContactName = {},
+    onCloseSaved = {}, onContact = {}, onContactName = {}, onTrail = {},
     join = JoinWays(onAsk = {}, onJoin = { _, _ -> }, onNotComing = {}, onAnswered = {}),
 )

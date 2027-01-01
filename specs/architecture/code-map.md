@@ -137,6 +137,7 @@ In `trek/src/main/kotlin/com/trektalk/trek/view/`.
 | `components/PermissionExplanation.kt`, `LocationRefused.kt` | Asking for location, and after a no |
 | `components/SinkingGround.kt` | The page after the question for location |
 | `components/MarkerCard.kt`, `PersonSlot.kt` | Card of a person on the map |
+| `components/FriendTrails.kt` | The trails of friends for the map, and their colours |
 | `components/LargeFigure.kt` | A large number inside a sentence |
 | `components/Leaving.kt` | What is on its way out takes no touch |
 
@@ -312,6 +313,7 @@ In `shared/src/commonMain/kotlin/com/trektalk/shared/`. What only Android can do
 | `squad/SquadListener.kt` | What the features that use a squad must offer |
 | `squad/SquadMap.kt`, `Whereabouts.kt` | Sends the own position, keeps those of others |
 | `squad/SquadTreks.kt` | One trek for the whole squad |
+| `squad/SquadTrails.kt` | The way of everybody on it |
 | `squad/LookKeeper.kt`, `PortraitKeeper.kt`, `OwnPicture.kt`, `StoredPhotos.kt` | Look of a squad, pictures of people, the own one, photos on the server |
 | `chat/Chats.kt`, `ChatCenter.kt`, `ChatReader.kt`, `OpenChat.kt` | What chats can do, the work behind it, reading, which chat is open |
 | `chat/Drafts.kt`, `ReadNotes.kt` | Unsent messages; "read by" |

@@ -78,6 +78,7 @@ fun TrekRoute(
             onCloseSaved = viewModel::closeSaved,
             onContact = sosViewModel::setEmergencyNumber,
             onContactName = sosViewModel::nameFirstContact,
+            onTrail = viewModel::tapTrail,
             join = JoinWays(
                 onAsk = viewModel::askToJoin,
                 onJoin = { roomId, mode ->
@@ -180,7 +181,12 @@ private fun TrekPage(
     MapAndSheet(
         modifier = modifier,
         map = { covered ->
-            PeopleMap(seen, covered, open.recenter) { if (!SosTouch.isHeld) open.selected = it }
+            PeopleMap(seen, covered, open.recenter) { tapped ->
+                if (SosTouch.isHeld) return@PeopleMap
+                val isShown = tapped in seen.trails
+                if (!isShown || tapped == open.selected) open.selected = tapped.takeUnless { isShown }
+                tapped?.let(actions.onTrail)
+            }
         },
         sheet = {
             PhaseContent(
@@ -212,7 +218,14 @@ private fun PeopleMap(seen: TrekState, covered: Covered, recenter: Int, onMarker
     val points = seen.current?.points
     val trail = remember(points) { points.orEmpty().map { MapPoint(it.latitude, it.longitude) } }
     val members = seen.whereabouts.markers
-    val markers = remember(members) { members.map { it.toMapMarker() } }
+    val trails = seen.trails
+    val colors = friendColors(seen.company.squads.map { it.members })
+    val markers = remember(members, trails.keys, colors) {
+        members.map { it.toMapMarker().copy(color = colors[it.senderId].takeIf { _ -> it.senderId in trails }) }
+    }
+    val lines = remember(trails, colors) {
+        trails.flatMap { (id, parts) -> colors[id]?.let { trailLines(parts, it) }.orEmpty() }
+    }
     val focus = seen.focus?.let { MapPoint(it.latitude, it.longitude) }
     TrackMap(
         points = trail,
@@ -224,6 +237,7 @@ private fun PeopleMap(seen: TrekState, covered: Covered, recenter: Int, onMarker
         covered = covered,
         // As usual during an own SOS, because a face says nothing then.
         ownPicture = seen.ownPicture.takeUnless { seen.isSosActive },
+        trails = lines,
     )
 }
 

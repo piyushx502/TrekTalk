@@ -274,7 +274,7 @@ private fun RouteOnMap.lines(parts: List<ClosedFloatingPointRange<Float>>): Feat
 /** What the lines and signs depend on. The rest only moves the map. */
 private val RouteLook.shown: Triple<Float, Float?, ClosedFloatingPointRange<Float>?> get() = Triple(drawn, mark, part)
 
-private fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
+internal fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
 
 /** How far the middle of what is free lies from the middle of the map, in pixels. */
 private val RouteLook.shift: Float get() = (top - covered) / 2

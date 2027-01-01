@@ -116,9 +116,7 @@ internal fun encodeContent(content: Content): ByteArray {
             out.writeReply(content.replyTo)
             out.writeName(content.name)
             out.write(Uuid.parse(content.photo.storedId).toByteArray())
-            out.writeInt(content.photo.width)
-            out.writeInt(content.photo.height)
-            out.writeInt(content.photo.bytes)
+            listOf(content.photo.width, content.photo.height, content.photo.bytes).forEach(out::writeInt)
             out.writeText(content.text, MAX_CHAT_TEXT * 3)
         }
 
@@ -135,6 +133,8 @@ internal fun encodeContent(content: Content): ByteArray {
             require(content.jpeg.size in 1..MAX_PHOTO_BYTES) { "The photo is too large" }
             out.write(content.jpeg)
         }
+
+        is Content.Trail -> out.writeTrail(content)
     }
     return out.readByteArray()
 }
@@ -184,6 +184,9 @@ internal fun decodeContent(type: MessageType, bytes: ByteArray): Content {
             MessageType.ChatDelete, MessageType.ChatTrek, MessageType.ChatPhoto, MessageType.ChatPlace,
             MessageType.ChatPhotoData, MessageType.TrekStart, MessageType.TrekNote,
             -> input.readChat(type)
+
+            MessageType.Trail ->
+                Content.Trail(input.readLong(), buildList { while (!input.exhausted()) add(input.readLocation()) })
         }
     } catch (_: EOFException) {
         throw MalformedContentException("Content is too short")
@@ -295,6 +298,11 @@ private fun Buffer.writeNote(note: Content.TrekNote) {
     writeInt(note.startedAt.toInt())
     writeInt(note.since.toInt())
     writeName(note.name)
+}
+
+private fun Buffer.writeTrail(trail: Content.Trail) {
+    writeLong(trail.senderId)
+    trail.points.forEach(::writeLocation)
 }
 
 private fun Buffer.writeReply(replyTo: MessageId?) {

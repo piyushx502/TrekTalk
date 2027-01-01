@@ -1,6 +1,7 @@
 package com.trektalk.shared.data.squad
 
 import com.trektalk.shared.domain.message.*
+import com.trektalk.shared.domain.secondsNow
 import com.trektalk.shared.domain.trek.TrackPoint
 import com.trektalk.shared.storage.*
 import kotlinx.coroutines.CoroutineScope
@@ -13,12 +14,17 @@ class SquadMap(
     private val squads: () -> SquadRepository?,
     scope: CoroutineScope,
     private val batteryPercent: () -> Int?,
+    private val now: () -> Long = ::secondsNow,
     /** The squads that an SOS of this phone goes to. */
     private val sosRooms: () -> List<String> = { emptyList() },
 ) : SquadListener {
     /** Only the newest position matters, so an older one that is still waiting is dropped. */
     private val recorded = Channel<TrackPoint>(Channel.CONFLATED)
     private val duringSos = Channel<TrackPoint>(Channel.CONFLATED)
+
+    /** How many seconds the clock of this phone is ahead of GPS. Null before the first point of a trek. */
+    var clockAhead: Long? = null
+        private set
 
     init {
         scope.launch {
@@ -40,6 +46,7 @@ class SquadMap(
 
     /** Call for each point of a trek that is being recorded. */
     fun share(point: TrackPoint) {
+        clockAhead = now() - point.time / 1000
         recorded.trySend(point)
     }
 

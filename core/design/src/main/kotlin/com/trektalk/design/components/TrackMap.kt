@@ -33,9 +33,14 @@ import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.*
+import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
 
 private const val TRAIL = "trail"
+private const val FRIENDS = "friends"
 
 /** Close enough to see the paths around the own place. */
 private const val PHONE_ZOOM = 15.0
@@ -71,9 +76,10 @@ fun TrackMap(
     focusZoom: Double = 15.0,
     covered: Covered = Covered(),
     ownPicture: ByteArray? = null,
+    trails: List<MapLine> = emptyList(),
 ) = TrackMap(
     points, followPosition, modifier, recenter, markers, onMarker, focus, focusZoom, covered, ownPicture = ownPicture,
-    onReady = { },
+    trails = trails, onReady = { },
 )
 
 /** Calls [onReady] once the map can be used. The sign that names the source is [creditEdge] away from the edges. */
@@ -90,6 +96,7 @@ internal fun TrackMap(
     covered: Covered = Covered(),
     creditEdge: Dp = Space.m,
     ownPicture: ByteArray? = null,
+    trails: List<MapLine> = emptyList(),
     onReady: (MapLibreMap) -> Unit,
 ) {
     val tapped by rememberUpdatedState(onMarker)
@@ -119,6 +126,14 @@ internal fun TrackMap(
         modifier.onGloballyPositioned { bounds = Rect(it.positionInWindow(), it.size.toSize()) }.then(spoken),
     ) {
         MapSurface(Modifier.fillMaxSize()) { map, style ->
+            style.addSource(GeoJsonSource(FRIENDS))
+            val color = lineColor(toColor(get("color")))
+            val edge = trailLine("friends-edge", FRIENDS, MapColors.Edge, width = 7f)
+            val line = trailLine("friends-line", FRIENDS, MapColors.Trail, width = 4f).withProperties(color)
+            val dots = trailLine("friends-dots", FRIENDS, MapColors.Trail, width = 4f)
+                .withProperties(color, lineDasharray(arrayOf(0f, 2f)))
+            listOf(edge, line).forEach { style.addLayer(it.withFilter(not(get("dotted")))) }
+            style.addLayer(dots.withFilter(get("dotted")))
             style.addSource(GeoJsonSource(TRAIL))
             style.addLayer(trailLine("trail-edge", TRAIL, MapColors.Edge, width = 9f))
             style.addLayer(trailLine("trail-line", TRAIL, MapColors.Trail, width = 5f))
@@ -136,6 +151,10 @@ internal fun TrackMap(
     }
 
     val shown = ready ?: return
+    LaunchedEffect(shown, trails) {
+        val lines = withContext(Dispatchers.Default) { FeatureCollection.fromFeatures(trails.map { it.feature() }) }
+        shown.style.getSourceAs<GeoJsonSource>(FRIENDS)?.setGeoJson(lines)
+    }
     LaunchedEffect(shown, points) {
         // A long trek has thousands of points.
         val line = withContext(Dispatchers.Default) { points.line() }
@@ -151,6 +170,11 @@ internal fun TrackMap(
 
 /** A map that things can be drawn on, and the [people] on it. */
 private class ReadyMap(val map: MapLibreMap, val style: Style, val people: MapMarkers)
+
+private fun MapLine.feature() = Feature.fromGeometry(points.line()).apply {
+    addStringProperty("color", color.hex())
+    addBooleanProperty("dotted", isDotted)
+}
 
 /** Keeps the phone or the [focus] in the middle of what is not [covered], and shows the own place. */
 @Composable
