@@ -59,6 +59,7 @@ fun HomeNavGraph(
     overMap: PagesOverMap,
     onMapSos: (IntRect) -> Unit,
     modifier: Modifier = Modifier,
+    onTutorial: () -> Unit = {},
 ) {
     val trekViewModel: TrekViewModel = koinViewModel()
     val voiceViewModel: VoiceViewModel = koinViewModel()
@@ -118,7 +119,7 @@ fun HomeNavGraph(
                     val push by pushViewModel.state.collectAsStateWithLifecycle()
                     rememberChecks(push.push).count { !it.isReady }
                 },
-                profileWays(navController, openGrowing),
+                profileWays(navController, openGrowing, onTutorial),
             )
             offlineMapScreens(
                 offlineMapsViewModel,
@@ -168,7 +169,11 @@ private fun Modifier.notingTaps(places: TappedPlaces) = pointerInput(places) {
 }
 
 /** Where Profile and Settings lead to. [openGrowing] opens a page that grows out of the tapped place. */
-private fun profileWays(navController: NavHostController, openGrowing: (Any) -> Unit) = ProfileWays(
+private fun profileWays(
+    navController: NavHostController,
+    openGrowing: (Any) -> Unit,
+    onTutorial: () -> Unit,
+) = ProfileWays(
     onStart = { navController.open(BottomNavOptions.Trek) },
     onHistory = navController::openHistory,
     onTrek = { openGrowing(ProfileTrek(it)) },
@@ -178,4 +183,5 @@ private fun profileWays(navController: NavHostController, openGrowing: (Any) -> 
     onAbout = { openGrowing(About) },
     onStatistics = { openGrowing(Statistics) },
     onSettings = { openGrowing(Settings) },
+    onTutorial = onTutorial,
 )

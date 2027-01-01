@@ -1,15 +1,17 @@
 package com.trektalk.app.view.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,13 +22,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.trektalk.app.map.PhoneOfflineMaps
 import com.trektalk.app.push.Tap
+import com.trektalk.app.tutorial.*
 import com.trektalk.app.view.components.*
 import com.trektalk.design.components.*
+import com.trektalk.design.theme.LocalPageColors
 import com.trektalk.design.theme.TouchSize
 import com.trektalk.history.view.navigation.HistoryHome
 import com.trektalk.history.view.navigation.TrekDetails
 import com.trektalk.maps.view.components.OfflineMapMessages
 import com.trektalk.profile.view.navigation.ProfileHome
+import com.trektalk.shared.domain.maps.Place
 import com.trektalk.shared.presentation.maps.OfflineMapsViewModel
 import com.trektalk.shared.presentation.push.PushViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
@@ -40,6 +45,7 @@ import com.trektalk.squad.view.components.talk.*
 import com.trektalk.squad.view.navigation.SquadChat
 import com.trektalk.squad.view.navigation.SquadHome
 import com.trektalk.trek.view.navigation.TrekHome
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -63,9 +69,54 @@ private fun messageEdges(entry: NavBackStackEntry?, mapSos: IntRect?, page: IntR
     }
 }
 
+/** Decides whether the tutorial comes, and lets an invite go first. */
+@Composable
+private fun TutorialEvents(start: TutorialStart, squadViewModel: SquadViewModel) {
+    val step by start.step.collectAsStateWithLifecycle()
+    val squads by squadViewModel.state.collectAsStateWithLifecycle()
+    val resources = LocalContext.current.applicationContext.resources
+    LaunchedEffect(step) {
+        if (step != TutorialStep.Checking) return@LaunchedEffect
+        launch(Dispatchers.Default) { tutorialDrawings(resources) }
+        start.decide()
+    }
+    // An invite at the start is only known together with the squads.
+    LaunchedEffect(squads.isKnown, squads.offered) {
+        if (squads.offered == null && !squads.isKnown) return@LaunchedEffect
+        SosTouch.awaitEnd()
+        start.onInviteOpen(squads.offered != null)
+    }
+}
+
+/** The tutorial over the whole screen, with the real SOS above it at its place on the Trek tab. */
+@Composable
+private fun TutorialOverlay(
+    start: TutorialStart,
+    isFirst: Boolean,
+    onOpenTrek: () -> Unit,
+    sosButton: @Composable (Modifier) -> Unit,
+) {
+    LaunchedEffect(isFirst) { if (isFirst) onOpenTrek() }
+    BackHandler(enabled = !isFirst, onBack = start::close)
+    SubcomposeLayout(Modifier.fillMaxSize().behindClock()) { limits ->
+        val sos = placeSos("sos", limits, pageEdges("edges"), sosButton)
+        val screen = subcompose("tutorial") { TutorialScreen(onDone = start::finish) }.first()
+            .measure(Constraints.fixed(limits.maxWidth, limits.maxHeight))
+        layout(limits.maxWidth, limits.maxHeight) {
+            screen.place(0, 0)
+            sos.button.placeRelative(sos.start, sos.top)
+        }
+    }
+}
+
 /** The frame around every screen: an SOS on top, the tabs, and messages and dialogs over each screen. */
 @Composable
-fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: () -> Unit = {}) {
+fun MainNavGraph(
+    squadViewModel: SquadViewModel,
+    tap: Tap? = null,
+    onTapDone: () -> Unit = {},
+    tutorialStart: TutorialStart = koinInject(),
+) {
     // Sets up the map library, so it comes before the first map.
     val offlineMaps: PhoneOfflineMaps = koinInject()
     val steadyPlace: SteadyPlace = koinInject()
@@ -78,6 +129,8 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
     val offlineMapsViewModel: OfflineMapsViewModel = koinViewModel()
     val sos = sosViewModel.state.collectAsStateWithLifecycle()
     val isSosOpen by remember(sos) { derivedStateOf { sos.value.isOwnShown || sos.value.shownAlert != null } }
+    val tutorial by tutorialStart.step.collectAsStateWithLifecycle()
+    TutorialEvents(tutorialStart, squadViewModel)
 
     val snackbar = remember { SnackbarHostState() }
     val onMessage = rememberMessages(snackbar)
@@ -98,6 +151,8 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
     val currentTalk by rememberUpdatedState(talk)
     val isAllowed = isLocationAllowed()
     var mapSos by remember { mutableStateOf<IntRect?>(null) }
+    var tutorialSos by remember { mutableStateOf<IntRect?>(null) }
+    val hasTabs = !tutorial.isOpen && tutorial != TutorialStep.Checking
     val slide = remember { TabSlide() }
     val sheet = remember { SheetPlace() }
     val overMap = remember { PagesOverMap(slide::isRound) { mapSos } }
@@ -108,22 +163,45 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
         AppFrame(
             snackbar,
             sosBars = { SosBars(sosViewModel) },
-            tabs = { areBeside -> Tabs(entry, navController, squadViewModel, talk, areBeside, slide) },
-            messageEdges = { messageEdges(entry, mapSos, it) },
+            tabs = { areBeside -> if (hasTabs) Tabs(entry, navController, squadViewModel, talk, areBeside, slide) },
+            messageEdges = {
+                if (tutorial.isOpen) edgesAroundSos(tutorialSos, it) else messageEdges(entry, mapSos, it)
+            },
             // Without the location, the Trek tab explains why it is needed, on the ground of the other pages.
-            isMapOnTop = isAllowed && entry?.destination?.hasRoute(TrekHome::class) == true,
+            isMapOnTop = hasTabs && isAllowed && entry?.destination?.hasRoute(TrekHome::class) == true,
         ) {
+            val showOnMap = { place: Place ->
+                trekViewModel.show(place)
+                tutorialStart.close()
+                openLater(BottomNavOptions.Trek)
+            }
+            // So that the Trek tab does not show for a moment before the tutorial.
+            if (tutorial == TutorialStep.Checking) {
+                Box(Modifier.fillMaxSize().background(LocalPageColors.current.ground))
+                SosOverlay(sosViewModel, showOnMap)
+                return@AppFrame
+            }
             HomeNavGraph(
                 navController, squadViewModel, sosViewModel, { currentTalk }, onMessage, overMap,
                 onMapSos = { mapSos = it },
-                modifier = Modifier.slidingTabs(
+                modifier = (if (tutorial.isOpen) Modifier.clearAndSetSemantics { } else Modifier).slidingTabs(
                     slide,
                     open = { slidingTab(navController.currentBackStackEntry) },
-                    maySlide = { !SosTouch.isHeld && !isSosOpen && currentTalk.look !is TalkLook.Talking },
+                    maySlide = { hasTabs && !SosTouch.isHeld && !isSosOpen && currentTalk.look !is TalkLook.Talking },
                     onOpen = navController::openByHand,
                     isOnMap = sheet::isOnMap,
                 ),
+                onTutorial = { if (!SosTouch.isHeld) tutorialStart.openFromSettings() },
             )
+            if (tutorial.isOpen) {
+                val isFirst = tutorial == TutorialStep.AutoOpen
+                TutorialOverlay(tutorialStart, isFirst, navController::openTrekHome) { place ->
+                    val seen = place.onGloballyPositioned {
+                        tutorialSos = IntRect(it.positionInWindow().round(), it.size)
+                    }
+                    SosButton(sosViewModel, onMessage, seen)
+                }
+            }
             OpenTapped(tap, onTapDone, navController, squadViewModel, sosViewModel) {
                 trekViewModel.askToJoin(it)
                 navController.openTrekHome()
@@ -134,19 +212,13 @@ fun MainNavGraph(squadViewModel: SquadViewModel, tap: Tap? = null, onTapDone: ()
                 squadViewModel, voiceViewModel, onMessage,
                 onOpenSquad = { openLater(BottomNavOptions.Squad) },
                 isSquadOpen = { showsVoice(navController.currentBackStackEntry, squadViewModel.state.value) },
-                isSosOpen = isSosOpen,
+                isSosOpen = isSosOpen || tutorial.isOpen,
                 sosButton = { SosButton(sosViewModel, onMessage, it) },
             )
             TextQuestion(sosViewModel, sosButton = { SosButton(sosViewModel, onMessage, it) })
-            PushQuestion(pushViewModel, sosButton = { SosButton(sosViewModel, onMessage, it) })
-            SosOverlay(
-                sosViewModel,
-                onShowMap = {
-                    trekViewModel.show(it)
-                    openLater(BottomNavOptions.Trek)
-                },
-            )
-            OfflineMapMessages(offlineMapsViewModel, onMessage)
+            if (hasTabs) PushQuestion(pushViewModel, sosButton = { SosButton(sosViewModel, onMessage, it) })
+            SosOverlay(sosViewModel, showOnMap)
+            if (hasTabs) OfflineMapMessages(offlineMapsViewModel, onMessage)
             NoWayBackDuringSos()
         }
     }

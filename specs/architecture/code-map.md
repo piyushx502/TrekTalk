@@ -28,6 +28,7 @@ Look here first, instead of reading all the code. Find the place, then open only
 | History and the page of a trek | `history` → `view/screens/` |
 | Maps without signal | `maps` → `view/screens/`; `app` → `map/PhoneOfflineMaps.kt` |
 | Profile, Statistics, Settings, About | `profile` → `view/screens/` |
+| The tutorial at the first start | `app` → `tutorial/` |
 | Notifications | `app` → `push/`; `shared` → `data/push/`; `supabase/functions/` |
 | The home-screen widget | `app` → `widget/TrekWidgets.kt` |
 | The connection to the server | `shared` → `data/squad/SquadSession.kt`, `network/SupabaseTransport.kt`; `supabase/` |
@@ -290,6 +291,8 @@ In `app/src/main/java/com/trektalk/app/`.
 | `phone/AndroidPhoneStatus.kt`, `AndroidPhoneNetwork.kt`, `VisibleActivities.kt` | Battery, Wi-Fi, whether the app is on screen |
 | `phone/PhonePhotoAlbums.kt`, `PhonePlaceFinder.kt`, `PhoneMotion.kt`, `PhoneSteadyPlace.kt` | Gallery, own place, whether the phone is still |
 | `widget/TrekWidgets.kt` | The widget |
+| `tutorial/Moment.kt`, `MomentValues.kt`, `TutorialCamera.kt`, `Drawing.kt`, `FlatLayer.kt`, and the drawings in `res/raw/tutorial.xml` | The tutorial's drawn layers, camera and movement |
+| `tutorial/TutorialScene.kt`, `TutorialScreen.kt`, `TutorialWords.kt`, `TutorialMotion.kt`, `PhoneTilt.kt`, `TutorialStart.kt` | The tutorial's picture with its phones, pages, tilting and when it starts |
 
 ## Everything without a screen: `shared`
 

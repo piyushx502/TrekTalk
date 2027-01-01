@@ -64,6 +64,7 @@ private fun rememberOnce(entry: NavBackStackEntry, ways: ProfileWays): ProfileWa
             onTrek = { trekId -> entry.once { now.onTrek(trekId) }() }, entry.once { now.onMaps() },
             entry.once { now.onCheck() }, entry.once { now.onPrivacy() }, entry.once { now.onAbout() },
             entry.once { now.onStatistics() }, entry.once { now.onSettings() },
+            entry.once { now.onTutorial() },
         )
     }
 }
