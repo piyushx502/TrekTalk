@@ -23,6 +23,7 @@ enum class MessageType(val code: Byte) {
     ChatPhotoData(17),
     TrekStart(18),
     TrekNote(19),
+    Trail(20),
     ;
 
     companion object {
@@ -133,6 +134,9 @@ sealed class Content(val type: MessageType) {
         override fun equals(other: Any?) = other is ChatPhotoData && jpeg.contentEquals(other.jpeg)
         override fun hashCode() = jpeg.contentHashCode()
     }
+
+    /** The way of [senderId] on this trek. Without [points], it asks that person for it. Only sent live. */
+    data class Trail(val senderId: Long, val points: List<Location>) : Content(MessageType.Trail)
 }
 
 /** Where the server keeps a photo, and what a phone must know to show its place before it is loaded. */

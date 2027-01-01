@@ -30,6 +30,12 @@ object MapColors {
 
     /** A flat, a sloping and a steep part of a route in History. */
     val Steepness = listOf(Color(0xFF3F8A5F), Color(0xFF235A3D), Color(0xFF0E1F17))
+
+    /** The trails of friends, and their circles while they show. None is red. */
+    val Friends = listOf(
+        0xFF1F5FD0, 0xFFC25700, 0xFF7A3FC4, 0xFF00808A, 0xFFB5179E, 0xFF7B4B2A, 0xFF2E9BE6, 0xFFA07800, 0xFFA678E8,
+        0xFF5B6B00, 0xFFE06AA8,
+    ).map { Color(it) }
     val Edge = Color.White
     val Frame = Indigo
     val Person = Ink

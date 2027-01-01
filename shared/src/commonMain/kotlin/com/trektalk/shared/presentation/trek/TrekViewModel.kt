@@ -8,6 +8,7 @@ import com.trektalk.shared.data.squad.*
 import com.trektalk.shared.data.trek.TrekRecorder
 import com.trektalk.shared.data.trek.TrekRepository
 import com.trektalk.shared.domain.maps.Place
+import com.trektalk.shared.domain.message.Content
 import com.trektalk.shared.domain.squad.*
 import com.trektalk.shared.domain.trek.TrackingMode
 import com.trektalk.shared.domain.trek.TrekView
@@ -63,6 +64,8 @@ data class TrekState(
     val ownPicture: ByteArray? = null,
     /** The trek that was finished and saved just now, until its card is closed. */
     val saved: TrekView? = null,
+    /** The trails that are shown, by sender ID, in parts. */
+    val trails: Map<Long, List<List<Content.Location>>> = emptyMap(),
 )
 
 /** The map and the trek that is being recorded. */
@@ -76,6 +79,7 @@ class TrekViewModel(
     private val squads: SquadRepository?,
     picture: OwnPicture? = null,
     private val squadTreks: SquadTreks? = null,
+    private val trails: SquadTrails? = null,
 ) : ViewModel() {
     private val focus = MutableStateFlow<Place?>(null)
     private val joining = MutableStateFlow<String?>(null)
@@ -129,10 +133,11 @@ class TrekViewModel(
     }.filterNotNull()
 
     val state: StateFlow<TrekState> = combine(
-        withEnd, around, company, isUnreachable, picture?.bytes ?: flowOf(null),
-    ) { state, around, company, isUnreachable, picture ->
+        withEnd, around, company, isUnreachable,
+        combine(picture?.bytes ?: flowOf(null), trails?.shown ?: flowOf(emptyMap()), ::Pair),
+    ) { state, around, company, isUnreachable, (picture, trails) ->
         state.copy(
-            whereabouts = around, company = company, ownPicture = picture,
+            whereabouts = around, company = company, ownPicture = picture, trails = trails,
             isSquadUnreachable = isUnreachable && state.isRecording && !state.isSosActive,
         )
     }
@@ -223,6 +228,10 @@ class TrekViewModel(
 
     fun followPhone() {
         focus.value = null
+    }
+
+    fun tapTrail(senderId: Long) {
+        trails?.tap(senderId)
     }
 }
 

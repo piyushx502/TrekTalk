@@ -572,6 +572,7 @@ class SquadSession(
         val key = keys.firstOrNull() ?: return false
         if (content is Content.VoiceChunk) urgency.talk()
         return try {
+            if (content is Content.Trail) urgency.afterwards { }
             connection.send(key.sender.seal(content, now()))
             true
         } catch (e: CancellationException) {
