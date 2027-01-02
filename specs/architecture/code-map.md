@@ -344,7 +344,7 @@ In `shared/src/commonMain/kotlin/com/trektalk/shared/`. What only Android can do
 | `message/Content.kt`, `ContentCodec.kt`, `MessageLayout.kt`, `MessageSender.kt`, `MessageReceiver.kt` | The message format. Its numbers must never change |
 | `crypto/Invite.kt`, `InviteLock.kt`, `MessageCrypto.kt`, `Primitives.kt` | Encryption |
 
-**`storage/`: the database on the phone.** `TrekDatabase.kt` (a new version needs a migration and a test), `TrekDao.kt`, `Treks.kt`, `TrekNotes.kt`, `ChatDao.kt`, `ChatTables.kt`, `Messages.kt`, `VoiceMessages.kt`, `SquadCards.kt`, `Members.kt`, `Portraits.kt`, `Positions.kt`, `SosTables.kt`, `Transaction.kt`, `LocalSettings.kt`.
+**`storage/`: the database on the phone.** `TrekDatabase.kt` (a new version needs a migration and a test), `TrekDao.kt`, `Treks.kt`, `TrekNotes.kt`, `ChatDao.kt`, `ChatTables.kt`, `Messages.kt`, `VoiceMessages.kt`, `SquadCards.kt`, `Members.kt`, `Portraits.kt`, `Positions.kt`, `SosTables.kt`, `Transaction.kt`, `LocalSettings.kt`, `FullStorage.kt` (`couldSave`: for work behind the screens, so that full storage does not close the app).
 
 **`network/`: the server.** `SupabaseTransport.kt`, `SupabaseErrors.kt`, `AppError.kt`.
 

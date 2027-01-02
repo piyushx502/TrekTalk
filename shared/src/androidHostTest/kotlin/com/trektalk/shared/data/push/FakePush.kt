@@ -64,6 +64,9 @@ class FakePushPhone : PushPhone {
     var hasSignal = true
     var isRegistered = false
 
+    /** Google tells the app its address each time it registers. */
+    var onRegistered: (String) -> Unit = {}
+
     /** How often Google was contacted. */
     var contacts = 0
 
@@ -74,6 +77,7 @@ class FakePushPhone : PushPhone {
         contacts++
         if (!hasSignal) throw AppError.Offline()
         isRegistered = true
+        onRegistered(address)
         return address
     }
 

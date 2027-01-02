@@ -224,7 +224,7 @@ internal fun LeftChatSheet(
             SheetHead(stringResource(R.string.squad_left_title, name), text)
         },
     ) { close ->
-        OnAllSaved(ways.state.result, name, onMessage) { close { ways.forget(chat.roomId) } }
+        OnAllSaved(ways.state, name, onMessage) { close { ways.forget(chat.roomId) } }
         LeftChatContent(
             photos, ways.state, name, { ways.photo(chat.roomId, it) }, { ways.saveAll(name) },
             { close { ways.forget(chat.roomId) } },
@@ -234,12 +234,14 @@ internal fun LeftChatSheet(
 
 /** Goes on only after every photo was saved. It says so, because the sheet is gone by then. */
 @Composable
-private fun OnAllSaved(result: PhotoSaver.Result?, squad: String, onMessage: (String) -> Unit, onDone: () -> Unit) {
+private fun OnAllSaved(state: SavingState, squad: String, onMessage: (String) -> Unit, onDone: () -> Unit) {
+    val result = state.result
     val done by rememberUpdatedState(onDone)
     val saved = result?.saved ?: 0
     val words = pluralStringResource(R.plurals.chat_photos_saved, saved, saved, PhotoSaver.albumOf(squad))
     LaunchedEffect(result) {
-        if (result == null || result.failed > 0) return@LaunchedEffect
+        // One that arrived while the others were being saved is left too.
+        if (result == null || result.failed > 0 || !state.photos.isNullOrEmpty()) return@LaunchedEffect
         if (saved > 0) onMessage(words)
         done()
     }
@@ -269,7 +271,7 @@ internal fun LeavePhotosContent(
     read: suspend (MessageId) -> ByteArray?, onSave: () -> Unit, onLeave: () -> Unit, onCancel: () -> Unit,
     onMessage: (String) -> Unit = {},
 ) {
-    OnAllSaved(state.result, squad, onMessage, onLeave)
+    OnAllSaved(state, squad, onMessage, onLeave)
     for (text in texts) SheetText(text, Modifier.padding(bottom = Space.s))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (photos.isNotEmpty()) {

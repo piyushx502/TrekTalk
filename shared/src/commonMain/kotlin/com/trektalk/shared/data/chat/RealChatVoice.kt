@@ -5,6 +5,7 @@ import com.trektalk.shared.data.voice.*
 import com.trektalk.shared.domain.message.*
 import com.trektalk.shared.domain.voice.MIN_TALK_PACKETS
 import com.trektalk.shared.domain.voice.OPUS_PACKET_MILLIS
+import com.trektalk.shared.storage.couldSave
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -224,7 +225,7 @@ class RealChatVoice(
                     if (!turn.isStopped) mutablePlayingFailed.value = true
                     break
                 }
-                if (played == 0) chats.played(message.roomId, message.id)
+                if (played == 0) couldSave { chats.played(message.roomId, message.id) }
                 played += part.size
                 mutablePlaying.value = Playing(message.roomId, message.id, played.toFloat() / packets.size)
             }

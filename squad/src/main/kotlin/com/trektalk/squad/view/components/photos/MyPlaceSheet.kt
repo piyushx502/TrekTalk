@@ -75,6 +75,7 @@ internal fun MyPlaceSheet(
     val context = LocalContext.current
     val draft = drafts.place
     val wasOld = stringResource(R.string.chat_place_again)
+    val notSaved = stringResource(R.string.chat_storage_full_text)
     val notInSquad = stringResource(R.string.chat_not_in_squad)
     // What an earlier sheet sent does not close this one.
     var sending by rememberSaveable { mutableStateOf<String?>(null) }
@@ -104,6 +105,8 @@ internal fun MyPlaceSheet(
                     news.tell(wasOld)
                     search.lookAgain()
                 }
+
+                PlaceSent.NotSaved -> news.tell(notSaved)
 
                 PlaceSent.NotInSquad -> {
                     onMessage(notInSquad)

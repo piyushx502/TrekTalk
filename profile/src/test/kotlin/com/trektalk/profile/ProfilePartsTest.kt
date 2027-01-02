@@ -9,6 +9,7 @@ import com.trektalk.profile.view.components.*
 import com.trektalk.shared.domain.maps.AreaState
 import com.trektalk.shared.domain.maps.Bounds
 import com.trektalk.shared.domain.maps.Place
+import com.trektalk.shared.domain.sos.dialable
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -93,6 +94,20 @@ class ProfilePartsTest {
     fun `a phone number has only what can be dialled`() {
         assertEquals("+91 (98000) 000-00", numberFrom("+91 (98000) 000-00 call").trim())
         assertEquals(30, numberFrom("1".repeat(50)).length)
+    }
+
+    @Test
+    fun `a chosen number never becomes another one`() {
+        val numbers = mapOf(
+            "022 1234 5678,101" to "02212345678", "022 1234 5678;101" to "02212345678",
+            "022 1234 5678 ext. 101" to "02212345678", "022 1234 5678x101" to "02212345678",
+            "+44 (0)20 7946 0958" to "+442079460958",
+            "0044 (0) 20 7946 0958" to "00442079460958", "(0)20 7946 0958" to "02079460958",
+            "९८७६५ ४३२१०" to "9876543210", "Mobile: +91 98000 00000" to "+919800000000",
+        )
+        for ((chosen, dialled) in numbers) assertEquals(chosen, dialled, dialable(numberFrom(chosen, isChosen = true)))
+        assertEquals("a slip of the finger", "98765", numberFrom("98a765"))
+        assertEquals("pasted", "02212345678", dialable(numberFrom("022 1234 5678 ext. 101")))
     }
 
     @Test

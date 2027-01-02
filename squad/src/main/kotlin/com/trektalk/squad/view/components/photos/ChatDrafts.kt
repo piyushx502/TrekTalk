@@ -141,7 +141,7 @@ internal class ChatDrafts(
                 val id = place.id
                 val what = send(found, place.words.text, id)
                 // The words stay for a new place.
-                if (what != PlaceSent.TooOld) place.clear()
+                if (what != PlaceSent.TooOld && what != PlaceSent.NotSaved) place.clear()
                 place.result = PlaceResult(id, what)
             } finally {
                 place.isSending = false

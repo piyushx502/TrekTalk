@@ -169,6 +169,7 @@ internal class ChatReader(
                 }.with(sos(roomId, now).filter { most == null || it.time >= (lines.firstOrNull()?.row?.time ?: 0) }),
                 firstUnread = unread.firstOrNull()?.row?.id,
                 unread = unread.size,
+                isWhole = most == null,
             )
         }
 

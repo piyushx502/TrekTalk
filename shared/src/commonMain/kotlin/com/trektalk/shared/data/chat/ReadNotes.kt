@@ -48,7 +48,7 @@ internal class ReadNotes(
             delay((pause - since).coerceIn(0, pause) * 1000)
             lastTold[roomId] = now()
             noteTimes += now()
-            tell(roomId)
+            couldSave { tell(roomId) } // With full storage it is tried again after the pause.
             // Before it looks again, so that nothing read at this moment is forgotten.
             waiting -= roomId
             if (withContext(io) { dao.room(roomId) }?.isReadDue != true) break

@@ -144,6 +144,8 @@ class PhoneOfflineMaps(private val context: Context) : OfflineMaps {
         val region = regions[id] ?: return
         change(id, AreaState.Downloading)
         region.setObserver(DownloadObserver(region))
+        // After an error MapLibre still counts it as active, and would do nothing.
+        region.setDownloadState(OfflineRegion.STATE_INACTIVE)
         region.setDownloadState(OfflineRegion.STATE_ACTIVE)
     }
 

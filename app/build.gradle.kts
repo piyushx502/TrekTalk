@@ -13,6 +13,15 @@ if (providers.fileContents(layout.projectDirectory.file("google-services.json"))
     apply(plugin = "com.google.gms.google-services")
 }
 
+// The fast version is for real phones. Without the file, a closed phone would hear of no SOS, and nothing would say so.
+val hasFirebaseFile = layout.projectDirectory.file("google-services.json").asFile.exists()
+tasks.matching { it.name == "preFastBuild" }.configureEach {
+    val isThere = hasFirebaseFile
+    doFirst {
+        check(isThere) { "app/google-services.json is missing. Copy it from the main folder of the project first." }
+    }
+}
+
 val localProperties = Properties().apply {
     providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
         ?.let { load(it.reader()) }

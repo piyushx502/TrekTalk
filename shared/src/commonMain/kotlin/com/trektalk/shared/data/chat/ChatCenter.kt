@@ -72,20 +72,22 @@ class ChatCenter(
 
     init {
         scope.launch {
-            withContext(io) { tidyAfterStart() }
-            for (roomId in store.knownRooms) sendWithoutKey(roomId)
+            couldSave { withContext(io) { tidyAfterStart() } }
+            for (roomId in store.knownRooms) couldSave { sendWithoutKey(roomId) }
             while (true) {
-                withContext(io) { deleteOld() }
+                couldSave { withContext(io) { deleteOld() } }
                 delay(CLEAN_UP_MILLIS)
             }
         }
         scope.launch {
             database.invalidationTracker.createFlow("voice_messages").collect {
-                withContext(io) { dao.takeOverHeard() }
+                couldSave { withContext(io) { dao.takeOverHeard() } }
             }
         }
         if (loudness != null) {
-            scope.launch { database.invalidationTracker.createFlow("chat_sounds").collect { addBars(loudness) } }
+            scope.launch {
+                database.invalidationTracker.createFlow("chat_sounds").collect { couldSave { addBars(loudness) } }
+            }
         }
         scope.launch { readNotes.run() }
         scope.launch { squads()?.goneRooms?.collect { goneRooms.value = it } }

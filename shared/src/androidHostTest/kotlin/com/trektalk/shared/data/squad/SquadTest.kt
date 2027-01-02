@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -563,5 +564,34 @@ class SquadTest : PhonesTest() {
             for (secret in base64 + link.substringAfter("&k=")) assertFalse(saved.contains(secret))
         }
         for (key in base64) assertFalse("the invite has no squad key", link.contains(key))
+    }
+
+    @Test
+    fun `asking again with a lost answer still leads into the squad`() = runTest {
+        val server = server()
+        val asha = creator(server)
+        val ravi = Phone(this, server, "Ravi")
+        val invite = asha.invite()
+        assertNull(ravi.squads.ask(invite))
+        server.failAskReplies = 1
+        assertEquals(SquadProblem.NoConnection, ravi.squads.ask(invite))
+        asha.squads.setWatching(Watching(roomId = invite.roomId))
+        advanceTimeBy(31_000)
+        assertNull(asha.accept(asha.requests().single()))
+        advanceTimeBy(31_000)
+        assertEquals(LinkState.Connected, ravi.link())
+        assertArrayEquals(asha.key(), ravi.key())
+    }
+
+    @Test
+    fun `asking for a squad that was joined meanwhile changes nothing`() = runTest {
+        val server = server()
+        val (asha, ravi) = squadOf(server, "Ravi")
+        assertNull(ravi.squads.ask(asha.invite()))
+        advanceTimeBy(31_000)
+        assertEquals(LinkState.Connected, ravi.link())
+        assertNull(ravi.squads.notice.value)
+        assertNull(ravi.squads.attempt.value)
+        assertEquals(setOf("Ravi"), asha.members().keys)
     }
 }

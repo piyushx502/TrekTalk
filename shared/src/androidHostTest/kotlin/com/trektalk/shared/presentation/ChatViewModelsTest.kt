@@ -23,6 +23,13 @@ class ChatViewModelsTest {
     private val done = mutableListOf<String>()
     private val content = MutableStateFlow(ChatContent(isKnown = false))
     private val me = ChatPerson(1, "Asha", isMe = true)
+
+    /** Nothing can be saved. */
+    private var isFull = false
+    private fun save(what: String) {
+        check(!isFull) { "full" }
+        done += what
+    }
     private val meera = ChatPerson(2, "Meera")
 
     private fun id(seq: Int) = MessageId(7, 1, seq)
@@ -35,20 +42,20 @@ class ChatViewModelsTest {
         override fun content(roomId: String): Flow<ChatContent> = content
         override fun readBy(roomId: String, id: MessageId) = flowOf(ReadBy(listOf(meera), emptyList()))
         override suspend fun send(roomId: String, text: String, replyTo: MessageId?) {
-            done += "send $text ${replyTo?.seq}"
+            save("send $text ${replyTo?.seq}")
         }
 
         override suspend fun sendVoice(roomId: String, packets: List<OpusPacket>, replyTo: MessageId?) = Unit
         override suspend fun tryAgain(roomId: String, id: MessageId) = Unit
         override suspend fun react(roomId: String, id: MessageId, reaction: Reaction?) = Unit
-        override suspend fun deleteForMe(roomId: String, id: MessageId) = Unit
+        override suspend fun deleteForMe(roomId: String, id: MessageId) = save("delete")
         override suspend fun deleteForAll(roomId: String, id: MessageId) = Unit
         override suspend fun seen(roomId: String, id: MessageId) {
-            done += "seen ${id.seq}"
+            save("seen ${id.seq}")
         }
 
         override suspend fun saveDraft(roomId: String, text: String) {
-            done += "draft $text"
+            save("draft $text")
         }
 
         override suspend fun search(words: String): List<ChatHit> {
@@ -386,5 +393,40 @@ class ChatViewModelsTest {
         model.saveDraft("a")
         runCurrent()
         assertTrue(model.state.value.isEmpty)
+    }
+
+    @Test
+    fun `an older message that arrives late is read too, if the chat is in front`() = runModels {
+        val model = chat()
+        model.setOnScreen(true)
+        content.value = known(5, firstUnread = 5)
+        model.setVisible(id(5))
+        runCurrent()
+        assertEquals(listOf("seen 5"), done)
+        content.value = known(5)
+        runCurrent()
+        content.value = known(5, firstUnread = 4)
+        runCurrent()
+        assertEquals(listOf("seen 5", "seen 5"), done)
+    }
+
+    @Test
+    fun `with full storage the words come back and nothing closes the app`() = runModels {
+        val model = chat()
+        val effects = show(model.effects)
+        model.setOnScreen(true)
+        content.value = known(5, firstUnread = 3)
+        model.setVisible(id(5))
+        isFull = true
+        model.reply(id(2))
+        runCurrent()
+        model.saveDraft("Hello")
+        model.send("Hello ")
+        model.deleteForMe(id(1))
+        advanceTimeBy(5000)
+        runCurrent()
+        assertEquals(listOf<ChatEffect>(ChatEffect.NotSaved("Hello"), ChatEffect.NotSaved()), effects)
+        assertEquals(id(2), model.state.value.reply?.id)
+        assertTrue(done.isEmpty())
     }
 }

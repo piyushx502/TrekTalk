@@ -49,7 +49,8 @@ internal fun ChatRoute(
         squadViewModel.setWatching(true, detailsOf)
         onPauseOrDispose { squadViewModel.setWatching(false) }
     }
-    TellEffects(viewModel) { message(it) }
+    val drafts = chatDrafts(roomId)
+    TellEffects(viewModel, onUnsent = { drafts.wordsLeft = it }) { message(it) }
     val squadActions = remember(squadViewModel, context) {
         actionsOf(
             squadViewModel, squadNews, context::shareInvite, onMessage = { message(it) },
@@ -68,7 +69,7 @@ internal fun ChatRoute(
 }
 
 @Composable
-private fun TellEffects(viewModel: ChatViewModel, onMessage: (String) -> Unit) {
+private fun TellEffects(viewModel: ChatViewModel, onUnsent: (String) -> Unit, onMessage: (String) -> Unit) {
     val resources by rememberUpdatedState(LocalResources.current)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect {
@@ -76,7 +77,15 @@ private fun TellEffects(viewModel: ChatViewModel, onMessage: (String) -> Unit) {
                 ChatEffect.HoldToRecord -> R.string.chat_hold_to_record
                 ChatEffect.RecordingElsewhere -> R.string.chat_recording_elsewhere
                 ChatEffect.MicrophoneFailed -> R.string.squad_microphone_failed
+
                 ChatEffect.PlayingFailed -> R.string.chat_sound_failed
+
+                is ChatEffect.NotSaved -> if (it.text.isEmpty()) {
+                    R.string.chat_storage_full
+                } else {
+                    onUnsent(it.text)
+                    R.string.chat_storage_full_text
+                }
             }
             onMessage(resources.getString(words))
         }

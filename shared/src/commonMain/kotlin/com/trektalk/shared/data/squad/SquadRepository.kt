@@ -138,6 +138,9 @@ class SquadRepository(
     val rooms: Flow<List<String>> = joined.map { all -> all.map { it.squad.roomId } }.distinctUntilChanged()
     val roomIds: List<String> get() = joined.value.map { it.squad.roomId }
 
+    /** The keys of a squad could not be read when the app started. The phone is still in that squad. */
+    val hasUnreadable: Boolean get() = store.knownRooms.any { it !in roomIds }
+
     /** Those that were deleted on the server, until the user leaves them. */
     val goneRooms: Flow<Set<String>> = ofEverySquad { it.session.state }
         .map { links -> links.filterValues { it == LinkState.SquadGone }.keys }.distinctUntilChanged()
@@ -281,7 +284,10 @@ class SquadRepository(
     /** Asks to join. The phone stays in its squads while it waits. Returns null if it worked. */
     suspend fun ask(invite: Invite): SquadProblem? = attempting {
         serverLock.withLock {
-            val phoneKeys = PhoneKeys.create()
+            // Accepted while the question was still on the screen. Asking again would take this phone out.
+            if (invite.roomId in livingRoomIds) return@withLock
+            // The same keys again. If this answer gets lost, whoever accepts either request still reaches this phone.
+            val phoneKeys = mutableAttempt.value?.takeIf { it.invite == invite }?.phoneKeys ?: PhoneKeys.create()
             server.ask(invite, InviteLock(invite).sealCard(cardFor(invite, phoneKeys)))
             val earlier = mutableAttempt.value?.invite?.roomId
             val attempt = JoinAttempt(invite, phoneKeys, now())

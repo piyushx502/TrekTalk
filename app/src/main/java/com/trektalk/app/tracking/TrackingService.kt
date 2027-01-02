@@ -43,6 +43,7 @@ class TrackingService : Service(), LocationListener {
     // Used only on the tracking thread.
     private var trekId: Long? = null
     private var lastStartId = 0
+    private var sosStartId = 0
     private var widgetsDrawnAt = 0L
     private var isFollowingSos = false
     private var sosEnd: Job? = null
@@ -96,7 +97,8 @@ class TrackingService : Service(), LocationListener {
         if (isForSos) {
             handler.post { followSos(startId) }
             // Android gives the same order again after it killed the app. Without it, an interrupted trek would go on.
-            return START_REDELIVER_INTENT
+            // A trek that is being recorded must go on, and it measures the position for the SOS too.
+            return if (recorder.isRecording.value) START_STICKY else START_REDELIVER_INTENT
         }
         handler.post { startRecording(mode, startId) }
         return START_STICKY
@@ -117,6 +119,7 @@ class TrackingService : Service(), LocationListener {
     private fun followSos(startId: Int) {
         lastStartId = startId
         if (destroyed || trekId != null) return // A trek measures the position already.
+        sosStartId = startId
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
             LocationManager.GPS_PROVIDER !in locationManager.allProviders
         ) {
@@ -163,9 +166,9 @@ class TrackingService : Service(), LocationListener {
         var trek: Trek? = null
         try {
             if (trekId?.let(recorder::isUnfinished) == true) return
-            stopFollowingSos() // From here on the trek measures the position.
             trekId = null
             trek = recorder.begin(mode)
+            stopFollowingSos() // From here on the trek measures the position.
             if (trek == null ||
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
                 LocationManager.GPS_PROVIDER !in locationManager.allProviders
@@ -187,8 +190,14 @@ class TrackingService : Service(), LocationListener {
             // The service can have ended meanwhile.
             if (destroyed) motion.stop(this)
             drawWidgets()
+            forgetSosOrder(startId)
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not begin GPS updates: ${e::class.simpleName}")
+            if (isFollowingSos) {
+                // Mostly full storage. Without a trek, the squad still needs the position.
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, sosNotification())
+                return
+            }
             val wasRecorded = trekId != null || trek != null
             trekId = null
             if (wakeLock.isHeld) wakeLock.release()
@@ -197,6 +206,15 @@ class TrackingService : Service(), LocationListener {
             drawWidgets()
             stopSelf(startId)
         }
+    }
+
+    /**
+     * Otherwise Android would give the order of the SOS again after it killed the app, and not go on with the trek.
+     * This does not stop the service, because the start of the trek is newer.
+     */
+    private fun forgetSosOrder(trekStartId: Int) {
+        if (sosStartId in 1 until trekStartId) stopSelf(sosStartId)
+        sosStartId = 0
     }
 
     /** Asking again for the same listener takes the place of what was asked before, without a gap. */

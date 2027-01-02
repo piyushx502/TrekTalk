@@ -63,7 +63,7 @@ class Voice(
                 if (database.messageDao().countInOutbox(TYPE) > 0) setStatus(TalkStatus.Waiting)
             }
             while (true) {
-                withContext(io) { forgetOld() }
+                couldSave { withContext(io) { forgetOld() } }
                 delay(60_000)
             }
         }
@@ -138,7 +138,9 @@ class Voice(
         mutableSecondsLeft.value = null
         squads.sendLive(roomId, cutter.finish())
         setStatus(TalkStatus.Waiting)
-        if (squads.queue(roomId, cutter.recording, startedAt) == null) setStatus(TalkStatus.NotSent)
+        var isQueued = false
+        couldSave { isQueued = squads.queue(roomId, cutter.recording, startedAt) != null }
+        if (!isQueued) setStatus(TalkStatus.NotSent)
     }
 
     // Listening
@@ -200,7 +202,12 @@ class Voice(
                         showSpeaker(next.talk)
                         isPlaying = true
                         // Otherwise it is listed as missed.
-                        if (!loudspeaker.tryToPlay(next.packets)) live.drop(next.talk)?.let { finished(it) }
+                        if (!loudspeaker.tryToPlay(next.packets)) {
+                            live.drop(next.talk)?.let { finished(it) }
+                            // The next talk begins with a loudspeaker that works.
+                            loudspeaker.free()
+                            isPlaying = false
+                        }
                     }
 
                     is NextSound.End -> {
@@ -228,16 +235,20 @@ class Voice(
         val roomId = rooms.getAndUpdate { it - end.talk }[end.talk] ?: return
         val (senderId, talkId) = end.talk
         // In a transaction, so that it cannot mix with a recording that arrives at this moment.
-        withContext(io) {
-            database.inTransaction {
-                if (end.complete) {
-                    database.voiceDao().replace(
-                        VoiceMessage(roomId, senderId, talkId, null, now(), 0, ByteArray(0), RecordingState.Heard),
-                    )
-                } else {
-                    database.voiceDao().change(roomId, senderId, talkId, RecordingState.Arriving, RecordingState.New)
-                }
+        couldSave {
+            withContext(io) {
+                database.inTransaction { remember(roomId, senderId, talkId, end.complete) }
             }
+        }
+    }
+
+    private fun remember(roomId: String, senderId: Long, talkId: Long, isHeard: Boolean) {
+        if (isHeard) {
+            database.voiceDao().replace(
+                VoiceMessage(roomId, senderId, talkId, null, now(), 0, ByteArray(0), RecordingState.Heard),
+            )
+        } else {
+            database.voiceDao().change(roomId, senderId, talkId, RecordingState.Arriving, RecordingState.New)
         }
     }
 
@@ -263,8 +274,12 @@ class Voice(
             for ((i, part) in packets.chunked(PACKETS_PER_PIECE).withIndex()) {
                 if (!loudspeaker.tryToPlay(part)) break
                 if (i == 0) {
-                    withContext(io) {
-                        talks.change(talk.roomId, talk.senderId, talk.talkId, RecordingState.New, RecordingState.Played)
+                    couldSave {
+                        withContext(io) {
+                            talks.change(
+                                talk.roomId, talk.senderId, talk.talkId, RecordingState.New, RecordingState.Played,
+                            )
+                        }
                     }
                 }
             }

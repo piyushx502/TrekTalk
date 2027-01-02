@@ -22,6 +22,14 @@ import java.io.IOException
 /** The two ways to a photo. Both lead out of the app and bring back the address of one. */
 internal class PictureSources(val onCamera: () -> Unit, val onGallery: () -> Unit)
 
+private const val OLD_PHOTO_MILLIS = 24 * 60 * 60 * 1000L
+
+/** Photos of the camera that were never used, because the page was left. Not new ones, which may still be needed. */
+internal fun deleteOldCameraPhotos(context: Context, now: Long = System.currentTimeMillis()) {
+    File(context.cacheDir, "camera").listFiles()?.filter { now - it.lastModified() > OLD_PHOTO_MILLIS }
+        ?.forEach { it.delete() }
+}
+
 /** It stands on the page, because Android may close the app while the camera is open. */
 @Composable
 internal fun rememberPictureSources(onPhoto: (String) -> Unit): PictureSources {

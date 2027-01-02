@@ -141,7 +141,7 @@ internal fun ChatMessages(
     chat: ChatState, place: ChatPlace, at: MessageId?, hidden: MessageId?, playing: () -> Playing?, now: () -> Long,
     ways: MessageWays, onVisible: (MessageId?) -> Unit, onSos: (ChatEntry.Sos) -> Unit,
 ) = Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
-    val isPlaced = isPlacedAt(place, chat.lines, at)
+    val isPlaced = isPlacedAt(place, chat, at)
     TellVisible(place, isPlaced, chat.lines, onVisible)
     FollowNew(place, chat.lines)
     // What is here when the chat opens does not move.
@@ -191,13 +191,16 @@ internal fun ChatMessages(
 
 /** Leads to where the chat opens. False until the list stands there. */
 @Composable
-private fun isPlacedAt(place: ChatPlace, newest: List<ChatLine>, at: MessageId?): Boolean {
-    val lines by rememberUpdatedState(newest)
+private fun isPlacedAt(place: ChatPlace, newest: ChatState, at: MessageId?): Boolean {
+    val chat by rememberUpdatedState(newest)
     val density = LocalDensity.current
     var isPlaced by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(place) {
         if (isPlaced) return@LaunchedEffect
         val page = snapshotFlow { place.list.layoutInfo.viewportSize.height }.first { it > 0 }
+        // What the search found may be older than the newest messages, which are here first.
+        if (at != null) snapshotFlow { chat.isWhole || chat.lines.placeOf(at) != null }.first { it }
+        val lines = chat.lines
         val first = lines.indexOfFirst { it is ChatLine.New }
         if (at != null && lines.placeOf(at) != null) {
             // The mark fades while the page is already used.

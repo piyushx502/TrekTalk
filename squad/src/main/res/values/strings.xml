@@ -269,6 +269,8 @@
     <string name="chat_record_free">Record without holding</string>
     <string name="chat_slide_to_cancel">Slide to cancel</string>
     <string name="chat_hold_to_record">Hold to record</string>
+    <string name="chat_storage_full">Your phone\'s storage is full. That was not saved.</string>
+    <string name="chat_storage_full_text">Your phone\'s storage is full. The message was not sent.</string>
     <string name="chat_recording">Recording</string>
     <string name="chat_recorded">Recorded</string>
     <string name="chat_recording_time">%1$s %2$s</string>

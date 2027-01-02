@@ -875,4 +875,32 @@ class ChatPhotoTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("The photo in full").assertDoesNotExist()
     }
+
+    @Test
+    fun `a photo that arrives while the others are saved keeps the chat`() {
+        val late = listOf(PhotoToSave(idOf(9), now, isHere = true))
+        var saving by mutableStateOf(SavingState(late, result = PhotoSaver.Result(2, 0)))
+        rule.setContent {
+            TrekTalkTheme {
+                LeavePhotosContent(
+                    emptyList(), saving.photos.orEmpty(), saving, "Sahyadri group", read = { null }, onSave = {},
+                    onLeave = { done += "left" }, onCancel = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+        assertFalse("left" in done)
+        saving = SavingState(emptyList(), result = PhotoSaver.Result(1, 0))
+        rule.waitForIdle()
+        assertTrue("left" in done)
+    }
+
+    @Test
+    fun `a place that could not be saved can be sent again`() {
+        val drafts = ChatDrafts(CoroutineScope(Dispatchers.Unconfined), app)
+        drafts.place.words = TextFieldValue("Here")
+        drafts.sendPlace(FoundPlace(32.0, 77.0, 5f, now)) { _, _, _ -> PlaceSent.NotSaved }
+        assertEquals("Here", drafts.place.words.text)
+        assertEquals(PlaceSent.NotSaved, drafts.place.result?.what)
+    }
 }

@@ -18,7 +18,7 @@ class OutgoingPhoto(
 data class PhotosSent(val refused: List<Int>, val isInSquad: Boolean = true)
 
 /** [TooOld] means that the place must be looked for again. Only [Sent] has sent anything. */
-enum class PlaceSent { Sent, TooOld, NotInSquad }
+enum class PlaceSent { Sent, TooOld, NotInSquad, NotSaved }
 
 /** If it [isHere], Chats.photo has it. Not all at once, because hundreds of them are too much for the memory. */
 data class PhotoToSave(val id: MessageId, val time: Long, val isHere: Boolean)

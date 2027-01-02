@@ -49,6 +49,9 @@ class FakeServer(private val clock: () -> Long) {
     val attempts = mutableListOf<Long>()
     var failStoreReplies = 0
 
+    /** So many requests to join are stored, but the phone never hears of it. */
+    var failAskReplies = 0
+
     /** How many of the next questions about a squad get no useful answer. Everything else goes on. */
     var failStates = 0
 
@@ -181,6 +184,9 @@ class FakeServer(private val clock: () -> Long) {
     /** The address of each phone and the squads it has muted. */
     val addresses = mutableMapOf<String, Pair<String, List<String>>>()
     var addressesSet = 0
+
+    /** How long the server needs to save one. */
+    var addressDelayMillis = 0L
     var testAlarms = 0
 
     inner class Phone(val userId: String) : SquadServer, Transport, PushServer {
@@ -194,6 +200,7 @@ class FakeServer(private val clock: () -> Long) {
 
         override suspend fun setPushAddress(address: String, muted: List<String>) {
             checkPush()
+            delay(addressDelayMillis)
             addressesSet++
             addresses[userId] = address to muted
         }
@@ -255,6 +262,10 @@ class FakeServer(private val clock: () -> Long) {
             requests.values.removeAll { isOld(it) }
             if (requests.size >= 10) throw AppError.RateLimited.TooManyWaiting()
             requests[UUID.randomUUID().toString()] = RequestRow(userId, card, clock())
+            if (failAskReplies > 0) {
+                failAskReplies--
+                throw AppError.Offline()
+            }
         }
 
         private fun isOld(request: RequestRow) = clock() - request.time >= 24 * 60 * 60

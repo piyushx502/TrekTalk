@@ -88,7 +88,7 @@ interface TrekDao {
      * A trek without any point has nothing to show and is removed.
      *
      * The phone's clock can be wrong, but the times of the points come from GPS. So a point from before the start shows
-     * that the clock was fast, and by how much.
+     * that the clock was fast, and by how much. A last point from after the end shows that it was slow.
      */
     @Transaction
     fun finish(now: Long, interrupted: Boolean) {
@@ -101,7 +101,14 @@ interface TrekDao {
         }
         val fastBy = (trek.startedAt - firstPoint)
             .takeIf { it in LEAST_CLOCK_ERROR_MILLIS..MOST_CLOCK_ERROR_MILLIS } ?: 0
-        val startedAt = trek.startedAt - fastBy
+        // Only a trek that ends now can show it. It did not begin after its first point, whatever the clock says.
+        val slowBy = (lastPoint - now)
+            .takeIf { !interrupted && it in LEAST_CLOCK_ERROR_MILLIS..MOST_CLOCK_ERROR_MILLIS } ?: 0
+        val startedAt = if (slowBy > 0 && fastBy == 0L) {
+            (trek.startedAt + slowBy).coerceAtMost(maxOf(firstPoint, trek.startedAt))
+        } else {
+            trek.startedAt - fastBy
+        }
         val endedAt = when {
             interrupted -> lastPoint
 

@@ -225,4 +225,60 @@ class PushAddressTest : PhonesTest() {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun `while Google is away for a moment, the address stays and is renewed soon`() = runTest {
+        val server = server()
+        val post = Post(this, creator(server)).also { it.open() }
+        post.address.agree()
+        runCurrent()
+        post.google.service = PushService.NoGoogle
+        post.address.look()
+        runCurrent()
+        assertEquals(PushState.NoGoogle, post.state())
+        assertEquals(setOf("user-Asha"), server.addresses.keys)
+        assertTrue(post.google.isRegistered)
+        post.google.service = PushService.Ready
+        seconds(31)
+        assertEquals(PushState.Ready, post.state())
+
+        post.google.service = PushService.NoGoogle
+        post.google.allowed = false
+        post.address.look()
+        runCurrent()
+        assertEquals("without the permission it goes", emptySet<String>(), server.addresses.keys)
+    }
+
+    @Test
+    fun `squads whose keys cannot be read are not taken for squads that were left`() = runTest {
+        val server = server()
+        val asha = creator(server)
+        val post = Post(this, asha).also { it.open() }
+        post.address.agree()
+        runCurrent()
+        val name = "squad ${asha.squads.roomIds.single()}"
+        asha.settings.setText(name, "damaged")
+        post.restart()
+        post.open()
+        assertEquals(emptyList<String>(), asha.squads.roomIds)
+        assertEquals(setOf("user-Asha"), server.addresses.keys)
+        assertTrue(post.google.isRegistered)
+    }
+
+    @Test
+    fun `a new address from Google reaches the server at the first try`() = runTest {
+        val server = server()
+        val post = Post(this, creator(server)).also { it.open() }
+        post.address.agree()
+        runCurrent()
+        post.google.address = "address 2"
+        server.addressDelayMillis = 500
+        val before = post.google.contacts
+        // Not for ever, so that the test ends if this begins again each time.
+        post.google.onRegistered = { if (post.google.contacts < before + 20) post.address.changed(it) }
+        post.address.changed("address 2")
+        seconds(5)
+        assertEquals("address 2", server.addresses["user-Asha"]?.first)
+        assertEquals("Google is asked once", before + 1, post.google.contacts)
+    }
 }
