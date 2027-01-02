@@ -22,6 +22,8 @@ import com.trektalk.shared.presentation.profile.ProfileViewModel
 import com.trektalk.shared.presentation.sos.SosViewModel
 import com.trektalk.shared.presentation.squad.SquadViewModel
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Where Profile and its pages lead to. */
@@ -101,6 +103,8 @@ fun ProfileScreen(
     var open by rememberSaveable { mutableStateOf<OpenSheet?>(null) }
     var cropping by rememberSaveable { mutableStateOf<String?>(null) }
     val sources = rememberPictureSources { cropping = it }
+    val app = LocalContext.current.applicationContext
+    LaunchedEffect(app) { withContext(Dispatchers.IO) { deleteOldCameraPhotos(app) } }
     val address = cropping
     if (address != null) {
         val done = {

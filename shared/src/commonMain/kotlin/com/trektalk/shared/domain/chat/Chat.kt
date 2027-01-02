@@ -119,6 +119,8 @@ data class ChatContent(
     val unread: Int = 0,
     val draft: String = "",
     val isKnown: Boolean = true,
+    /** False while only the newest messages of a long chat are here. All of them follow at once. */
+    val isWhole: Boolean = true,
 )
 
 /** What a row of the squad list shows. [last] is null while the chat is empty. */

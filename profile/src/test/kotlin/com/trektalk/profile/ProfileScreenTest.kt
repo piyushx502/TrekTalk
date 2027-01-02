@@ -21,13 +21,16 @@ import com.trektalk.shared.domain.sos.TextAbility
 import com.trektalk.shared.domain.trek.*
 import com.trektalk.shared.presentation.maps.OfflineMapsState
 import com.trektalk.shared.presentation.profile.ProfileState
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -504,5 +507,16 @@ class ProfileScreenTest {
         rule.onNode(hasText("does not replace the emergency services", substring = true)).assertIsDisplayed()
         tap("Licences")
         rule.onNodeWithText("Anek Latin").assertIsDisplayed()
+    }
+
+    @Test
+    fun `old photos of the camera are deleted, and new ones stay`() {
+        val app = RuntimeEnvironment.getApplication()
+        val folder = File(app.cacheDir, "camera").apply { mkdirs() }
+        val (old, new) = listOf("old.jpg", "new.jpg").map { File(folder, it).apply { writeText("photo") } }
+        old.setLastModified(System.currentTimeMillis() - 25 * 60 * 60 * 1000L)
+        show()
+        rule.waitUntil(5_000) { !old.exists() }
+        assertTrue(new.exists())
     }
 }

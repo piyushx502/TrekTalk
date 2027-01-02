@@ -85,7 +85,8 @@ class SquadTreks(
             }
         }
         combine(minutes, squads.trekCompany, squads.rooms, looks) { _, _, _, _ -> }.conflate().collect {
-            lock.withLock { tellNow(squads) }
+            // With full storage again and again, because after the end of a trek nothing else would ask for it.
+            while (!couldSave { lock.withLock { tellNow(squads) } }) delay(MINUTE_MILLIS)
         }
     }
 
@@ -139,9 +140,12 @@ class SquadTreks(
     /** "Not now". The person can still join later. Works without signal, and goes on if the screen is closed. */
     suspend fun notComing(roomId: String) {
         scope.async {
-            lock.withLock {
-                val trek = withContext(io) { history(roomId).running }
-                if (trek?.isOpen == true) squads()?.queue(roomId, noteOf(TrekStep.NotComing, trek), now())
+            // With full storage the question simply stays.
+            couldSave {
+                lock.withLock {
+                    val trek = withContext(io) { history(roomId).running }
+                    if (trek?.isOpen == true) squads()?.queue(roomId, noteOf(TrekStep.NotComing, trek), now())
+                }
             }
         }.await()
     }
@@ -257,6 +261,20 @@ class SquadTreks(
             TrekWordKind.Finished, TrekWordKind.OldEnded -> ChatKind.TrekEnded
             TrekWordKind.NotComing, TrekWordKind.StillHere -> null
         }
+
+    /** Whoever leaves the squad is no longer on its trek, also if they come back later. */
+    override fun membersSaved(roomId: String, before: List<MemberEntity>, after: List<MemberEntity>) {
+        val gone = before.map { it.senderId } - after.map { it.senderId }.toSet()
+        if (gone.isEmpty()) return
+        val time = now()
+        val trek = TrekHistory(roomId, notes.all(roomId), before, store.senderId(roomId), time).running ?: return
+        for (person in trek.onTrek.filter { it.senderId in gone }) {
+            val since = person.since ?: continue
+            // No message has this number, because a phone counts its own from 0.
+            val id = MessageId(person.senderId, since.toInt(), -1)
+            notes.add(TrekNoteRow(roomId, id, TrekWordKind.Finished, time, since = since))
+        }
+    }
 
     override fun keyReceived(roomId: String) = looks.update { it + 1 }
 }

@@ -16,9 +16,24 @@ import com.trektalk.design.theme.Space
 private const val MAX_NUMBER_LENGTH = 30
 private const val MAX_CONTACT_NAME = 40
 
-/** Only what can stand in a phone number. */
-fun numberFrom(typed: String): String =
-    typed.filter { it in '0'..'9' || it in "+ -()" }.take(MAX_NUMBER_LENGTH)
+/** In international numbers, this zero is only for calls within the country. */
+private val HomeZero = Regex("""\(0\)\s*""")
+
+/**
+ * Only what can stand in a phone number. What follows a pause or a word, such as an extension, is left out, because its
+ * digits would make another number. Digits of other scripts become the usual ones. A letter right after a digit is a
+ * slip of the finger, unless the number [isChosen] from the contacts.
+ */
+fun numberFrom(typed: String, isChosen: Boolean = false): String {
+    val digits = typed.map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
+    val first = digits.indexOfFirst { it in '0'..'9' }
+    val end = digits.withIndex().firstOrNull { (i, it) ->
+        first in 0 until i && (it in ",;#*" || it.isLetter() && (isChosen || digits[i - 1] !in '0'..'9'))
+    }
+    val number = digits.take(end?.index ?: digits.length).filter { it in '0'..'9' || it in "+ -()" }
+    val isInternational = number.trimStart(' ', '(').let { it.startsWith("+") || it.startsWith("00") }
+    return (if (isInternational) number.replace(HomeZero, "") else number).take(MAX_NUMBER_LENGTH)
+}
 
 fun hasDigit(number: String): Boolean = number.any { it in '0'..'9' }
 
@@ -72,7 +87,7 @@ fun ContactQuestion(
         style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Ltr),
     )
     ChooseFromContacts {
-        onText(numberFrom(it.number))
+        onText(numberFrom(it.number, isChosen = true))
         onName?.invoke(it.name.take(MAX_CONTACT_NAME))
     }
     if (onName != null) {

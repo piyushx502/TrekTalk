@@ -79,6 +79,13 @@ class PushAddress(
     private var isRenewalDue = false
     private var userOfAddress = 0
 
+    /** While the address is being set, Google says what it is too. That is no reason to begin again. */
+    private var isSetting = false
+    private var heardMeanwhile: String? = null
+
+    /** Squads whose keys cannot be read at the moment. The phone is still in them. */
+    private val hasUnreadable: () -> Boolean = { squads?.hasUnreadable == true }
+
     init {
         if (server != null && squads != null) {
             scope.launch {
@@ -136,6 +143,9 @@ class PushAddress(
         val missing = whatIsMissing(wish)
         if (missing != null) {
             mutableState.value = missing
+            if (missing == PushState.NoSquad && hasUnreadable()) return
+            // Google's part of the phone may only be updating itself. The address still counts, so it stays.
+            if (missing == PushState.NoGoogle && settings.flag(AGREED) && phone.isAllowed()) error("Google is away")
             return takeBack(server)
         }
         if (!isCurrent(server, wish)) {
@@ -167,6 +177,8 @@ class PushAddress(
     }
 
     private suspend fun set(server: PushServer, wish: Wish) {
+        isSetting = true
+        heardMeanwhile = null
         try {
             // Saved before they know it, so that it is taken back even if the answer gets lost.
             settings.setFlag(AT_GOOGLE, true)
@@ -174,6 +186,7 @@ class PushAddress(
             settings.setFlag(IS_SET, true)
             server.setPushAddress(address, wish.muted.sorted())
             settings.setText(ADDRESS, address)
+            if (heardMeanwhile.let { it != null && it != address }) look()
         } catch (e: CancellationException) {
             throw e
         } catch (e: AppError.NotOnServer) {
@@ -184,11 +197,13 @@ class PushAddress(
             // One that was set before still works.
             if (settings.text(ADDRESS) != null) showReady()
             throw e
+        } finally {
+            isSetting = false
         }
         settings.setText(SET_AT, now().toString())
         settings.setTexts(MUTED, wish.muted)
         settings.setTexts(ROOMS, wish.rooms)
-        isRenewalDue = false
+        isRenewalDue = heardMeanwhile.let { it != null && it != settings.text(ADDRESS) }
         // Signing in may have made a new user just before the address was set for them.
         userOfAddress = server.newUsers.value
     }
@@ -220,6 +235,10 @@ class PushAddress(
 
     /** Google gave this phone another address. */
     fun changed(address: String) {
+        if (isSetting) {
+            heardMeanwhile = address
+            return
+        }
         val known = settings.text(ADDRESS) ?: return
         if (address != known) renew()
     }

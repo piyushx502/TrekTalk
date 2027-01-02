@@ -166,4 +166,16 @@ class TrekDaoTest {
         assertEquals(start, finished.startedAt)
         assertEquals(start + HOUR, finished.endedAt)
     }
+
+    @Test
+    fun `a clock that is slow does not make the trek longer`() = runBlocking {
+        val trek = dao.resumeOrStart(5 * HOUR, TrackingMode.Endurance)
+        addPoint(trek.id, 8 * HOUR + 60_000)
+        addPoint(trek.id, 9 * HOUR - 1_000)
+        dao.finish(6 * HOUR, interrupted = false)
+
+        val finished = dao.observeFinished().first().single()
+        assertEquals(8 * HOUR - 1_000, finished.startedAt)
+        assertEquals(9 * HOUR - 1_000, finished.endedAt)
+    }
 }

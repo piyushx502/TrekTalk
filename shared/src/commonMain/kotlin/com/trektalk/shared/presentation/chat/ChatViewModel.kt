@@ -7,6 +7,7 @@ import com.trektalk.shared.domain.chat.*
 import com.trektalk.shared.domain.message.MessageId
 import com.trektalk.shared.presentation.asState
 import com.trektalk.shared.presentation.collectFailures
+import com.trektalk.shared.storage.couldSave
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.*
@@ -28,6 +29,8 @@ data class ChatState(
     val reply: ChatEntry.Message? = null,
     /** The server forgets everything after 24 hours, because its file for the chat was not run. */
     val isServerOld: Boolean = false,
+    /** False while older messages are still being read. */
+    val isWhole: Boolean = true,
 )
 
 sealed interface ChatEffect {
@@ -38,6 +41,9 @@ sealed interface ChatEffect {
     data object RecordingElsewhere : ChatEffect
     data object MicrophoneFailed : ChatEffect
     data object PlayingFailed : ChatEffect
+
+    /** Nothing can be saved, mostly because the storage is full. [text] was not sent and goes back into the field. */
+    data class NotSaved(val text: String = "") : ChatEffect
 }
 
 /**
@@ -65,7 +71,9 @@ class ChatViewModel(
     private val lookedAt = MutableStateFlow<MessageId?>(null)
     private var isOnScreen = false
     private var visible: MessageId? = null
-    private var told: MessageId? = null
+
+    /** What was told last: the newest message that was seen, and the first unread one at that time. */
+    private var told: Pair<MessageId, MessageId>? = null
     private var draftJob: Job? = null
     private var isSending = false
     private var hasFailed = false
@@ -81,7 +89,7 @@ class ChatViewModel(
             content.draft,
             // One that was deleted meanwhile can no longer be answered.
             replyId?.let { id -> content.message(id) }?.takeIf { it.body != ChatBody.Deleted },
-            isServerOld,
+            isServerOld, content.isWhole,
         )
     }.flowOn(background).asState(this, ChatState())
 
@@ -148,15 +156,17 @@ class ChatViewModel(
 
     private fun tellSeen() {
         val chats = chats ?: return
-        val id = visible?.takeIf { isOnScreen && it != told } ?: return
+        val id = visible?.takeIf { isOnScreen } ?: return
         val now = newest
         val first = now.firstUnread ?: return
+        // An older message that arrives late is unread too, although the newest one stays the same.
+        if (told == id to first) return
         // From the end, because that is where people read.
         val at = now.indexOf(id)
         val unreadAt = now.indexOf(first)
         if (at < 0 || unreadAt < 0 || at < unreadAt) return
-        told = id
-        work.launch { chats.seen(roomId, id) }
+        told = id to first
+        work.launch { couldSave { chats.seen(roomId, id) } }
     }
 
     // Writing
@@ -168,8 +178,13 @@ class ChatViewModel(
         draftJob?.cancel()
         val replyTo = takeReply()
         work.launch {
-            chats.send(roomId, clean, replyTo)
-            chats.saveDraft(roomId, "")
+            if (couldSave { chats.send(roomId, clean, replyTo) }) {
+                couldSave { chats.saveDraft(roomId, "") }
+            } else {
+                // Unless the user has chosen another message to answer meanwhile.
+                replyId.compareAndSet(null, replyTo)
+                show(ChatEffect.NotSaved(clean))
+            }
         }
     }
 
@@ -179,7 +194,7 @@ class ChatViewModel(
         draftJob?.cancel()
         draftJob = work.launch {
             if (!isLeaving) delay(DRAFT_MILLIS)
-            chats.saveDraft(roomId, text)
+            couldSave { chats.saveDraft(roomId, text) }
         }
     }
 
@@ -207,7 +222,9 @@ class ChatViewModel(
         if (photos.isEmpty()) return PhotosSent(emptyList())
         val replyTo = replyNow()
         val fitting = photos.take(MAX_PHOTOS_AT_ONCE)
-        val sent = work.async { chats.sendPhotos(roomId, fitting, clean(text), replyTo, draft) }.await()
+        // Trying again is safe, because the same draft sends nothing twice.
+        var sent = PhotosSent(fitting.indices.toList())
+        work.async { couldSave { sent = chats.sendPhotos(roomId, fitting, clean(text), replyTo, draft) } }.await()
         if (sent.refused.size < fitting.size) dropReply(replyTo)
         return sent.copy(refused = sent.refused + (fitting.size until photos.size))
     }
@@ -215,7 +232,8 @@ class ChatViewModel(
     suspend fun sendPlace(place: FoundPlace, text: String, draft: String): PlaceSent {
         val chats = chats ?: return PlaceSent.TooOld
         val replyTo = replyNow()
-        val result = work.async { chats.sendPlace(roomId, place, clean(text), replyTo, draft) }.await()
+        var result = PlaceSent.NotSaved
+        work.async { couldSave { result = chats.sendPlace(roomId, place, clean(text), replyTo, draft) } }.await()
         if (result == PlaceSent.Sent) dropReply(replyTo)
         return result
     }
@@ -244,7 +262,7 @@ class ChatViewModel(
 
     private fun change(action: suspend Chats.() -> Unit) {
         val chats = chats ?: return
-        work.launch { chats.action() }
+        work.launch { if (!couldSave { chats.action() }) show(ChatEffect.NotSaved()) }
     }
 
     // Voice
@@ -296,7 +314,12 @@ class ChatViewModel(
         val replyTo = replyNow()
         work.launch {
             try {
-                if (voice.send(replyTo)) replyId.value = null else show(ChatEffect.HoldToRecord)
+                var isSent = false
+                when {
+                    !couldSave { isSent = voice.send(replyTo) } -> show(ChatEffect.NotSaved())
+                    isSent -> replyId.value = null
+                    else -> show(ChatEffect.HoldToRecord)
+                }
             } finally {
                 isSending = false
             }

@@ -633,3 +633,11 @@ Write down what went wrong, with the time and which phone. That is all Claude ne
 - [ ] Tap **Look at this trek**. The page of the trek opens. Go back to the Trek tab: the start is there. Start and finish another short trek, and tap **Close**.
 - [ ] In History, choose dates without a trek. In Squad, search the chats for a word that nobody wrote.
 - [ ] Open Trek check, Privacy and About, in light and in dark. All words are easy to read.
+
+## After more bug fixes (about 20 minutes, two phones). Tell everybody in the squad before. Never call 112 as a test
+
+- [ ] On both phones, open **Trek check**. It says that notifications are ready. Send the test alarm, once with the app open and once with it closed.
+- [ ] In **Emergency contacts**, look at each number. If it has an extension or `(0)` in it, choose it again.
+- [ ] Hold SOS, start a trek, and say that you are safe. Lock the phone and walk for 10 minutes. The whole way is in the trek.
+- [ ] Download an offline map, and switch the signal off and on meanwhile. If it says **Paused**, tap **Resume**: the percentage goes on.
+- [ ] In a chat with more than 200 messages, search for an old word and tap the result. The chat opens there.

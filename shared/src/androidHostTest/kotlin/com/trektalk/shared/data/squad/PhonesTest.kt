@@ -59,8 +59,12 @@ class FakeLoudspeaker : Loudspeaker {
     var finished = 0
     var cutOff = 0
 
+    /** Until it is freed. */
+    var isBroken = false
+
     override suspend fun play(packets: List<OpusPacket>): Boolean {
         if (isInCall) return false
+        if (isBroken) throw IOException("stopped")
         heard += packets
         delay(packets.size * 20L)
         return true
@@ -68,6 +72,7 @@ class FakeLoudspeaker : Loudspeaker {
 
     override suspend fun finish() {
         finished++
+        isBroken = false
     }
 
     override suspend fun cutOff() {

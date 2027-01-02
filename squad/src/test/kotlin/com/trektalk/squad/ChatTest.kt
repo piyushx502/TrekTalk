@@ -223,6 +223,16 @@ class ChatTest {
     }
 
     @Test
+    fun `it waits for an older message that the search found`() {
+        val all = List(300) { text(it + 1, meera, "Number ${it + 1}.", 0) }
+        chat = chatOf(all.takeLast(200)).copy(isWhole = false)
+        show(at = idOf(50))
+        chat = chatOf(all)
+        rule.waitForIdle()
+        bubble("Number 50.").assertIsDisplayed()
+    }
+
+    @Test
     fun `a new message moves the page only for whoever is at the end`() {
         val old = List(60) { text(it + 1, meera, "Number ${it + 1}.", 0) }
         chat = chatOf(old)

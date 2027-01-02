@@ -278,4 +278,30 @@ class VoiceTest : PhonesTest() {
         runCurrent()
         assertTrue(ravi.database.voiceDao().observeMissed(room).first().isEmpty())
     }
+
+    @Test
+    fun `with full storage a talk counts as not sent, and the microphone gets no blame`() = runTest {
+        val (asha, ravi) = trekWith(server(), "Ravi")
+        asha.fillStorage("INSERT ON outbox")
+        ravi.fillStorage("INSERT ON voice_messages")
+        talk(asha, 2_000)
+        advanceTimeBy(5_000)
+        assertEquals(TalkStatus.NotSent, asha.voice.status.value)
+        assertFalse(asha.voice.microphoneFailed.value)
+        assertEquals(asha.microphone.spoken, ravi.loudspeaker.heard)
+        assertFalse(ravi.voice.busy.value)
+    }
+
+    @Test
+    fun `after the loudspeaker failed, the next talk begins with a new one`() = runTest {
+        val (asha, ravi, meera) = trekWith(server(), "Ravi", "Meera")
+        meera.loudspeaker.isBroken = true
+        asha.voice.startTalking()
+        ravi.voice.startTalking()
+        advanceTimeBy(2_000)
+        asha.voice.stopTalking()
+        ravi.voice.stopTalking()
+        advanceTimeBy(5_000)
+        assertTrue(meera.loudspeaker.heard.isNotEmpty())
+    }
 }

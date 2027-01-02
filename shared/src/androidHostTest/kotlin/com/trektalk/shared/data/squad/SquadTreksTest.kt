@@ -281,4 +281,43 @@ class SquadTreksTest : PhonesTest() {
         assertTrue(server.sent.isNotEmpty())
         for (bytes in server.sent) assertFalse(bytes.toList().windowed(name.size).any { it == name })
     }
+
+    @Test
+    fun `full storage neither closes the app nor keeps the trek from the squad for ever`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        asha.fillStorage("INSERT ON outbox")
+        asha.start(ravi)
+        seconds(90)
+        assertNull(ravi.trek())
+        asha.freeStorage()
+        seconds(70)
+        assertEquals(TrekStatus.OnTrek, checkNotNull(ravi.shows())["Asha"])
+        ravi.fillStorage("INSERT ON outbox")
+        ravi.treks.notComing(ravi.room())
+        ravi.freeStorage()
+        asha.fillStorage("INSERT ON outbox")
+        asha.finish()
+        seconds(90)
+        assertEquals(TrekStatus.OnTrek, checkNotNull(ravi.shows())["Asha"])
+        asha.freeStorage()
+        seconds(70)
+        assertNull(ravi.trek())
+    }
+
+    @Test
+    fun `whoever leaves the squad on a trek is not on it when they come back`() = runTest {
+        val (asha, ravi) = squadOf(server(), "Ravi")
+        ravi.start(asha)
+        seconds(5)
+        assertEquals(TrekStatus.OnTrek, checkNotNull(asha.shows())["Ravi"])
+        val invite = asha.invite()
+        ravi.leave()
+        ravi.isRecording.value = false
+        seconds(40)
+        letIn(ravi, asha, invite)
+        assertNull(asha.trek())
+        ravi.start(asha)
+        seconds(5)
+        assertEquals(TrekStatus.OnTrek, checkNotNull(asha.shows())["Ravi"])
+    }
 }

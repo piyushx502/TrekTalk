@@ -3,6 +3,7 @@ package com.trektalk.app.tracking
 import android.Manifest
 import android.app.*
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
 import android.location.Location
 import android.location.LocationManager
 import android.os.*
@@ -133,8 +134,9 @@ class TrackingServiceTest {
         assertFalse(recorder.isFollowingSos.value)
         sos.end()
         waitFor("ended") { runBlocking { sos.savedOwn.first() } == null }
-        assertFalse("the trek goes on", shadowOf(service).isStoppedBySelf)
-        followSos(3) // Changes nothing during a trek.
+        assertEquals("only the order of the SOS is over, so the trek goes on", 1, shadowOf(service).stopSelfId)
+        // Changes nothing during a trek, which must go on after a kill.
+        assertEquals(Service.START_STICKY, followSos(3))
         assertEquals(listOf(TrackingMode.Performance.intervalMillis), requests())
     }
 
@@ -229,5 +231,24 @@ class TrackingServiceTest {
         start(startId = 1, mode = null)
         assertTrue(shadowOf(service).isStoppedBySelf)
         assertNull(notice())
+    }
+
+    @Test
+    fun `a trek that cannot be saved does not end the measuring for an SOS`() {
+        allowLocation()
+        val sos: SosCenter = GlobalContext.get().get()
+        sos.start()
+        waitFor("saved") { runBlocking { sos.savedOwn.first() } != null }
+        followSos(1)
+        val file = app.getDatabasePath(app.databaseList().first { it.endsWith(".db") })
+        fun inStorage(order: String) =
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(order) }
+        inStorage("CREATE TRIGGER full_storage BEFORE INSERT ON treks BEGIN SELECT RAISE(ABORT, 'full'); END")
+        start(2)
+        inStorage("DROP TRIGGER full_storage")
+        assertFalse(recorder.isRecording.value)
+        assertTrue(recorder.isFollowingSos.value)
+        assertEquals(listOf(TrackingMode.Endurance.intervalMillis), requests())
+        assertFalse(shadowOf(service).isStoppedBySelf)
     }
 }
